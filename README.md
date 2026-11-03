@@ -2,7 +2,9 @@
 
 My own build of the OpenGD77 firmware for the **TYT MD-UV390 Plus 10W**.
 
-*Türkçe · Español · Русский: see below.*
+*Türkçe · Español · Русский · Deutsch: see below.*
+
+**Flash it from your browser: [ta8bmo.github.io/OpenGD77-TA8BMO](https://ta8bmo.github.io/OpenGD77-TA8BMO/)**
 
 > The radio speaks English, Turkish, Spanish, Russian (with Cyrillic letters I
 > drew for its fonts) and German - all five in the same firmware, picked in
@@ -104,6 +106,25 @@ look? Display options > Screen > Classic brings it back.
 - New channels, new zones, zone editing, channel delete and a power-on password, all on the radio
 - A built-in user manual (Turkish, English, Spanish, Russian and German)
 
+## Flashing from your browser
+
+Open **[ta8bmo.github.io/OpenGD77-TA8BMO](https://ta8bmo.github.io/OpenGD77-TA8BMO/)**
+in Chrome or Edge on a computer. Nothing to install, no other files to find: the MD-9600
+donor that DMR voice needs is already included.
+
+1. Pick the firmware version (the latest is preselected) and your radio model.
+2. Put the radio in loader mode: radio off, programming cable in, hold **PTT and the
+   top side key** while turning it on. The screen stays blank.
+3. Press **Connect radio** and pick the radio in the list. Wait for the green "ready".
+4. Tick the model check box and press **Flash firmware**. When it says done, unplug
+   and power-cycle the radio.
+
+**Windows, once per computer:** the browser can only reach the radio through the WinUSB
+driver. With the radio in loader mode, download `TA8BMO_Surucu_Kur.cmd` from the page,
+double-click it, answer "Yes" and choose 1. It changes only the radio (USB 0483:DF11);
+choose 2 in the same tool to go back to the old desktop loader. Linux and macOS need
+nothing.
+
 ## Before you flash it
 
 - **There are two files - pick the one for your radio:**
@@ -140,9 +161,9 @@ You need STM32CubeIDE (it brings the ARM toolchain and `make`).
 The result is `OpenMDUV380.bin` in that folder. For the 5W radio do the same in
 `MDUV380_FW`.
 
-**The AMBE codec is not in this source**, and never will be. As with every
-OpenGD77 build, the firmware loader adds it from the official TYT firmware when
-the radio is flashed. Without it DMR voice does not work.
+**The AMBE codec is not in this source**, and never will be. It is added from the
+official TYT MD-9600 firmware when the radio is flashed; the web loader does this
+by itself. Without it DMR voice does not work.
 
 Ready-made binaries are on the Releases page.
 
@@ -220,6 +241,25 @@ Ek donanım yok, hepsi yazılım.
 - Telsizden kanal/zone oluşturma, zone düzenleme, kanal silme, açılış şifresi
 - Telsiz içinde Türkçe/İngilizce/İspanyolca/Rusça/Almanca kullanım kılavuzu
 
+**Tarayıcıdan yükleme**
+
+Bilgisayarda Chrome veya Edge ile
+**[ta8bmo.github.io/OpenGD77-TA8BMO](https://ta8bmo.github.io/OpenGD77-TA8BMO/)**
+adresini açın. Program kurmak ya da dosya aramak yok: DMR ses için gereken MD-9600
+donör dosyası sayfada hazır.
+
+1. Firmware sürümünü (en yenisi seçili gelir) ve telsiz modelinizi seçin.
+2. Telsizi yükleme moduna alın: telsizi kapatın, programlama kablosunu takın, **PTT ile
+   üst yan tuşu** basılı tutarken açın. Ekran boş kalır.
+3. **Telsizi bağla**'ya basın, listede telsizi seçin. Yeşil "hazır" yazısını bekleyin.
+4. Model onay kutusunu işaretleyip **Firmware'i yükle**'ye basın. "Tamamlandı" yazınca
+   kabloyu çıkarıp telsizi kapatıp açın.
+
+**Windows'ta bilgisayar başına bir kez:** tarayıcı telsize ancak WinUSB sürücüsüyle
+ulaşabilir. Telsiz yükleme modundayken sayfadan `TA8BMO_Surucu_Kur.cmd` dosyasını indirin,
+çift tıklayın, "Evet" deyin ve 1'i seçin. Yalnızca telsize (USB 0483:DF11) dokunur; eski
+masaüstü yükleyicisine dönmek için aynı araçta 2'yi seçin. Linux ve macOS'ta gerekmez.
+
 **Önemli**
 - İki dosya var: `PLUS_10W` dosyası MD-UV390 Plus 10W için, `5W` dosyası normal 5W
   MD-UV390/MD-UV380 için; aynı kod, OpenGD77'nin 5W ayarlarıyla. İkisi de test edildi,
@@ -227,8 +267,8 @@ Ek donanım yok, hepsi yazılım.
 - TX gücüne, kalibrasyona, PA'ya ve RF tablolarına dokunmadım. Yine de hobi
   amaçlı bir sürüm: risk sende, kodplug yedeğini al.
 - Programlama kablosu takılıyken asla yayın yapma.
-- AMBE codec bu kaynakta yok; telsize yüklerken firmware loader orijinal TYT
-  yazılımından ekler. Codec olmadan DMR ses çalışmaz.
+- AMBE codec bu kaynakta yok; web yükleyici telsize yüklerken orijinal TYT MD-9600
+  yazılımından kendisi ekler. Codec olmadan DMR ses çalışmaz.
 - OpenGD77 lisansı geçerli. Ticari kullanım yasak.
 
 **Destek olmak istersen**
@@ -274,8 +314,11 @@ convirtió en varios. No hace falta ningún hardware adicional, todo es software
 - No he tocado la potencia de TX, la calibración, el PA ni las tablas de RF. Aun así es un
   proyecto de aficionado: úsalo bajo tu propia responsabilidad y guarda copia de tu codeplug.
 - Nunca transmitas con el cable de programación conectado.
-- El códec AMBE no está en este código; el firmware loader lo añade desde el firmware
-  oficial de TYT al cargarlo en la radio. Sin él no funciona la voz DMR.
+- Para cargarlo, abre **[ta8bmo.github.io/OpenGD77-TA8BMO](https://ta8bmo.github.io/OpenGD77-TA8BMO/)**
+  en Chrome o Edge: elige versión y modelo, pon la radio en modo carga (PTT + tecla lateral
+  superior al encenderla), pulsa conectar y cargar. El donante MD-9600 para el códec AMBE ya
+  viene incluido; sin él no funciona la voz DMR. En Windows, una vez por equipo, ejecuta
+  `TA8BMO_Surucu_Kur.cmd` desde la página (opción 1) para el driver WinUSB.
 - Se aplica la licencia de OpenGD77. **Prohibido el uso comercial.**
 
 **Apoyar el proyecto:** el firmware es y será siempre gratuito. Si te ha sido útil y
@@ -317,8 +360,11 @@ compra: no incluye licencia, soporte ni garantía.
 - Мощность передатчика, калибровку, PA и RF-таблицы я не трогал. И всё же это
   любительский проект: используйте на свой риск и сохраните копию кодплага.
 - Никогда не передавайте с подключённым кабелем программирования.
-- Кодека AMBE в этом исходном коде нет; firmware loader добавляет его из официальной
-  прошивки TYT при загрузке. Без него голос DMR не работает.
+- Для прошивки откройте **[ta8bmo.github.io/OpenGD77-TA8BMO](https://ta8bmo.github.io/OpenGD77-TA8BMO/)**
+  в Chrome или Edge: выберите версию и модель, переведите рацию в режим загрузки (PTT +
+  верхняя боковая кнопка при включении), нажмите «подключить» и «прошить». Донор MD-9600
+  для кодека AMBE уже включён; без него голос DMR не работает. В Windows один раз на
+  компьютер запустите со страницы `TA8BMO_Surucu_Kur.cmd` (пункт 1) для драйвера WinUSB.
 - Действует лицензия OpenGD77. **Коммерческое использование запрещено.**
 
 **Поддержать проект:** прошивка бесплатна и всегда будет бесплатной. Если она вам
@@ -360,8 +406,12 @@ wurden mehrere. Keine Zusatzhardware, alles nur Software.
 - Sendeleistung, Kalibrierung, PA und RF-Tabellen habe ich nicht angetastet. Dennoch ist
   es ein Hobby-Build: Nutzung auf eigenes Risiko, sichere dein Codeplug.
 - Sende nie mit angeschlossenem Programmierkabel.
-- Der AMBE-Codec ist nicht in diesem Quellcode; der Firmware Loader fügt ihn beim Laden
-  aus der offiziellen TYT-Firmware hinzu. Ohne ihn funktioniert DMR-Sprache nicht.
+- Zum Flashen **[ta8bmo.github.io/OpenGD77-TA8BMO](https://ta8bmo.github.io/OpenGD77-TA8BMO/)**
+  in Chrome oder Edge öffnen: Version und Modell wählen, Gerät in den Lademodus bringen
+  (PTT + obere Seitentaste beim Einschalten), verbinden und flashen. Der MD-9600-Donor für
+  den AMBE-Codec ist schon dabei; ohne ihn funktioniert DMR-Sprache nicht. Unter Windows
+  einmal pro Rechner `TA8BMO_Surucu_Kur.cmd` von der Seite starten (Option 1) für den
+  WinUSB-Treiber.
 - Es gilt die OpenGD77-Lizenz. **Keine kommerzielle Nutzung.**
 
 **Das Projekt unterstützen:** Die Firmware ist und bleibt kostenlos. Wenn sie dir

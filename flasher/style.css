@@ -92,6 +92,11 @@ summary { cursor: pointer; font-weight: 500; }
 .bar div { height: 100%; width: 0; background: var(--accent); transition: width 0.15s; }
 .progress .status { margin-top: 6px; font-variant-numeric: tabular-nums; }
 
+.support { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.support p { margin: 0; flex: 1 1 280px; color: var(--muted); font-size: 14px; }
+.coffee { display: inline-block; padding: 10px 16px; border-radius: 8px; background: #ffdd00; color: #1b1f24; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.coffee:hover { filter: brightness(0.95); }
+
 .foot { color: var(--muted); font-size: 13px; padding-bottom: 32px; }
 .legal { font-size: 12px; }
 code { font-size: 0.92em; overflow-wrap: anywhere; }

@@ -57,6 +57,7 @@ const TEXT = {
     err_notTytBootloader: 'Bağlanan aygıt TYT yükleme modunda değil ({detail}). Yükleme yapılmadı.',
     err_dfuFailed: 'Telsiz komutu reddetti: {detail}. Telsizi kapatıp yeniden yükleme moduna alın ve tekrar deneyin.',
     err_unknown: 'Beklenmeyen hata: {detail}',
+    supportText: 'Yazılım ücretsiz ve hep ücretsiz kalacak. İşinize yaradıysa bir çay ısmarlayabilirsiniz; bağış bir hediyedir, karşılığında lisans, destek ya da garanti verilmez.',
     footer: 'OpenGD77 – TA8BMO Special Edition · <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO">GitHub</a> · Kendi sorumluluğunuzda kullanın.'
   },
   en: {
@@ -115,6 +116,7 @@ const TEXT = {
     err_notTytBootloader: 'The connected device is not in TYT loader mode ({detail}). Nothing was flashed.',
     err_dfuFailed: 'The radio rejected a command: {detail}. Turn it off, put it back in loader mode and try again.',
     err_unknown: 'Unexpected error: {detail}',
+    supportText: 'The firmware is free and always will be. If it has been useful, you can buy me a tea; a donation is a gift and buys no license, support or warranty.',
     footer: 'OpenGD77 – TA8BMO Special Edition · <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO">GitHub</a> · Use at your own risk.'
   }
 };
