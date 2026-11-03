@@ -1,0 +1,97 @@
+:root {
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --text: #1b1f24;
+  --muted: #5b6470;
+  --border: #d9dde3;
+  --accent: #0b6bcb;
+  --accent-text: #ffffff;
+  --warn-bg: #fff4e0;
+  --warn-text: #7a4b00;
+  --error-bg: #fde8e8;
+  --error-text: #9b1c1c;
+  --ok-bg: #e6f5ea;
+  --ok-text: #17612f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171b;
+    --surface: #1e2227;
+    --text: #e8eaed;
+    --muted: #9aa3ad;
+    --border: #353b43;
+    --accent: #4c9be8;
+    --accent-text: #0b1520;
+    --warn-bg: #3a2c12;
+    --warn-text: #ffd48a;
+    --error-bg: #3d1c1c;
+    --error-text: #ffb4b4;
+    --ok-bg: #173323;
+    --ok-text: #9be3b2;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+
+.top { background: var(--surface); border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+.top-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 16px; padding-bottom: 16px; }
+.eyebrow { margin: 0; color: var(--muted); font-size: 13px; }
+h1 { margin: 2px 0 0; font-size: 22px; }
+.lang { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.lang button { border: 0; background: transparent; color: var(--muted); padding: 6px 12px; font: inherit; cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 17px; }
+.num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-size: 14px; flex: none; }
+
+select { width: 100%; padding: 10px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+.hint { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+.hint a, .foot a { color: var(--accent); }
+.status { margin: 0 0 8px; font-weight: 500; }
+
+.models { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 520px) { .models { grid-template-columns: 1fr; } }
+.model { display: flex; gap: 10px; align-items: flex-start; border: 2px solid var(--border); border-radius: 10px; padding: 12px; cursor: pointer; }
+.model:has(input:checked) { border-color: var(--accent); }
+.model input { margin-top: 4px; }
+.model small { display: block; color: var(--muted); font-size: 13px; }
+
+.banner { border-radius: 8px; padding: 10px 12px; margin: 12px 0 0; font-size: 14px; }
+.banner.warn { background: var(--warn-bg); color: var(--warn-text); }
+.banner.error { background: var(--error-bg); color: var(--error-text); }
+.banner.ok { background: var(--ok-bg); color: var(--ok-text); }
+main > .banner { margin: 0 0 16px; }
+
+button.primary, button.secondary {
+  display: inline-block; padding: 10px 16px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer;
+}
+button.primary { border: 0; background: var(--accent); color: var(--accent-text); }
+button.secondary { border: 1px solid var(--border); background: transparent; color: var(--text); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.steps { margin: 0; padding-left: 22px; }
+.steps li { margin-bottom: 4px; }
+details { margin-top: 12px; }
+summary { cursor: pointer; font-weight: 500; }
+
+.confirm { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 12px; }
+.confirm input { margin-top: 5px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.actions.connect { margin-top: 12px; }
+
+.progress { margin-top: 14px; }
+.bar { height: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.bar div { height: 100%; width: 0; background: var(--accent); transition: width 0.15s; }
+.progress .status { margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+.foot { color: var(--muted); font-size: 13px; padding-bottom: 32px; }
+.legal { font-size: 12px; }
+code { font-size: 0.92em; overflow-wrap: anywhere; }

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TA8BMO Firmware Yükleyici</title>
+<meta name="description" content="OpenGD77 TA8BMO Special Edition firmware'ini MD-UV390 telsize tarayıcıdan yükleyin.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <div>
+      <p class="eyebrow">OpenGD77 – TA8BMO Special Edition</p>
+      <h1 data-i18n="title">Web Firmware Yükleyici</h1>
+    </div>
+    <div class="lang" role="group" aria-label="Dil / Language">
+      <button type="button" data-lang="tr">TR</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="banner error" id="noWebUsb" hidden data-i18n="noWebUsb"></p>
+
+  <section class="card">
+    <h2><span class="num">1</span><span id="versionLabel" data-i18n="versionTitle"></span></h2>
+    <select id="version" aria-labelledby="versionLabel"></select>
+    <p class="hint" id="versionInfo"></p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">2</span><span data-i18n="modelTitle"></span></h2>
+    <div class="models">
+      <label class="model"><input type="radio" name="model" value="10W"><span><strong>MD-UV390 Plus 10W</strong><small data-i18n="model10WHint"></small></span></label>
+      <label class="model"><input type="radio" name="model" value="5W"><span><strong>MD-UV390 5W</strong><small data-i18n="model5WHint"></small></span></label>
+    </div>
+    <p class="banner warn" data-i18n="modelWarning"></p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">3</span><span data-i18n="dfuTitle"></span></h2>
+    <ol class="steps">
+      <li data-i18n="dfuStep1"></li>
+      <li data-i18n="dfuStep2"></li>
+      <li data-i18n="dfuStep3"></li>
+      <li data-i18n="dfuStep4"></li>
+      <li data-i18n="dfuStep5"></li>
+    </ol>
+    <div class="actions connect">
+      <button type="button" class="primary" id="connectBtn" data-i18n="connectBtn"></button>
+    </div>
+    <p id="connectStatus" class="banner" hidden aria-live="polite"></p>
+    <p class="banner warn" data-i18n="txWarning"></p>
+    <details id="winHelp">
+      <summary data-i18n="winTitle"></summary>
+      <p class="hint" data-i18n-html="winBody"></p>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">4</span><span data-i18n="flashTitle"></span></h2>
+    <label class="confirm"><input type="checkbox" id="confirmModel"> <span data-i18n="confirmModel"></span></label>
+    <div class="actions">
+      <button type="button" class="primary" id="flashBtn" data-i18n="flashBtn"></button>
+      <button type="button" class="secondary" id="dryRunBtn" data-i18n="dryRunBtn"></button>
+    </div>
+    <p class="hint" data-i18n="dryRunHint"></p>
+    <p class="hint" data-i18n="donorIncluded"></p>
+    <div class="progress" id="progressWrap" hidden>
+      <div class="bar"><div id="progressBar"></div></div>
+      <p id="progressText" class="status" aria-live="polite"></p>
+    </div>
+    <p id="result" class="banner" hidden aria-live="polite"></p>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p data-i18n-html="footer"></p>
+  <p class="legal">Copyright (C) 2019-2024 OpenGD77 firmware developers. Bootloader key tables and DFU sequence from the OpenGD77 STM32 firmware loader (F1RMB, VK3KYY), itself built on pydfu (OpenMV, MIT) and md380tools (Travis Goodspeed). Use for commercial purposes is strictly forbidden. THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT ANY WARRANTY.</p>
+</footer>
+
+<script src="ciphers.js"></script>
+<script src="image.js"></script>
+<script src="dfu.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
