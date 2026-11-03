@@ -1028,7 +1028,7 @@ void applicationMainTask(void)
 						(currentMenu != UI_POWER_OFF) &&
 						(currentMenu != UI_SPLASH_SCREEN) &&
 						(currentMenu != UI_TX_SCREEN)&&
-						(currentMenu < MENU_GAMES) && // no accidental TX from any game screen
+						(currentMenu < MENU_GAMES) && // no TX from the screens after MENU_GAMES (see menuSystem.h)
 						(currentMenu != UI_MORSE) && // PTT is the straight key there, not TX
 						(currentMenu != MENU_CALIBRATION))
 				{

@@ -234,6 +234,8 @@ void menuHotspotRestoreSettings(void);
 bool menuTxScreenDisplaysLastHeard(void);
 // Sends a 5-Tone code as an automatic answer to a matching selective call.
 bool uiTxScreenSendFiveToneReply(const uint8_t digits[5]);
+// Keys up for ms with that CTCSS/DCS and no audio: the repeater input tone test.
+bool uiTxScreenSendToneProbe(uint16_t txTone, uint32_t ms);
 void menuTxScreenHandleTxTermination(uiEvent_t *ev, txTerminationReason_t reason);
 
 void menuSatelliteScreenClearPredictions(bool reloadKeps);
@@ -332,7 +334,8 @@ enum MENU_SCREENS
 	UI_SELECTIVE_CALL_5TONE,
 	UI_MORSE,
 	UI_FOX_HUNT,
-	MENU_GAMES,
+	MENU_GAMES,      // MENU_GAMES to UI_GAME_SCORES: the games were removed to free flash. The
+	                 // numbers stay - the PTT lock below depends on this order - and lead nowhere.
 	UI_GAME_SNAKE,
 	UI_GAME_TETRIS,
 	UI_GAME_BREAKOUT,
@@ -473,11 +476,7 @@ menuStatus_t menuTxScreen(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuSelectiveCall5Tone(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuMorse(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuFoxHunt(uiEvent_t *event, bool isFirstRun);
-menuStatus_t menuGames(uiEvent_t *event, bool isFirstRun);
-menuStatus_t menuGameSnake(uiEvent_t *event, bool isFirstRun);
-menuStatus_t menuGameTetris(uiEvent_t *event, bool isFirstRun);
-menuStatus_t menuGameDino(uiEvent_t *event, bool isFirstRun);
-menuStatus_t menuGameScores(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuGamesRemoved(uiEvent_t *event, bool isFirstRun); // the games' menu numbers, kept so no other one moves
 menuStatus_t menuMorseLog(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuAPRSLog(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuAPRSSend(uiEvent_t *event, bool isFirstRun);
@@ -504,10 +503,16 @@ void uiChannelModeDrawRxDecodeMarkers(void);
 #define NS_TIMER_Y   84
 #define NS_CALLER_Y  107
 #define NS_FOOT_Y    119
-#define NS_DMR_TG_Y     76 // DMR: the talkgroup band, in place of the labels
-#define NS_DMR_LAST_Y   94 // DMR: the last station heard, under it
-#define NS_DMR_METER_Y 103 // DMR: the S-meter (or the talk time), under that
+#define NS_DMR_FREQ_Y   32 // DMR: the frequency, one 8x16 line, so the caller gets the room
+#define NS_DMR_INFO_Y   50 // DMR: zone | other frequency, under it
+#define NS_DMR_TG_Y     60 // DMR: the talkgroup band, 11 high
+#define NS_DMR_CALL_Y   73 // DMR: callsign in 8x16 (or the talk time)
+#define NS_DMR_NAME_Y   90 // DMR: the name, under it
+#define NS_DMR_METER_Y 108 // DMR: the S-meter, one 8 row line
 bool uiChannelModeNewScreenActive(void);
+void uiChannelModeSaveSquelch(void); // writes a squelch set with Up/Down that is still waiting to be saved
+int16_t uiChannelModeNsInfoY(void);    // NS_INFO_Y, or NS_DMR_INFO_Y in DMR
+int16_t uiChannelModeNsFreqMidY(void); // the middle of the frequency line, for the VFO's marker
 bool uiVFOModeNewScreenActive(void); // the VFO is in a state the colour screen draws
 void uiChannelModeNsPrint(int16_t x, int16_t y, const char *text, ucFont_t font, ucTextAlign_t align, uint32_t onDark, uint32_t onLight);
 int16_t uiChannelModeNsChip(int16_t x, int16_t y, int16_t maxX, const char *text, uint32_t padDark, uint32_t padLight, uint32_t textDark, uint32_t textLight);

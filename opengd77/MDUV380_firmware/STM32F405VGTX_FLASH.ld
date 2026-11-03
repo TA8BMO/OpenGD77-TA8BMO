@@ -207,6 +207,16 @@ SECTIONS
     _eccmram = .;       /* create a global symbol at ccmram end */
   } >CCMRAM AT> FLASH
 
+  /* CCM RAM that is neither loaded nor cleared, so it takes no flash: state the
+   * code clears itself before first use (TA8BMO, the APRS decoders). */
+  .ccmnoload (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.ccmnoload)
+    *(.ccmnoload*)
+    . = ALIGN(4);
+  } >CCMRAM
+
 
   /* Uninitialized data section into "RAM" Ram type memory */
   . = ALIGN(4);

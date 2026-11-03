@@ -979,6 +979,48 @@ bool uiTxScreenSendFiveToneReply(const uint8_t digits[5])
 	return true;
 }
 
+// One try of the repeater input tone test (toneFinder.c): the carrier with that
+// tone for ms, and nothing from the microphone, through the same sequence as
+// the selective call above. False when the radio is in no state to send.
+bool uiTxScreenSendToneProbe(uint16_t txTone, uint32_t ms)
+{
+	if (selCallSending || trxTransmissionEnabled || trxIsTransmitting || (trxGetMode() != RADIO_MODE_ANALOG) ||
+			(codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0) ||
+			((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) && (trxCheckFrequencyInAmateurBand(currentChannelData->txFreq) == false)))
+	{
+		return false;
+	}
+
+	selCallSending = true;
+
+	voicePromptsTerminateNoTail();
+	rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
+	trxSetFrequency(currentChannelData->rxFreq, currentChannelData->txFreq, DMR_MODE_AUTO);
+	trxSetTxCSS(txTone);
+	HRC6000ClearIsWakingState();
+
+	trxEnableTransmission();
+	HRC6000SetMic(false); // the tone and the carrier only
+
+	fiveToneDelayMs(ms);
+
+	HRC6000SetMic(true);
+	trxDisableTransmission();
+
+	if (trxTransmissionEnabled)
+	{
+		trxTransmissionEnabled = false;
+		trxSetRX();
+		LedWrite(LED_GREEN, 0);
+		trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+		trxSetTxCSS(currentChannelData->txTone);
+	}
+
+	selCallSending = false;
+
+	return true;
+}
+
 static void selCallTransmit(void)
 {
 	if (selCallSending || trxTransmissionEnabled || (trxGetMode() != RADIO_MODE_ANALOG) ||
@@ -1365,6 +1407,7 @@ static void morseSend(const char *text)
 			soundSetMelody(morseBeep); // local side-tone
 			fiveToneDelayMs(onMs);
 			radioSetTone1(0);          // tone OFF for the gap
+			HRC6000SetMic(false);      // radioSetTone1(0) opens the microphone again; the gaps go out silent
 			soundStopMelody();
 			fiveToneDelayMs(morseDotMs()); // 1-unit inter-element gap
 		}

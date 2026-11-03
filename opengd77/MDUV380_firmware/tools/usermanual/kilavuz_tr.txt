@@ -9,7 +9,7 @@ Bu sayede telsiz:
 - APRS paketlerini alır ve APRS mesajı gönderir
 - APRS üzerinden WhatsApp ve e-posta gönderir
 
-Bunlara ek olarak tilki avı yardımcısı, konuşma bulunca duran spektrum taraması, GPS ile otomatik saat, gece için çok kısık ses, ekran parlaklığı kısayolu, telsizden kanal/zon oluşturma ve kanal silme ve oyunlar vardır.
+Bunlara ek olarak tilki avı yardımcısı, konuşma bulunca duran spektrum taraması, GPS ile otomatik saat, gece için çok kısık ses, ekran parlaklığı kısayolu, telsizden kanal/zon oluşturma ve kanal silme vardır.
 
 5-Ton, Mors ve APRS özellikleri yalnızca analog FM kanallarda çalışır.
 
@@ -188,6 +188,14 @@ Açmak: kanal ya da VFO ekranında, analog FM'de 0 tuşuna kısa bas. Tekrar bas
 Ton yalnızca istasyon yayındayken bulunabilir. Yayın kesilince arama bekler ("Ton: sinyal yok"), yayın gelince kaldığı yerden devam eder. CTCSS yaklaşık 10 saniyede, DCS en fazla 1 dakikada bulunur.
 
 Arama sırasında istasyon duyulmaya devam eder. Kanalın ya da VFO'nun ton ayarı değiştirilmez, sonuç yalnızca ekranda gösterilir. Kanal ya da frekans değişince sonuç silinir; PTT'ye basılırsa arama durur.
+
+Röle giriş tonu testi: röleyi açmak için gereken tonu (TX tonu) dener ve bulur. Kanal Ayrıntıları'nda "Giris ton" satırında Sağ ile başlar, Sol ile durur; kanal/VFO ekranında 0 da durdurur.
+- Telsiz röle boş olunca (1,5 saniye sessizlik) bir tonla 0,6 saniye taşıyıcı gönderir (mikrofon kapalı), bırakır ve dinler. Röle açıldıysa kuyruk sesi ya da bip verir; bu görülünce aynı ton bir kez daha denenir, yine açılırsa ton bulunmuş sayılır.
+- Önce rölenin kendi tonu (0 ile bulunduysa), kanalın TX ve RX tonları ve 88.5Hz, sonra diğer CTCSS tonları denenir. DCS denenmez.
+- Ekranda "Giris 88.5 3/50" gibi ilerleme görünür. Bulununca bip sesi ve "Giris tonu 88.5"; hiçbiri açmazsa "Giris tonu yok". Her deneme yaklaşık 1,4 saniye sürer; rölede sinyal varsa "Role mesgul" yazar ve bekler.
+- Bulunan ton Kanal Ayrıntıları'nda "Giris ton:88.5>" olarak görünür; Sağ onu TX CSS'e yazar, Yeşil kaydeder (kalıcı için SK2+Yeşil).
+- Yalnızca röle kanalında (TX frekansı RX'ten farklı), analog FM'de çalışır; kanalın kendi TX frekansı ve gücüyle gönderir. Rölede biri konuşurken asla göndermez. PTT'ye basınca, kanal değişince ya da bulunca durur.
+- Bu bir gönderme işlemidir: röleye birkaç kez kısa basılır. Gerektiğinde kullan ve sonunda çağrı işaretini ver. Bırakınca hiç kuyruk vermeyen röleler bu yolla test edilemez.
 
 @@ Seçmeli Çağrı
 Kanaldaki kayıtlı kodu değiştirmeden, istediğin bir istasyonun 5-Ton kodunu göndermek için kullanılır.
@@ -446,26 +454,6 @@ Telsiz Kurulumu > Açılış Parolası. Telsiz açılırken sorulan parolayı ko
 - Sonra yeni parolayı yaz (en fazla 6 rakam) ve Yeşil'e bas, aynısını bir kez daha yaz ve Yeşil'e bas. İkisi aynıysa kaydedilir.
 - Hiç rakam yazmadan iki kez Yeşil'e basarsan parola kaldırılır.
 Yeni parolayı unutma: telsiz açılışta onu sorar. Kanal ve zon silerken de aynı parola sorulur.
-
-@@ Oyunlar
-Menü > Oyunlar. Yukarı/Aşağı ok ile seç ve Yeşil ile başlat ya da 1-3 tuşlarıyla oyunu doğrudan aç. Skorlar kalıcı olarak saklanır.
-
-Bütün oyunlarda:
-- Yeşil: başlat, devam et, yeniden oyna
-- *: duraklat / devam et
-- Kırmızı: çıkış sorusu (Yeşil evet, Kırmızı hayır)
-- Kırmızı uzun: hemen çık
-
-Oyun oynarken kanalda konuşma olursa ses hoparlörden gelir.
-
-[YILAN]
-2/8/4/6: yukarı, aşağı, sol, sağ.
-
-[TETRİS]
-4/6: sola/sağa, 2: döndür, 8 ya da 0: hemen düşür. Kanal düğmesiyle de kaydırılır. Oyun kapansa da kaldığın yerden devam eder.
-
-[DİNOZOR]
-Yeşil ya da 2: zıpla. 8'i basılı tut: eğil.
 
 @@ Yazılım Bilgisi
 Menü > Yazılım Bilgisi. Aşağı ok ile sayfalar arasında gezilir:

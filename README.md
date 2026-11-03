@@ -58,6 +58,17 @@ look? Display options > Screen > Classic brings it back.
 
 ## What it adds
 
+**New in v1.2**
+- Repeater input tone test (Channel Details > Input tone): keys up for a moment with each CTCSS tone until the repeater answers, then Right puts that tone in TX CSS
+- New DMR channel screen: the talkgroup on a band of its own (red when a call is not on your talkgroup, timeslot or colour code), the caller's callsign big with the name under it, the distance when a position is sent, and the talk time big while transmitting
+- Colour RSSI screen: big dBm, a segmented S-meter with a peak marker, the last 30 seconds as a graph, peak and average
+- Colour GPS pages: position with locator and satellite bars, a sky view, and a compass with course, speed and altitude
+- Squelch set with Up/Down is kept per channel and VFO, through channel changes and power-off
+- DMR receive AGC rewritten: no loud first second on each over, no crackle on strong audio
+- APRS receive decodes many more weak packets; Morse is decoded with the RX recorder on, and no longer mistaken for a 5-Tone code
+- Fix: "APRS INVALID" and RX/TX CSS that could not be set, on radios whose codeplug has no APRS settings (radios without GPS)
+- The remaining games removed to make room
+
 **New in v1.1**
 - Colour channel and VFO screens for FM and DMR, colour menus, and a Classic option for the stock look
 - 5-Tone standards: CCIR, CCIR-70, ZVEI-1, ZVEI-2, PZVEI and EIA, for sending and decoding
@@ -86,11 +97,12 @@ look? Display options > Screen > Classic brings it back.
   or DTMF code when one was heard. Play back, delete one, a folder, or everything.
 
 **Everyday things**
-- Tone finder: shows which CTCSS / DCS a station is using, without changing anything
+- Tone finder: shows which CTCSS / DCS a station is using, without changing anything,
+  and a test that finds the tone a repeater needs to open
 - Fox hunt screen, spectrum sweep that stops on speech
 - Clock set from GPS, very quiet volume range for night listening, brightness on SK1 + volume knob
 - New channels, new zones, zone editing, channel delete and a power-on password, all on the radio
-- A built-in user manual (Turkish, English, Spanish, Russian and German) and a few games for the long nets :)
+- A built-in user manual (Turkish, English, Spanish, Russian and German)
 
 ## Before you flash it
 
@@ -176,6 +188,17 @@ da kendi telsizimde görmek istediğim bir sürü özellik.
 
 Ek donanım yok, hepsi yazılım.
 
+**v1.2'de yeni**
+- Röle giriş tonu testi (Kanal Ayrıntıları > Giris ton): röle cevap verene kadar her CTCSS tonuyla kısa basar, Sağ ile bulunan ton TX CSS'e yazılır
+- Yeni DMR kanal ekranı: ayrı bir bantta TG (çağrı senin TG, TS ya da CC'nde değilse kırmızı), arayanın çağrı işareti büyük ve altında adı, konum gönderiyorsa mesafe, gönderirken büyük konuşma süresi
+- Renkli RSSI ekranı: büyük dBm, tepe işaretli bölmeli S-metre, son 30 saniyenin grafiği, tepe ve ortalama
+- Renkli GPS sayfaları: lokatörlü konum ve uydu çubukları, gökyüzü haritası, rota, hız ve yükseklikli pusula
+- Yukarı/Aşağı ile ayarlanan squelch kanal ve VFO başına kalıcı (kanal değişince ve kapat-açta kalır)
+- DMR alma AGC'si yenilendi: her konuşmanın başında yüksek ses ve güçlü seste cızırtı yok
+- APRS alma çok daha fazla zayıf paketi çözüyor; ses kaydı açıkken Mors çözülüyor ve artık 5-Ton kodu sanılmıyor
+- Düzeltme: codeplug'ında APRS ayarı olmayan (GPS'siz) telsizlerde "APRS INVALID" ve girilemeyen RX/TX CSS
+- Yer açmak için kalan oyunlar kaldırıldı
+
 **v1.1'de yeni**
 - FM ve DMR için renkli kanal ve VFO ekranları, renkli menüler; eskisini isteyen için Klasik seçeneği
 - 5-Ton standartları: CCIR, CCIR-70, ZVEI-1, ZVEI-2, PZVEI ve EIA (gönderme ve çözme)
@@ -192,10 +215,10 @@ Ek donanım yok, hepsi yazılım.
   mesajı, APRS üzerinden WhatsApp ve e-posta, APRS ayarlarını telsizden ekleme/silme
 - APRS gönderim düzeltmeleri: çerçevenin tamamı gidiyor, ön sinyal uzun, 0,0 konum gitmiyor
 - Dinleme kaydı: duyduğun her FM konuşmasını kaydeder (yaklaşık 1 saat), kanal adına göre klasörler
-- Ton bulucu, tilki avı ekranı, konuşmada duran spektrum taraması
+- Ton bulucu ve röle giriş tonu testi, tilki avı ekranı, konuşmada duran spektrum taraması
 - GPS saati, gece için çok kısık ses, SK1 + ses düğmesi ile parlaklık
 - Telsizden kanal/zone oluşturma, zone düzenleme, kanal silme, açılış şifresi
-- Telsiz içinde Türkçe/İngilizce/İspanyolca/Rusça kullanım kılavuzu ve birkaç oyun
+- Telsiz içinde Türkçe/İngilizce/İspanyolca/Rusça/Almanca kullanım kılavuzu
 
 **Önemli**
 - İki dosya var: `PLUS_10W` dosyası MD-UV390 Plus 10W için, `5W` dosyası normal 5W
@@ -242,7 +265,7 @@ convirtió en varios. No hace falta ningún hardware adicional, todo es software
 - Buscador de tonos CTCSS/DCS, caza del zorro, barrido de espectro que se detiene con la voz
 - Reloj por GPS, volumen muy bajo para la noche, brillo con SK1 + mando de volumen
 - Canales, zonas y contraseña de encendido gestionados desde la radio
-- Menús y manual de usuario en español, además de turco, inglés y ruso, y algunos juegos
+- Menús y manual de usuario en español, además de turco, inglés, ruso y alemán
 
 **Importante**
 - Hay dos archivos: `PLUS_10W` para el MD-UV390 Plus 10W y `5W` para el MD-UV390/MD-UV380
@@ -285,7 +308,7 @@ compra: no incluye licencia, soporte ni garantía.
 - Поиск тона CTCSS/DCS, «охота на лис», сканирование спектра с остановкой на речи
 - Часы по GPS, очень тихая громкость для ночи, яркость через SK1 + ручку громкости
 - Каналы, зоны и пароль включения настраиваются на самой радиостанции
-- Меню и руководство на русском (с кириллицей в шрифтах рации), а также на турецком, английском и испанском, и несколько игр
+- Меню и руководство на русском (с кириллицей в шрифтах рации), а также на турецком, английском, испанском и немецком
 
 **Важно**
 - Два файла: `PLUS_10W` для MD-UV390 Plus 10W и `5W` для обычной MD-UV390/MD-UV380
@@ -328,7 +351,7 @@ wurden mehrere. Keine Zusatzhardware, alles nur Software.
 - Tonsuche CTCSS/DCS, Fuchsjagd, Spektrum-Scan mit Stopp bei Sprache
 - GPS-Uhr, sehr leise Lautstärke für die Nacht, Helligkeit über SK1 + Lautstärkeknopf
 - Kanäle, Zonen und Einschaltpasswort werden am Gerät selbst eingerichtet
-- Menüs und Handbuch auf Deutsch, dazu Türkisch, Englisch, Spanisch und Russisch, und ein paar Spiele
+- Menüs und Handbuch auf Deutsch, dazu Türkisch, Englisch, Spanisch und Russisch
 
 **Wichtig**
 - Zwei Dateien: `PLUS_10W` für das MD-UV390 Plus 10W und `5W` für das normale 5W

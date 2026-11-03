@@ -32,6 +32,7 @@
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
+#include "functions/toneFinder.h"
 
 static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate);
 static void updateCursor(bool moved);
@@ -42,6 +43,8 @@ static void saveChanges(uiEvent_t *ev);
 static void resetChannelData(void);
 static void applyShiftOffset(bool increase);
 static void exitCallback(void *data);
+static void toneProbeRight(void);
+static int toneProbeShown = -1; // the input tone test's progress last drawn
 
 
 static uint8_t RxCSSIndex = 0;
@@ -114,6 +117,7 @@ enum
 	CH_DETAILS_TA_TX_TS2,
 	CH_DETAILS_APRS_CONFIG,
 	CH_DETAILS_DMR_FORCE_DMO,
+	CH_DETAILS_TONE_PROBE, // after the others, so their QuickKey numbers are unchanged
 	CH_DETAILS_DELETE, // last, so the QuickKey numbers of the items above are unchanged
 	NUM_CH_DETAILS_ITEMS
 };// The last item in the list is used so that we automatically get a total number of items in the list
@@ -174,6 +178,20 @@ menuStatus_t menuChannelDetails(uiEvent_t *ev, bool isFirstRun)
 		if (ev->hasEvent || (menuDataGlobal.menuOptionsTimeout > 0))
 		{
 			handleEvent(ev);
+		}
+		else
+		{
+			// The input tone test moves on by itself: show each tone as it is
+			// tried, and the answer, without waiting for a key.
+			uint16_t tone;
+			int tried, count;
+			int shown = ((toneProbeStatus(&tone, &tried, &count) << 8) | (tried & 0xFF));
+
+			if (shown != toneProbeShown)
+			{
+				toneProbeShown = shown;
+				updateScreen(false, false);
+			}
 		}
 	}
 	return menuChannelDetailsExitCode;
@@ -617,6 +635,52 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						else
 						{
 							rightSideConst = ((codeplugChannelGetFlag(&tmpChannel, CHANNEL_FLAG_FORCE_DMO) != 0) ? currentLanguage->yes : currentLanguage->no);
+						}
+						break;
+					case CH_DETAILS_TONE_PROBE:
+						// The repeater input tone test (toneFinder.c): the tone being
+						// tried and how far through, or what it found - ">" for Right
+						// to put it in TX CSS.
+						if ((tmpChannel.chMode == RADIO_MODE_ANALOG) && (tmpChannel.txFreq != tmpChannel.rxFreq))
+						{
+							uint16_t tone;
+							int tried, count;
+							char toneText[8];
+							int state = toneProbeStatus(&tone, &tried, &count);
+
+							if (codeplugGetCSSType(tone) == CSS_TYPE_CTCSS)
+							{
+								snprintf(toneText, sizeof(toneText), "%u.%u", (unsigned) (tone / 10), (unsigned) (tone % 10));
+							}
+							else
+							{
+								toneText[0] = 0;
+							}
+
+							if (state == TONE_PROBE_WAITING)
+							{
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s %d/%d", LANG5("Mesgul", "Busy", "Ocupado", "Занят", "Belegt"), tried, count);
+							}
+							else if (state == TONE_PROBE_RUNNING)
+							{
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s %d/%d", toneText, tried, count);
+							}
+							else if (state == TONE_PROBE_FOUND)
+							{
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s>", LANG5("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton"), toneText);
+							}
+							else if (state == TONE_PROBE_NOT_FOUND)
+							{
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG5("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton"), currentLanguage->none);
+							}
+							else
+							{
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG5("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton"), currentLanguage->off);
+							}
+						}
+						else
+						{
+							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG5("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton"), currentLanguage->n_a);
 						}
 						break;
 					case CH_DETAILS_DELETE:
@@ -1349,6 +1413,9 @@ static void handleEvent(uiEvent_t *ev)
 						codeplugChannelSetFlag(&tmpChannel, CHANNEL_FLAG_FORCE_DMO, 1);// Set Channel DMR Force DMO Bit
 					}
 					break;
+				case CH_DETAILS_TONE_PROBE:
+					toneProbeRight();
+					break;
 			}
 
 			if (ev->events & FUNCTION_EVENT)
@@ -1608,6 +1675,9 @@ static void handleEvent(uiEvent_t *ev)
 						codeplugChannelSetFlag(&tmpChannel, CHANNEL_FLAG_FORCE_DMO, 0);// Clear Channel DMR Force DMO Bit
 					}
 					break;
+				case CH_DETAILS_TONE_PROBE:
+					toneProbeStop();
+					break;
 			}
 
 			if (ev->events & FUNCTION_EVENT)
@@ -1776,6 +1846,38 @@ static void cssDecrementFromEvent(uiEvent_t *ev, uint16_t *tone, uint8_t *index,
 	{
 		// Step -5 on long press, cssDecrement() handles index < 0
 		cssDecrement(tone, index, ((ev->keys.event & KEY_MOD_LONG) ? 5 : 1), type, false, false);
+	}
+}
+
+// Right on the input tone test: start it - it keys up the radio, so only on
+// the channel actually in use, the one being edited here - or, once it has
+// found the tone, put that in TX CSS. Like any other change here that is kept
+// with Green (and SK2+Green into the codeplug).
+static void toneProbeRight(void)
+{
+	uint16_t tone;
+	int tried, count;
+	int state = toneProbeStatus(&tone, &tried, &count);
+
+	if ((state == TONE_PROBE_RUNNING) || (state == TONE_PROBE_WAITING))
+	{
+		return;
+	}
+
+	if (state == TONE_PROBE_FOUND)
+	{
+		tmpChannel.txTone = tone;
+		TxCSSType = codeplugGetCSSType(tone);
+		TxCSSIndex = cssGetToneIndex(tone, TxCSSType);
+		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000,
+				LANG5("TX CSS, Yesil:kaydet", "TX CSS, Green:keep", "TX CSS, Verde:guardar", "TX CSS, \xC7\xE5\xEB:\xF1\xEE\xF5\xF0.", "TX CSS, Gr\xFCn:speich."), false);
+		return;
+	}
+
+	if ((tmpChannel.rxFreq != currentChannelData->rxFreq) || (tmpChannel.txFreq != currentChannelData->txFreq) ||
+			(toneProbeStart() == false))
+	{
+		soundSetMelody(MELODY_NACK_BEEP);
 	}
 }
 

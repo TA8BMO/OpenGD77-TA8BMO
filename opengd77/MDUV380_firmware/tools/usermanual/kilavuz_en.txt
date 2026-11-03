@@ -9,7 +9,7 @@ As a result the radio:
 - receives APRS packets and sends APRS messages
 - sends WhatsApp and e-mail messages over APRS
 
-It also has a fox hunt helper, a spectrum sweep that stops on speech, a GPS-set clock, a very quiet volume range for night use, a screen brightness shortcut, making channels and zones and deleting channels on the radio, and games.
+It also has a fox hunt helper, a spectrum sweep that stops on speech, a GPS-set clock, a very quiet volume range for night use, a screen brightness shortcut, and making channels and zones and deleting channels on the radio.
 
 The 5-Tone, Morse and APRS features work on analog FM channels only.
 
@@ -188,6 +188,14 @@ To open: on the channel or VFO screen, in analog FM, short press 0. Pressing it 
 A tone can only be found while the station is transmitting. When the transmission stops the search waits ("Tone: no signal") and carries on when it comes back. CTCSS is found in about 10 seconds, DCS within a minute.
 
 The station stays audible during the search. The channel's or VFO's tone setting is not changed; the result is only shown. Changing channel or frequency clears it; pressing PTT stops the search.
+
+Repeater input tone test: tries tones until it finds the one that opens the repeater (the TX tone). In Channel Details, Right on "Input tone" starts it and Left stops it; 0 on the channel/VFO screen stops it too.
+- When the repeater is free (1.5 seconds quiet) the radio sends carrier with one tone for 0.6 seconds (microphone off), lets go and listens. A repeater that opened gives its tail or a beep; when that is seen the same tone is tried once more, and if it opens again the tone is found.
+- The repeater's own tone (if found with 0), the channel's TX and RX tones and 88.5Hz go first, then the other CTCSS tones. DCS is not tried.
+- Progress shows like "Input 88.5 3/50". When found the radio beeps and shows "Input tone 88.5"; if none opens it, "No input tone". Each try takes about 1.4 seconds; while something is on the repeater it shows "Rptr busy" and waits.
+- In Channel Details the result shows as "Input tone:88.5>"; Right writes it into TX CSS and Green keeps it (SK2+Green into the codeplug).
+- Only on a repeater channel (TX frequency not the RX one), in analog FM; it sends on the channel's own TX frequency and power. It never sends while someone is on the repeater. It stops on PTT, on another channel, or when found.
+- This transmits: the repeater is keyed briefly a few times. Use it when needed and give your callsign afterwards. A repeater with no tail at all cannot be tested this way.
 
 @@ Selective Call
 Used to send the 5-Tone code of any station you like, without changing the code stored in the channel.
@@ -446,26 +454,6 @@ Radio Setup > Power-on Password. Sets, changes or removes the password asked for
 - Then type the new password (up to 6 digits) and press Green, type it once more and press Green. If the two match it is saved.
 - Pressing Green twice without typing any digits removes the password.
 Do not forget a new password: the radio asks for it at power-on. The same password is asked for when deleting channels and zones.
-
-@@ Games
-Menu > Games. Choose with the Up/Down arrow and start with Green, or open a game directly with keys 1 to 3. Scores are kept permanently.
-
-In every game:
-- Green: start, resume, play again
-- *: pause / resume
-- Red: asks whether to leave (Green yes, Red no)
-- Red long: leave at once
-
-If someone talks on the channel while you play, the audio comes from the speaker.
-
-[SNAKE]
-2/8/4/6: up, down, left, right.
-
-[TETRIS]
-4/6: left/right, 2: rotate, 8 or 0: drop at once. The channel knob also moves the piece. If the game is closed it carries on where you left off.
-
-[DINO]
-Green or 2: jump. Hold 8: duck.
 
 @@ Firmware Info
 Menu > Firmware info. Move between the pages with the Down arrow:

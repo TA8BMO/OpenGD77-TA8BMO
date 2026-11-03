@@ -217,12 +217,6 @@ static int   afskCorrPos = 0;
 #define AFSK_PHASE_COUNT 4
 static const float afskPhaseStart[AFSK_PHASE_COUNT] = { 5104.0f, 4954.0f, 4804.0f, 4654.0f };
 
-// Edge detector state. One set: every phase offset works from the same measured
-// crossing and only places the sampling instant differently.
-static float afskDPrev = 0.0f;
-static int   afskSinceEdge[2] = { 0 }; // one per swing gate, sized by AFSK_GATE_COUNT below
-
-static uint8_t afskSlice = 0; // last three data slicer outputs
 
 // How large a move between two samples has to be before it is believed to be a
 // real transition rather than noise wandering across the threshold. Index is
@@ -246,7 +240,41 @@ static uint8_t afskSlice = 0; // last three data slicer outputs
 static const float afskSwingGate[AFSK_GATE_COUNT] = { 0.30f, 0.15f };
 #define AFSK_LOOP_DIV 4 // settled: see above
 #define AFSK_CLOCK_COUNT  (AFSK_PHASE_COUNT * AFSK_GATE_COUNT)
-static int afskClock[AFSK_CLOCK_COUNT] = { 0 };
+
+// Slicers. Measured on 21 packets taken off the air with the APRS dump build:
+// 20 from a marginal sender plus a clean digipeater. This decoder read 2; with
+// the axes below it reads 13, and the built-in benchmark goes from 79 to 126 of
+// 216 - so it is not tuned to that one sender. The 8 it still misses defeat an
+// independent multi-slicer decoder too.
+//
+// Gain. The slice compares the 2200Hz amplitude, times a gain, against the
+// 1200Hz amplitude. 0dB is the plain comparison; +2dB is what won on the weak
+// packets, whose failures were all one bit of 2200Hz after a run of 1200Hz,
+// read as 1200 - the previous tone still ringing in the correlator. -2, +4 and
+// +6dB were tried and added nothing.
+//
+// Amplitude rather than power. The slice decision itself is identical either
+// way (a1 > g*a2 is m1 > g*g*m2), but the decision value the clock is steered
+// from is not: squaring flattens it where the tones cross, which is exactly
+// where the edges are measured. Amplitude gave 13 packets where power gave 11.
+//
+// Vote. The best of three slices helps the dump set and costs the benchmark;
+// the plain slice is the reverse. Both run, each with its own decoders.
+//
+// Each gain steers its own clocks from its own decision value, since moving the
+// gain moves where the edges fall. The two votes of a gain share them: their
+// decision value is the same.
+#define AFSK_GAIN_COUNT   2
+static const float afskSlicerGain[AFSK_GAIN_COUNT] = { 1.0f, 1.2589f }; // 0dB, +2dB on the 2200Hz amplitude
+#define AFSK_VOTE_COUNT   2 // 0 = best of three, 1 = the plain slice
+#define AFSK_SLICER_COUNT (AFSK_GAIN_COUNT * AFSK_VOTE_COUNT)
+
+// Edge detector state, one set per gain: every phase offset works from the same
+// measured crossing and only places the sampling instant differently.
+static float   afskDPrev[AFSK_GAIN_COUNT] = { 0.0f };
+static int     afskSinceEdge[AFSK_GAIN_COUNT][AFSK_GATE_COUNT] = { { 0 } };
+static uint8_t afskSlice[AFSK_GAIN_COUNT] = { 0 }; // last three slicer outputs
+static int     afskClock[AFSK_GAIN_COUNT][AFSK_CLOCK_COUNT] = { { 0 } };
 
 // HDLC state
 // Decoders run side by side over the same audio and whichever produces a valid
@@ -270,9 +298,9 @@ static int afskClock[AFSK_CLOCK_COUNT] = { 0 };
 // own. Dire Wolf's array is indexed the same way, per channel, per demodulator,
 // per slicer.
 //
-// The layout is (gain * AFSK_CLOCK_COUNT) + clock, so index 0 is gain 1.0 on
-// clock A - byte for byte the behaviour that has already been measured. This can
-// therefore only add frames, never take any away.
+// The layout is given with APRS_DECODER_COUNT below. Index 0 is 0dB, best of
+// three, the first clock - the old slice, though its clock now steers from the
+// amplitude decision (see AFSK_GAIN_COUNT) rather than the power one.
 typedef struct
 {
 	uint8_t  raw;
@@ -287,10 +315,11 @@ typedef struct
 	uint8_t  frame[AX25_MAX_FRAME];
 } hdlcState_t;
 
-// One decoder per clock. They all see the same data bit and differ only in when
-// they sample it, which is where the evidence says the losses are.
-#define APRS_DECODER_COUNT AFSK_CLOCK_COUNT
-__attribute__((section(".ccmram"))) static hdlcState_t hdlc[APRS_DECODER_COUNT];
+// One decoder per slicer and clock, index (slicer * AFSK_CLOCK_COUNT) + clock,
+// slicer (vote * AFSK_GAIN_COUNT) + gain. 32 of them, 9KB: in CCM that is never
+// loaded, so it costs no flash - every one is cleared before first use, below.
+#define APRS_DECODER_COUNT (AFSK_SLICER_COUNT * AFSK_CLOCK_COUNT)
+__attribute__((section(".ccmnoload"))) static hdlcState_t hdlc[APRS_DECODER_COUNT];
 
 // Which combination recovered each frame. Without this there is no way to know
 // whether the gain axis or the clock axis is doing the work, and no basis for
@@ -455,8 +484,10 @@ static void aprsFrameEnd(hdlcState_t *h)
 		// many can manage a given frame.
 		if ((idx >= 0) && (idx < APRS_DECODER_COUNT))
 		{
-			aprsWinByGain[idx / AFSK_GATE_COUNT]++;
-			aprsWinByClock[idx % AFSK_GATE_COUNT]++;
+			int clk = (idx % AFSK_CLOCK_COUNT);
+
+			aprsWinByGain[clk / AFSK_GATE_COUNT]++;
+			aprsWinByClock[clk % AFSK_GATE_COUNT]++;
 		}
 	}
 }
@@ -557,7 +588,7 @@ static void aprsProcessSample(int16_t raw16)
 	float raw = (float) raw16;
 	float x;
 	float m1, m2, d;
-	bool bitLevel; // the data bit, shared by every clock
+	bool bitLevel[AFSK_GAIN_COUNT][AFSK_VOTE_COUNT]; // each slicer's data bit, shared by its clocks
 	bool quiet;
 	int t;
 
@@ -695,123 +726,137 @@ static void aprsProcessSample(int16_t raw16)
 		}
 	}
 
-	// The data bit. One slicer, not three: the benchmark showed the tilt costs 24
-	// packets in 54 and that compensating here recovered none of them, because at
-	// the centre of a symbol the right tone wins whatever the gain. Compared
-	// rather than divided, and m2 > m1 is exactly d > 0.
-	//
-	// The best of the last three samples is kept rather than the single one the
-	// clock landed on. That is what lifted a marginal signal from unreadable to
-	// readable: at 6.67 samples per symbol one noisy sample was enough to flip a
-	// bit, and one flipped bit fails a whole frame.
+	// Per gain: the data bit, both ways, and the clocks (see AFSK_GAIN_COUNT).
 	{
-		bool level = (quiet ? false : (m2 > m1));
-		int ones;
+		float a1 = sqrtf(m1);
+		float a2 = sqrtf(m2);
 
-		afskSlice = (uint8_t)(((afskSlice << 1) | (level ? 1U : 0U)) & 0x07U);
-
-		ones = ((((afskSlice & 0x01U) != 0U) ? 1 : 0) +
-				(((afskSlice & 0x02U) != 0U) ? 1 : 0) +
-				(((afskSlice & 0x04U) != 0U) ? 1 : 0));
-
-		bitLevel = (ones >= 2); // best of three, so one wrong slice is outvoted
-	}
-
-	// Timing recovery from the interpolated zero crossing of the decision
-	// variable, rather than from the sample on which the sign happened to flip.
-	//
-	// This is where the frames were being lost. Locking to whole samples leaves
-	// up to half a sample of error, which is 7% of a symbol that is only 6.67
-	// samples long, and every bit is then read that far off centre - where
-	// neighbouring symbols bleed in most. A frame only needs one bit to land
-	// wrong to fail its checksum, which is exactly the picture the counters
-	// showed: 45 frames assembled and 5 survived.
-	//
-	// Where d crosses zero between two samples is known from their relative
-	// sizes, so the true edge is found to a fraction of a sample and the
-	// sampling instant placed a proper half-symbol after it.
-	{
-		float aNow = ((d < 0.0f) ? -d : d);
-		float aPrev = ((afskDPrev < 0.0f) ? -afskDPrev : afskDPrev);
-		float swing = (d - afskDPrev);
-		bool crossed = ((d > 0.0f) != (afskDPrev > 0.0f));
-		float f = (((aPrev + aNow) > 0.0f) ? (aPrev / (aPrev + aNow)) : 0.5f);
-
-		if (swing < 0.0f)
+		for (int k = 0; k < AFSK_GAIN_COUNT; k++)
 		{
-			swing = -swing;
-		}
+			float sp = (afskSlicerGain[k] * a2);
+			float tot = (sp + a1);
+			float dk = ((quiet || (tot <= 0.0f)) ? 0.0f : ((sp - a1) / tot));
+			bool level = (quiet ? false : (sp > a1));
+			int ones;
 
-		// Each gate decides for itself whether this is an edge, so each keeps its
-		// own count of how long it has been since the last one - a gate that
-		// believes more of them resets more often.
-		for (int g = 0; g < AFSK_GATE_COUNT; g++)
-		{
-			afskSinceEdge[g]++;
+			// The best of the last three samples, or the one the clock lands on.
+			// The vote lifted marginal signals once: at 6.67 samples per symbol
+			// one noisy sample flips a bit, and one flipped bit fails a frame. It
+			// also blurs a lone short bit, which is why the plain slice runs too.
+			afskSlice[k] = (uint8_t)(((afskSlice[k] << 1) | (level ? 1U : 0U)) & 0x07U);
 
-			// A crossing counts only when the two samples straddle zero, the move
-			// between them clears this gate, and a bit period has nearly passed.
-			if (crossed && (swing > afskSwingGate[g]) && (afskSinceEdge[g] >= 4))
+			ones = ((((afskSlice[k] & 0x01U) != 0U) ? 1 : 0) +
+					(((afskSlice[k] & 0x02U) != 0U) ? 1 : 0) +
+					(((afskSlice[k] & 0x04U) != 0U) ? 1 : 0));
+
+			bitLevel[k][0] = (ones >= 2);
+			bitLevel[k][1] = level;
+
+			// Timing recovery from the interpolated zero crossing of the decision
+			// variable, rather than from the sample on which the sign happened to
+			// flip.
+			//
+			// This is where the frames were being lost. Locking to whole samples
+			// leaves up to half a sample of error, which is 7% of a symbol that
+			// is only 6.67 samples long, and every bit is then read that far off
+			// centre - where neighbouring symbols bleed in most. A frame only
+			// needs one bit to land wrong to fail its checksum, which is exactly
+			// the picture the counters showed: 45 frames assembled and 5 survived.
+			//
+			// Where the decision crosses zero between two samples is known from
+			// their relative sizes, so the true edge is found to a fraction of a
+			// sample and the sampling instant placed a proper half-symbol after it.
 			{
-				// The crossing is found once; each phase offset then places its
-				// own sampling instant relative to it. The f term shifts them all
-				// together as the crossing moves between the two samples.
-				for (int s = 0; s < AFSK_PHASE_COUNT; s++)
+				float aNow = ((dk < 0.0f) ? -dk : dk);
+				float aPrev = ((afskDPrev[k] < 0.0f) ? -afskDPrev[k] : afskDPrev[k]);
+				float swing = (dk - afskDPrev[k]);
+				bool crossed = ((dk > 0.0f) != (afskDPrev[k] > 0.0f));
+				float f = (((aPrev + aNow) > 0.0f) ? (aPrev / (aPrev + aNow)) : 0.5f);
+
+				if (swing < 0.0f)
 				{
-					int *clk = &afskClock[(s * AFSK_GATE_COUNT) + g];
-					int e = ((int)(afskPhaseStart[s] - (1200.0f * f)) - *clk);
-
-					// Unwrapped first, since the counter is modular.
-					while (e < -(AFSK_SAMPLE_RATE / 2))
-					{
-						e += AFSK_SAMPLE_RATE;
-					}
-					while (e >= (AFSK_SAMPLE_RATE / 2))
-					{
-						e -= AFSK_SAMPLE_RATE;
-					}
-
-					*clk += (e / AFSK_LOOP_DIV);
-
-					while (*clk < 0)
-					{
-						*clk += AFSK_SAMPLE_RATE;
-					}
-					while (*clk >= AFSK_SAMPLE_RATE)
-					{
-						*clk -= AFSK_SAMPLE_RATE;
-					}
+					swing = -swing;
 				}
 
-				afskSinceEdge[g] = 0;
+				// Each gate decides for itself whether this is an edge, so each
+				// keeps its own count of how long it has been since the last one -
+				// a gate that believes more of them resets more often.
+				for (int g = 0; g < AFSK_GATE_COUNT; g++)
+				{
+					afskSinceEdge[k][g]++;
+
+					// A crossing counts only when the two samples straddle zero,
+					// the move between them clears this gate, and a bit period has
+					// nearly passed.
+					if (crossed && (swing > afskSwingGate[g]) && (afskSinceEdge[k][g] >= 4))
+					{
+						// The crossing is found once; each phase offset then places
+						// its own sampling instant relative to it. The f term shifts
+						// them all together as the crossing moves between samples.
+						for (int s = 0; s < AFSK_PHASE_COUNT; s++)
+						{
+							int *clk = &afskClock[k][(s * AFSK_GATE_COUNT) + g];
+							int e = ((int)(afskPhaseStart[s] - (1200.0f * f)) - *clk);
+
+							// Unwrapped first, since the counter is modular.
+							while (e < -(AFSK_SAMPLE_RATE / 2))
+							{
+								e += AFSK_SAMPLE_RATE;
+							}
+							while (e >= (AFSK_SAMPLE_RATE / 2))
+							{
+								e -= AFSK_SAMPLE_RATE;
+							}
+
+							*clk += (e / AFSK_LOOP_DIV);
+
+							while (*clk < 0)
+							{
+								*clk += AFSK_SAMPLE_RATE;
+							}
+							while (*clk >= AFSK_SAMPLE_RATE)
+							{
+								*clk -= AFSK_SAMPLE_RATE;
+							}
+						}
+
+						afskSinceEdge[k][g] = 0;
+					}
+				}
 			}
+
+			afskDPrev[k] = dk;
 		}
 	}
 
-	afskDPrev = d;
-
 	// Feed every combination. Each clock advances on its own phase, and when one
-	// reaches a bit boundary all the gains are sampled on it - each into its own
-	// decoder, with its own bit.
+	// reaches a bit boundary both slices of its gain are taken on it - each into
+	// its own decoder.
 	//
-	// No vote is taken across the gains. That is the change: the bit that only the
-	// correctly compensated slicer read right now reaches a decoder that can carry
-	// the whole frame, instead of being outvoted by two slicers biased the same
-	// way. They usually agree, and when they do the first to finish queues the
-	// frame and the rest are dropped by the pending-frame guard, so a packet is
-	// never logged twice.
-	for (int c = 0; c < AFSK_CLOCK_COUNT; c++)
+	// No vote is taken across the decoders. That is the point: the bit that only
+	// one slicer read right reaches a decoder that can carry the whole frame,
+	// instead of being outvoted. They usually agree, and when they do the first to
+	// finish queues the frame and the rest are dropped by the pending-frame guard,
+	// so a packet is never logged twice.
+	for (int k = 0; k < AFSK_GAIN_COUNT; k++)
 	{
-		afskClock[c] += AFSK_BAUD;
-
-		if (afskClock[c] >= AFSK_SAMPLE_RATE)
+		for (int c = 0; c < AFSK_CLOCK_COUNT; c++)
 		{
-			hdlcState_t *h = &hdlc[c];
+			afskClock[k][c] += AFSK_BAUD;
 
-			afskClock[c] -= AFSK_SAMPLE_RATE;
+			if (afskClock[k][c] >= AFSK_SAMPLE_RATE)
+			{
+				afskClock[k][c] -= AFSK_SAMPLE_RATE;
 
-			aprsHdlcBit(h, (bitLevel == h->nrziPrev)); // NRZI
-			h->nrziPrev = bitLevel;
+				for (int v = 0; v < AFSK_VOTE_COUNT; v++)
+				{
+					hdlcState_t *h = &hdlc[(((v * AFSK_GAIN_COUNT) + k) * AFSK_CLOCK_COUNT) + c];
+					bool b = bitLevel[k][v];
+
+					aprsHdlcBit(h, (b == h->nrziPrev)); // NRZI
+					h->nrziPrev = b;
+				}
+			}
 		}
 	}
 }
@@ -1575,12 +1620,18 @@ static bool btRunOnePacket(void)
 		memset(&hdlc[i], 0, sizeof(hdlc[i]));
 		hdlc[i].crc = 0xFFFF;
 	}
-	for (int i = 0; i < AFSK_PHASE_COUNT; i++)
+	for (int k = 0; k < AFSK_GAIN_COUNT; k++)
 	{
-	}
-	for (int i = 0; i < AFSK_CLOCK_COUNT; i++)
-	{
-		afskClock[i] = 0;
+		for (int i = 0; i < AFSK_CLOCK_COUNT; i++)
+		{
+			afskClock[k][i] = 0;
+		}
+		for (int g = 0; g < AFSK_GATE_COUNT; g++)
+		{
+			afskSinceEdge[k][g] = 0;
+		}
+		afskDPrev[k] = 0.0f;
+		afskSlice[k] = 0;
 	}
 	for (int i = 0; i < 4; i++)
 	{
@@ -1594,7 +1645,6 @@ static bool btRunOnePacket(void)
 	bpZ2 = 0.0f;
 	afskCorrPos = 0;
 	afskTabPos = 0;
-	afskSlice = 0;
 	aprsPendingLen = 0;
 
 	btPhase = 0.0f;
@@ -1807,9 +1857,12 @@ void aprsDecodeClear(void)
 	{
 		aprsWinByClock[i] = 0;
 	}
-	for (int i = 0; i < AFSK_CLOCK_COUNT; i++)
+	for (int k = 0; k < AFSK_GAIN_COUNT; k++)
 	{
-		afskClock[i] = 0;
+		for (int i = 0; i < AFSK_CLOCK_COUNT; i++)
+		{
+			afskClock[k][i] = 0;
+		}
 	}
 
 	for (int i = 0; i < APRS_DECODER_COUNT; i++)

@@ -32,8 +32,27 @@
 // Finds the CTCSS or DCS of the station being received, and only shows it: the
 // channel's or VFO's own settings are never changed.
 
-// 0 on the channel or VFO screen: starts a search, or stops one under way.
+// 0 on the channel or VFO screen: starts a search, or stops one under way
+// (and stops the input tone test, if that is what is running).
 void toneFinderToggle(void);
+
+// Repeater input tone test, from Channel Details: the radio keys up briefly
+// with each CTCSS tone in turn until the repeater answers. Start is false when
+// it cannot run here (not FM, not a repeater channel, receive only).
+bool toneProbeStart(void);
+void toneProbeStop(void);
+
+enum
+{
+	TONE_PROBE_OFF = 0,
+	TONE_PROBE_RUNNING,
+	TONE_PROBE_FOUND,
+	TONE_PROBE_NOT_FOUND,
+	TONE_PROBE_WAITING  // running, but the repeater is in use (or the squelch open): waiting for quiet
+};
+
+// What it is doing: the tone being tried (or found), and how far through.
+int toneProbeStatus(uint16_t *tone, int *tried, int *count);
 
 // Main loop, every pass.
 void toneFinderTick(void);

@@ -112,6 +112,12 @@ static void drawLastFiveToneCall(void);
 static void drawMorseWaitingMarker(void);
 static bool nsActive(void);
 static void nsLiveUpdate(uint32_t now);
+
+#define SQL_SAVE_DELAY_MS 2000 // squelch set with Up/Down: see uiChannelModeSaveSquelch()
+static int      sqlSaveChannel = -1;
+static uint8_t  sqlSaveValue = 0;
+static uint32_t sqlSaveMs = 0;
+
 static void scanStart(bool longPressBeep);
 static void scanSearchForNextChannel(void);
 static void scanApplyNextChannel(void);
@@ -273,6 +279,11 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 #if defined(PLATFORM_GD77S)
 		uiChannelModeHeartBeatActivityForGD77S(ev);
 #endif
+
+		if ((sqlSaveChannel > 0) && ((ticksGetMillis() - sqlSaveMs) > SQL_SAVE_DELAY_MS))
+		{
+			uiChannelModeSaveSquelch();
+		}
 
 		if (ev->events == NO_EVENT)
 		{
@@ -546,9 +557,45 @@ static void scanApplyNextChannel(void)
 	scanNextChannelReady = false;
 }
 
+// Squelch set with Up/Down is written to the channel itself, so it is still
+// there after a channel change or a power cycle. Not on every key press: a
+// channel write can erase a flash sector, so the value is written once, 2s
+// after the last press - or at once when the channel changes or the radio is
+// switched off. Only the squelch is changed in the stored channel, read back
+// from the codeplug: anything else changed in memory stays a temporary change,
+// as before.
+static void sqlNoteChange(void)
+{
+	if ((uiDataGlobal.Scan.active == false) && (currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone > 0) &&
+			(currentChannelData == &channelScreenChannelData))
+	{
+		sqlSaveChannel = uiDataGlobal.currentSelectedChannelNumber;
+		sqlSaveValue = currentChannelData->sql;
+		sqlSaveMs = ticksGetMillis();
+	}
+}
+
+void uiChannelModeSaveSquelch(void)
+{
+	if (sqlSaveChannel > 0)
+	{
+		struct_codeplugChannel_t channel;
+
+		codeplugChannelGetDataForIndex(sqlSaveChannel, &channel);
+		if (channel.sql != sqlSaveValue)
+		{
+			channel.sql = sqlSaveValue;
+			(void) codeplugChannelSaveDataForIndex(sqlSaveChannel, &channel);
+		}
+	}
+	sqlSaveChannel = -1;
+}
+
 void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePromptAnnouncement)
 {
 	bool rxGroupValid = true;
+
+	uiChannelModeSaveSquelch(); // the channel being left keeps what was set on it
 #if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 	bool wasLoadingZone = (currentChannelData->rxFreq == 0x00);
 #endif
@@ -740,6 +787,12 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 //   89-104  S-meter while receiving, talk time from 84 while transmitting
 //  107-114  last 5-Tone / DTMF caller
 //  119-126  clock (or power, transmitting) | battery voltage | temperature
+// In DMR the frequency is one 8x16 line, so the caller gets the room:
+//   32-47   frequency           50-57  zone | the other frequency
+//   60-70   talkgroup band, the one a call is on, red when it is not ours
+//   73-88   callsign, 8x16 (the talk time, 16x32, while transmitting)
+//   90-105  name, 8x16          108-115  S-meter on one line
+// The RSSI bar under the header is not drawn on this screen: the S-meter has it.
 // ---------------------------------------------------------------------------
 static bool nsActive(void)
 {
@@ -1115,11 +1168,33 @@ static int16_t nsChip(int16_t x, int16_t maxX, const char *text, uint32_t padDar
 	return uiChannelModeNsChip(x, NS_CHIPS_Y, maxX, text, padDark, padLight, textDark, textLight);
 }
 
+int16_t uiChannelModeNsInfoY(void)
+{
+	return ((trxGetMode() == RADIO_MODE_DIGITAL) ? NS_DMR_INFO_Y : NS_INFO_Y);
+}
+
+int16_t uiChannelModeNsFreqMidY(void)
+{
+	return ((trxGetMode() == RADIO_MODE_DIGITAL) ? (NS_DMR_FREQ_Y + 8) : (NS_FREQ_Y + 15));
+}
+
 // The big frequency: 439.237 in 16x32, then MHz over a small 50, in 10Hz units.
+// DMR has it on one 8x16 line instead: there the caller is what matters, and
+// the big digits left them one line of the smallest font.
 void uiChannelModeNsFrequency(uint32_t freq, uint32_t onDark, uint32_t onLight)
 {
 	const int16_t freqX = 14; // 7 big digits (112) + the small ones / MHz (18), centred
 	char buf[12];
+
+	if (trxGetMode() == RADIO_MODE_DIGITAL)
+	{
+		const int16_t x = ((DISPLAY_SIZE_X - ((9 * 8) + 4 + (3 * 6))) / 2); // 9 digits, a gap, MHz
+
+		snprintf(buf, sizeof(buf), "%u.%05u", (unsigned) (freq / 100000U), (unsigned) (freq % 100000U));
+		nsPrint(x, NS_DMR_FREQ_Y, buf, FONT_SIZE_3, TEXT_ALIGN_LEFT, onDark, onLight);
+		nsPrint((x + (9 * 8) + 4), (NS_DMR_FREQ_Y + 7), "MHz", FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x7FA8C9U, 0x506070U);
+		return;
+	}
 
 	snprintf(buf, sizeof(buf), "%u.%03u", (unsigned) (freq / 100000U), (unsigned) ((freq / 100U) % 1000U));
 	nsPrint(freqX, NS_FREQ_Y, buf, FONT_SIZE_4, TEXT_ALIGN_LEFT, onDark, onLight);
@@ -1156,8 +1231,9 @@ static void nsDrawMeter(void)
 	int s = 0;
 	char buf[12];
 	const int16_t meterY = nsMeterY();
+	const bool dmr = (trxGetMode() == RADIO_MODE_DIGITAL);
 
-	nsClear(meterY, 16);
+	nsClear(meterY, (dmr ? 8 : 16));
 
 	if (uiDataGlobal.Scan.toneActive) // the tone scan has this band
 	{
@@ -1184,10 +1260,18 @@ static void nsDrawMeter(void)
 	{
 		snprintf(buf, sizeof(buf), "S9+%d", ((s - 9) * 10));
 	}
-	nsPrint(3, meterY, buf, FONT_SIZE_2, TEXT_ALIGN_LEFT, valDark, valLight);
+	if (dmr)
+	{
+		// One line in DMR, the value then the steps, to leave the caller room.
+		nsPrint(3, meterY, buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, valDark, valLight);
+	}
+	else
+	{
+		nsPrint(3, meterY, buf, FONT_SIZE_2, TEXT_ALIGN_LEFT, valDark, valLight);
 
-	snprintf(buf, sizeof(buf), "%ddBm", dbm);
-	nsPrint(0, meterY, buf, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xB9C6DEU, 0x404858U);
+		snprintf(buf, sizeof(buf), "%ddBm", dbm);
+		nsPrint(0, meterY, buf, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xB9C6DEU, 0x404858U);
+	}
 
 	for (int i = 0; i < 15; i++)
 	{
@@ -1210,7 +1294,14 @@ static void nsDrawMeter(void)
 		{
 			nsColour(0x24302AU, 0xD4D8DCU); // unlit
 		}
-		displayFillRect((5 + (i * 10)), (meterY + 9), 9, 6, false);
+		if (dmr)
+		{
+			displayFillRect((36 + (i * 8)), (meterY + 1), 7, 6, false);
+		}
+		else
+		{
+			displayFillRect((5 + (i * 10)), (meterY + 9), 9, 6, false);
+		}
 	}
 
 	displayThemeResetToDefault();
@@ -1254,76 +1345,165 @@ void uiChannelModeNsFooter(void)
 
 extern LinkItem_t *LinkHead; // uiUtilities.c: the Last Heard list, newest first
 
-// DMR: who was heard last, and how long ago - "Last: TA8BMO Arda   2m". While a
-// call is on, the classic caller screen shows the caller instead; this is what
-// is left on the channel screen afterwards.
-static void nsDrawLastHeard(void)
+// DMR: a call is coming in now, rather than the screen showing the last one.
+// The QSO state says the caller screen is wanted; the received TG going to 0
+// is the call ending.
+static bool nsDmrInCall(void)
 {
-	char who[24];
-	char age[8];
-	const char *label = LANG5("Son:", "Last:", "\xDAlt:", "\xCF\xEE\xF1\xEB:", "Zul:");
-	int16_t whoX = (int16_t) (3 + ((strlen(label) + 1) * 6));
-	int maxChars;
-	uint32_t secs;
+	return ((trxTransmissionEnabled == false) && (HRC6000GetReceivedTgOrPcId() != 0) && (LinkHead != NULL) && (LinkHead->id != 0) &&
+			((uiDataGlobal.displayQSOState == QSO_DISPLAY_CALLER_DATA) || (uiDataGlobal.displayQSOState == QSO_DISPLAY_CALLER_DATA_UPDATE)));
+}
 
-	nsClear(NS_DMR_LAST_Y, 8);
-	nsPrint(3, NS_DMR_LAST_Y, label, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+// DMR: the talkgroup band. During a call it shows the talkgroup the call is on,
+// in red when that is not what this channel transmits on (talkgroup, timeslot or
+// colour code - the same test as the classic screen's inverse video). Otherwise
+// the channel's own talkgroup, amber when manually overridden.
+static void nsDrawDmrTalkgroup(bool inCall)
+{
+	char buf[SCREEN_LINE_BUFFER_SIZE];
+	bool amber = (nonVolatileSettings.overrideTG != 0);
+	bool red = false;
+	uint16_t pad;
 
-	if ((LinkHead == NULL) || (LinkHead->id == 0))
+	if (inCall)
 	{
-		nsPrint(whoX, NS_DMR_LAST_Y, "-", FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
-		return;
+		amber = ((LinkHead->talkGroupOrPcId >> 24) == PC_CALL_FLAG);
+		if (amber)
+		{
+			snprintf(buf, sizeof(buf), "%s", currentLanguage->private_call);
+		}
+		else
+		{
+			snprintf(buf, sizeof(buf), "%s", LinkHead->talkgroup);
+			red = (((LinkHead->talkGroupOrPcId & 0xFFFFFF) != trxTalkGroupOrPcId) ||
+					(((currentRadioDevice->trxDMRModeRx != DMR_MODE_DMO) && (dmrMonitorCapturedTS != -1)) && (dmrMonitorCapturedTS != trxGetDMRTimeSlot())) ||
+					(trxGetDMRColourCode() != currentChannelData->txColor));
+		}
 	}
-
-	secs = ((ticksGetMillis() - LinkHead->time) / 1000U);
-	if (secs < 60)
+	else if (amber)
 	{
-		snprintf(age, sizeof(age), "%us", (unsigned) secs);
-	}
-	else if (secs < 3600)
-	{
-		snprintf(age, sizeof(age), "%um", (unsigned) (secs / 60U));
+		uiUtilityBuildTgOrPCDisplayName(buf, SCREEN_LINE_BUFFER_SIZE);
 	}
 	else
 	{
-		snprintf(age, sizeof(age), "%uh", (unsigned) (secs / 3600U));
+		codeplugUtilConvertBufToString(currentContactData.name, buf, 16);
 	}
 
-	// The name the DMR ID database gives, else the talker alias, else the bare ID;
-	// cut short so the age always fits at the right. An ID the database does not
-	// know comes back as "ID:2864001" (dmrIDLookup) rather than empty, which showed
-	// the number even when the station was sending its callsign as talker alias.
-	// And, when the station sent its position (DMR GPS embedded data) and this
-	// radio knows its own, how far and which way: "EB5IRA  2450km KD  3m".
-	char dist[16];
-	bool haveDist = uiAprsDistanceText(LinkHead->locationLat, LinkHead->locationLon, dist, sizeof(dist));
-	int rightChars = (int) (strlen(age) + 1 + (haveDist ? (strlen(dist) + 1) : 0));
+	pad = uiUtilityScreenColour((red ? 0x5A1A1AU : (amber ? 0x4A3410U : 0x0F3A4DU)), (red ? 0xF8D4D4U : (amber ? 0xF8E6C0U : 0xD0E8F4U)));
+	nsClear(NS_DMR_TG_Y, 11);
+	displaySetForegroundAndBackgroundColours(pad, pad);
+	displayFillRoundRect(3, NS_DMR_TG_Y, (DISPLAY_SIZE_X - 6), 11, 3, false);
+	displaySetForegroundAndBackgroundColours(uiUtilityScreenColour((red ? 0xFF9A8AU : (amber ? 0xFFC857U : 0x7FE3FFU)), (red ? 0xA01010U : (amber ? 0x7A4A00U : 0x0B4A70U))), pad);
+	displayPrintCore(0, (NS_DMR_TG_Y + 2), buf, FONT_SIZE_2, TEXT_ALIGN_CENTER, false);
+	displayThemeResetToDefault();
+}
 
-	maxChars = (int) ((152 - whoX - (rightChars * 6)) / 6);
-	if (haveDist)
+// DMR: who is calling, or who was heard last - the callsign big, the name on a
+// line of its own under it. A past call is drawn dimmer, with "Last:" and how
+// long ago. The name the DMR ID database gives is used, else the talker alias,
+// else the bare ID: an ID the database does not know comes back as "ID:2864001"
+// (dmrIDLookup) rather than empty, which showed the number even when the station
+// was sending its callsign as talker alias. And, when the station sent its
+// position (DMR GPS embedded data) and this radio knows its own, how far and
+// which way, at the end of the name line.
+static void nsDrawDmrCaller(bool inCall)
+{
+	char who[MAX_DMR_ID_CONTACT_TEXT_LENGTH];
+	char call[13];
+	char dist[16];
+	char age[8];
+	const char *name;
+	int nameMax = 19;
+	bool haveDist;
+	int i;
+
+	nsClear((NS_DMR_CALL_Y - 1), (NS_DMR_METER_Y - (NS_DMR_CALL_Y - 1)));
+
+	if (inCall == false)
 	{
-		nsPrint((int16_t) (152 - (rightChars * 6) + 6), NS_DMR_LAST_Y, dist, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0xFFB347U, 0xA05A00U);
+		nsPrint(3, (NS_DMR_CALL_Y + 4), LANG5("Son:", "Last:", "\xDAlt:", "\xCF\xEE\xF1\xEB:", "Zul:"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	}
+
+	if ((LinkHead == NULL) || (LinkHead->id == 0))
+	{
+		nsPrint(0, NS_DMR_CALL_Y, "-", FONT_SIZE_3, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
+		displayThemeResetToDefault();
+		return;
 	}
 
 	if ((LinkHead->contact[0] != 0) && (strncmp(LinkHead->contact, "ID:", 3) != 0))
 	{
-		snprintf(who, sizeof(who), "%.*s", maxChars, LinkHead->contact);
+		snprintf(who, sizeof(who), "%s", LinkHead->contact);
 	}
 	else if (LinkHead->talkerAlias[0] != 0)
 	{
-		snprintf(who, sizeof(who), "%.*s", maxChars, LinkHead->talkerAlias);
+		snprintf(who, sizeof(who), "%s", LinkHead->talkerAlias);
 	}
 	else if (LinkHead->contact[0] != 0)
 	{
-		snprintf(who, sizeof(who), "%.*s", maxChars, LinkHead->contact);
+		snprintf(who, sizeof(who), "%s", LinkHead->contact);
 	}
 	else
 	{
 		snprintf(who, sizeof(who), "%u", (unsigned) LinkHead->id);
 	}
 
-	nsPrint(whoX, NS_DMR_LAST_Y, who, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x8FE3B0U, 0x207040U);
-	nsPrint(0, NS_DMR_LAST_Y, age, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0x9AA6BDU, 0x404858U);
+	// Callsign up to the first space, the name after it.
+	for (i = 0; (who[i] != 0) && (who[i] != ' ') && (i < (int) (sizeof(call) - 1)); i++)
+	{
+		call[i] = who[i];
+	}
+	call[i] = 0;
+	name = (who + i);
+	while ((*name != 0) && (*name != ' '))
+	{
+		name++; // a callsign longer than fits: the rest of it is not the name
+	}
+	while (*name == ' ')
+	{
+		name++;
+	}
+
+	if (inCall)
+	{
+		nsPrint(0, NS_DMR_CALL_Y, call, FONT_SIZE_3, TEXT_ALIGN_CENTER, 0x8FE3B0U, 0x207040U);
+	}
+	else
+	{
+		uint32_t secs = ((ticksGetMillis() - LinkHead->time) / 1000U);
+
+		if (secs < 60)
+		{
+			snprintf(age, sizeof(age), "%us", (unsigned) secs);
+		}
+		else if (secs < 3600)
+		{
+			snprintf(age, sizeof(age), "%um", (unsigned) (secs / 60U));
+		}
+		else
+		{
+			snprintf(age, sizeof(age), "%uh", (unsigned) (secs / 3600U));
+		}
+		nsPrint(0, NS_DMR_CALL_Y, call, FONT_SIZE_3, TEXT_ALIGN_CENTER, 0x5F9F78U, 0x4A7A5AU);
+		nsPrint(0, (NS_DMR_CALL_Y + 4), age, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0x9AA6BDU, 0x404858U);
+	}
+
+	haveDist = uiAprsDistanceText(LinkHead->locationLat, LinkHead->locationLon, dist, sizeof(dist));
+	if (haveDist)
+	{
+		nsPrint(0, (NS_DMR_NAME_Y + 4), dist, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xFFB347U, 0xA05A00U);
+		nameMax = (int) ((DISPLAY_SIZE_X - 3 - 3 - 4 - (int16_t) (strlen(dist) * 6)) / 8);
+	}
+
+	if (*name != 0)
+	{
+		char shown[20];
+
+		snprintf(shown, sizeof(shown), "%.*s", ((nameMax < 19) ? nameMax : 19), name);
+		nsPrint((haveDist ? 3 : 0), NS_DMR_NAME_Y, chomp(shown), FONT_SIZE_3, (haveDist ? TEXT_ALIGN_LEFT : TEXT_ALIGN_CENTER),
+				(inCall ? 0xFFFFFFU : 0x8A93A3U), (inCall ? 0x101010U : 0x606870U));
+	}
+
 	displayThemeResetToDefault();
 }
 
@@ -1332,7 +1512,7 @@ static void nsDrawLastHeard(void)
 static void nsLiveUpdate(uint32_t now)
 {
 	nsDrawMeter();
-	displayRenderRows((nsMeterY() / 8), ((nsMeterY() + 16 + 7) / 8));
+	displayRenderRows((nsMeterY() / 8), ((nsMeterY() + ((trxGetMode() == RADIO_MODE_DIGITAL) ? 8 : 16) + 7) / 8));
 
 	if ((now - nsFooterTime) > 2000)
 	{
@@ -1341,8 +1521,8 @@ static void nsLiveUpdate(uint32_t now)
 
 		if ((trxGetMode() == RADIO_MODE_DIGITAL) && (trxTransmissionEnabled == false))
 		{
-			nsDrawLastHeard(); // its age
-			displayRenderRows((NS_DMR_LAST_Y / 8), ((NS_DMR_LAST_Y + 8 + 7) / 8));
+			nsDrawDmrCaller(nsDmrInCall()); // the age of a past call
+			displayRenderRows(((NS_DMR_CALL_Y - 1) / 8), ((NS_DMR_METER_Y + 7) / 8));
 		}
 
 		nsFooterTime = now;
@@ -1359,35 +1539,22 @@ void uiChannelModeNsLowerHalf(int txTimeSecs)
 
 	if (trxGetMode() == RADIO_MODE_DIGITAL)
 	{
-		// DMR: the talkgroup or contact on a band of its own - amber when it is a
-		// manual override, as the classic screen frames it - then the S-meter, or
-		// the talk time while transmitting. The timeslot and colour code are in
-		// the header.
-		bool overridden = (nonVolatileSettings.overrideTG != 0);
-		uint16_t pad = uiUtilityScreenColour((overridden ? 0x4A3410U : 0x0F3A4DU), (overridden ? 0xF8E6C0U : 0xD0E8F4U));
+		// DMR: the talkgroup on a band of its own, then the caller - or the talk
+		// time while transmitting - and the S-meter. The timeslot and colour
+		// code are in the header.
+		bool inCall = nsDmrInCall();
 
-		if (overridden)
-		{
-			uiUtilityBuildTgOrPCDisplayName(buf, SCREEN_LINE_BUFFER_SIZE);
-		}
-		else
-		{
-			codeplugUtilConvertBufToString(currentContactData.name, buf, 16);
-		}
-
-		displaySetForegroundAndBackgroundColours(pad, pad);
-		displayFillRoundRect(3, NS_DMR_TG_Y, (DISPLAY_SIZE_X - 6), 16, 3, false);
-		displaySetForegroundAndBackgroundColours(uiUtilityScreenColour((overridden ? 0xFFC857U : 0x7FE3FFU), (overridden ? 0x7A4A00U : 0x0B4A70U)), pad);
-		displayPrintCore(0, NS_DMR_TG_Y, buf, FONT_SIZE_3, TEXT_ALIGN_CENTER, false);
+		nsDrawDmrTalkgroup(inCall);
 
 		if (trxTransmissionEnabled)
 		{
+			nsClear((NS_DMR_CALL_Y - 1), (NS_DMR_METER_Y - (NS_DMR_CALL_Y - 1)));
 			snprintf(buf, sizeof(buf), "%d:%02d", (txTimeSecs / 60), (txTimeSecs % 60));
-			nsPrint(0, (NS_DMR_LAST_Y + 4), buf, FONT_SIZE_3, TEXT_ALIGN_CENTER, 0xFFFFFFU, 0x101010U);
+			nsPrint(0, NS_DMR_CALL_Y, buf, FONT_SIZE_4, TEXT_ALIGN_CENTER, 0xFFFFFFU, 0x101010U);
 		}
 		else
 		{
-			nsDrawLastHeard();
+			nsDrawDmrCaller(inCall);
 			nsDrawMeter();
 		}
 	}
@@ -1484,17 +1651,17 @@ static void drawNewChannelScreen(int txTimeSecs)
 	{
 		snprintf(buf, sizeof(buf), "%.8s %d/%d", currentZoneName, (codeplugGetLastUsedChannelInCurrentZone() + 1), currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone);
 	}
-	nsPrint(3, NS_INFO_Y, buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	nsPrint(3, uiChannelModeNsInfoY(), buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
 
 	if (trxTransmissionEnabled)
 	{
 		snprintf(other, sizeof(other), "RX %u.%03u", (unsigned) (rxFreq / 100000U), (unsigned) ((rxFreq / 100U) % 1000U));
-		nsPrint(0, NS_INFO_Y, other, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0x4FD8FFU, 0x0068A0U);
+		nsPrint(0, uiChannelModeNsInfoY(), other, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0x4FD8FFU, 0x0068A0U);
 	}
 	else if (txFreq != rxFreq)
 	{
 		snprintf(other, sizeof(other), "TX %u.%03u", (unsigned) (txFreq / 100000U), (unsigned) ((txFreq / 100U) % 1000U));
-		nsPrint(0, NS_INFO_Y, other, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xC9A7FFU, 0x6A3AAAU);
+		nsPrint(0, uiChannelModeNsInfoY(), other, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xC9A7FFU, 0x6A3AAAU);
 	}
 
 	uiChannelModeNsLowerHalf(txTimeSecs);
@@ -2458,6 +2625,7 @@ static void handleEvent(uiEvent_t *ev)
 						{
 							currentChannelData->sql++;
 						}
+						sqlNoteChange();
 
 						announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
 
@@ -2530,6 +2698,7 @@ static void handleEvent(uiEvent_t *ev)
 					{
 						currentChannelData->sql--;
 					}
+					sqlNoteChange();
 
 					announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
 
@@ -4517,6 +4686,7 @@ static void handleEventForGD77S(uiEvent_t *ev)
 						{
 							currentChannelData->sql++;
 						}
+						sqlNoteChange();
 
 						announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
 					}
@@ -4706,6 +4876,7 @@ static void handleEventForGD77S(uiEvent_t *ev)
 						{
 							currentChannelData->sql--;
 						}
+						sqlNoteChange();
 
 						announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
 					}

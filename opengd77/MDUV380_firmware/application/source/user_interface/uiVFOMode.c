@@ -470,21 +470,23 @@ static void vfoKHzText(char *buf, size_t len, uint32_t freq)
 // for the direction it is going: 145.500 > 146.500.
 static void vfoDrawScanLimits(const char *low, const char *high, uint32_t textDark, uint32_t textLight)
 {
+	const int16_t infoY = uiChannelModeNsInfoY();
+
 	uint16_t arrow;
 
-	uiChannelModeNsPrint(4, NS_INFO_Y, low, FONT_SIZE_2, TEXT_ALIGN_LEFT, textDark, textLight);
-	uiChannelModeNsPrint((DISPLAY_SIZE_X - 4 - (int16_t)(strlen(high) * 8)), NS_INFO_Y, high, FONT_SIZE_2, TEXT_ALIGN_LEFT, textDark, textLight);
+	uiChannelModeNsPrint(4, infoY, low, FONT_SIZE_2, TEXT_ALIGN_LEFT, textDark, textLight);
+	uiChannelModeNsPrint((DISPLAY_SIZE_X - 4 - (int16_t)(strlen(high) * 8)), infoY, high, FONT_SIZE_2, TEXT_ALIGN_LEFT, textDark, textLight);
 
 	// Both colours the arrow's: the filled triangle is drawn in the background colour.
 	arrow = uiUtilityScreenColour(0xFFC857U, 0x8A5A00U);
 	displaySetForegroundAndBackgroundColours(arrow, arrow);
 	if (uiDataGlobal.Scan.direction > 0)
 	{
-		displayFillTriangle(76, (NS_INFO_Y), 84, (NS_INFO_Y + 4), 76, (NS_INFO_Y + 8), false);
+		displayFillTriangle(76, (infoY), 84, (infoY + 4), 76, (infoY + 8), false);
 	}
 	else
 	{
-		displayFillTriangle(84, (NS_INFO_Y), 76, (NS_INFO_Y + 4), 84, (NS_INFO_Y + 8), false);
+		displayFillTriangle(84, (infoY), 76, (infoY + 4), 84, (infoY + 8), false);
 	}
 }
 
@@ -551,7 +553,7 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 			int16_t x0 = ((idx < 6) ? 4 : (DISPLAY_SIZE_X - 4 - 48 - 8));
 
 			displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(0xFFC857U, 0x8A5A00U), pad);
-			displayFillRect((x0 + ((part + ((part > 2) ? 1 : 0)) * 8)), (NS_INFO_Y + 9), 7, 2, false);
+			displayFillRect((x0 + ((part + ((part > 2) ? 1 : 0)) * 8)), (uiChannelModeNsInfoY() + 9), 7, 2, false);
 		}
 	}
 	else if (entering)
@@ -578,9 +580,9 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 	{
 
 		// The keys, as uiVFOMode's handleEvent() has them: Down takes the last digit back.
-		uiChannelModeNsPrint(0, (NS_INFO_Y + (scanMode ? 14 : 6)), LANG5("Ye\x96il:tamam K\x93rm\x93z\x93:iptal", "Green:OK  Red:cancel", "Verde:OK  Rojo:cancelar",
+		uiChannelModeNsPrint(0, ((scanMode ? uiChannelModeNsInfoY() : NS_INFO_Y) + (scanMode ? 14 : 6)), LANG5("Ye\x96il:tamam K\x93rm\x93z\x93:iptal", "Green:OK  Red:cancel", "Verde:OK  Rojo:cancelar",
 				"\xC7\xE5\xEB:OK  \xCA\xF0\xE0\xF1:\xEE\xF2\xEC\xE5\xED\xE0", "Gr\xFCn:OK  Rot:Abbruch"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
-		uiChannelModeNsPrint(0, (NS_INFO_Y + (scanMode ? 24 : 16)), LANG5("A\x96""a\x98\x93: sil", "Down: delete", "Abajo: borrar",
+		uiChannelModeNsPrint(0, ((scanMode ? uiChannelModeNsInfoY() : NS_INFO_Y) + (scanMode ? 24 : 16)), LANG5("A\x96""a\x98\x93: sil", "Down: delete", "Abajo: borrar",
 				"\xC2\xED\xE8\xE7: \xF3\xE4\xE0\xEB\xE8\xF2\xFC", "Ab: l\xF6schen"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
 
 		uiChannelModeNsFooter();
@@ -622,13 +624,13 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 	{
 		uiChannelModeNsFrequency(txFreq, 0xFF7A45U, 0xC03000U);
 		snprintf(buf, sizeof(buf), "RX %u.%03u %02u", (unsigned) (rxFreq / 100000U), (unsigned) ((rxFreq / 100U) % 1000U), (unsigned) (rxFreq % 100U));
-		uiChannelModeNsPrint(10, NS_INFO_Y, buf, FONT_SIZE_2, TEXT_ALIGN_LEFT, 0x4FD8FFU, 0x0068A0U);
+		uiChannelModeNsPrint(10, uiChannelModeNsInfoY(), buf, FONT_SIZE_2, TEXT_ALIGN_LEFT, 0x4FD8FFU, 0x0068A0U);
 	}
 	else
 	{
 		uiChannelModeNsFrequency(rxFreq, 0x4FD8FFU, 0x0068A0U);
 		snprintf(buf, sizeof(buf), "TX %u.%03u %02u", (unsigned) (txFreq / 100000U), (unsigned) ((txFreq / 100U) % 1000U), (unsigned) (txFreq % 100U));
-		uiChannelModeNsPrint(10, NS_INFO_Y, buf, FONT_SIZE_2, TEXT_ALIGN_LEFT, 0xC9A7FFU, 0x6A3AAAU);
+		uiChannelModeNsPrint(10, uiChannelModeNsInfoY(), buf, FONT_SIZE_2, TEXT_ALIGN_LEFT, 0xC9A7FFU, 0x6A3AAAU);
 
 		// The repeater shift, when there is one.
 		if (txFreq != rxFreq)
@@ -637,7 +639,7 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 			int32_t mag = ((shift < 0) ? -shift : shift);
 
 			snprintf(buf, sizeof(buf), "%c%d.%03d", ((shift < 0) ? '-' : '+'), (int) (mag / 100000), (int) ((mag % 100000) / 100));
-			(void) uiChannelModeNsChip((DISPLAY_SIZE_X - 3 - (int16_t)((strlen(buf) * 6) + 4)), (NS_INFO_Y - 1), DISPLAY_SIZE_X,
+			(void) uiChannelModeNsChip((DISPLAY_SIZE_X - 3 - (int16_t)((strlen(buf) * 6) + 4)), (uiChannelModeNsInfoY() - 1), DISPLAY_SIZE_X,
 					buf, 0x2A2350U, 0xE6DCFAU, 0xC9A7FFU, 0x5A2A9AU);
 		}
 
@@ -650,11 +652,11 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 		}
 		if (txFocus)
 		{
-			displayFillTriangle(2, (NS_INFO_Y - 1), 6, (NS_INFO_Y + 3), 2, (NS_INFO_Y + 7), false);
+			displayFillTriangle(2, (uiChannelModeNsInfoY() - 1), 6, (uiChannelModeNsInfoY() + 3), 2, (uiChannelModeNsInfoY() + 7), false);
 		}
 		else
 		{
-			displayFillTriangle(2, (NS_FREQ_Y + 9), 7, (NS_FREQ_Y + 15), 2, (NS_FREQ_Y + 21), false);
+			displayFillTriangle(2, (uiChannelModeNsFreqMidY() - 6), 7, uiChannelModeNsFreqMidY(), 2, (uiChannelModeNsFreqMidY() + 6), false);
 		}
 	}
 
@@ -1994,6 +1996,7 @@ static void handleEvent(uiEvent_t *ev)
 								{
 									currentChannelData->sql++;
 								}
+								settingsSetVFODirty(); // kept over a power cycle, like the frequency
 
 								announceItem(PROMPT_SQUENCE_SQUELCH,PROMPT_THRESHOLD_3);
 
@@ -2102,6 +2105,7 @@ static void handleEvent(uiEvent_t *ev)
 							{
 								currentChannelData->sql--;
 							}
+							settingsSetVFODirty(); // kept over a power cycle, like the frequency
 
 							announceItem(PROMPT_SQUENCE_SQUELCH,PROMPT_THRESHOLD_3);
 

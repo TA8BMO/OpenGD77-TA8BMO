@@ -1676,6 +1676,22 @@ void uiUtilityRenderQSODataAndUpdateScreen(void)
 {
 	if (isQSODataAvailableForCurrentTalker())
 	{
+		// The colour screen shows the caller itself. The classic caller screen
+		// drawn here would sit over it until the next full redraw.
+		if (uiChannelModeNewScreenActive() && (menuSystemGetCurrentMenuNumber() == menuSystemGetRootMenuNumber()))
+		{
+			uiDataGlobal.displayQSOState = QSO_DISPLAY_CALLER_DATA;
+			if (menuSystemGetRootMenuNumber() == UI_VFO_MODE)
+			{
+				uiVFOModeUpdateScreen(0);
+			}
+			else
+			{
+				uiChannelModeUpdateScreen(0);
+			}
+			return;
+		}
+
 		displayClearBuf();
 		uiUtilityRenderHeader(false, false);
 		uiUtilityRenderQSOData();
@@ -2254,6 +2270,21 @@ static void drawHeaderBar(int *barWidth, int16_t barHeight)
 void uiUtilityDrawRSSIBarGraph(void)
 {
 	int rssi = trxGetRSSIdBm(RADIO_DEVICE_PRIMARY);
+
+	// The colour screen has an S-meter of its own lower down, so this bar only
+	// repeated it. Its rows are left in the screen background there. The mic
+	// level bar, while transmitting, is drawn by its own functions and stays.
+	if (uiChannelModeNewScreenActive() && (menuSystemGetCurrentMenuNumber() == menuSystemGetRootMenuNumber()))
+	{
+		uint16_t fg, bg;
+
+		displayThemeResetToDefault();
+		displayGetForegroundAndBackgroundColours(&fg, &bg);
+		displaySetForegroundAndBackgroundColours(bg, bg);
+		displayFillRect(0, DISPLAY_Y_POS_BAR, DISPLAY_SIZE_X, 4, false);
+		displayThemeResetToDefault();
+		return;
+	}
 
 	if ((rssi > SMETER_S9) && (trxGetMode() == RADIO_MODE_ANALOG))
 	{

@@ -37,6 +37,11 @@
 static void updateScreen(bool isFirstRun, bool forceRedraw);
 static void handleEvent(uiEvent_t *ev);
 
+#if defined(HAS_COLOURS) && !(defined(PLATFORM_MD9600) || defined(CPU_MK22FN512VLL12))
+#define GPS_COLOUR_SCREEN // see gnsDraw()
+static bool gnsActive(void);
+#endif
+
 #if defined(PLATFORM_MD9600) || defined(CPU_MK22FN512VLL12)
 #define currentPageOnMD9600Is(p)  if (menuDataGlobal.currentItemIndex == (p))
 #else
@@ -260,6 +265,13 @@ menuStatus_t menuGPS(uiEvent_t *ev, bool isFirstRun)
 				updateTick = 0;
 				updateScreen(false, false);
 			}
+#if defined(GPS_COLOUR_SCREEN)
+			else if ((updateTick > 1000) && gnsActive() && (menuDataGlobal.currentItemIndex == PAGE_COORDS) && (gpsData.Status & GPS_STATUS_TIME_UPDATED))
+			{
+				updateTick = 0;
+				updateScreen(false, false); // the UTC clock on the colour page
+			}
+#endif
 		}
 	}
 	return menuZoneExitCode;
@@ -912,6 +924,428 @@ static bool displayCoords(bool isFirstRun, bool forceRedraw)
 	return false;
 }
 
+#if defined(GPS_COLOUR_SCREEN)
+// ---------------------------------------------------------------------------
+// The colour GPS pages (TA8BMO), drawn when the new screen is chosen
+// (uiUtilityNewScreen); the classic pages above are kept for the classic screen.
+// Each page is redrawn whole under the 21 pixel title whenever there is new GPS
+// data, which the GPS sends about once a second.
+//   1: fix type, satellites used and UTC time / latitude, longitude / locator
+//      and accuracy / signal bars, GPS blue and BeiDou orange, with numbers
+//   2: sky view, elevation rings at 30 and 60 degrees, GPS as dots and BeiDou
+//      as squares, coloured by signal
+//   3: compass with the course needle / course and speed, big / altitude,
+//      accuracy, satellites and fix type
+// Drawing in the foreground colour: displayFillRect(..., false), but the line,
+// circle and triangle calls (..., true) - false draws them in the background.
+// ---------------------------------------------------------------------------
+#define GNS_TOP          21
+#define GNS_BAR_BASE    109
+#define GNS_BAR_MAX      30
+#define GNS_SKY_X        80
+#define GNS_SKY_Y        76
+#define GNS_SKY_R        44
+#define GNS_CMP_X        38
+#define GNS_CMP_Y        60
+#define GNS_CMP_R        32
+
+static uint16_t gnsBg;
+
+static bool gnsActive(void)
+{
+	return uiUtilityNewScreen();
+}
+
+static void gnsColour(uint32_t onDark, uint32_t onLight)
+{
+	displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(onDark, onLight), gnsBg);
+}
+
+static void gnsPrint(int16_t x, int16_t y, const char *text, ucFont_t font, ucTextAlign_t align, uint32_t onDark, uint32_t onLight)
+{
+	gnsColour(onDark, onLight);
+	displayPrintCore(x, y, text, font, align, false);
+}
+
+// Text centred on a rounded pad; charWidth is the font's.
+static void gnsPad(int16_t x, int16_t y, int16_t w, int16_t h, const char *text, ucFont_t font, int16_t charWidth, int16_t textY,
+		uint32_t padDark, uint32_t padLight, uint32_t textDark, uint32_t textLight)
+{
+	uint16_t pad = uiUtilityScreenColour(padDark, padLight);
+
+	displaySetForegroundAndBackgroundColours(pad, pad);
+	displayFillRoundRect(x, y, w, h, 3, false);
+	displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(textDark, textLight), pad);
+	displayPrintCore((x + ((w - ((int16_t) strlen(text) * charWidth)) / 2)), textY, text, font, TEXT_ALIGN_LEFT, false);
+}
+
+// Green, amber or red: a satellite's signal (dB-Hz).
+static uint16_t gnsSignalColour(int8_t rssi)
+{
+	return ((rssi >= 30) ? uiUtilityScreenColour(0x8FE36AU, 0x207A20U) :
+			((rssi >= 20) ? uiUtilityScreenColour(0xFFC857U, 0x8A5A00U) : uiUtilityScreenColour(0xFF6A5AU, 0xB01010U)));
+}
+
+// Green, amber or red: the position accuracy, under 5 m, under 20 m, worse.
+static uint16_t gnsAccuracyColour(void)
+{
+	return ((gpsData.AccuracyInCm < 500) ? uiUtilityScreenColour(0x8FE36AU, 0x207A20U) :
+			((gpsData.AccuracyInCm < 2000) ? uiUtilityScreenColour(0xFFC857U, 0x8A5A00U) : uiUtilityScreenColour(0xFF6A5AU, 0xB01010U)));
+}
+
+static void gnsAccuracyText(char *buf, size_t len)
+{
+	if (gpsData.AccuracyInCm < 100)
+	{
+		snprintf(buf, len, "%s", "+/-<1m");
+	}
+	else
+	{
+		snprintf(buf, len, "+/-%um", SAFE_MIN((gpsData.AccuracyInCm / 100), 99));
+	}
+}
+
+static const char *gnsFixText(void)
+{
+	if ((gpsData.Status & GPS_STATUS_HAS_FIX) == 0)
+	{
+		return LANG5("YOK", "NO", "NO", "\xCD\xC5\xD2", "KEIN");
+	}
+
+	return ((gpsData.Status & GPS_STATUS_3D_FIX) ? "3D" : ((gpsData.Status & GPS_STATUS_2D_FIX) ? "2D" : "FIX"));
+}
+
+// Page 1 bars: one per satellite heard, GPS first, as many as fit.
+static int gnsBars(gpsSatellitesData_t *sats, uint16_t count, int pos, bool beiDou)
+{
+	char buf[2];
+
+	for (uint16_t i = 0; ((i < count) && (pos < NUM_BARS)); i++)
+	{
+		if (sats[i].RSSI > 0)
+		{
+			int16_t x = (4 + (pos * 9));
+			int16_t h = SAFE_MIN(GNS_BAR_MAX, ((sats[i].RSSI * GNS_BAR_MAX) / 50));
+			uint16_t n = (sats[i].Number % 100);
+			bool weak = (sats[i].RSSI < 20);
+
+			if (beiDou)
+			{
+				gnsColour((weak ? 0x7A4A20U : 0xFF9A3AU), (weak ? 0xE0B890U : 0xB05000U));
+			}
+			else
+			{
+				gnsColour((weak ? 0x2A5A80U : 0x3FA9F5U), (weak ? 0x98C0E0U : 0x0A5A9AU));
+			}
+			displayFillRect(x, (GNS_BAR_BASE - h), 7, h, false);
+
+			buf[1] = 0;
+			buf[0] = (char) ('0' + (n / 10));
+			gnsPrint((x + 1), 112, buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+			buf[0] = (char) ('0' + (n % 10));
+			gnsPrint((x + 1), 120, buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+
+			pos++;
+		}
+	}
+
+	return pos;
+}
+
+static void gnsDrawCoords(void)
+{
+	char buf[LOCATION_TEXT_BUFFER_SIZE];
+	bool fix = ((gpsData.Status & GPS_STATUS_HAS_FIX) != 0);
+	bool threeD = (fix && (gpsData.Status & GPS_STATUS_3D_FIX));
+	int pos;
+
+	// Fix type, satellites, UTC time.
+	gnsPad(3, 23, 26, 10, gnsFixText(), FONT_SIZE_1, 6, 24,
+			(fix ? (threeD ? 0x1F4A2AU : 0x4A3410U) : 0x5A1A1AU), (fix ? (threeD ? 0xD8F0D0U : 0xF8E6C0U) : 0xF8D4D4U),
+			(fix ? (threeD ? 0x8FE36AU : 0xFFC857U) : 0xFF9A8AU), (fix ? (threeD ? 0x1A6A1AU : 0x7A4A00U) : 0xA01010U));
+	snprintf(buf, sizeof(buf), "%u %s", getTotalNumberOfUsableSats(), LANG5("uydu", "sats", "sat.", "\xF1\xEF", "Sat."));
+	gnsPrint(33, 24, buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	if (gpsData.Status & GPS_STATUS_HAS_TIME)
+	{
+		uint32_t t = (gpsData.Time % 86400U);
+
+		snprintf(buf, sizeof(buf), "%02u:%02u:%02uZ", (unsigned) (t / 3600U), (unsigned) ((t / 60U) % 60U), (unsigned) (t % 60U));
+		gnsPrint(0, 24, buf, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0x4FD8FFU, 0x0068A0U);
+	}
+
+	if (fix)
+	{
+		char maidenheadBuf[7];
+		char *p;
+
+		buildLocationAndMaidenheadStrings(buf, maidenheadBuf, true);
+		p = strchr(buf, ' ');
+		if (p != NULL)
+		{
+			*p = 0; // latitude on the left, longitude on the right
+			gnsPrint(0, 37, (p + 1), FONT_SIZE_3, TEXT_ALIGN_RIGHT, 0xFFFFFFU, 0x101010U);
+		}
+		gnsPrint(4, 37, buf, FONT_SIZE_3, TEXT_ALIGN_LEFT, 0xFFFFFFU, 0x101010U);
+
+		gnsPad(3, 54, 58, 15, maidenheadBuf, FONT_SIZE_3, 8, 54, 0x4A3410U, 0xF8E6C0U, 0xFFC857U, 0x7A4A00U);
+
+		gnsAccuracyText(buf, sizeof(buf));
+		displaySetForegroundAndBackgroundColours(gnsAccuracyColour(), gnsBg);
+		displayPrintCore(0, 54, buf, FONT_SIZE_3, TEXT_ALIGN_RIGHT, false);
+	}
+	else
+	{
+		gnsPrint(0, 45, currentLanguage->gps_acquiring, FONT_SIZE_3, TEXT_ALIGN_CENTER, 0xFFC857U, 0x7A4A00U);
+	}
+
+	// Legend, then the bars.
+	gnsColour(0x3FA9F5U, 0x0A5A9AU);
+	displayFillRect(4, 73, 5, 5, false);
+	gnsPrint(11, 72, "GPS", FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x3FA9F5U, 0x0A5A9AU);
+	gnsColour(0xFF9A3AU, 0xB05000U);
+	displayFillRect(36, 73, 5, 5, false);
+	gnsPrint(43, 72, "BDS", FONT_SIZE_1, TEXT_ALIGN_LEFT, 0xFF9A3AU, 0xB05000U);
+
+	gnsColour(0x2A3440U, 0xB8C0C8U);
+	displayFillRect(3, (GNS_BAR_BASE + 1), (DISPLAY_SIZE_X - 6), 1, false);
+
+	pos = gnsBars(gpsData.GPSatellites, gpsData.SatsInViewGP, 0, false);
+	gnsBars(gpsData.BDSatellites, gpsData.SatsInViewBD, pos, true);
+}
+
+static void gnsDottedCircle(int16_t cx, int16_t cy, int16_t r)
+{
+	for (int a = 0; a < 360; a += 8)
+	{
+		displayFillRect((int16_t) (cx + (r * cosf(a * DEG_TO_RAD))), (int16_t) (cy + (r * sinf(a * DEG_TO_RAD))), 1, 1, false);
+	}
+}
+
+static void gnsSkySats(gpsSatellitesData_t *sats, bool beiDou)
+{
+	for (int i = 0; ((i < (int) GPS_STORAGE_MAX) && (sats[i].Number != 0)); i++)
+	{
+		if (sats[i].RSSI > 0)
+		{
+			float az = ((M_PI * sats[i].Az) / 180.0f);
+			float r = ((sats[i].El <= 0) ? 0.0f : ((1.0f - (fabsf((float) sats[i].El) / 90.0f)) * GNS_SKY_R)); // no elevation: the middle
+			int16_t x = (int16_t) (GNS_SKY_X + (sinf(az) * r));
+			int16_t y = (int16_t) (GNS_SKY_Y - (cosf(az) * r));
+
+			displaySetForegroundAndBackgroundColours(gnsSignalColour(sats[i].RSSI), gnsBg);
+			if (beiDou)
+			{
+				displayFillRect((x - 3), (y - 3), 6, 6, false);
+			}
+			else
+			{
+				displayFillCircle(x, y, 3, true);
+			}
+		}
+	}
+}
+
+static void gnsDrawSky(void)
+{
+	char buf[12];
+	const char *cardinals = (const char *) currentLanguage->symbols; // N, S, E, W
+
+	snprintf(buf, sizeof(buf), "GPS %u", gpsData.SatsInViewGP);
+	gnsPrint(3, 23, buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x3FA9F5U, 0x0A5A9AU);
+	snprintf(buf, sizeof(buf), "BDS %u", gpsData.SatsInViewBD);
+	gnsPrint(0, 23, buf, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xFF9A3AU, 0xB05000U);
+
+	gnsColour(0x121A24U, 0xEEF2F6U);
+	displayFillCircle(GNS_SKY_X, GNS_SKY_Y, GNS_SKY_R, true);
+	gnsColour(0x24384EU, 0xB8C4D0U);
+	gnsDottedCircle(GNS_SKY_X, GNS_SKY_Y, ((GNS_SKY_R * 2) / 3));
+	gnsDottedCircle(GNS_SKY_X, GNS_SKY_Y, (GNS_SKY_R / 3));
+	displayDrawFastVLine(GNS_SKY_X, (GNS_SKY_Y - GNS_SKY_R), (GNS_SKY_R * 2), true);
+	displayDrawFastHLine((GNS_SKY_X - GNS_SKY_R), GNS_SKY_Y, (GNS_SKY_R * 2), true);
+	gnsColour(0x2F4A66U, 0x8898A8U);
+	displayDrawCircle(GNS_SKY_X, GNS_SKY_Y, GNS_SKY_R, true);
+
+	buf[1] = 0;
+	buf[0] = cardinals[0];
+	gnsPrint((GNS_SKY_X - 2), (GNS_SKY_Y - GNS_SKY_R + 3), buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0xFF6A5AU, 0xB01010U);
+	buf[0] = cardinals[1];
+	gnsPrint((GNS_SKY_X - 2), (GNS_SKY_Y + GNS_SKY_R - 10), buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	buf[0] = cardinals[2];
+	gnsPrint((GNS_SKY_X + GNS_SKY_R - 8), (GNS_SKY_Y - 9), buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	buf[0] = cardinals[3];
+	gnsPrint((GNS_SKY_X - GNS_SKY_R + 3), (GNS_SKY_Y - 9), buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+
+	gnsSkySats(gpsData.GPSatellites, false);
+	gnsSkySats(gpsData.BDSatellites, true);
+
+	// Legend: the shapes on the left, the signal colours on the right.
+	gnsColour(0x9AA6BDU, 0x404858U);
+	displayFillCircle(6, 123, 2, true);
+	displayFillRect(32, 121, 5, 5, false);
+	gnsPrint(11, 120, "GPS", FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	gnsPrint(39, 120, "BDS", FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	gnsPrint(0, 120, LANG5("zayif", "weak", "d\xE9""bil", "\xF1\xEB\xE0\xE1", "schw."), FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xFF6A5AU, 0xB01010U);
+	gnsPrint(98, 120, LANG5("iyi", "good", "bien", "\xF5\xEE\xF0", "gut"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x8FE36AU, 0x207A20U);
+}
+
+static void gnsTile(int16_t x, int16_t w, const char *label, const char *value, uint16_t valueColour)
+{
+	uint16_t pad = uiUtilityScreenColour(0x1A2230U, 0xE4E8EEU);
+
+	displaySetForegroundAndBackgroundColours(pad, pad);
+	displayFillRoundRect(x, 104, w, 23, 3, false);
+	displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(0x9AA6BDU, 0x404858U), pad);
+	displayPrintCore((x + 3), 106, label, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displaySetForegroundAndBackgroundColours(valueColour, pad);
+	displayPrintCore((x + 3), 116, value, FONT_SIZE_2, TEXT_ALIGN_LEFT, false);
+}
+
+static void gnsDrawDirection(void)
+{
+	char buf[SCREEN_LINE_BUFFER_SIZE];
+	char deg[2] = { 176, 0 };
+	const char *cardinals = (const char *) currentLanguage->symbols; // N, S, E, W
+	bool fix = ((gpsData.Status & GPS_STATUS_HAS_FIX) != 0);
+	bool moving = (fix && (gpsData.SpeedInHundredthKn > GPS_SPEED_THRESHOLD_MIN));
+	float course = (gpsData.CourseInHundredthDeg * 1E-2f);
+	uint16_t grey = uiUtilityScreenColour(0x9AA6BDU, 0x404858U);
+
+	// Compass: ticks every 15 degrees, north in red, the letters inside.
+	gnsColour(0x121A24U, 0xEEF2F6U);
+	displayFillCircle(GNS_CMP_X, GNS_CMP_Y, GNS_CMP_R, true);
+	for (int a = 0; a < 360; a += 15)
+	{
+		float r = ((a - 90) * DEG_TO_RAD);
+		int16_t len = ((a % 90) ? 2 : 5);
+
+		if (a == 0)
+		{
+			gnsColour(0xFF6A5AU, 0xB01010U);
+		}
+		else
+		{
+			gnsColour(0x5A7090U, 0x8898A8U);
+		}
+		displayDrawLine((int16_t) (GNS_CMP_X + (GNS_CMP_R * cosf(r))), (int16_t) (GNS_CMP_Y + (GNS_CMP_R * sinf(r))),
+				(int16_t) (GNS_CMP_X + ((GNS_CMP_R - len) * cosf(r))), (int16_t) (GNS_CMP_Y + ((GNS_CMP_R - len) * sinf(r))), true);
+	}
+	gnsColour(0x2F4A66U, 0x8898A8U);
+	displayDrawCircle(GNS_CMP_X, GNS_CMP_Y, GNS_CMP_R, true);
+
+	buf[1] = 0;
+	buf[0] = cardinals[0];
+	gnsPrint((GNS_CMP_X - 2), (GNS_CMP_Y - GNS_CMP_R + 7), buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0xFF6A5AU, 0xB01010U);
+	buf[0] = cardinals[1];
+	gnsPrint((GNS_CMP_X - 2), (GNS_CMP_Y + GNS_CMP_R - 14), buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	buf[0] = cardinals[2];
+	gnsPrint((GNS_CMP_X + GNS_CMP_R - 13), (GNS_CMP_Y - 3), buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	buf[0] = cardinals[3];
+	gnsPrint((GNS_CMP_X - GNS_CMP_R + 8), (GNS_CMP_Y - 3), buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+
+	// Course needle, only when moving: the GPS course means nothing standing still.
+	if (moving)
+	{
+		float n = ((course - 90.0f) * DEG_TO_RAD);
+		float b = (150.0f * DEG_TO_RAD);
+
+		gnsColour(0xFF9A3AU, 0xB05000U);
+		displayFillTriangle((int16_t) (GNS_CMP_X + ((GNS_CMP_R - 9) * cosf(n))), (int16_t) (GNS_CMP_Y + ((GNS_CMP_R - 9) * sinf(n))),
+				(int16_t) (GNS_CMP_X + (9 * cosf(n + b))), (int16_t) (GNS_CMP_Y + (9 * sinf(n + b))),
+				(int16_t) (GNS_CMP_X + (9 * cosf(n - b))), (int16_t) (GNS_CMP_Y + (9 * sinf(n - b))), true);
+	}
+	if (fix)
+	{
+		gnsColour(0x8FE36AU, 0x207A20U);
+	}
+	else
+	{
+		gnsColour(0xFF6A5AU, 0xB01010U);
+	}
+	displayFillCircle(GNS_CMP_X, GNS_CMP_Y, 3, true);
+
+	// Course and speed, big.
+	gnsPrint(78, 22, LANG5("ROTA", "COURSE", "RUMBO", "\xCA\xD3\xD0\xD1", "KURS"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	if (moving)
+	{
+		gnsPrint(0, 22, directions[((int) ((course + 11.25f) / 22.5f)) % 16], FONT_SIZE_2, TEXT_ALIGN_RIGHT, 0x4FD8FFU, 0x0068A0U);
+		snprintf(buf, sizeof(buf), "%03u", (unsigned) course);
+	}
+	else
+	{
+		snprintf(buf, sizeof(buf), "%s", "---");
+	}
+	gnsPrint(78, 31, buf, FONT_SIZE_4, TEXT_ALIGN_LEFT, 0xFFFFFFU, 0x101010U);
+	gnsPrint(128, 31, deg, FONT_SIZE_2, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+
+	gnsPrint(78, 63, LANG5("HIZ", "SPEED", "VELOC.", "\xD1\xCA\xCE\xD0", "TEMPO"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	if (fix)
+	{
+		snprintf(buf, sizeof(buf), "%03u", (unsigned) ((gpsData.SpeedInHundredthKn * 1E-2) * KMPH_PER_KNOT));
+	}
+	else
+	{
+		snprintf(buf, sizeof(buf), "%s", "---");
+	}
+	gnsPrint(78, 70, buf, FONT_SIZE_4, TEXT_ALIGN_LEFT, 0xFFB347U, 0x904A00U);
+	gnsPrint(128, 92, "km/h", FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+
+	// Altitude, accuracy, satellites and fix type.
+	if (fix)
+	{
+		snprintf(buf, sizeof(buf), "%dm", gpsData.HeightInM);
+		gnsTile(3, 49, currentLanguage->altitude, buf, uiUtilityScreenColour(0xC9A7FFU, 0x6A3AAAU));
+		gnsAccuracyText(buf, sizeof(buf));
+		gnsTile(55, 49, LANG5("Dogruluk", "Accuracy", "Precis.", "\xD2\xEE\xF7\xED.", "Genau"), buf, gnsAccuracyColour());
+	}
+	else
+	{
+		gnsTile(3, 49, currentLanguage->altitude, "--", grey);
+		gnsTile(55, 49, LANG5("Dogruluk", "Accuracy", "Precis.", "\xD2\xEE\xF7\xED.", "Genau"), "--", grey);
+	}
+
+	snprintf(buf, sizeof(buf), "%u %s", getTotalNumberOfUsableSats(), (fix ? gnsFixText() : "--"));
+	gnsTile(107, 50, currentLanguage->satellite_short, buf, uiUtilityScreenColour(0x4FD8FFU, 0x0068A0U));
+}
+
+// Returns true when it drew, as the classic pages do.
+static bool gnsDraw(bool isFirstRun, bool forceRedraw)
+{
+	uint16_t fg;
+
+	if ((isFirstRun || forceRedraw ||
+			(gpsData.Status & (GPS_STATUS_FIX_UPDATED | GPS_STATUS_FIXTYPE_UPDATED | GPS_STATUS_POSITION_UPDATED | GPS_STATUS_TIME_UPDATED |
+					GPS_STATUS_HDOP_UPDATED | GPS_STATUS_COURSE_UPDATED | GPS_STATUS_SPEED_UPDATED | GPS_STATUS_HEIGHT_UPDATED |
+					GPS_STATUS_GPS_SATS_UPDATED | GPS_STATUS_BD_SATS_UPDATED))) == false)
+	{
+		return false;
+	}
+
+	displayThemeResetToDefault();
+	displayGetForegroundAndBackgroundColours(&fg, &gnsBg);
+	displaySetForegroundAndBackgroundColours(gnsBg, gnsBg);
+	displayFillRect(0, GNS_TOP, DISPLAY_SIZE_X, (DISPLAY_SIZE_Y - GNS_TOP), false);
+
+	switch (menuDataGlobal.currentItemIndex)
+	{
+		case PAGE_COORDS:
+			gnsDrawCoords();
+			break;
+		case PAGE_POLAR:
+			gnsDrawSky();
+			break;
+		case PAGE_DIRECTION:
+			gnsDrawDirection();
+			break;
+		default:
+			break;
+	}
+
+	displayThemeResetToDefault();
+
+	return true;
+}
+#endif
+
 static bool displayGPSData(bool isFirstRun, bool forceRedraw)
 {
 	char buffer[SCREEN_LINE_BUFFER_SIZE];
@@ -919,6 +1353,13 @@ static bool displayGPSData(bool isFirstRun, bool forceRedraw)
 
 	if (nonVolatileSettings.gps > GPS_MODE_OFF)
 	{
+#if defined(GPS_COLOUR_SCREEN)
+		if (gnsActive())
+		{
+			res = gnsDraw(isFirstRun, forceRedraw);
+		}
+		else
+#endif
 		switch(menuDataGlobal.currentItemIndex)
 		{
 			case PAGE_COORDS: // with PAGE_RSSI on MD-UV380
@@ -1021,6 +1462,9 @@ static bool displayGPSData(bool isFirstRun, bool forceRedraw)
 #else
 				if (menuDataGlobal.currentItemIndex < PAGE_POLAR)  // Do not display anything on Polar and Direction* screens
 #endif
+#if defined(GPS_COLOUR_SCREEN)
+				if (gnsActive() == false) // the colour pages show it themselves
+#endif
 				{
 					// Update, only clear screen regions
 					if (((isFirstRun || forceRedraw) == false) && (gpsData.Status & (GPS_STATUS_FIX_UPDATED)))
@@ -1069,6 +1513,12 @@ static bool displayGPSData(bool isFirstRun, bool forceRedraw)
 			if ((isFirstRun || forceRedraw) == false) // only clear if the GPS power status has changed
 			{
 				displayFillRect(0, (((DISPLAY_SIZE_Y - FONT_SIZE_3_HEIGHT) >> 1) + (FONT_SIZE_3_HEIGHT >> 1)), DISPLAY_SIZE_X, FONT_SIZE_3_HEIGHT, true);
+#if defined(GPS_COLOUR_SCREEN)
+				if (gnsActive())
+				{
+					displayFillRect(0, GNS_TOP, DISPLAY_SIZE_X, (DISPLAY_SIZE_Y - GNS_TOP), true); // a colour page fills the screen
+				}
+#endif
 			}
 
 			if (nonVolatileSettings.gps == GPS_MODE_OFF)
@@ -1142,7 +1592,7 @@ static void updateScreen(bool isFirstRun, bool forceRedraw)
 	}
 
 	// Clear all the *_UPDATED flags.
-	gpsData.Status &= ~(GPS_STATUS_FIX_UPDATED | GPS_STATUS_FIXTYPE_UPDATED | GPS_STATUS_POSITION_UPDATED |
+	gpsData.Status &= ~(GPS_STATUS_FIX_UPDATED | GPS_STATUS_FIXTYPE_UPDATED | GPS_STATUS_POSITION_UPDATED | GPS_STATUS_TIME_UPDATED |
 			GPS_STATUS_HDOP_UPDATED | GPS_STATUS_COURSE_UPDATED | GPS_STATUS_SPEED_UPDATED | GPS_STATUS_HEIGHT_UPDATED |
 			GPS_STATUS_GPS_SATS_UPDATED | GPS_STATUS_BD_SATS_UPDATED);
 }

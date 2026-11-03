@@ -9,7 +9,7 @@ Dadurch kann das Funkgerät:
 - APRS-Pakete empfangen und APRS-Nachrichten senden
 - WhatsApp- und E-Mail-Nachrichten über APRS senden
 
-Außerdem: Fuchsjagd-Helfer, Spektrum-Scan mit Stopp bei Sprache, GPS-Uhr, sehr leise Lautstärke für die Nacht, Helligkeits-Shortcut, Kanäle und Zonen anlegen und Kanäle löschen direkt am Gerät, und Spiele.
+Außerdem: Fuchsjagd-Helfer, Spektrum-Scan mit Stopp bei Sprache, GPS-Uhr, sehr leise Lautstärke für die Nacht, Helligkeits-Shortcut, und Kanäle und Zonen anlegen und Kanäle löschen direkt am Gerät.
 
 5-Ton, Morse und APRS funktionieren nur auf analogen FM-Kanälen.
 
@@ -188,6 +188,14 @@ Findet heraus, mit welchem CTCSS- oder DCS-Ton eine Station sendet. Nützlich be
 Ein Ton kann nur gefunden werden, während die Station sendet. Hört sie auf, wartet die Suche ("Ton: kein Signal") und macht weiter, wenn sie zurückkommt. CTCSS in etwa 10 Sekunden, DCS in unter einer Minute.
 
 Die Station bleibt während der Suche hörbar. Die Toneinstellung des Kanals oder VFO ändert sich nicht; das Ergebnis wird nur angezeigt. Kanal- oder Frequenzwechsel löscht es; PTT stoppt die Suche.
+
+Relais-Eingangston-Test: probiert Töne, bis der gefunden ist, der das Relais öffnet (der TX-Ton). In den Kanaldetails startet Rechts auf "Eing.-Ton" ihn, Links stoppt; 0 auf dem Kanal-/VFO-Bildschirm stoppt ihn auch.
+- Ist das Relais frei (1,5 Sekunden Ruhe), sendet das Gerät 0,6 Sekunden Träger mit einem Ton (Mikrofon aus), lässt los und hört. Ein geöffnetes Relais gibt seinen Nachlauf oder einen Piep; dann wird derselbe Ton noch einmal probiert, und öffnet es wieder, ist der Ton gefunden.
+- Zuerst der eigene Ton des Relais (falls mit 0 gefunden), TX- und RX-Ton des Kanals und 88.5Hz, dann die übrigen CTCSS. DCS wird nicht probiert.
+- Der Fortschritt zeigt sich wie "Eing. 88.5 3/50". Gefunden: Piepton und "Eing.-Ton 88.5"; öffnet keiner, "Kein Eing.-Ton". Jeder Versuch dauert etwa 1,4 Sekunden; ist das Relais belegt, zeigt es "Relais belegt" und wartet.
+- In den Kanaldetails steht dann "Eing.-Ton:88.5>"; Rechts schreibt ihn in TX CSS, Grün behält ihn (SK2+Grün in den Codeplug).
+- Nur auf einem Relaiskanal (TX nicht gleich RX), in FM; gesendet wird auf der TX-Frequenz und mit der Leistung des Kanals. Nie, solange jemand auf dem Relais ist. Stopp bei PTT, Kanalwechsel oder wenn gefunden.
+- Das ist Senden: das Relais wird mehrmals kurz aufgetastet. Nur bei Bedarf nutzen und danach das Rufzeichen geben. Ein Relais ohne Nachlauf lässt sich so nicht prüfen.
 
 @@ Selektivruf
 Dient zum Senden des 5-Ton-Codes beliebiger Stationen, ohne den im Kanal gespeicherten Code zu ändern.
@@ -446,26 +454,6 @@ Funk-Setup > Einschaltpasswort. Setzt, ändert oder entfernt das Passwort, das b
 - Dann das neue Passwort (bis 6 Ziffern) eingeben und Grün, nochmal eingeben und Grün. Stimmen beide, wird es gespeichert.
 - Grün zweimal ohne Ziffern entfernt das Passwort.
 Vergiss kein neues Passwort: das Gerät fragt es beim Einschalten. Dasselbe Passwort wird beim Löschen von Kanälen und Zonen gefragt.
-
-@@ Spiele
-Menü > Spiele. Mit Pfeil hoch/runter wählen und mit Grün starten, oder ein Spiel direkt mit den Tasten 1-3 öffnen. Rekorde bleiben dauerhaft.
-
-In jedem Spiel:
-- Grün: Start, weiter, nochmal spielen
-- *: Pause / weiter
-- Rot: fragt, ob verlassen (Grün ja, Rot nein)
-- Rot lang: sofort verlassen
-
-Spricht jemand auf dem Kanal während des Spiels, kommt das Audio aus dem Lautsprecher.
-
-[SNAKE]
-2/8/4/6: hoch, runter, links, rechts.
-
-[TETRIS]
-4/6: links/rechts, 2: drehen, 8 oder 0: ganz fallen. Der Kanalknopf bewegt das Teil auch. Beim Schließen geht das Spiel weiter, wo du warst.
-
-[DINO]
-Grün oder 2: springen. 8 halten: ducken.
 
 @@ Firmware-Info
 Menü > Firmware-Info. Seiten mit Pfeil runter blättern:

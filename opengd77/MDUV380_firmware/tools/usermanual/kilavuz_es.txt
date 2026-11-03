@@ -9,7 +9,7 @@ Gracias a eso la radio:
 - recibe paquetes APRS y envía mensajes APRS
 - envía mensajes de WhatsApp y correo por APRS
 
-Además tiene ayuda para la caza del zorro, un barrido de espectro que se detiene con la voz, reloj ajustado por GPS, un volumen muy bajo para la noche, atajo de brillo de pantalla, crear canales y zonas y borrar canales desde la radio, y juegos.
+Además tiene ayuda para la caza del zorro, un barrido de espectro que se detiene con la voz, reloj ajustado por GPS, un volumen muy bajo para la noche, atajo de brillo de pantalla, y crear canales y zonas y borrar canales desde la radio.
 
 Las funciones de 5 tonos, Morse y APRS funcionan solo en canales FM analógicos.
 
@@ -188,6 +188,14 @@ Para abrir: en la pantalla de canal o VFO, en FM analógico, pulsa 0 (corta). Si
 Un tono solo se puede encontrar mientras la estación transmite. Cuando deja de transmitir la búsqueda espera ("Tono: sin señal") y sigue cuando vuelve. El CTCSS se encuentra en unos 10 segundos, el DCS en menos de un minuto.
 
 La estación se sigue oyendo durante la búsqueda. El ajuste de tono del canal o del VFO no cambia; el resultado solo se muestra. Cambiar de canal o de frecuencia lo borra; pulsar PTT para la búsqueda.
+
+Prueba del tono de entrada del repetidor: prueba tonos hasta dar con el que abre el repetidor (el tono TX). En Detalles del canal, Derecha en "Tono ent." la inicia e Izquierda la para; 0 en la pantalla de canal/VFO también la para.
+- Con el repetidor libre (1,5 segundos de silencio) la radio transmite portadora con un tono durante 0,6 segundos (micrófono apagado), suelta y escucha. Si el repetidor se abrió da su cola o un pitido; entonces se repite el mismo tono y, si vuelve a abrir, el tono queda encontrado.
+- Primero el tono del propio repetidor (si se encontró con 0), los tonos TX y RX del canal y 88.5Hz, luego los demás CTCSS. No se prueba DCS.
+- El progreso se ve como "Entr. 88.5 3/50". Al encontrarlo suena un pitido y "Tono ent. 88.5"; si ninguno abre, "Sin tono ent.". Cada prueba dura unos 1,4 segundos; si hay señal en el repetidor muestra "Rep. ocup." y espera.
+- En Detalles del canal aparece "Tono ent.:88.5>"; Derecha lo escribe en TX CSS y Verde lo guarda (SK2+Verde en el codeplug).
+- Solo en canal de repetidor (TX distinta de RX), en FM; transmite con la frecuencia TX y la potencia del canal. Nunca transmite si hay alguien en el repetidor. Se para con PTT, al cambiar de canal o al encontrarlo.
+- Esto transmite: activa el repetidor brevemente varias veces. Úsalo cuando haga falta y da tu indicativo después. Un repetidor sin cola no se puede probar así.
 
 @@ Llamada select.
 Sirve para enviar el código de 5 tonos de cualquier estación, sin cambiar el código guardado en el canal.
@@ -446,26 +454,6 @@ Config. radio > Clave de encendido. Pone, cambia o quita la clave que se pide al
 - Luego escribe la clave nueva (hasta 6 cifras) y pulsa Verde, escríbela otra vez y pulsa Verde. Si las dos coinciden, se guarda.
 - Pulsar Verde dos veces sin escribir cifras quita la clave.
 No olvides una clave nueva: la radio la pide al encender. La misma clave se pide al borrar canales y zonas.
-
-@@ Juegos
-Menú > Juegos. Elige con la flecha Arriba/Abajo y empieza con Verde, o abre un juego directamente con las teclas 1 a 3. Los récords se guardan para siempre.
-
-En todos los juegos:
-- Verde: empezar, seguir, jugar otra vez
-- *: pausa / seguir
-- Rojo: pregunta si salir (Verde sí, Rojo no)
-- Rojo larga: salir al momento
-
-Si alguien habla en el canal mientras juegas, el audio sale por el altavoz.
-
-[SERPIENTE]
-2/8/4/6: arriba, abajo, izquierda, derecha.
-
-[TETRIS]
-4/6: izquierda/derecha, 2: girar, 8 o 0: soltar del todo. El mando de canal también mueve la pieza. Si cierras el juego, sigue donde lo dejaste.
-
-[DINO]
-Verde o 2: saltar. Mantén 8: agacharse.
 
 @@ Info firmware
 Menú > Info Firmware. Pasa de página con la flecha Abajo:

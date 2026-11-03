@@ -144,6 +144,7 @@ __attribute__((section(".data.$RAM2"))) uint8_t lastUsedChannelInZoneData[CODEPL
 static bool lastUsedChannelInZoneHasChanged = false;
 
 __attribute__((section(".data.$RAM2"))) codeplugAPRSConfigsCache_t codeplugAPRSCache;
+static bool aprsCacheReady = false; // codeplugChannelGetDataForIndex() may check APRS indexes against it
 
 static bool codeplugContactGetReserve1ByteForIndex(int index, struct_codeplugContact_t *contact);
 
@@ -1056,7 +1057,7 @@ void codeplugChannelSetFiveTone(struct_codeplugChannel_t *channelBuf, const uint
 	channelBuf->_UNUSED_1 = (uint8_t)((d[4] << 4) | ((uint8_t)mode & 0x0F));
 }
 
-#define CHANNEL_FIVETONE_REPLY_BIT 0x01
+#define CHANNEL_FIVETONE_REPLY_BIT 0x01 // 0x02 was a kerchunk filter in a test build and may be set on some channels: do not reuse it
 
 bool codeplugChannelGetFiveToneReply(struct_codeplugChannel_t *channelBuf)
 {
@@ -1116,6 +1117,14 @@ void codeplugChannelGetDataForIndex(int index, struct_codeplugChannel_t *channel
 	if (channelBuf->sql > 21)
 	{
 		channelBuf->sql = 10;
+	}
+
+	// An APRS configuration the codeplug does not have (a codeplug with none at
+	// all, or one that was deleted) means no APRS: otherwise the channel shows
+	// "APRS", Channel Details "INVALID", and its RX/TX CSS cannot be set.
+	if (aprsCacheReady && (channelBuf->aprsConfigIndex > codeplugAPRSConfigGetCount()))
+	{
+		channelBuf->aprsConfigIndex = 0;
 	}
 	/* 2020.10.27 vk3kyy - I don't think this is necessary as the function which loads the contact treats index = 0 as a special case and always loads TG 9
 	 *
@@ -2007,6 +2016,14 @@ void codeplugGetVFO_ChannelData(struct_codeplugChannel_t *vfoBuf, Channel_t VFON
 	{
 		vfoBuf->sql = 10U;
 	}
+
+	// As in codeplugChannelGetDataForIndex(): an APRS configuration the codeplug
+	// does not have means no APRS. Before the caches are read (the first load at
+	// power on), codeplugInitCaches() makes the same check afterwards.
+	if (aprsCacheReady && (vfoBuf->aprsConfigIndex > codeplugAPRSConfigGetCount()))
+	{
+		vfoBuf->aprsConfigIndex = 0;
+	}
 }
 
 void codeplugSetVFO_ChannelData(struct_codeplugChannel_t *vfoBuf, Channel_t VFONumber)
@@ -2263,6 +2280,7 @@ static void codeplugAPRSInitCache(void)
 	} while(aprsIdx <= 8);
 
 	codeplugAPRSCache.numOfConfigs = (aprsIdx - 1);
+	aprsCacheReady = true;
 }
 
 void codeplugInitCaches(void)
@@ -2279,6 +2297,21 @@ void codeplugInitCaches(void)
 	codeplugInitLastUsedChannelInZone();
 
 	codeplugAPRSInitCache();
+
+	// The VFOs live in the settings, not the codeplug, so they are not checked
+	// when read: the same check as codeplugChannelGetDataForIndex() makes.
+	for (int v = 0; v < 2; v++)
+	{
+		if (settingsVFOChannel[v].aprsConfigIndex > codeplugAPRSConfigGetCount())
+		{
+			settingsVFOChannel[v].aprsConfigIndex = 0;
+			settingsSetVFODirty();
+		}
+	}
+	if (channelScreenChannelData.aprsConfigIndex > codeplugAPRSConfigGetCount())
+	{
+		channelScreenChannelData.aprsConfigIndex = 0;
+	}
 }
 
 // Returns pin length or 0 if no pin. Pin code is passed as pointer to int32_t
@@ -2510,6 +2543,7 @@ bool codeplugAPRSDeleteIndex(int index)
 	}
 
 	codeplugAPRSInitCache();
+	aprsCacheReady = false; // the channels below are renumbered from their stored index, unchecked
 
 	for (int c = CODEPLUG_CHANNELS_MIN; c <= CODEPLUG_CHANNELS_MAX; c++)
 	{
@@ -2534,6 +2568,7 @@ bool codeplugAPRSDeleteIndex(int index)
 		settingsVFOChannel[v].aprsConfigIndex = codeplugAPRSRenumber(settingsVFOChannel[v].aprsConfigIndex, index);
 	}
 	settingsSetVFODirty();
+	aprsCacheReady = true;
 
 	return true;
 }

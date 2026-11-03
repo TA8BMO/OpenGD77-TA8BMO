@@ -155,6 +155,18 @@ static uint8_t  ftBurst[FIVETONE_TRACE_LEN];
 static int      ftBurstLen = 0;
 static uint32_t ftLastToneMs = 0;
 
+// A real sequence changes tone from one to the next - the sender puts the
+// repeat tone in place of a doubled digit, so it never sends the same tone
+// twice running. Morse, on one pitch, is the same tone again and again. Our own
+// radio sends it at 700Hz, which ZVEI-1 and PZVEI read as their 680Hz tone and
+// EIA as its 741Hz digit 1: every element was logged as a tone, so the Morse
+// decoder stood down for two seconds after each one and decoded nothing, and on
+// EIA the elements even added up to a false "11111" code. So only a change of
+// tone counts as five-tone activity, and a burst with no change in it is no code.
+static uint32_t ftSequenceMs = 0;  // when the last change of tone was heard
+static int      ftPrevPushIdx = -1;
+static bool     ftBurstChanged = false;
+
 static char     ftTrace[FIVETONE_TRACE_LEN + 1] = "";
 static int      ftTraceLen = 0;
 
@@ -207,6 +219,8 @@ static void ftResetDetector(void)
 	ftCandidateRuns = 0;
 	ftStableIdx = -1;
 	ftBurstLen = 0;
+	ftPrevPushIdx = -1;
+	ftBurstChanged = false;
 }
 
 // Turn the collected tones into digits. The transmitter substitutes the repeat
@@ -217,8 +231,12 @@ static void ftFinishBurst(void)
 	int start;
 	char out[FIVETONE_CODE_LEN + 1];
 	int prev = -1;
+	bool changed = ftBurstChanged;
 
-	if (ftBurstLen < FIVETONE_CODE_LEN)
+	ftBurstChanged = false;
+	ftPrevPushIdx = -1;
+
+	if ((ftBurstLen < FIVETONE_CODE_LEN) || (changed == false)) // one tone throughout is Morse, not a code
 	{
 		ftBurstLen = 0;
 		return;
@@ -284,7 +302,17 @@ static void ftPushTone(int toneIdx)
 	ftTrace[ftTraceLen++] = ftToneChar[toneIdx];
 	ftTrace[ftTraceLen] = 0;
 
-	ftLastToneMs = ticksGetMillis();
+	{
+		uint32_t now = ticksGetMillis();
+
+		if ((ftPrevPushIdx >= 0) && (toneIdx != ftPrevPushIdx) && ((uint32_t)(now - ftLastToneMs) <= FT_BURST_GAP_MS))
+		{
+			ftSequenceMs = now;
+			ftBurstChanged = true;
+		}
+		ftPrevPushIdx = toneIdx;
+		ftLastToneMs = now;
+	}
 }
 
 // End of one analysis block. Interrupt context - kept to plain arithmetic.
@@ -357,16 +385,17 @@ static void ftEndBlock(void)
 // there is never a fight over the hardware.
 static void ftAudioTap(uint32_t bufNum)
 {
-	// The receive recorder takes its copy first. While it records, the APRS and
-	// Morse decoders - the heaviest, and of no use on a voice channel - stand
-	// aside, leaving the encoder the time it needs. DTMF and five-tone go on, so
-	// the recording knows who was calling.
+	// The receive recorder takes its copy first. While it records, the APRS
+	// decoder - by far the heaviest, and of no use on a voice channel - stands
+	// aside, leaving the encoder the time it needs. DTMF, five-tone and Morse go
+	// on: Morse is sent on voice channels, and with the recorder on it used to
+	// decode nothing at all. It costs six filters, less than five-tone's sixteen.
 	bool recording = voiceRecorderAudioBlock(bufNum);
 
 	dtmfDecodeAudioBlock(bufNum); // first, so the others below already know if this is DTMF
+	morseDecodeAudioBlock(bufNum);
 	if (!recording)
 	{
-		morseDecodeAudioBlock(bufNum);
 		aprsDecodeAudioBlock(bufNum);
 	}
 
@@ -702,7 +731,8 @@ bool fiveToneDecodeIsRunning(void)
 
 bool fiveToneDecodeToneRecentlyActive(void)
 {
-	return ((ftLastToneMs != 0) && ((uint32_t)(ticksGetMillis() - ftLastToneMs) < 2000));
+	// A change of tone, not just a tone: see ftSequenceMs.
+	return ((ftSequenceMs != 0) && ((uint32_t)(ticksGetMillis() - ftSequenceMs) < 2000));
 }
 
 void fiveToneDecodeReleaseCapture(void)

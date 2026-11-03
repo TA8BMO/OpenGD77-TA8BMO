@@ -14,7 +14,6 @@ C_SRCS += \
 ../application/source/user_interface/menuDisplayOptions.c \
 ../application/source/user_interface/menuFirmwareInfoScreen.c \
 ../application/source/user_interface/menuGPS.c \
-../application/source/user_interface/menuGames.c \
 ../application/source/user_interface/menuUserManual.c \
 ../application/source/user_interface/menuChannelZone.c \
 ../application/source/user_interface/menuGeneralOptions.c \
@@ -54,7 +53,6 @@ OBJS += \
 ./application/source/user_interface/menuDisplayOptions.o \
 ./application/source/user_interface/menuFirmwareInfoScreen.o \
 ./application/source/user_interface/menuGPS.o \
-./application/source/user_interface/menuGames.o \
 ./application/source/user_interface/menuUserManual.o \
 ./application/source/user_interface/menuChannelZone.o \
 ./application/source/user_interface/menuGeneralOptions.o \
@@ -94,7 +92,6 @@ C_DEPS += \
 ./application/source/user_interface/menuDisplayOptions.d \
 ./application/source/user_interface/menuFirmwareInfoScreen.d \
 ./application/source/user_interface/menuGPS.d \
-./application/source/user_interface/menuGames.d \
 ./application/source/user_interface/menuUserManual.d \
 ./application/source/user_interface/menuChannelZone.d \
 ./application/source/user_interface/menuGeneralOptions.d \

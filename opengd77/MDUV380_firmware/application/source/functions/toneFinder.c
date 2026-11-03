@@ -135,8 +135,365 @@ static void tfFormatTone(char *out, size_t len, uint16_t tone)
 	}
 }
 
+// ---------------------------------------------------------------------------
+// Repeater input tone test: which tone opens that repeater?
+//
+// The finder above can only hear the tone the repeater sends. The one it needs
+// to be sent can only be found by sending: the radio keys up for a moment with
+// a tone (TP_KEY_MS, the carrier and the tone, nothing from the microphone),
+// lets go, and listens on the receive frequency. A repeater that opened goes on
+// sending for a moment after - its tail or courtesy beep - and that carrier is
+// the answer. One that stays quiet did not open, and the next tone is tried. A
+// hit is only believed when the same tone opens it a second time, as anyone
+// starting to talk just then would look the same.
+//
+// It only keys up once the repeater has been quiet for TP_CLEAR_MS, so it never
+// sends over anyone - except straight after a try that heard nothing at all:
+// that listen was the quiet time, so the next tone goes out at once, and a try
+// takes about 1.4 seconds. The tone the repeater itself sends (if the finder found
+// it), the channel's own TX and RX tones and 88.5Hz are tried first - most
+// repeaters use one of those - then the rest of the 50 CTCSS tones; DCS would
+// take hundreds of tries and is left out. It stops at the first tone that
+// works, at the end of the list, when PTT is pressed (the operator takes
+// over), with 0, from Channel Details, or on another channel. It only keys up
+// from the channel or VFO screen or Channel Details, and never during a scan.
+// The transmit frequency, power and timeouts are the channel's, through the
+// same sequence as the selective call (uiTxScreenSendToneProbe).
+//
+// A repeater with no tail at all drops the instant the radio lets go, so it
+// looks as if it never opened: such a repeater cannot be tested this way.
+// ---------------------------------------------------------------------------
+#define TP_KEY_MS       600 // each try; repeater CTCSS decoders want 200-300ms of it
+#define TP_CLEAR_MS    1500 // the repeater must have been quiet this long before a try
+#define TP_IGNORE_MS    100 // just after a try: the receiver is still settling
+#define TP_LISTEN_MS    700 // then this long for the repeater's tail to show
+#define TP_HEARD_MS     150 // that much carrier in the window counts as an answer
+#define TP_FIRST_MAX      4
+
+enum
+{
+	TP_WAIT_CLEAR = (TONE_PROBE_WAITING + 1),
+	TP_LISTEN
+};
+
+static struct
+{
+	uint32_t watchedFreq;
+	uint32_t markMs;       // quiet since, or listening since
+	uint32_t lastMs;
+	uint32_t carrierMs;    // carrier heard while listening
+	uint32_t resultMs;
+	uint16_t first[TP_FIRST_MAX];
+	uint16_t tone;         // being tried, or found
+	uint8_t  firstCount;
+	uint8_t  index;
+	uint8_t  state;        // TONE_PROBE_OFF, _FOUND, _NOT_FOUND, or the two above
+	uint8_t  confirming;   // the repeater answered once: the same tone again
+	uint8_t  busy;         // waiting: something is on the repeater
+} tp;
+
+static bool tpRunning(void)
+{
+	return ((tp.state == TP_WAIT_CLEAR) || (tp.state == TP_LISTEN));
+}
+
+static void tpAddFirst(uint16_t tone)
+{
+	if ((codeplugGetCSSType(tone) != CSS_TYPE_CTCSS) || (tp.firstCount >= TP_FIRST_MAX))
+	{
+		return;
+	}
+	for (int i = 0; i < tp.firstCount; i++)
+	{
+		if (tp.first[i] == tone)
+		{
+			return;
+		}
+	}
+	for (int i = 0; i < TRX_NUM_CTCSS; i++)
+	{
+		if (TRX_CTCSSTones[i] == tone)
+		{
+			tp.first[tp.firstCount++] = tone;
+			return;
+		}
+	}
+}
+
+static bool tpIsFirst(uint16_t tone)
+{
+	for (int i = 0; i < tp.firstCount; i++)
+	{
+		if (tp.first[i] == tone)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+// The ones tried first, then the other CTCSS tones in order.
+static uint16_t tpCandidate(int i)
+{
+	if (i < tp.firstCount)
+	{
+		return tp.first[i];
+	}
+
+	i -= tp.firstCount;
+	for (int n = 0; n < TRX_NUM_CTCSS; n++)
+	{
+		if (tpIsFirst(TRX_CTCSSTones[n]) == false)
+		{
+			if (i == 0)
+			{
+				return TRX_CTCSSTones[n];
+			}
+			i--;
+		}
+	}
+	return TRX_CTCSSTones[0];
+}
+
+static bool tpMayRun(void)
+{
+	int menu = menuSystemGetCurrentMenuNumber();
+
+	return (((menu == UI_CHANNEL_MODE) || (menu == UI_VFO_MODE) || (menu == MENU_CHANNEL_DETAILS)) &&
+			(uiDataGlobal.Scan.active == false) && (uiDataGlobal.Scan.toneActive == false));
+}
+
+static void tpEnd(uint8_t state, const char *message)
+{
+	tp.state = state;
+	tp.resultMs = ticksGetMillis();
+	if (message != NULL)
+	{
+		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2500, message, false);
+	}
+	tfRepaint();
+}
+
+bool toneProbeStart(void)
+{
+	if ((currentChannelData == NULL) || (trxGetMode() != RADIO_MODE_ANALOG) || trxTransmissionEnabled || trxIsTransmitting ||
+			(currentChannelData->txFreq == currentChannelData->rxFreq) || (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0))
+	{
+		return false;
+	}
+
+	// One at a time: the finder's detector and this would get in each other's way.
+	if (tfSearching())
+	{
+		tf.state = TF_OFF;
+		tfRestore();
+	}
+
+	memset(&tp, 0, sizeof(tp));
+	if (tf.state == TF_FOUND)
+	{
+		tpAddFirst(tf.result); // the repeater sends this one; most want it back
+	}
+	tpAddFirst(currentChannelData->txTone);
+	tpAddFirst(currentChannelData->rxTone);
+	tpAddFirst(885);
+
+	tp.watchedFreq = currentChannelData->rxFreq;
+	tp.state = TP_WAIT_CLEAR;
+	tp.markMs = ticksGetMillis();
+	tp.lastMs = tp.markMs;
+	tp.resultMs = tp.markMs;
+	tp.tone = tpCandidate(0);
+	tfRepaint();
+	return true;
+}
+
+void toneProbeStop(void)
+{
+	if (tpRunning())
+	{
+		tp.state = TONE_PROBE_OFF;
+		tp.resultMs = ticksGetMillis();
+		tfRepaint();
+	}
+}
+
+int toneProbeStatus(uint16_t *tone, int *tried, int *count)
+{
+	*tone = tp.tone;
+	*tried = (tp.index + 1);
+	*count = TRX_NUM_CTCSS;
+
+	return (tpRunning() ? (tp.busy ? TONE_PROBE_WAITING : TONE_PROBE_RUNNING) : tp.state);
+}
+
+static void toneProbeTick(void)
+{
+	uint32_t now;
+	bool carrier;
+
+	if (tpRunning() == false)
+	{
+		return;
+	}
+
+	if ((currentChannelData == NULL) || (currentChannelData->rxFreq != tp.watchedFreq) || (trxGetMode() != RADIO_MODE_ANALOG))
+	{
+		tpEnd(TONE_PROBE_OFF, NULL);
+		return;
+	}
+
+	if (trxTransmissionEnabled || trxIsTransmitting)
+	{
+		tpEnd(TONE_PROBE_OFF, NULL); // PTT: the operator takes over
+		return;
+	}
+
+	now = ticksGetMillis();
+
+	if (tpMayRun() == false)
+	{
+		tp.state = TP_WAIT_CLEAR; // another screen or a scan: wait, and start the quiet time again
+		tp.markMs = now;
+		tp.lastMs = now;
+		return;
+	}
+
+	carrier = trxCarrierDetected(RADIO_DEVICE_PRIMARY);
+
+	if (tp.state == TP_WAIT_CLEAR)
+	{
+		if (carrier)
+		{
+			tp.markMs = now; // someone on the repeater (or its tail): never send over it
+			if (((uint32_t)(now - tp.lastMs) > TP_CLEAR_MS) && (tp.busy == 0))
+			{
+				tp.busy = 1; // not just a tail: say so
+				tfRepaint();
+			}
+			return;
+		}
+		tp.lastMs = now;
+		if (tp.busy)
+		{
+			tp.busy = 0;
+			tfRepaint();
+		}
+		if ((uint32_t)(now - tp.markMs) < TP_CLEAR_MS)
+		{
+			return;
+		}
+
+		tp.tone = tpCandidate(tp.index);
+		if (uiTxScreenSendToneProbe(tp.tone, TP_KEY_MS) == false)
+		{
+			soundSetMelody(MELODY_NACK_BEEP);
+			tpEnd(TONE_PROBE_OFF, NULL);
+			return;
+		}
+		trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone); // setting the transmit tone disturbs the receive one
+
+		tp.state = TP_LISTEN;
+		tp.markMs = ticksGetMillis();
+		tp.lastMs = tp.markMs;
+		tp.carrierMs = 0;
+		tfRepaint();
+		return;
+	}
+
+	// TP_LISTEN: did the repeater answer?
+	if (carrier && ((uint32_t)(now - tp.markMs) >= TP_IGNORE_MS))
+	{
+		tp.carrierMs += (uint32_t)(now - tp.lastMs);
+	}
+	tp.lastMs = now;
+
+	if (tp.carrierMs >= TP_HEARD_MS)
+	{
+		if (tp.confirming)
+		{
+			char toneText[12];
+			char message[24];
+
+			tfFormatTone(toneText, sizeof(toneText), tp.tone);
+			snprintf(message, sizeof(message), "%s %s", TF("Giris tonu", "Input tone", "Tono ent.", "\xC2\xF5. \xF2\xEE\xED", "Eing.-Ton"), toneText);
+			soundSetMelody(MELODY_ACK_BEEP);
+			tpEnd(TONE_PROBE_FOUND, message);
+			return;
+		}
+
+		tp.confirming = 1; // once more with the same tone before believing it
+		tp.state = TP_WAIT_CLEAR;
+		tp.markMs = now;
+		return;
+	}
+
+	if ((uint32_t)(now - tp.markMs) >= (TP_IGNORE_MS + TP_LISTEN_MS))
+	{
+		tp.confirming = 0;
+		tp.index++;
+		if (tp.index >= TRX_NUM_CTCSS)
+		{
+			tpEnd(TONE_PROBE_NOT_FOUND, TF("Giris tonu yok", "No input tone", "Sin tono ent.", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Eing.-Ton"));
+			return;
+		}
+		tp.state = TP_WAIT_CLEAR;
+		// Nothing at all on the repeater while listening: that was the quiet
+		// time, so the next tone goes out straight away.
+		tp.markMs = ((tp.carrierMs == 0) ? (now - TP_CLEAR_MS) : now);
+		tfRepaint();
+	}
+}
+
+// The line under the channel name, while the test runs and for as long as its
+// answer is newer than the finder's.
+static bool tpGetText(char *buf, size_t len, uint32_t *ageMs, bool *active)
+{
+	char toneText[12];
+
+	if ((tp.state == TONE_PROBE_OFF) || ((tpRunning() == false) && (tfSearching() || ((uint32_t)(tp.resultMs - tf.resultMs) > 0x80000000U))))
+	{
+		return false;
+	}
+
+	if (active != NULL)
+	{
+		*active = tpRunning();
+	}
+	if (ageMs != NULL)
+	{
+		*ageMs = (uint32_t)(ticksGetMillis() - tp.resultMs);
+	}
+
+	tfFormatTone(toneText, sizeof(toneText), tp.tone);
+
+	if (tpRunning() && tp.busy)
+	{
+		snprintf(buf, len, "%s %u/%u", TF("Role mesgul", "Rptr busy", "Rep. ocup.", "Ретр. занят", "Relais belegt"), (unsigned) (tp.index + 1), (unsigned) TRX_NUM_CTCSS);
+	}
+	else if (tpRunning())
+	{
+		snprintf(buf, len, "%s %s %u/%u", TF("Giris", "Input", "Entr.", "\xC2\xF5.", "Eing."), toneText, (unsigned) (tp.index + 1), (unsigned) TRX_NUM_CTCSS);
+	}
+	else if (tp.state == TONE_PROBE_FOUND)
+	{
+		snprintf(buf, len, "%s %s", TF("Giris tonu", "Input tone", "Tono ent.", "\xC2\xF5. \xF2\xEE\xED", "Eing.-Ton"), toneText);
+	}
+	else
+	{
+		snprintf(buf, len, "%s", TF("Giris tonu yok", "No input tone", "Sin tono ent.", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Eing.-Ton"));
+	}
+	return true;
+}
+
 void toneFinderToggle(void)
 {
+	if (tpRunning())
+	{
+		toneProbeStop();
+		return;
+	}
+
 	if (tfSearching())
 	{
 		tf.state = TF_OFF; // stopped by hand
@@ -165,6 +522,8 @@ void toneFinderTick(void)
 {
 	uint32_t now;
 	bool carrier;
+
+	toneProbeTick();
 
 	if ((tf.state == TF_OFF) && (tf.restorePending == 0))
 	{
@@ -283,6 +642,11 @@ void toneFinderTick(void)
 
 bool toneFinderGetText(char *buf, size_t len, uint32_t *ageMs, bool *active)
 {
+	if (tpGetText(buf, len, ageMs, active))
+	{
+		return true;
+	}
+
 	bool searching = tfSearching();
 
 	if (active != NULL)

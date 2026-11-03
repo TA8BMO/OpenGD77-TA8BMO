@@ -33,6 +33,12 @@
 #include "user_interface/uiLocalisation.h"
 #include "hardware/radioHardwareInterface.h"
 #include <math.h>
+#include <string.h>
+
+#if defined(HAS_COLOURS) && !defined(PLATFORM_MD2017)
+#define RSSI_COLOUR_SCREEN // see rsDraw()
+static void rsReset(void);
+#endif
 
 
 #if defined(PLATFORM_MD2017)
@@ -87,6 +93,9 @@ menuStatus_t menuRSSIScreen(uiEvent_t *ev, bool isFirstRun)
 		menuDisplayTitle(currentLanguage->rssi);
 		displayRenderRows(0, 2);
 
+#if defined(RSSI_COLOUR_SCREEN)
+		rsReset();
+#endif
 		updateScreen(true, true);
 	}
 	else
@@ -174,6 +183,247 @@ static void drawMeterGraticule(int16_t vOffset)
 	}
 }
 
+#if defined(RSSI_COLOUR_SCREEN)
+// ---------------------------------------------------------------------------
+// The colour RSSI screen (TA8BMO), drawn when the new screen is chosen
+// (uiUtilityNewScreen); the classic one above is kept for the classic screen.
+//   23-54   dBm, 16x32, coloured by strength   S value, mode, frequency
+//   56-67   S-meter, a segment per S unit (S1..S9, then +10..+60 dB), with a
+//           marker at the peak
+//   68-75   its scale
+//   78-117  the last 30 seconds, a sample per update (every 200 ms)
+//   120-127 peak and average since the screen was opened or # pressed, or the
+//           raw values with *
+// Levels are in tenths of an S unit - 4 dB per unit up to S9, then 10 dB - so
+// a segment is 10 pixels and S9+60 is 150.
+// Drawing in the foreground colour: displayFillRect(..., false), but the line,
+// circle and triangle calls (..., true) - false draws them in the background.
+// ---------------------------------------------------------------------------
+#define RS_HISTORY       150
+#define RS_BAR_X           5
+#define RS_BAR_Y          58
+#define RS_GRAPH_Y        78
+#define RS_GRAPH_H        40
+#define RS_FOOT_Y        120
+
+static int8_t rsHistory[RS_HISTORY]; // dBm, oldest first
+static uint8_t rsCount = 0;
+static int rsPeak = -200;
+
+static int rsLevel(int dbm)
+{
+	int l;
+
+	if (dbm <= SMETER_S9)
+	{
+		l = (((dbm - SMETER_S0) * 10) / 4);
+	}
+	else
+	{
+		l = (90 + (dbm - SMETER_S9));
+	}
+
+	return CLAMP(l, 0, 150);
+}
+
+static void rsReset(void)
+{
+	rsCount = 0;
+	rsPeak = -200;
+}
+
+static void rsAddSample(int dbm)
+{
+	if (rsCount == RS_HISTORY)
+	{
+		memmove(rsHistory, (rsHistory + 1), (RS_HISTORY - 1));
+		rsCount--;
+	}
+	rsHistory[rsCount++] = (int8_t) CLAMP(dbm, -128, 0);
+
+	if (dbm > rsPeak)
+	{
+		rsPeak = dbm;
+	}
+}
+
+// Three quarters as bright, for a light background.
+static uint32_t rsDarker(uint32_t c)
+{
+	return (((c >> 1) & 0x7F7F7FU) + ((c >> 2) & 0x3F3F3FU));
+}
+
+static void rsColour(uint32_t onDark, uint32_t onLight, uint16_t bg)
+{
+	displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(onDark, onLight), bg);
+}
+
+// Green to yellow up to S9, orange to red above it.
+static const uint32_t RS_SEGMENT_COLOURS[15] =
+{
+		0x2E8B3EU, 0x3E9A3AU, 0x52A736U, 0x68B432U, 0x80BF2EU, 0x9AC82CU, 0xB4CF2AU, 0xC8D428U, 0xD6D628U,
+		0xF0B030U, 0xF39A30U, 0xF5842FU, 0xF06A2EU, 0xEA522CU, 0xE23A2AU
+};
+
+static int16_t rsGraphY(int level)
+{
+	return (RS_GRAPH_Y + RS_GRAPH_H - 2 - ((level * (RS_GRAPH_H - 4)) / 150));
+}
+
+static void rsDraw(bool forceRedraw)
+{
+	char buf[32];
+	uint16_t fg, bg, pad;
+	int dbm = dBm[RADIO_DEVICE_PRIMARY];
+	int level = rsLevel(dbm);
+	int32_t s = getSignalStrength(dbm);
+	int len;
+
+	displayThemeResetToDefault();
+	displayGetForegroundAndBackgroundColours(&fg, &bg);
+	displaySetForegroundAndBackgroundColours(bg, bg);
+	displayFillRect(0, 22, DISPLAY_SIZE_X, (DISPLAY_SIZE_Y - 22), false);
+
+	// dBm, big: red below S3, amber below S6, green from there.
+	snprintf(buf, sizeof(buf), "%d", dbm);
+	len = strlen(buf);
+	rsColour(((level >= 60) ? 0x8FE36AU : ((level >= 30) ? 0xFFC857U : 0xFF6A5AU)),
+			((level >= 60) ? 0x207A20U : ((level >= 30) ? 0x8A5A00U : 0xB01010U)), bg);
+	displayPrintCore(3, 23, buf, FONT_SIZE_4, TEXT_ALIGN_LEFT, false);
+	rsColour(0x9AA6BDU, 0x404858U, bg);
+	displayPrintCore((3 + (len * 16) + 2), 46, "dBm", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+
+	// S value on a pad, the mode and the frequency under it.
+	if (s <= 9)
+	{
+		snprintf(buf, sizeof(buf), "S%d", (int) s);
+	}
+	else
+	{
+		snprintf(buf, sizeof(buf), "S9+%d", (int) ((s - 9) * 10));
+	}
+	len = strlen(buf);
+	pad = uiUtilityScreenColour(((s > 9) ? 0x5A2A10U : 0x1F4A2AU), ((s > 9) ? 0xF8DCC8U : 0xD8F0D0U));
+	displaySetForegroundAndBackgroundColours(pad, pad);
+	displayFillRoundRect(102, 23, 55, 12, 3, false);
+	displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(((s > 9) ? 0xFFB347U : 0x8FE36AU), ((s > 9) ? 0x803000U : 0x1A6A1AU)), pad);
+	displayPrintCore((102 + ((55 - (len * 8)) / 2)), 25, buf, FONT_SIZE_2, TEXT_ALIGN_LEFT, false);
+
+	rsColour(0x4FD8FFU, 0x0068A0U, bg);
+	displayPrintCore(0, 38, ((trxGetMode() == RADIO_MODE_DIGITAL) ? "DMR" : "FM"), FONT_SIZE_1, TEXT_ALIGN_RIGHT, false);
+	snprintf(buf, sizeof(buf), "%u.%04u", (unsigned) (currentChannelData->rxFreq / 100000), (unsigned) ((currentChannelData->rxFreq % 100000) / 10));
+	rsColour(0xE8EEF6U, 0x202830U, bg);
+	displayPrintCore(0, 47, buf, FONT_SIZE_1, TEXT_ALIGN_RIGHT, false);
+
+	// S-meter: each segment lit as far as the level reaches into it.
+	for (int i = 0; i < 15; i++)
+	{
+		int16_t x = (RS_BAR_X + (i * 10));
+		int lit = CLAMP((level - (i * 10)), 0, 9);
+
+		if (lit < 9)
+		{
+			rsColour(0x2A2F36U, 0xD8DCE0U, bg);
+			displayFillRect((x + lit), RS_BAR_Y, (9 - lit), 8, false);
+		}
+		if (lit > 0)
+		{
+			rsColour(RS_SEGMENT_COLOURS[i], rsDarker(RS_SEGMENT_COLOURS[i]), bg);
+			displayFillRect(x, RS_BAR_Y, lit, 8, false);
+		}
+	}
+	if (rsPeak > -200)
+	{
+		rsColour(0xFFFFFFU, 0x101010U, bg);
+		displayFillRect(CLAMP((RS_BAR_X + rsLevel(rsPeak) - 1), RS_BAR_X, (RS_BAR_X + 148)), (RS_BAR_Y - 2), 2, 12, false);
+	}
+
+	// Scale: S1, 3, 5, 7, 9 under their segments, then +20, +40, +60.
+	for (int i = 0; i < 15; i += 2)
+	{
+		if (i <= 8)
+		{
+			snprintf(buf, sizeof(buf), "%d", (i + 1));
+			rsColour(0x9AA6BDU, 0x404858U, bg);
+		}
+		else
+		{
+			snprintf(buf, sizeof(buf), "+%d", ((i - 8) * 10));
+			rsColour(0xFF9A5AU, 0xA04000U, bg);
+		}
+		displayPrintCore((RS_BAR_X + (i * 10) + 4 - (strlen(buf) * 3)), 68, buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	}
+
+	// The last 30 seconds, newest on the right, gridlines at S3, S6 and S9.
+	rsColour(0x151B22U, 0xF0F2F4U, bg);
+	displayFillRect(4, RS_GRAPH_Y, 152, RS_GRAPH_H, false);
+	rsColour(0x2A3440U, 0xB8C0C8U, bg);
+	displayDrawRect(4, RS_GRAPH_Y, 152, RS_GRAPH_H, true);
+	for (int l = 30; l <= 90; l += 30)
+	{
+		for (int16_t x = 6; x < 154; x += 3)
+		{
+			displayFillRect(x, rsGraphY(l), 1, 1, false);
+		}
+	}
+	rsColour(0x5A6676U, 0x8890A0U, bg);
+	displayPrintCore(6, (rsGraphY(90) - 8), "S9", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+
+	for (int i = 0; i < rsCount; i++)
+	{
+		int16_t x = (5 + (RS_HISTORY - rsCount) + i);
+		int l1 = rsLevel(rsHistory[i]);
+		int l0 = ((i > 0) ? rsLevel(rsHistory[i - 1]) : l1);
+		uint32_t c = (((l0 > 90) || (l1 > 90)) ? 0xFF9A5AU : 0x8FE36AU);
+
+		rsColour(c, rsDarker(rsDarker(c)), bg);
+		displayDrawLine(((i > 0) ? (x - 1) : x), rsGraphY(l0), x, rsGraphY(l1), true);
+	}
+
+	// Footer.
+	if (displayRawValues)
+	{
+		snprintf(buf, sizeof(buf), LANG5("Sinyal %u Gurultu %u", "Signal %u Noise %u", "Se\xF1""al %u Ruido %u", "\xD1\xE8\xE3\xED %u \xD8\xF3\xEC %u", "Signal %u Rausch %u"),
+				rawSignal[RADIO_DEVICE_PRIMARY], rawNoise[RADIO_DEVICE_PRIMARY]);
+		rsColour(0x9AA6BDU, 0x404858U, bg);
+		displayPrintCore(0, RS_FOOT_Y, buf, FONT_SIZE_1, TEXT_ALIGN_CENTER, false);
+	}
+	else
+	{
+		if (rsCount > 0)
+		{
+			int sum = 0;
+
+			for (int i = 0; i < rsCount; i++)
+			{
+				sum += rsHistory[i];
+			}
+
+			snprintf(buf, sizeof(buf), "%s %d", LANG5("Tepe", "Peak", "Pico", "\xCF\xE8\xEA", "Max"), rsPeak);
+			rsColour(0xFFB347U, 0x904A00U, bg);
+			displayPrintCore(3, RS_FOOT_Y, buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+
+			snprintf(buf, sizeof(buf), "%s %d", LANG5("Ort", "Avg", "Med", "\xD1\xF0", "Mit"), (sum / rsCount));
+			rsColour(0x9AA6BDU, 0x404858U, bg);
+			displayPrintCore(0, RS_FOOT_Y, buf, FONT_SIZE_1, TEXT_ALIGN_CENTER, false);
+		}
+		rsColour(0x5A6676U, 0x8890A0U, bg);
+		displayPrintCore(0, RS_FOOT_Y, LANG5("#=sifirla", "#=reset", "#=borrar", "#=\xF1\xE1\xF0\xEE\xF1", "#=Reset"), FONT_SIZE_1, TEXT_ALIGN_RIGHT, false);
+	}
+
+	displayThemeResetToDefault();
+
+	if (forceRedraw || uiNotificationIsVisible())
+	{
+		displayRender();
+	}
+	else
+	{
+		displayRenderRows((22 / 8), (DISPLAY_SIZE_Y / 8));
+	}
+}
+#endif
+
 static void updateScreen(bool forceRedraw, bool isFirstRun)
 {
 	char buffer[LOCATION_TEXT_BUFFER_SIZE];
@@ -197,6 +447,18 @@ static void updateScreen(bool forceRedraw, bool isFirstRun)
 		voicePromptsAppendPrompt(PROMPT_SILENCE);
 		updateVoicePrompts(false, true);
 	}
+
+#if defined(RSSI_COLOUR_SCREEN)
+	if (uiUtilityNewScreen())
+	{
+		if (forceRedraw == false)
+		{
+			rsAddSample(dBm[RADIO_DEVICE_PRIMARY]);
+		}
+		rsDraw(forceRedraw);
+		return;
+	}
+#endif
 
 	if (forceRedraw)
 	{
@@ -375,6 +637,13 @@ static void handleEvent(uiEvent_t *ev)
 		displayRawValues = !displayRawValues;
 		updateScreen(true, false);
 	}
+#if defined(RSSI_COLOUR_SCREEN)
+	else if (KEYCHECK_SHORTUP(ev->keys, KEY_HASH) && uiUtilityNewScreen())
+	{
+		rsReset(); // the peak, the average and the graph start again
+		updateScreen(true, false);
+	}
+#endif
 	else if (KEYCHECK_SHORTUP_NUMBER(ev->keys) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2)))
 	{
 		saveQuickkeyMenuIndex(ev->keys.key, menuSystemGetCurrentMenuNumber(), 0, 0);
