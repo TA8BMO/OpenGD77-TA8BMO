@@ -92,6 +92,7 @@ void HRC6000InitInterrupts(void);
 void HRC6000InitDigitalDmrRx(void);
 void HRC6000ResetTimeSlotDetection(void);
 void HRC6000InitDigital(void);
+uint32_t HRC6000GetInitCount(void); // counts HRC6000InitDigital() and HRC6000TerminateDigital() (the P25 mode watches it)
 void HRC6000TerminateDigital(void);
 void HRC6000InitTask(void);
 void HRC6000ResyncTimeSlot(void);

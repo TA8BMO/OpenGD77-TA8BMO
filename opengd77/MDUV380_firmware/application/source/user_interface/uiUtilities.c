@@ -45,6 +45,7 @@
 #if defined(HAS_GPS)
 #if defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
 #include "interfaces/gps.h"
+#include "functions/p25RxTest.h"
 #endif
 #endif
 
@@ -2096,7 +2097,7 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 						}
 
 						headerSetColour(newScreen, headerBg, modeDark, modeLight);
-						displayPrintCore(MODE_TEXT_X_OFFSET, DISPLAY_Y_POS_HEADER, isVFODualWatchScanning ? "[DW]" : "DMR", ((nonVolatileSettings.hotspotType != HOTSPOT_TYPE_OFF) ? FONT_SIZE_1_BOLD : FONT_SIZE_1), TEXT_ALIGN_LEFT, isInverted);
+						displayPrintCore(MODE_TEXT_X_OFFSET, DISPLAY_Y_POS_HEADER, isVFODualWatchScanning ? "[DW]" : (p25ModeIsOn() ? (c4fmModeIsOn() ? "YSF" : "P25") : "DMR"), ((nonVolatileSettings.hotspotType != HOTSPOT_TYPE_OFF) ? FONT_SIZE_1_BOLD : FONT_SIZE_1), TEXT_ALIGN_LEFT, isInverted);
 						headerSetColour(newScreen, headerBg, HEADER_TEXT_COLOURS);
 					}
 
@@ -2104,7 +2105,17 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 					{
 						bool tsInverted = false;
 
-						if (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_FORCE_DMO) == 0)
+						if (c4fmModeIsOn())
+						{
+							// All Mode: C4FM has no timeslot; the DG-ID (the one heard last) instead
+							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "DG%02u", (unsigned) c4fmModeDgid());
+						}
+						else if (p25ModeIsOn())
+						{
+							// All Mode: the P25 mode has no timeslot; its NAC (the one heard last) instead
+							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "N%03X", (unsigned) p25ModeNac());
+						}
+						else if (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_FORCE_DMO) == 0)
 						{
 							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%s%d",
 									((contactTSActive && (monitorModeData.isEnabled == false)) ? "cS" : currentLanguage->ts),
@@ -2147,7 +2158,8 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 	headerSetColour(newScreen, headerBg, HEADER_TEXT_COLOURS);
 
 	// In hotspot mode the CC is show as part of the rest of the display and in Analog mode the CC is meaningless
-	if((isVFODualWatchScanning == false) && (isVFOSweepScanning == false) && (((settingsUsbMode == USB_MODE_HOTSPOT) || (trxGetMode() == RADIO_MODE_ANALOG)) == false))
+	if((isVFODualWatchScanning == false) && (isVFOSweepScanning == false) && (((settingsUsbMode == USB_MODE_HOTSPOT) || (trxGetMode() == RADIO_MODE_ANALOG)) == false) &&
+			(p25ModeIsOn() == false)) // nor in the P25 mode
 	{
 		uint8_t ccode = trxGetDMRColourCode();
 		bool isNotFilteringCC = !(nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN);

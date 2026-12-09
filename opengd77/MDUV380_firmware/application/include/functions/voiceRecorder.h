@@ -90,6 +90,7 @@ int  voiceRecorderCount(void);
 bool voiceRecorderGet(int index, voiceRecorderInfo_t *info);
 bool voiceRecorderPlay(int index);
 void voiceRecorderStop(void);
+void voiceRecorderYieldArena(void); // main loop: a recording being made ends now, its buffers (the mode arena) freed
 int  voiceRecorderPlayingIndex(void);       // -1 when not playing
 uint32_t voiceRecorderPlayedFrames(void);
 bool voiceRecorderDelete(int index);

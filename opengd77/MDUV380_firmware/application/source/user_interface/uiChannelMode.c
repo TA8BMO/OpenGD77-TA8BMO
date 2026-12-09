@@ -36,6 +36,7 @@
 #include "functions/dtmfDecode.h"
 #include "functions/morseDecode.h"
 #include "functions/toneFinder.h"
+#include "functions/p25RxTest.h"
 #include "functions/voiceRecorder.h"
 #include "interfaces/adc.h"
 #if defined(PLATFORM_MD9600) || defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
@@ -1350,6 +1351,11 @@ extern LinkItem_t *LinkHead; // uiUtilities.c: the Last Heard list, newest first
 // is the call ending.
 static bool nsDmrInCall(void)
 {
+	if (p25ModeIsOn())
+	{
+		// All Mode: a P25 call; p25ModeUiTick() put its caller at the head of the Last Heard list
+		return ((trxTransmissionEnabled == false) && p25ModeInCall() && (LinkHead != NULL) && (LinkHead->id != 0));
+	}
 	return ((trxTransmissionEnabled == false) && (HRC6000GetReceivedTgOrPcId() != 0) && (LinkHead != NULL) && (LinkHead->id != 0) &&
 			((uiDataGlobal.displayQSOState == QSO_DISPLAY_CALLER_DATA) || (uiDataGlobal.displayQSOState == QSO_DISPLAY_CALLER_DATA_UPDATE)));
 }
@@ -2723,9 +2729,31 @@ static void handleEvent(uiEvent_t *ev)
 				}
 				else
 				{
-					currentChannelData->chMode = RADIO_MODE_ANALOG;
-					trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
-					trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
+					// All Mode: FM -> DMR -> P25 -> C4FM -> FM. P25 and C4FM keep this screen (p25RxTest.c): DMR's
+					// set-up with their receiver in the DMR engine's place
+					bool nextOn = false;
+
+					if (p25ModeIsOn() == false)
+					{
+						nextOn = p25ModeStart();
+					}
+					else if (c4fmModeIsOn() == false)
+					{
+						p25ModeStop();
+						nextOn = c4fmModeStart();
+					}
+
+					if (nextOn)
+					{
+						lastHeardClearLastID();
+					}
+					else
+					{
+						p25ModeStop();
+						currentChannelData->chMode = RADIO_MODE_ANALOG;
+						trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+						trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
+					}
 				}
 
 				announceItem(PROMPT_SEQUENCE_MODE, PROMPT_THRESHOLD_1);

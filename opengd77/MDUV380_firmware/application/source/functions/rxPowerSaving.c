@@ -32,6 +32,7 @@
 #include <interfaces/clockManager.h>
 #include "usb/usb_com.h"
 #include "functions/voiceRecorder.h"
+#include "functions/p25RxTest.h"
 
 
 #define LOW_SPEED_CLOCK_ECO_THRESHOLD 2
@@ -134,7 +135,9 @@ void rxPowerSavingTick(uiEvent_t *ev, bool hasSignal)
 				// A recording being played back goes out through the C6000, which eco
 				// powers down: after its wait long recordings broke up into noise and
 				// beeps until a key press (ev->hasEvent) woke everything up again.
-				voiceRecorderIsPlaying())
+				voiceRecorderIsPlaying() ||
+				// The P25 mode's receiver must stay on: eco powers the C6000 down, and DMR's wake-up is not P25's
+				p25ModeIsOn())
 		{
 			if (rxPowerSavingState != ECOPHASE_POWERSAVE_INACTIVE)
 			{

@@ -58,7 +58,7 @@ static __attribute__((section(".data.$RAM2"))) uint8_t screenNotificationBufData
 #define NOTIFICATION_SAVE_Y       ((YBOX - 2) - NOTIFICATION_SAVE_MARGIN)
 #define NOTIFICATION_SAVE_ROWS    ((INNERBOX_H + 2) + (2 * NOTIFICATION_SAVE_MARGIN))
 _Static_assert((NOTIFICATION_SAVE_Y >= 0) && ((NOTIFICATION_SAVE_Y + NOTIFICATION_SAVE_ROWS) <= DISPLAY_SIZE_Y), "notification band must lie within the screen");
-static  __attribute__((section(".ccmram"))) uint16_t screenNotificationBufData[DISPLAY_SIZE_X * NOTIFICATION_SAVE_ROWS];
+static  __attribute__((section(".ccmram"))) displayPixel_t screenNotificationBufData[DISPLAY_SIZE_X * NOTIFICATION_SAVE_ROWS];
 #endif
 
 typedef struct
@@ -142,6 +142,8 @@ void uiNotificationRefresh(void)
 #else
 		// save the band the notification is about to draw over
 		memcpy(screenNotificationBufData, (displayGetPrimaryScreenBuffer() + (NOTIFICATION_SAVE_Y * DISPLAY_SIZE_X)), sizeof(screenNotificationBufData));
+		// the saved band goes back on the screen afterwards: its colours have to stay in the palette until then
+		displayKeepPixels(screenNotificationBufData, (sizeof(screenNotificationBufData) / sizeof(screenNotificationBufData[0])));
 #endif
 
 		// Draw whatever
@@ -265,6 +267,7 @@ void uiNotificationRefresh(void)
 		displayRestorePrimaryScreenBuffer();
 #else
 		memcpy((displayGetPrimaryScreenBuffer() + (NOTIFICATION_SAVE_Y * DISPLAY_SIZE_X)), screenNotificationBufData, sizeof(screenNotificationBufData));
+		displayKeepPixels(NULL, 0);
 #endif
 	}
 }

@@ -28,6 +28,46 @@
 #include "main.h"
 #include "user_interface/uiLocalisation.h"
 
+#if defined(LANGUAGE_BUILD_TURKISH_ONLY)
+#include "user_interface/languages/turkish.h" // the only language in this build
+#include "functions/settings.h"
+#include "hardware/HX8353E.h"
+
+const stringsTable_t languages[] =
+{
+		turkishLanguage
+};
+const stringsTable_t *currentLanguage;
+
+uint8_t languagesGetCount(void)
+{
+	return 1;
+}
+
+int languageGetSavedIndex(void)
+{
+	return LANGUAGE_INDEX_TURKISH;
+}
+
+void languageSetIndex(int index)
+{
+	(void) index;
+	// Leave the option bits saying Turkish, so going back to the five-language
+	// build keeps the radio in Turkish.
+	settingsSetOptionBit(BIT_SECONDARY_LANGUAGE, true);
+	settingsSetOptionBit(BIT_LANGUAGE_SPANISH, false);
+	settingsSetOptionBit(BIT_LANGUAGE_RUSSIAN, false);
+	settingsSetOptionBit(BIT_LANGUAGE_GERMAN, false);
+	languageApply(LANGUAGE_INDEX_TURKISH);
+}
+
+void languageApply(int index)
+{
+	(void) index;
+	currentLanguage = &languages[LANGUAGE_INDEX_TURKISH];
+	displaySetCyrillic(false);
+}
+#else
 #include "user_interface/languages/english.h"
 #if defined(LANGUAGE_BUILD_JAPANESE)
 #include "user_interface/languages/japanese.h"
@@ -155,6 +195,7 @@ bool languageIsGerman(void)
 	return (currentLanguage == &languages[LANGUAGE_INDEX_GERMAN]);
 }
 #endif
+#endif // LANGUAGE_BUILD_TURKISH_ONLY
 
 char currentLanguageGetSymbol(LanguageSymbol_t s)
 {

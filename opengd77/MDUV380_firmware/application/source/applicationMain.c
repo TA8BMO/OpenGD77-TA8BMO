@@ -57,6 +57,7 @@
 #include "functions/voiceRecorder.h"
 #include "functions/morseDecode.h"
 #include "functions/aprsDecode.h"
+#include "functions/p25RxTest.h"
 
 #if defined(USING_EXTERNAL_DEBUGGER)
 #include "SeggerRTT/RTT/SEGGER_RTT.h"
@@ -564,6 +565,7 @@ void applicationMainTask(void)
 	{
 		uint32_t startTime = ticksGetMillis();
 		bool syntheticEvent = false; // used to not trigger the backlight on faked key/button events
+		static bool p25RedrawAfterTx = false; // All Mode: the P25 call drew over the screen
 
 		mainIsRunning = true;
 		keyOrButtonChanged = false;
@@ -971,6 +973,7 @@ void applicationMainTask(void)
 			lastHeardListUpdate((uint8_t *)DMR_frame_buffer, false);
 			updateLastHeard = false;
 		}
+		p25ModeUiTick(); // All Mode: a P25 caller into the Last Heard list, as DMR's above
 
 		if ((nonVolatileSettings.hotspotType == HOTSPOT_TYPE_OFF) ||
 				((nonVolatileSettings.hotspotType != HOTSPOT_TYPE_OFF) && (settingsUsbMode != USB_MODE_HOTSPOT))) // Do not filter anything in HS mode.
@@ -1082,7 +1085,18 @@ void applicationMainTask(void)
 							{
 								rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
 
-								menuSystemPushNewMenu(UI_TX_SCREEN);
+								if (p25ModeIsOn())
+								{
+									// All Mode: a P25 call (p25RxTest.c), drawn on this screen, until the PTT is let go
+									p25ModeTransmit();
+									button_event = EVENT_BUTTON_NONE;
+									buttons &= ~BUTTON_PTT;
+									p25RedrawAfterTx = true;
+								}
+								else
+								{
+									menuSystemPushNewMenu(UI_TX_SCREEN);
+								}
 							}
 							else
 							{
@@ -1102,6 +1116,12 @@ void applicationMainTask(void)
 		ev.function = 0;
 		function_event = NO_EVENT;
 		keyFunction = NO_EVENT;
+		if (p25RedrawAfterTx)
+		{
+			p25RedrawAfterTx = false;
+			ev.function = FUNC_REDRAW;
+			function_event = FUNCTION_EVENT;
+		}
 		int currentMenu = menuSystemGetCurrentMenuNumber();
 		if (KEYCHECK_SHORTUP_NUMBER(keys) && (buttons & BUTTON_SK2) && ((currentMenu == UI_VFO_MODE) || (currentMenu == UI_CHANNEL_MODE)))
 		{

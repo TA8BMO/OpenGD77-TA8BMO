@@ -66,8 +66,150 @@ static uint16_t foregroundColour = 0x0000U;
 static uint16_t backgroundColour = 0xFFFFU;
 #endif
 
-static uint16_t screenBufData[DISPLAY_SIZE_X * DISPLAY_SIZE_Y];
-uint16_t *screenBuf = screenBufData;
+// TA8BMO: a palette index per pixel (HX8353E.h, displayPixel_t). The panel still gets 16 bit colours: each row is
+// looked up in the palette as it is sent (displayRenderRows)
+static displayPixel_t screenBufData[DISPLAY_SIZE_X * DISPLAY_SIZE_Y];
+displayPixel_t *screenBuf = screenBufData;
+
+#define PALETTE_SIZE 256
+static uint16_t palette[PALETTE_SIZE] = { 0x0000U, 0xFFFFU }; // native colours; 0 black (a zeroed buffer), 1 white
+static uint16_t paletteCount = 2;                 // entries handed out at least once
+static uint32_t paletteInUse[PALETTE_SIZE / 32] = { 0x3U }; // used since the last look through (paletteReclaim)
+static displayPixel_t foregroundPixel = 0;
+static displayPixel_t backgroundPixel = 1;
+static const displayPixel_t *keptPixels = NULL;   // a saved part of the screen (uiNotification.c), put back later
+static uint32_t keptPixelsCount = 0;
+
+static inline void paletteMark(uint32_t i)
+{
+	paletteInUse[i >> 5] |= (1UL << (i & 31U));
+}
+
+static inline bool paletteIsMarked(uint32_t i)
+{
+	return ((paletteInUse[i >> 5] & (1UL << (i & 31U))) != 0U);
+}
+
+// Which entries are still on the screen, in the saved copy, or the colours being drawn with
+static void paletteReclaim(void)
+{
+	memset(paletteInUse, 0, sizeof(paletteInUse));
+	for (uint32_t i = 0; i < (DISPLAY_SIZE_X * DISPLAY_SIZE_Y); i++)
+	{
+		paletteMark(screenBufData[i]);
+	}
+	if ((screenBuf != screenBufData) && (screenBuf != NULL))
+	{
+		for (uint32_t i = 0; i < (DISPLAY_SIZE_X * DISPLAY_SIZE_Y); i++)
+		{
+			paletteMark(screenBuf[i]);
+		}
+	}
+	for (uint32_t i = 0; i < keptPixelsCount; i++)
+	{
+		paletteMark(keptPixels[i]);
+	}
+	paletteMark(foregroundPixel);
+	paletteMark(backgroundPixel);
+}
+
+// The entry nearest to a colour: only when 256 different colours are on the screen at once
+static displayPixel_t paletteNearest(uint16_t nativeColour)
+{
+	uint16_t c = (uint16_t)((nativeColour >> 8) | (nativeColour << 8));
+	uint32_t best = 0, bestDistance = 0xFFFFFFFFU;
+
+	for (uint32_t i = 0; i < paletteCount; i++)
+	{
+		uint16_t p = (uint16_t)((palette[i] >> 8) | (palette[i] << 8));
+		int32_t d1 = (int32_t)((c >> 11) & 0x1F) - (int32_t)((p >> 11) & 0x1F);
+		int32_t d2 = (int32_t)((c >> 5) & 0x3F) - (int32_t)((p >> 5) & 0x3F);
+		int32_t d3 = (int32_t)(c & 0x1F) - (int32_t)(p & 0x1F);
+		uint32_t d = (uint32_t)((4 * d1 * d1) + (d2 * d2) + (4 * d3 * d3));
+
+		if (d < bestDistance)
+		{
+			bestDistance = d;
+			best = i;
+		}
+	}
+	return (displayPixel_t)best;
+}
+
+displayPixel_t displayPixelFromNative(uint16_t nativeColour)
+{
+	static uint32_t lastIndex = 0;
+
+	if ((lastIndex < paletteCount) && (palette[lastIndex] == nativeColour))
+	{
+		paletteMark(lastIndex);
+		return (displayPixel_t)lastIndex;
+	}
+
+	for (uint32_t i = 0; i < paletteCount; i++)
+	{
+		if (palette[i] == nativeColour)
+		{
+			paletteMark(i);
+			lastIndex = i;
+			return (displayPixel_t)i;
+		}
+	}
+
+	if (paletteCount < PALETTE_SIZE)
+	{
+		lastIndex = paletteCount++;
+		palette[lastIndex] = nativeColour;
+		paletteMark(lastIndex);
+		return (displayPixel_t)lastIndex;
+	}
+
+	// Full: an entry nothing has used since the last look through; with none, look through once more
+	for (int pass = 0; pass < 2; pass++)
+	{
+		for (uint32_t i = 0; i < PALETTE_SIZE; i++)
+		{
+			if (paletteIsMarked(i) == false)
+			{
+				palette[i] = nativeColour;
+				paletteMark(i);
+				lastIndex = i;
+				return (displayPixel_t)i;
+			}
+		}
+		if (pass == 0)
+		{
+			paletteReclaim();
+		}
+	}
+
+	return paletteNearest(nativeColour);
+}
+
+static void displayColoursChanged(void)
+{
+	foregroundPixel = displayPixelFromNative(foregroundColour);
+	backgroundPixel = displayPixelFromNative(backgroundColour);
+}
+
+void displayKeepPixels(const displayPixel_t *pixels, uint32_t count)
+{
+	keptPixels = pixels;
+	keptPixelsCount = count;
+}
+
+// The screen as the bytes of the 16 bit buffer it was (the CPS reads the screen this way)
+void displayCopyNativeBytes(uint8_t *dest, uint32_t byteOffset, uint32_t length)
+{
+	for (uint32_t k = 0; k < length; k++)
+	{
+		uint32_t b = (byteOffset + k);
+		uint32_t p = (b >> 1);
+		uint16_t v = ((p < (DISPLAY_SIZE_X * DISPLAY_SIZE_Y)) ? palette[screenBufData[p]] : 0U);
+
+		dest[k] = (uint8_t)((b & 1U) ? (v >> 8) : (v & 0xFFU));
+	}
+}
 //#define DISPLAY_CHECK_BOUNDS
 
 #ifdef DISPLAY_CHECK_BOUNDS
@@ -88,7 +230,7 @@ int16_t displaySetPixel(int16_t x, int16_t y, bool isInverted)
 		return -1;// off the screen
 	}
 
-	screenBuf[i] = isInverted ? foregroundColour : backgroundColour;
+	screenBuf[i] = isInverted ? foregroundPixel : backgroundPixel;
 
 	return 0;
 }
@@ -389,7 +531,7 @@ int displayPrintCore(int16_t xPos, int16_t yPos, const char *szMsg, ucFont_t fon
 
 				if ((rowData >> (y % 8) & 0x01) && (bOffset < (DISPLAY_SIZE_X * DISPLAY_SIZE_Y)))
 				{
-					screenBuf[xp + ((yPos + y) * DISPLAY_SIZE_X) + charPixelOffset] =  isInverted ? backgroundColour : foregroundColour;
+					screenBuf[xp + ((yPos + y) * DISPLAY_SIZE_X) + charPixelOffset] =  isInverted ? backgroundPixel : foregroundPixel;
 				}
 
 			}
@@ -404,7 +546,7 @@ void displayClearBuf(void)
 	// may be able to do this using DMA
 	for(int i = 0; i < DISPLAY_SIZE_X * DISPLAY_SIZE_Y; i++)
 	{
-		screenBuf[i] = backgroundColour;
+		screenBuf[i] = backgroundPixel;
 	}
 }
 
@@ -424,7 +566,7 @@ void displayClearRows(int16_t startRow, int16_t endRow, bool isInverted)
 	startRow *= (8 * DISPLAY_SIZE_X);
 	endRow *= (8 * DISPLAY_SIZE_X);
 
-	uint16_t fillColour = (isInverted ? foregroundColour : backgroundColour);
+	displayPixel_t fillColour = (isInverted ? foregroundPixel : backgroundPixel);
 
 	for(int i = startRow; i < endRow; i++)
 	{
@@ -1123,7 +1265,7 @@ void displayFillRect(int16_t x, int16_t y, int16_t width, int16_t height, bool i
 		lineStartOffset = (y + yp) * DISPLAY_SIZE_X;
 		for(int xp = 0; xp < width; xp++)
 		{
-			screenBuf[lineStartOffset + x + xp] = isInverted ? backgroundColour : foregroundColour;
+			screenBuf[lineStartOffset + x + xp] = isInverted ? backgroundPixel : foregroundPixel;
 		}
 	}
 }
@@ -1292,7 +1434,7 @@ void displayDrawChoice(ucChoice_t choice, bool clearRegion)
 	displayThemeResetToDefault();
 }
 
-uint16_t *displayGetScreenBuffer(void)
+displayPixel_t *displayGetScreenBuffer(void)
 {
 	return screenBuf;
 }
@@ -1302,12 +1444,12 @@ void displayRestorePrimaryScreenBuffer(void)
 	screenBuf = screenBufData;
 }
 
-uint16_t *displayGetPrimaryScreenBuffer(void)
+displayPixel_t *displayGetPrimaryScreenBuffer(void)
 {
 	return &screenBufData[0];
 }
 
-void displayOverrideScreenBuffer(uint16_t *buffer)
+void displayOverrideScreenBuffer(displayPixel_t *buffer)
 {
 	screenBuf = buffer;
 }
@@ -1357,27 +1499,42 @@ void displayRenderRows(int16_t startRow, int16_t endRow)
 
 	displayWriteCmd(HX8583_CMD_RAMWR);
 
-	uint8_t *framePtr = (uint8_t *)screenBuf + (DISPLAY_SIZE_X * startRow * sizeof(uint16_t));
-
-	//if (HAL_DMA_RegisterCallback(&hdma_memtomem_dma2_stream0, HAL_DMA_XFER_CPLT_CB_ID, dmaCompleteCallback)== HAL_OK)
+	// TA8BMO: row by row, each looked up in the palette into one of two row buffers while the DMA sends the other
 	{
-		HAL_StatusTypeDef status = HAL_DMA_Start(&hdma_memtomem_dma2_stream0, (uint32_t)framePtr, LCD_FSMC_ADDR_DATA, (endRow - startRow) * DISPLAY_SIZE_X * sizeof(uint16_t));
-		if (status == HAL_OK)
+		static uint16_t rowBuf[2][DISPLAY_SIZE_X];
+		const displayPixel_t *src = screenBuf + (DISPLAY_SIZE_X * startRow);
+		int16_t rows = (endRow - startRow);
+
+		if (rows > 0)
 		{
-			HAL_DMA_PollForTransfer(&hdma_memtomem_dma2_stream0, HAL_DMA_FULL_TRANSFER, HAL_MAX_DELAY);
-			// need to wait for completion otherwise we CS gets disabled immediately.
-			// This could be done using a transfer complete callback
+			for (int16_t x = 0; x < DISPLAY_SIZE_X; x++)
+			{
+				rowBuf[0][x] = palette[src[x]];
+			}
+
+			for (int16_t r = 0; r < rows; r++)
+			{
+				HAL_StatusTypeDef status = HAL_DMA_Start(&hdma_memtomem_dma2_stream0, (uint32_t)&rowBuf[r & 1][0], LCD_FSMC_ADDR_DATA, (DISPLAY_SIZE_X * sizeof(uint16_t)));
+
+				if ((r + 1) < rows)
+				{
+					const displayPixel_t *next = src + ((r + 1) * DISPLAY_SIZE_X);
+					uint16_t *dst = &rowBuf[(r + 1) & 1][0];
+
+					for (int16_t x = 0; x < DISPLAY_SIZE_X; x++)
+					{
+						dst[x] = palette[next[x]];
+					}
+				}
+
+				if (status == HAL_OK)
+				{
+					// need to wait for completion otherwise we CS gets disabled immediately.
+					HAL_DMA_PollForTransfer(&hdma_memtomem_dma2_stream0, HAL_DMA_FULL_TRANSFER, HAL_MAX_DELAY);
+				}
+			}
 		}
 	}
-
-
-#if false
-	// fallback
-	for(int y = 0; y < (endRow - startRow) * DISPLAY_SIZE_X * sizeof(uint16_t); y++)
-	{
-		*((volatile uint8_t*) LCD_FSMC_ADDR_DATA) = *framePtr++;
-	}
-#endif
 
 	HAL_GPIO_WritePin(LCD_CS_GPIO_Port, LCD_CS_Pin, GPIO_PIN_SET);
 
@@ -1394,6 +1551,7 @@ void displayBegin(bool isInverted, bool SPIFlashAvailable)
 {
 	displaySetInvertedState(isInverted);
 	themeInit(SPIFlashAvailable);
+	displayColoursChanged();
 }
 
 void displaySetContrast(uint8_t contrast)
@@ -1424,15 +1582,15 @@ void displayConvertGD77ImageData(uint8_t *dataBuf)
 			uint8_t d = dataBuf[(y * 128) + x];
 			for(int r = 0; r < 8; r++)
 			{
-				screenBuf[startOffset + (((y * 8) + r) * DISPLAY_SIZE_X) + x] = ((d >> r) & 0x01) ? backgroundColour : foregroundColour;
+				screenBuf[startOffset + (((y * 8) + r) * DISPLAY_SIZE_X) + x] = ((d >> r) & 0x01) ? backgroundPixel : foregroundPixel;
 			}
 		}
 	}
 
-	// clear beginning of display buff used to store the image read from flash
-	for(int i = 0; i < (128 * 64 / 8 / 2); i++)
+	// clear beginning of display buff used to store the image read from flash (128 x 64 / 8 bytes)
+	for(int i = 0; i < (int)((128 * 64 / 8) / sizeof(displayPixel_t)); i++)
 	{
-		screenBuf[i] = backgroundColour;
+		screenBuf[i] = backgroundPixel;
 	}
 }
 
@@ -1455,6 +1613,7 @@ void displaySetForegroundAndBackgroundColours(uint16_t fgNativeColour, uint16_t 
 {
 	foregroundColour = fgNativeColour;
 	backgroundColour = bgNativeColour;
+	displayColoursChanged();
 }
 
 void displayGetForegroundAndBackgroundColours(uint16_t *fgNativeColour, uint16_t *bgNativeColour)
@@ -1507,6 +1666,7 @@ void themeInitToDefaultValues(DayTime_t daytime, bool invert)
 	themeItems[daytime][THEME_ITEM_FG_GPS_NUMBER] = foregroundColour;
 	themeItems[daytime][THEME_ITEM_FG_GPS_COLOUR] = PLATFORM_COLOUR_FORMAT_SWAP_BYTES(RGB888_TO_PLATFORM_COLOUR_FORMAT(0x0000FFU));
 	themeItems[daytime][THEME_ITEM_FG_BD_COLOUR] = PLATFORM_COLOUR_FORMAT_SWAP_BYTES(RGB888_TO_PLATFORM_COLOUR_FORMAT(0xFF0000U));
+	displayColoursChanged();
 }
 
 void themeInit(bool SPIFlashAvailable)
@@ -1525,6 +1685,7 @@ void themeInit(bool SPIFlashAvailable)
 
 			foregroundColour = themeItems[DAY][THEME_ITEM_FG_DEFAULT];
 			backgroundColour = themeItems[DAY][THEME_ITEM_BG];
+			displayColoursChanged();
 		}
 
 		if (codeplugGetOpenGD77CustomData(CODEPLUG_CUSTOM_DATA_TYPE_THEME_NIGHT, (uint8_t *) &themingTmp))
@@ -1552,6 +1713,7 @@ void displayThemeApply(themeItem_t fgItem, themeItem_t bgItem)
 		backgroundThemeItem = bgItem;
 		backgroundColour = themeItems[DAYTIME_CURRENT][bgItem];
 	}
+	displayColoursChanged();
 }
 
 void displayThemeResetToDefault(void)

@@ -43,6 +43,8 @@
 #include "interfaces/gps.h"
 #if defined(PLATFORM_MD9600) || defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
 #include "hardware/radioHardwareInterface.h"
+#include "functions/allModeTest.h"
+#include "functions/p25RxTest.h"
 #endif
 
 #define QSODATA_TIMER_TIMEOUT            2400
@@ -1270,6 +1272,18 @@ static inline
 #endif
 void hrc6000SysInterruptHandler(void)
 {
+	if (allModeTestIsActive()) // All Mode 4FSK test transmission (allModeTest.c)
+	{
+		allModeTestSysISR();
+		return;
+	}
+
+	if (p25RxTestIsActive()) // All Mode P25 receive test (p25RxTest.c)
+	{
+		p25RxTestSysISR();
+		return;
+	}
+
 	uint8_t reg0x52;
 	bool reg82Result = (SPI0ReadPageRegByte(0x04, 0x82, &reg_0x82) == kStatus_Success); // Read Interrupt Flag Register1
 	bool reg52Result = (SPI0ReadPageRegByte(0x04, 0x52, &reg0x52) == kStatus_Success);  // Read Received CC and CACH
@@ -1482,6 +1496,18 @@ void hrc6000TxBurstCallback(void)
 
 void hrc6000TimeslotInterruptHandler(void)
 {
+	if (allModeTestIsActive()) // All Mode 4FSK test transmission (allModeTest.c)
+	{
+		allModeTestTimeslotISR();
+		return;
+	}
+
+	if (p25RxTestIsActive()) // All Mode P25 receive test: no DMR slots meanwhile, the tick times the records
+	{
+		p25RxTestTimeslotISR();
+		return;
+	}
+
 	//this check needs to be immediately at the start of the ISR to try to keep the Tx Burst length as close as possible to 30ms.
 	if((trxIsTransmittingDMR) && ( ticksGetMillis() - trxDMRstartTime > 20 ))				// The MDUV380 doesn't have the hardware for the Rx Interrupt so we turn off the tx from here instead if it has been on for at least 20ms
 	{
@@ -1988,6 +2014,11 @@ static inline void hrc6000RxInterruptHandler(void)
 
 void hrc6000TxInterruptHandler(void)
 {
+	if (allModeTestIsActive() || p25RxTestIsActive()) // All Mode tests: the PA is keyed by allModeTest.c only
+	{
+		return;
+	}
+
 	if(trxIsTransmittingDMR)
 	{
 		trxFastDMRTx(true);							//already transmitting so just use the fast Tx method.
@@ -2096,8 +2127,17 @@ void HRC6000ResetTimeSlotDetection(void)
 	}
 }
 
+// All Mode: the P25 mode (p25RxTest.c) sets its FM copy up again whenever the chip was set up for DMR again
+static volatile uint32_t hrc6000InitCount = 0;
+
+uint32_t HRC6000GetInitCount(void)
+{
+	return hrc6000InitCount;
+}
+
 void HRC6000InitDigital(void)
 {
+	hrc6000InitCount++;
 	// Partial timeslot detection reset
 	disableAudioAmp(AUDIO_AMP_MODE_RF);
 	if ((voicePromptsIsPlaying() == false) && (soundMelodyIsPlaying() == false))
@@ -2132,6 +2172,7 @@ void HRC6000InitDigital(void)
 
 void HRC6000TerminateDigital(void)
 {
+	hrc6000InitCount++;
 	disableAudioAmp(AUDIO_AMP_MODE_RF);
 	if ((voicePromptsIsPlaying() == false) && (soundMelodyIsPlaying() == false))
 	{
@@ -2626,7 +2667,11 @@ static void hrc6000TaskFunction(void *data)
 			hrc.transmissionEnabled = trxTransmissionEnabled;
 
 			// If DIGITAL mode is active, we must handle it ;-)
-			if (trxGetMode() == RADIO_MODE_DIGITAL)
+			if (p25ModeIsOn())
+			{
+				p25ModeService(); // All Mode: the P25 mode's receiver (p25RxTest.c) in place of the DMR engine
+			}
+			else if (trxGetMode() == RADIO_MODE_DIGITAL)
 			{
 				hrc6000Tick();
 			}

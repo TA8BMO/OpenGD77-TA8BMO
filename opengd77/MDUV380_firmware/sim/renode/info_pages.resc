@@ -1,0 +1,120 @@
+#
+# TA8BMO simulation: Radio Infos, page by page down to the battery graph and the RAM page, then back out (a radio froze
+# on the battery graph). Needs $out and $menu, like ui_test.resc. "@@ name" markers before each answer.
+#
+include @renode/boot.resc
+lcd OutputDirectory $out
+
+# Boot, "Settings Updated" -> language -> VFO
+emulation RunFor "5"
+keys Press "GREEN"
+emulation RunFor "0.4"
+keys Release "GREEN"
+emulation RunFor "0.8"
+keys Press "GREEN"
+emulation RunFor "0.4"
+keys Release "GREEN"
+emulation RunFor "1"
+
+# Main menu, 7 down: Radio Infos, then green
+keys Press "GREEN"
+emulation RunFor "0.4"
+keys Release "GREEN"
+emulation RunFor "0.8"
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.5"
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.5"
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.5"
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.5"
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.5"
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.5"
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.5"
+lcd SaveScreen "info_00_main_menu.png"
+keys Press "GREEN"
+emulation RunFor "0.4"
+keys Release "GREEN"
+emulation RunFor "1"
+lcd Tag "info_menu"
+keys CurrentMenu $menu
+lcd SaveScreen "info_01_battery.png"
+
+# 5 down: time, date, location, temperature, battery graph
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.8"
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.8"
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.8"
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.8"
+lcd SaveScreen "info_05_temperature.png"
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.8"
+lcd Tag "graph_pc"
+sysbus FindSymbolAt `cpu PC`
+lcd SaveScreen "info_06_graph.png"
+lcd Snapshot "graph"
+emulation RunFor "3"
+lcd Tag "graph_pc2"
+sysbus FindSymbolAt `cpu PC`
+lcd Tag "graph_menu"
+keys CurrentMenu $menu
+lcd SaveScreen "info_06b_graph_later.png"
+
+# Down again: the RAM page
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "1"
+lcd Tag "ram_diff"
+lcd DiffFrom "graph"
+lcd Tag "ram_pc"
+sysbus FindSymbolAt `cpu PC`
+lcd SaveScreen "info_07_ram.png"
+
+# Up, back to the graph, then red: out of Radio Infos
+keys Press "UP"
+emulation RunFor "0.4"
+keys Release "UP"
+emulation RunFor "1"
+lcd SaveScreen "info_08_graph_again.png"
+keys Press "RED"
+emulation RunFor "0.4"
+keys Release "RED"
+emulation RunFor "1"
+lcd Tag "out_menu"
+keys CurrentMenu $menu
+lcd Tag "out_pc"
+sysbus FindSymbolAt `cpu PC`
+lcd SaveScreen "info_09_out.png"
+lcd Tag "end"

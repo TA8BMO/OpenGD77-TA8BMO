@@ -129,80 +129,82 @@ menuDataGlobal_t menuDataGlobal =
 		}
 };
 
-static menuFunctionData_t menuFunctions[] =
+// The screens, indexed by MENU_SCREENS. In flash (const): what changes at run time is kept apart below
+static const menuFunctionPointer_t menuFunctions[] =
 {
-		{ menuDisplayMenuList,      NULL, NULL, 0 },// display Main menu using the menu display system
-		{ menuDisplayMenuList,      NULL, NULL, 0 },// display Contact menu using the menu display system
-		{ menuZoneList,             NULL, NULL, 0 },
-		{ menuRadioInfos,           NULL, NULL, 0 },
-		{ menuRSSIScreen,           NULL, NULL, 0 },
-		{ menuLastHeard,            NULL, NULL, 0 },
-		{ menuDisplayMenuList,      NULL, NULL, 0 },
-		{ menuGeneralOptions,       NULL, NULL, 0 },
-		{ menuRadioOptions,         NULL, NULL, 0 },
-		{ menuDisplayOptions,       NULL, NULL, 0 },
-		{ menuSoundOptions,         NULL, NULL, 0 },
+		menuDisplayMenuList,// display Main menu using the menu display system
+		menuDisplayMenuList,// display Contact menu using the menu display system
+		menuZoneList,
+		menuRadioInfos,
+		menuRSSIScreen,
+		menuLastHeard,
+		menuDisplayMenuList,
+		menuGeneralOptions,
+		menuRadioOptions,
+		menuDisplayOptions,
+		menuSoundOptions,
 #if defined(USING_EXTERNAL_DEBUGGER)
-		{ menuSoundOptions,         NULL, NULL, 0 },// hack to remove satellite screen from the build when external debugger is selected, otherwise there is not enough space in the ROM to build the firmware
+		menuSoundOptions,// hack to remove satellite screen from the build when external debugger is selected, otherwise there is not enough space in the ROM to build the firmware
 #else
-		{ menuSatelliteScreen,      NULL, NULL, 0 },
+		menuSatelliteScreen,
 #endif
 #if defined(HAS_GPS)
-		{ menuGPS,                  NULL, NULL, 0 },
+		menuGPS,
 #endif
-		{ menuContactList,          NULL, NULL, 0 },
-		{ menuContactList,          NULL, NULL, 0 },
-		{ menuContactList,          NULL, NULL, 0 },
-		{ menuContactListSubMenu,   NULL, NULL, 0 },
-		{ menuContactDetails,       NULL, NULL, 0 },
-		{ menuLanguage,             NULL, NULL, 0 },
-		{ menuCalibration,          NULL, NULL, 0 },
+		menuContactList,
+		menuContactList,
+		menuContactList,
+		menuContactListSubMenu,
+		menuContactDetails,
+		menuLanguage,
+		menuCalibration,
 #if defined(HAS_COLOURS)
-		{ menuThemeOptions,         NULL, NULL, 0 },
+		menuThemeOptions,
 #endif
-		{ uiChannelModeQuickMenu,   NULL, NULL, 0 },
-		{ uiVFOModeQuickMenu,       NULL, NULL, 0 },
-		{ menuChannelDetails,       NULL, NULL, 0 },
-		{ menuFirmwareInfoScreen,   NULL, NULL, 0 },
+		uiChannelModeQuickMenu,
+		uiVFOModeQuickMenu,
+		menuChannelDetails,
+		menuFirmwareInfoScreen,
 #if !defined(PLATFORM_GD77S)
-		{ menuAPRSOptions,          NULL, NULL, 0 },
+		menuAPRSOptions,
 #endif
 		// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
-		{ uiMessageBox,             NULL, NULL, 0 },
-		{ menuHotspotMode,          NULL, NULL, 0 },
-		{ uiCPS,                    NULL, NULL, 0 },
-		{ menuNumericalEntry,       NULL, NULL, 0 },
-		{ menuTxScreen,             NULL, NULL, 0 },
-		{ uiSplashScreen,           NULL, NULL, 0 },
-		{ uiPowerOff,               NULL, NULL, 0 },
-		{ uiVFOMode,                NULL, NULL, 0 },
-		{ uiChannelMode,            NULL, NULL, 0 },
-		{ menuLockScreen,           NULL, NULL, 0 },
-		{ menuPrivateCall,          NULL, NULL, 0 },
-		{ menuContactDetails,       NULL, NULL, 0 }, // Contact New
+		uiMessageBox,
+		menuHotspotMode,
+		uiCPS,
+		menuNumericalEntry,
+		menuTxScreen,
+		uiSplashScreen,
+		uiPowerOff,
+		uiVFOMode,
+		uiChannelMode,
+		menuLockScreen,
+		menuPrivateCall,
+		menuContactDetails, // Contact New
 #if defined(HAS_COLOURS)
-		{ menuThemeItemsBrowser,    NULL, NULL, 0 },
-		{ menuColourPicker,         NULL, NULL, 0 },
+		menuThemeItemsBrowser,
+		menuColourPicker,
 #endif
-		{ menuSelectiveCall5Tone,   NULL, NULL, 0 },
-		{ menuMorse,                NULL, NULL, 0 },
-		{ menuFoxHunt,              NULL, NULL, 0 },
-		{ menuGamesRemoved,         NULL, NULL, 0 }, // MENU_GAMES to UI_GAME_SCORES: the games were removed,
-		{ menuGamesRemoved,         NULL, NULL, 0 }, // the slots are kept so that no menu number moves
-		{ menuGamesRemoved,         NULL, NULL, 0 },
-		{ menuGamesRemoved,         NULL, NULL, 0 },
-		{ menuGamesRemoved,         NULL, NULL, 0 },
-		{ menuGamesRemoved,         NULL, NULL, 0 },
-		{ menuGamesRemoved,         NULL, NULL, 0 },
-		{ menuMorseLog,             NULL, NULL, 0 },
-		{ menuAPRSLog,              NULL, NULL, 0 },
-		{ menuAPRSSend,             NULL, NULL, 0 },
-		{ menuMorseTrain,           NULL, NULL, 0 },
-		{ menuAPRSWhatsApp,         NULL, NULL, 0 },
-		{ menuAPRSEmail,            NULL, NULL, 0 },
-		{ menuUserManual,           NULL, NULL, 0 },
-		{ menuChannelZone,          NULL, NULL, 0 },
-		{ menuDMRFinder,            NULL, NULL, 0 },
+		menuSelectiveCall5Tone,
+		menuMorse,
+		menuFoxHunt,
+		menuGamesRemoved, // MENU_GAMES to UI_GAME_SCORES: the games were removed,
+		menuGamesRemoved, // the slots are kept so that no menu number moves
+		menuGamesRemoved,
+		menuGamesRemoved,
+		menuGamesRemoved,
+		menuGamesRemoved,
+		menuGamesRemoved,
+		menuMorseLog,
+		menuAPRSLog,
+		menuAPRSSend,
+		menuMorseTrain,
+		menuAPRSWhatsApp,
+		menuAPRSEmail,
+		menuUserManual,
+		menuChannelZone,
+		menuDMRFinder,
+		menuP25Test,
 };
 
 // This table is indexed by the MENU_SCREENS enum, and nothing about a mismatch
@@ -211,6 +213,27 @@ static menuFunctionData_t menuFunctions[] =
 // adding to both, in the same place; this catches forgetting one of them.
 _Static_assert(((sizeof(menuFunctions) / sizeof(menuFunctions[0])) == NUM_MENU_ENTRIES),
 		"menuFunctions[] and the MENU_SCREENS enum are out of step");
+
+// The run-time part of the menu table (it was in the table, in RAM, 16 bytes a screen): the exit callback is the
+// screen's at one place on the stack (it is cleared each time a screen opens and set again by the screen), the
+// list position is kept per screen so a screen opens again where it was left
+static struct
+{
+	menuExitCallback_t exitCallback;
+	void *data;
+} menuExit[16];// as menuDataGlobal.controlData.stack[]
+static int16_t menuLastItemIndex[NUM_MENU_ENTRIES];
+
+_Static_assert((sizeof(menuExit) / sizeof(menuExit[0])) == (sizeof(menuDataGlobal.controlData.stack) / sizeof(menuDataGlobal.controlData.stack[0])),
+		"menuExit[] and the menu stack are out of step");
+
+// The stack can hold MENU_EMPTY (-1: the start-up failure screen); that has no entry
+static int16_t *menuLastItemIndexOf(int menuNumber)
+{
+	static int16_t none;
+
+	return (((menuNumber >= 0) && (menuNumber < NUM_MENU_ENTRIES)) ? &menuLastItemIndex[menuNumber] : &none);
+}
 
 static void menuSystemCheckForFirstEntryAudible(menuStatus_t status)
 {
@@ -254,9 +277,9 @@ static void menuSystemPushMenuFirstRun(void)
 	// and check if they got initialized after entering a menu.
 	menuDataGlobal.numItems = INT32_MIN;
 	menuDataGlobal.currentMenuList = NULL;
-	menuDataGlobal.currentItemIndex = menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].lastItemIndex;
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].exitCallback = NULL;
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].data = NULL;
+	menuDataGlobal.currentItemIndex = (*menuLastItemIndexOf(menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]));
+	menuExit[menuDataGlobal.controlData.stackPosition].exitCallback = NULL;
+	menuExit[menuDataGlobal.controlData.stackPosition].data = NULL;
 	displayLightTrigger(false);
 
 	// This only happens when on Cal Data or Flash init errors.
@@ -269,7 +292,7 @@ static void menuSystemPushMenuFirstRun(void)
 	}
 	else
 	{
-		status = menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].function(&ev, true);
+		status = menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]](&ev, true);
 	}
 
 	if (menuDataGlobal.numItems == INT32_MIN)
@@ -293,7 +316,7 @@ int menuSystemGetLastItemIndex(int stackPos)
 {
 	if ((stackPos >= 0) && (stackPos <= menuDataGlobal.controlData.stackPosition))
 	{
-		return menuFunctions[menuDataGlobal.controlData.stack[stackPos]].lastItemIndex;
+		return (*menuLastItemIndexOf(menuDataGlobal.controlData.stack[stackPos]));
 	}
 
 	return -1;
@@ -301,8 +324,8 @@ int menuSystemGetLastItemIndex(int stackPos)
 
 void menuSystemRegisterExitCallback(menuExitCallback_t f, void *data)
 {
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].exitCallback = f;
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].data = data;
+	menuExit[menuDataGlobal.controlData.stackPosition].exitCallback = f;
+	menuExit[menuDataGlobal.controlData.stackPosition].data = data;
 }
 
 void menuSystemPushNewMenu(int menuNumber)
@@ -310,7 +333,7 @@ void menuSystemPushNewMenu(int menuNumber)
 	if (menuDataGlobal.controlData.stackPosition < 15)
 	{
 		keyboardReset();
-		menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].lastItemIndex = menuDataGlobal.currentItemIndex;
+		(*menuLastItemIndexOf(menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition])) = menuDataGlobal.currentItemIndex;
 		menuDataGlobal.controlData.stackPosition++;
 		menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition] = menuNumber;
 #if defined(PLATFORM_MD9600)
@@ -325,11 +348,11 @@ void menuSystemPushNewMenu(int menuNumber)
 
 void menuSystemCallExitCallback(void)
 {
-	if (menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].exitCallback != NULL)
+	if (menuExit[menuDataGlobal.controlData.stackPosition].exitCallback != NULL)
 	{
-		menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].exitCallback(menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].data);
-		menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].exitCallback = NULL;
-		menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].data = NULL;
+		menuExit[menuDataGlobal.controlData.stackPosition].exitCallback(menuExit[menuDataGlobal.controlData.stackPosition].data);
+		menuExit[menuDataGlobal.controlData.stackPosition].exitCallback = NULL;
+		menuExit[menuDataGlobal.controlData.stackPosition].data = NULL;
 	}
 }
 
@@ -337,7 +360,7 @@ void menuSystemPopPreviousMenu(void)
 {
 	keyboardReset();
 
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].lastItemIndex = menuDataGlobal.currentItemIndex;
+	(*menuLastItemIndexOf(menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition])) = menuDataGlobal.currentItemIndex;
 
 	menuSystemCallExitCallback();
 
@@ -359,7 +382,7 @@ void menuSystemPopAllAndDisplayRootMenu(void)
 {
 	keyboardReset();
 
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].lastItemIndex = menuDataGlobal.currentItemIndex;
+	(*menuLastItemIndexOf(menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition])) = menuDataGlobal.currentItemIndex;
 
 	while (menuDataGlobal.controlData.stackPosition >= 1)
 	{
@@ -380,7 +403,7 @@ void menuSystemPopAllAndDisplaySpecificRootMenu(int newRootMenu, bool resetKeybo
 		keyboardReset();
 	}
 
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].lastItemIndex = menuDataGlobal.currentItemIndex;
+	(*menuLastItemIndexOf(menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition])) = menuDataGlobal.currentItemIndex;
 
 	while (menuDataGlobal.controlData.stackPosition >= 1)
 	{
@@ -609,7 +632,7 @@ void menuSystemCallCurrentMenuTick(uiEvent_t *ev)
 	}
 	else
 	{
-		status = menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].function(ev, false);
+		status = menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]](ev, false);
 	}
 
 	menuSystemPostProcessEvent(ev);
@@ -674,7 +697,7 @@ void menuSystemInit(time_t_custom UTCdateTimeInSecs)
 		displayLightTrigger(false);
 	}
 
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].function(&ev, true);// Init and display this screen
+	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]](&ev, true);// Init and display this screen
 }
 
 void menuSystemLanguageHasChanged(void)
@@ -704,6 +727,9 @@ const menuItemNewData_t mainMenuItems[] =
 	{ 276, UI_USER_MANUAL       },// stringsTable_t.userManual ("Kilavuz")
 	{ 277, UI_CHANNEL_ZONE      },// stringsTable_t.channelZone ("Yeni Kanal/Zon")
 };
+
+_Static_assert(((__builtin_offsetof(stringsTable_t, p25Test) - __builtin_offsetof(stringsTable_t, LANGUAGE_NAME)) / LANGUAGE_TEXTS_LENGTH) == 279,
+		"stringsTable_t.p25Test is not string 279 - the main menu would show the wrong label");
 
 // Main menu entries name their label by its position in the language table, not
 // by field, so a new string has to land exactly at the number its entry gives.

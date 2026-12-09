@@ -184,7 +184,11 @@ bool settingsLoadSettings(bool reset)
 	}
 	//codeplugGetGeneralSettings(&settingsCodeplugGeneralSettings);
 
+#if defined(LANGUAGE_BUILD_TURKISH_ONLY)
+	if (false) // one language, Turkish: the option bits stay as they are
+#else
 	if (settingsIsOptionBitSet(BIT_SECONDARY_LANGUAGE) && (languagesGetCount() < 2))
+#endif
 	{
 		settingsSetOptionBit(BIT_SECONDARY_LANGUAGE, false);
 		settingsSetOptionBit(BIT_LANGUAGE_SPANISH, false);

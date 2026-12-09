@@ -25,6 +25,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "applicationMain.h"
+#include "functions/memGuard.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -159,6 +160,7 @@ uint32_t NumInterruptPriorityBits;
 int main(void)
 {
   /* USER CODE BEGIN 1 */
+  memGuardPaintMsp();// TA8BMO: the interrupt stack's high water mark (Radio Infos, Memory page)
 
   /* USER CODE END 1 */
 

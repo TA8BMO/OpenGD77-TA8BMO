@@ -63,6 +63,7 @@
 // ---------------------------------------------------------------------------
 #include <math.h>
 #include "functions/aprsDecode.h"
+#include "functions/modeArena.h"
 #include "functions/fiveToneDecode.h"
 #include "functions/ticks.h"
 #include "functions/sound.h"
@@ -316,10 +317,26 @@ typedef struct
 } hdlcState_t;
 
 // One decoder per slicer and clock, index (slicer * AFSK_CLOCK_COUNT) + clock,
-// slicer (vote * AFSK_GAIN_COUNT) + gain. 32 of them, 9KB: in CCM that is never
-// loaded, so it costs no flash - every one is cleared before first use, below.
+// slicer (vote * AFSK_GAIN_COUNT) + gain. 32 of them, 9KB.
+//
+// They live in the mode arena (modeArena.h, RAM plan stage 3), which they share
+// with the P25 / YSF mode and the receive recorder - neither of which is ever
+// running while this decodes (P25 / YSF are on a DMR channel; while recording,
+// the decoder already stood aside). The decoder only ever borrows the arena:
+// aprsDecodeAudioBlock() takes it when it is free and clears every decoder when
+// it does, and the other two take it back whenever they need it.
 #define APRS_DECODER_COUNT (AFSK_SLICER_COUNT * AFSK_CLOCK_COUNT)
-__attribute__((section(".ccmnoload"))) static hdlcState_t hdlc[APRS_DECODER_COUNT];
+_Static_assert((sizeof(hdlcState_t) * APRS_DECODER_COUNT) <= MODE_ARENA_SIZE, "the APRS decoders no longer fit the mode arena");
+#define hdlc ((hdlcState_t *)(void *)modeArenaMem)
+
+static void aprsHdlcClearAll(void)
+{
+	for (int i = 0; i < APRS_DECODER_COUNT; i++)
+	{
+		memset(&hdlc[i], 0, sizeof(hdlc[i]));
+		hdlc[i].crc = 0xFFFF;
+	}
+}
 
 // Which combination recovered each frame. Without this there is no way to know
 // whether the gain axis or the clock axis is doing the work, and no basis for
@@ -869,6 +886,21 @@ void aprsDecodeAudioBlock(uint32_t bufNum)
 	if (btRunning)
 	{
 		return;
+	}
+
+	// The arena is the P25 / YSF mode's or the recorder's: nothing to decode
+	// into. Taken afresh, it holds their leftovers, so every decoder starts over.
+	{
+		bool fresh;
+
+		if (modeArenaAprsTake(&fresh) == false)
+		{
+			return;
+		}
+		if (fresh)
+		{
+			aprsHdlcClearAll();
+		}
 	}
 
 	// NOTE: there is deliberately no five-tone gate here, unlike the Morse
@@ -1674,6 +1706,22 @@ static bool btRunOnePacket(void)
 
 void aprsDecodeRunBenchmark(void)
 {
+	// The decoders are in the mode arena; while the recorder or the P25 / YSF
+	// mode has it there is nothing to run the test in. (Neither can take it back
+	// during the run: both do that only from the main loop, which this holds.)
+	{
+		bool fresh;
+
+		if (modeArenaAprsTake(&fresh) == false)
+		{
+			return;
+		}
+		if (fresh)
+		{
+			aprsHdlcClearAll();
+		}
+	}
+
 	// The space tone at 0.55 of the mark, because that is what this radio
 	// delivers. The measured tilt is 2.7 in power over 52 packets, which is an
 	// amplitude ratio of 0.61 - near enough, and near enough to the 2.96 the
@@ -1865,10 +1913,11 @@ void aprsDecodeClear(void)
 		}
 	}
 
-	for (int i = 0; i < APRS_DECODER_COUNT; i++)
+	// Only if the decoder has the arena: otherwise it is someone else's, and the
+	// decoders are cleared anyway when the arena next comes back to them.
+	if (modeArenaOwner() == MODE_ARENA_APRS)
 	{
-		memset(&hdlc[i], 0, sizeof(hdlc[i]));
-		hdlc[i].crc = 0xFFFF;
+		aprsHdlcClearAll();
 	}
 }
 

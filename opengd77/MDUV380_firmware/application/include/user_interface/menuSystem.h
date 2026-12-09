@@ -353,6 +353,7 @@ enum MENU_SCREENS
 	UI_USER_MANUAL,
 	UI_CHANNEL_ZONE, // after MENU_GAMES on purpose: PTT is blocked while it writes the codeplug
 	UI_DMR_FINDER,   // after MENU_GAMES on purpose: no TX while the DMR filters are off
+	UI_P25_TEST,     // after MENU_GAMES on purpose: no TX while the C6000 is set up for P25 receive
 	NUM_MENU_ENTRIES
 };
 
@@ -450,7 +451,8 @@ enum
 	RADIO_INFOS_BATTERY_GRAPH,
 	NUM_RADIO_INFOS_MENU_ITEMS,
 	RADIO_INFOS_UP_TIME,
-	RADIO_INFOS_TIME_ALARM
+	RADIO_INFOS_TIME_ALARM,
+	RADIO_INFOS_MEMORY // TA8BMO: after the battery graph (down arrow); last, so no value above moves (quick keys keep them)
 };
 
 extern menuDataGlobal_t 		menuDataGlobal;
@@ -485,6 +487,7 @@ menuStatus_t menuAPRSEmail(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuUserManual(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuChannelZone(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuDMRFinder(uiEvent_t *event, bool isFirstRun); // uiChannelMode.c
+menuStatus_t menuP25Test(uiEvent_t *event, bool isFirstRun); // p25RxTest.c
 void menuChannelZoneStartDelete(int channelIndex); // opens the delete confirmation for this channel
 const char *menuChannelZoneDeleteLabel(void);     // "Kanali Sil" / "Delete Channel"
 menuStatus_t menuMorseTrain(uiEvent_t *event, bool isFirstRun);

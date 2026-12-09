@@ -287,6 +287,7 @@ const stringsTable_t turkishLanguage =
 	.userManual = "K\x93lavuz", // "Kullanim Kilavuzu" is 17 - one over the 16 limit
 	.channelZone = "Telsiz Kurulumu",
 	.fiveToneContacts = "5T Ki\x96ileri",
+	.p25Test = "P25 Test",
 };
 
 #endif

@@ -325,7 +325,8 @@ const stringsTable_t germanLanguage =
 .aprsLog				= "Logs", // MaxLen 16 - APRS, call and Morse logs
 .userManual				= "Handbuch", // MaxLen 16
 .channelZone			= "Funk-Setup", // MaxLen 16
-.fiveToneContacts		= "5T Kontakte"
+.fiveToneContacts		= "5T Kontakte",
+.p25Test				= "P25 Test"
 };
 /********************************************************************
  *

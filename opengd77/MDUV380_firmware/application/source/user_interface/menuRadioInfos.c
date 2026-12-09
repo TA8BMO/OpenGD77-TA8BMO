@@ -36,6 +36,9 @@
 #include "interfaces/batteryAndPowerManagement.h"
 #include "semphr.h"
 #include "interfaces/gps.h"
+#include "task.h"
+#include "functions/memGuard.h"
+#include "functions/modeArena.h"
 #endif
 
 static SemaphoreHandle_t battSemaphore = NULL;
@@ -627,21 +630,30 @@ static void updateScreen(uiEvent_t *ev, bool forceRedraw)
 		case RADIO_INFOS_BATTERY_GRAPH:
 		{
 #define  CHART_WIDTH 104
-			static int32_t hist[CHART_WIDTH];
-			static size_t histLen = 0;
+			// On the stack (it was static, 416 bytes of RAM for this one screen): the history is read again for each redraw
+			int32_t hist[CHART_WIDTH];
+			size_t histLen = 0;
 			bool newHistAvailable = false;
+			static bool redrawPending = false;
 
 			// Grab history values.
-			// There is a 10 ticks timeout, if it kicks in, history length will be 0, then
-			// redraw will be done on the next run
+			// There is a 10 ticks timeout, if it kicks in, nothing is drawn and the redraw is done on the next run
 			if (xSemaphoreTake(battSemaphore, (TickType_t)10) == pdTRUE)
 			{
-				if ((newHistAvailable = batteryVoltageHistory.modified) == true)
+				newHistAvailable = batteryVoltageHistory.modified;
+				if (newHistAvailable || forceRedraw || redrawPending)
 				{
 					histLen = circularBufferGetData(&batteryVoltageHistory, hist, (sizeof(hist) / sizeof(hist[0])));
 					batteryVoltageHistory.modified = false;
+					forceRedraw = (forceRedraw || redrawPending);
+					redrawPending = false;
 				}
 				xSemaphoreGive(battSemaphore);
+			}
+			else
+			{
+				redrawPending = (redrawPending || forceRedraw);
+				forceRedraw = false;
 			}
 
 			if (newHistAvailable || forceRedraw)
@@ -772,6 +784,61 @@ static void updateScreen(uiEvent_t *ev, bool forceRedraw)
 			displayFillTriangle(63 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 5), 59 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), 67 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), blink);
 		}
 		break;
+
+		case RADIO_INFOS_MEMORY:
+			{
+				// TA8BMO, RAM plan stage 0: what is left. Heap: FreeRTOS's, now and the least it has been. ISR/gap: the
+				// part of the gap above .bss that the interrupts' stack never reached. Then each task's stack: the
+				// least it has had left. Fault: the last stack overflow (the radio restarted) or failed allocation
+				// since power on
+				TaskStatus_t tasks[8];
+				UBaseType_t numTasks = uxTaskGetSystemState(tasks, (sizeof(tasks) / sizeof(tasks[0])), NULL);
+				char line[24];// 6 pixel characters: wider than SCREEN_LINE_BUFFER_SIZE
+				char faultName[MEM_GUARD_NAME_LEN];
+				uint32_t faultCount;
+				memGuardFaultKind_t fault = memGuardGetFault(faultName, &faultCount);
+				int16_t y = 17;
+
+				displayClearBuf();
+				menuDisplayTitle("RAM");
+
+				snprintf(line, sizeof(line), "Heap %5u min %5u", (unsigned)xPortGetFreeHeapSize(), (unsigned)xPortGetMinimumEverFreeHeapSize());
+				displayPrintAt(DISPLAY_H_OFFSET, y, line, FONT_SIZE_1);
+				y += 9;
+
+				snprintf(line, sizeof(line), "ISR/gap      %5u", (unsigned)memGuardGapFreeBytes());
+				displayPrintAt(DISPLAY_H_OFFSET, y, line, FONT_SIZE_1);
+				y += 9;
+
+				// Stage 3: who has the mode arena now, and how often P25/YSF and the recorder were refused it
+				snprintf(line, sizeof(line), "Arena %-4s  ref %4u", modeArenaOwnerName(), (unsigned)modeArenaRefusals());
+				displayPrintAt(DISPLAY_H_OFFSET, y, line, FONT_SIZE_1);
+				y += 9;
+
+				for (UBaseType_t i = 0; (i < numTasks) && (y <= (DISPLAY_SIZE_Y - 26)); i++)
+				{
+					snprintf(line, sizeof(line), "%-12.12s %5u", tasks[i].pcTaskName, (unsigned)(tasks[i].usStackHighWaterMark * sizeof(StackType_t)));
+					displayPrintAt(DISPLAY_H_OFFSET, y, line, FONT_SIZE_1);
+					y += 9;
+				}
+
+				if (fault == MEM_GUARD_FAULT_NONE)
+				{
+					snprintf(line, sizeof(line), "Fault: none");
+				}
+				else
+				{
+					snprintf(line, sizeof(line), "%s x%u %.10s", ((fault == MEM_GUARD_FAULT_STACK) ? "STACK" : "HEAP"), (unsigned)faultCount, faultName);
+				}
+				displayPrintAt(DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 17), line, FONT_SIZE_1);
+
+				renderArrowOnly = false;
+
+				displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
+				// Up blinking arrow (the last page)
+				displayFillTriangle(63 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 5), 59 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), 67 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), blink);
+			}
+			break;
 
 		case RADIO_INFOS_TIME_ALARM:
 			{
@@ -1049,6 +1116,12 @@ static void handleEvent(uiEvent_t *ev)
 					updateScreen(ev, true);
 					updateVoicePrompts(true, false);
 				}
+				else if (displayMode == (NUM_RADIO_INFOS_MENU_ITEMS - 1))
+				{
+					displayMode = RADIO_INFOS_MEMORY;// TA8BMO: the RAM page, past the battery graph
+					updateScreen(ev, true);
+					updateVoicePrompts(true, false);
+				}
 				break;
 
 			case KEY_UP:
@@ -1076,7 +1149,13 @@ static void handleEvent(uiEvent_t *ev)
 					return;
 				}
 
-				if (displayMode > RADIO_INFOS_BATTERY_LEVEL)
+				if (displayMode == RADIO_INFOS_MEMORY)
+				{
+					displayMode = (NUM_RADIO_INFOS_MENU_ITEMS - 1);
+					updateScreen(ev, true);
+					updateVoicePrompts(true, false);
+				}
+				else if (displayMode > RADIO_INFOS_BATTERY_LEVEL)
 				{
 					displayMode--;
 					updateScreen(ev, true);

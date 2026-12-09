@@ -68,6 +68,7 @@
 #include <stdio.h>
 #include "main.h"
 #include "functions/voiceRecorder.h"
+#include "functions/modeArena.h"
 #include "functions/callLog.h"
 #include "functions/codeplug.h"
 #include "functions/sound.h"
@@ -140,9 +141,23 @@ typedef struct
 
 __attribute__((section(".ccmram"))) static vrEntry_t vrList[VR_LIST_MAX];
 __attribute__((section(".ccmram"))) static vrEntry_t vrPlayEntry;
-__attribute__((section(".ccmram"))) static int16_t vrPcm[VR_PCM_FRAMES][WAV_BUFFER_SIZE];
-__attribute__((section(".ccmram"))) static uint8_t vrPend[VR_PEND_FRAMES * VR_FRAME_BYTES];
-__attribute__((section(".ccmram"))) static uint8_t vrPage[VR_PAGE_SIZE];
+// A recording's work buffers - the PCM queue from the interrupt, the encoded frames not yet in the flash and the page
+// being filled - are in the mode arena (modeArena.h, RAM plan stage 3), held from vrStartRecording() to the end of
+// vrStopRecording(); nothing else uses them. The arena is not cleared and holds the last owner's leftovers: each is
+// written before it is read (vrPcm by the interrupt, vrPend by vrRecordTick, vrPage by vrBeginSector).
+typedef struct
+{
+	int16_t pcm[VR_PCM_FRAMES][WAV_BUFFER_SIZE];
+	uint8_t pend[VR_PEND_FRAMES * VR_FRAME_BYTES];
+	uint8_t page[VR_PAGE_SIZE];
+} vrWork_t;
+
+_Static_assert(sizeof(vrWork_t) <= MODE_ARENA_SIZE, "the recorder's buffers no longer fit the mode arena");
+
+#define vrWork (*(vrWork_t *)(void *)modeArenaMem)
+#define vrPcm  (vrWork.pcm)
+#define vrPend (vrWork.pend)
+#define vrPage (vrWork.page)
 __attribute__((section(".ccmram"))) static uint8_t vrPatch[VR_PAGE_SIZE];
 __attribute__((section(".ccmram"))) static char vrRecCaller[17];
 __attribute__((section(".ccmram"))) static char vrRecName[17];
@@ -677,6 +692,11 @@ static bool vrWriter(int keep)
 
 static void vrStartRecording(void)
 {
+	if (modeArenaAcquire(MODE_ARENA_RECORDER) == false)
+	{
+		return; // the P25 / YSF mode is still giving it back: the next pass tries again
+	}
+
 	vrPcmRd = vrPcmWr;
 	vrPendHead = 0;
 	vrPendCount = 0;
@@ -757,6 +777,17 @@ static void vrStopRecording(void)
 	vrLastRecEndMs = ticksGetMillis();
 
 	codecInitInternalBuffers(); // leave the encoder fresh, as DMR expects to find it
+
+	modeArenaRelease(MODE_ARENA_RECORDER); // the interrupt stopped handing blocks over above; the APRS decoder may have it
+}
+
+// The P25 / YSF mode wants the arena straight after a move from FM, before the main loop has closed the recording
+void voiceRecorderYieldArena(void)
+{
+	if (vrRecording)
+	{
+		vrStopRecording();
+	}
 }
 
 static void vrRecordTick(void)

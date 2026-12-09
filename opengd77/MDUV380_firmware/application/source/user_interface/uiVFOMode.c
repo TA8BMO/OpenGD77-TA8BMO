@@ -33,6 +33,7 @@
 #include "functions/trx.h"
 #include "functions/rxPowerSaving.h"
 #include "functions/toneFinder.h"
+#include "functions/p25RxTest.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
@@ -1540,8 +1541,30 @@ static void handleEvent(uiEvent_t *ev)
 						}
 						else
 						{
-							currentChannelData->chMode = RADIO_MODE_ANALOG;
-							trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+							// All Mode: FM -> DMR -> P25 -> C4FM -> FM. P25 and C4FM keep this screen (p25RxTest.c): DMR's
+							// set-up with their receiver in the DMR engine's place
+							bool nextOn = false;
+
+							if (p25ModeIsOn() == false)
+							{
+								nextOn = p25ModeStart();
+							}
+							else if (c4fmModeIsOn() == false)
+							{
+								p25ModeStop();
+								nextOn = c4fmModeStart();
+							}
+
+							if (nextOn)
+							{
+								lastHeardClearLastID();
+							}
+							else
+							{
+								p25ModeStop();
+								currentChannelData->chMode = RADIO_MODE_ANALOG;
+								trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+							}
 						}
 
 						announceItem(PROMPT_SEQUENCE_MODE, PROMPT_THRESHOLD_1);

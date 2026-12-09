@@ -61,25 +61,53 @@ char currentLanguageGetSymbol(LanguageSymbol_t s);
 // Russian. The index is kept in option bits (BIT_SECONDARY_LANGUAGE,
 // BIT_LANGUAGE_SPANISH, BIT_LANGUAGE_RUSSIAN) rather than a settings field, so
 // the settings layout does not change.
+// Turkish-only build: the flash is full, and the other four languages (their menu
+// tables, their user manuals and every inline English/Spanish/Russian/German text)
+// are about 150KB of it. With this defined there is one language, Turkish, and the
+// languageIs*() tests are constants, so the compiler drops the unused texts.
+// Remove the define to get the five-language build back.
+#define LANGUAGE_BUILD_TURKISH_ONLY
+
+#if defined(LANGUAGE_BUILD_TURKISH_ONLY)
+#define LANGUAGE_INDEX_ENGLISH 0 // the fallback index; it is Turkish in this build
+#define LANGUAGE_INDEX_TURKISH 0
+#define LANGUAGE_INDEX_SPANISH (-1) // not built in: matches no index
+#define LANGUAGE_INDEX_RUSSIAN (-1)
+#define LANGUAGE_INDEX_GERMAN  (-1)
+#else
 #define LANGUAGE_INDEX_ENGLISH 0
 #define LANGUAGE_INDEX_TURKISH 1
 #define LANGUAGE_INDEX_SPANISH 2
 #define LANGUAGE_INDEX_RUSSIAN 3
 #define LANGUAGE_INDEX_GERMAN  4
+#endif
 
 int languageGetSavedIndex(void);          // what the option bits say, clamped to what exists
 void languageApply(int index);            // currentLanguage and the display's Cyrillic mode, nothing saved
 void languageSetIndex(int index);         // languageApply() plus the option bits; the caller saves
+#if defined(LANGUAGE_BUILD_TURKISH_ONLY)
+static inline bool languageIsTurkish(void) { return true; }
+static inline bool languageIsSpanish(void) { return false; }
+static inline bool languageIsRussian(void) { return false; }
+static inline bool languageIsGerman(void)  { return false; }
+#else
 bool languageIsTurkish(void);
 bool languageIsSpanish(void);
 bool languageIsRussian(void);
 bool languageIsGerman(void);
+#endif
 
 // My own screens pick their text with these: Turkish, English, Spanish, Russian,
 // German. Russian text is Windows-1251 (see HX8353E_charset_cyrillic.h); the rest
 // are Latin-1. Where a shorter macro leaves a language out, it falls back to the
 // English text.
+#if defined(LANGUAGE_BUILD_TURKISH_ONLY)
+// sizeof only marks the other texts as used, so their arrays raise no "unused"
+// warnings; nothing is evaluated and nothing of them reaches the binary.
+#define LANG5(tr, en, es, ru, de) ((void) sizeof(en), (void) sizeof(es), (void) sizeof(ru), (void) sizeof(de), (tr))
+#else
 #define LANG5(tr, en, es, ru, de) (languageIsTurkish() ? (tr) : (languageIsSpanish() ? (es) : (languageIsRussian() ? (ru) : (languageIsGerman() ? (de) : (en)))))
+#endif
 #define LANG4(tr, en, es, ru) LANG5((tr), (en), (es), (ru), (en))
 #define LANG3(tr, en, es) LANG5((tr), (en), (es), (en), (en))
 

@@ -1,0 +1,16 @@
+# TA8BMO simulation: boot the firmware ELF on the MD-UV380 board and run it.
+# Run from sim/:  renode --console --disable-gui renode/boot.resc   (run_tests.ps1 does this)
+$elf?=@../MDUV380_10W_PLUS_FW/MDUV380_firmware.elf
+include @renode/AT1846S.cs
+include @renode/HX8353E.cs
+include @renode/W25Q128.cs
+include @renode/STM32F4_SPIQ.cs
+include @renode/STM32F4_ADCSim.cs
+include @renode/STM32F4_DMAQ.cs
+include @renode/MDUV380Keys.cs
+include @renode/MDUV380_I2S.cs
+mach create "mduv380"
+machine LoadPlatformDescription @renode/mduv380_board.repl
+sysbus LoadELF $elf
+cpu VectorTableOffset 0x0800c000
+logLevel 3

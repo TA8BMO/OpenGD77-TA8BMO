@@ -246,10 +246,19 @@ void displaySetDisplayPowerMode(bool wake);
 
 void displayDrawChoice(ucChoice_t choice, bool clearRegion);
 
-uint16_t *displayGetScreenBuffer(void);
+// TA8BMO: the screen buffer holds a palette index per pixel (1 byte), not the 16 bit colour (2 bytes): 20 KB instead
+// of 40 KB. The palette (256 native colours) fills as colours are used, and the colours go to the panel as before:
+// what is on the glass is the same, pixel for pixel. Unused entries are found again (the screen and any buffer given
+// to displayKeepPixels() are looked through) when the palette is full
+typedef uint8_t displayPixel_t;
+
+displayPixel_t *displayGetScreenBuffer(void);
 void displayRestorePrimaryScreenBuffer(void);
-uint16_t *displayGetPrimaryScreenBuffer(void);
-void displayOverrideScreenBuffer(uint16_t *buffer);
+displayPixel_t *displayGetPrimaryScreenBuffer(void);
+void displayOverrideScreenBuffer(displayPixel_t *buffer);
+displayPixel_t displayPixelFromNative(uint16_t nativeColour);         // a native colour as a pixel of the buffer
+void displayCopyNativeBytes(uint8_t *dest, uint32_t byteOffset, uint32_t length); // the screen as the 16 bit buffer's bytes
+void displayKeepPixels(const displayPixel_t *pixels, uint32_t count);  // a saved copy whose colours must stay
 
 void displayConvertGD77ImageData(uint8_t *dataBuf);
 

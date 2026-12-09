@@ -227,10 +227,11 @@ static void cpsHandleReadCommand(void)
 			}
 			else
 			{
-				memcpy((uint8_t *)&usbComSendBuf[3], (uint8_t *)displayGetPrimaryScreenBuffer() + address - (DISPLAY_Y_OFFSET * DISPLAY_SIZE_X * 2), length);
+				displayCopyNativeBytes((uint8_t *)&usbComSendBuf[3], (address - (DISPLAY_Y_OFFSET * DISPLAY_SIZE_X * 2)), length);
 			}
 #else
-			memcpy((uint8_t *)&usbComSendBuf[3], (uint8_t *)displayGetPrimaryScreenBuffer() + address, length);
+			// TA8BMO: the screen buffer holds palette indices; the CPS gets the 16 bit colours it always got
+			displayCopyNativeBytes((uint8_t *)&usbComSendBuf[3], address, length);
 #endif
 			result = true;
 			break;

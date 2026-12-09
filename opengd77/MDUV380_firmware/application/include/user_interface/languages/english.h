@@ -326,6 +326,7 @@ const stringsTable_t englishLanguage =
 .userManual				= "User Manual", // MaxLen 16
 .channelZone			= "Radio Setup", // MaxLen 16
 .fiveToneContacts		= "5T Contacts", // MaxLen 16
+.p25Test				= "P25 Test", // MaxLen 16
 };
 /********************************************************************
  *

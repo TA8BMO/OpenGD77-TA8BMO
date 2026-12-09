@@ -1,0 +1,114 @@
+#
+# TA8BMO simulation: the firmware's first start, driven like a user would, in Renode. Run by run_tests.ps1, which sets
+# $out (where the pictures go, an absolute path) and, from the ELF, $menu (the address of menuDataGlobal.controlData),
+# $batt (batteryVoltage) and $vfoFlag4 (settingsVFOChannel[0].flag4), then reads the answers by the "@@ name" markers
+# before them.
+#
+include @renode/boot.resc
+lcd OutputDirectory $out
+
+# A key is held 0.4 s: the firmware takes a key after 20 scans of the keypad (about 0.16 s).
+
+# 1. Fresh flash: the firmware writes its settings and says "Settings Updated"
+emulation RunFor "5"
+lcd Tag "boot_menu"
+keys CurrentMenu $menu
+lcd Tag "boot_ink"
+lcd InkPixels
+lcd SaveScreen "ui_01_settings_updated.png"
+
+# 2. OK (green): the language menu
+keys Press "GREEN"
+emulation RunFor "0.4"
+keys Release "GREEN"
+emulation RunFor "0.8"
+lcd Tag "lang_menu"
+keys CurrentMenu $menu
+lcd SaveScreen "ui_02_language.png"
+
+# 3. Green again: the VFO screen
+keys Press "GREEN"
+emulation RunFor "0.4"
+keys Release "GREEN"
+emulation RunFor "1"
+lcd Tag "vfo_menu"
+keys CurrentMenu $menu
+lcd Tag "vfo_ink"
+lcd InkPixels
+lcd Tag "battery"
+sysbus ReadDoubleWord $batt
+lcd Tag "rx_reg30"
+i2c3.at1846s GetRegister 0x30
+lcd Snapshot "vfo"
+lcd SaveScreen "ui_03_vfo.png"
+
+# 4. Green: the main menu
+keys Press "GREEN"
+emulation RunFor "0.4"
+keys Release "GREEN"
+emulation RunFor "0.8"
+lcd Tag "main_menu"
+keys CurrentMenu $menu
+lcd Snapshot "menu"
+lcd SaveScreen "ui_04_main_menu.png"
+
+# 5. Down: the cursor moves
+keys Press "DOWN"
+emulation RunFor "0.4"
+keys Release "DOWN"
+emulation RunFor "0.8"
+lcd Tag "menu_down_diff"
+lcd DiffFrom "menu"
+lcd SaveScreen "ui_05_menu_down.png"
+
+# 6. Red: back to the VFO screen
+keys Press "RED"
+emulation RunFor "0.4"
+keys Release "RED"
+emulation RunFor "0.8"
+lcd Tag "back_menu"
+keys CurrentMenu $menu
+lcd Tag "back_diff"
+lcd DiffFrom "vfo"
+lcd SaveScreen "ui_06_back_to_vfo.png"
+
+# 7. PTT with the blank codeplug's VFO (flag4 0xFF: "Rx only"): the radio must refuse
+keys Press "PTT"
+emulation RunFor "2"
+lcd Tag "rxonly_reg30"
+i2c3.at1846s GetRegister 0x30
+lcd Tag "rxonly_menu"
+keys CurrentMenu $menu
+lcd SaveScreen "ui_07_ptt_rx_only.png"
+keys Release "PTT"
+# the error stays a few seconds (its beep and a 2 s count of the screen's loop)
+emulation RunFor "6"
+lcd Tag "rxonly_back_menu"
+keys CurrentMenu $menu
+
+# 8. PTT with the VFO made a normal one (flag4 0x02: 25 kHz, no Rx only, no VOX; simulated, nothing transmits): the
+# AT1846S is switched to transmit, then back to receive
+sysbus WriteByte $vfoFlag4 0x02
+keys Press "PTT"
+emulation RunFor "2"
+lcd Tag "tx_reg30"
+i2c3.at1846s GetRegister 0x30
+lcd Tag "tx_menu"
+keys CurrentMenu $menu
+lcd SaveScreen "ui_08_ptt_tx.png"
+keys Release "PTT"
+emulation RunFor "2"
+lcd Tag "after_tx_reg30"
+i2c3.at1846s GetRegister 0x30
+lcd Tag "after_tx_menu"
+keys CurrentMenu $menu
+lcd SaveScreen "ui_09_after_ptt.png"
+
+# 9. The settings reached the SPI flash
+lcd Tag "flash_programs"
+spi1.spiflash Programs
+lcd Tag "flash_erases"
+spi1.spiflash Erases
+lcd Tag "pc"
+sysbus FindSymbolAt `cpu PC`
+lcd Tag "end"

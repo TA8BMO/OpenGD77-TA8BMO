@@ -1,0 +1,8 @@
+// TA8BMO simulation stub: the decoders use no translated text. The release build is Turkish only, so as there
+// (application/include/user_interface/uiLocalisation.h) the language tests are constants.
+#ifndef SIM_UILOCALISATION_H
+#define SIM_UILOCALISATION_H
+#include <stdbool.h>
+static inline bool languageIsRussian(void) { return false; }
+static inline bool languageIsTurkish(void) { return true; }
+#endif

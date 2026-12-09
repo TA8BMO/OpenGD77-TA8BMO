@@ -449,7 +449,7 @@ static void drawTurkishFlag(int16_t cx, int16_t cy, int16_t r)
 // this panel's channel order could not be pinned down; greyscale sidesteps it.
 static void drawPhotoTA8BMO(int topY)
 {
-	uint16_t *sb = displayGetScreenBuffer();
+	displayPixel_t *sb = displayGetScreenBuffer();
 	int xStart = ((DISPLAY_SIZE_X - PHOTO_TA8BMO_W) / 2);
 	// "Colour: inverse" is done by the panel itself (inverse video), which turns
 	// the whole screen negative - the photo included. A photo should not follow
@@ -471,7 +471,7 @@ static void drawPhotoTA8BMO(int topY)
 			uint32_t v = (photoTA8BMO[(row * PHOTO_TA8BMO_W) + col] ^ flip);
 
 			sb[(y * DISPLAY_SIZE_X) + (xStart + col)] =
-					displayConvertRGB888ToNative((v << 16) | (v << 8) | v);
+					displayPixelFromNative(displayConvertRGB888ToNative((v << 16) | (v << 8) | v));
 		}
 	}
 }
