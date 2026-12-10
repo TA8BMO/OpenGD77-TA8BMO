@@ -25,6 +25,7 @@
  * USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
  */
+#include "functions/p25RxTest.h"
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
@@ -308,7 +309,7 @@ void menuLastHeardHandleEvent(uiEvent_t *ev)
 
 			setOverrideTGorPC(tgOrPC, ((tgOrPC >> 24) == PC_CALL_FLAG));
 
-			if ((timeslot != -1) && (timeslot != trxGetDMRTimeSlot()))
+			if ((timeslot != -1) && (timeslot != trxGetDMRTimeSlot()) && (p25ModeIsOn() == false))
 			{
 				trxSetDMRTimeSlot(timeslot, true);
 				tsSetManualOverride(((menuSystemGetRootMenuNumber() == UI_CHANNEL_MODE) ? CHANNEL_CHANNEL : (CHANNEL_VFO_A + nonVolatileSettings.currentVFONumber)), (timeslot + 1));

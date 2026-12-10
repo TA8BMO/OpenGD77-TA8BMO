@@ -65,7 +65,7 @@ static int bits_of(uint32_t x) { return x ? 32 - __builtin_clz(x) : 0; }
 void mbe_est_init(mbe_est_state_t *s) { memset(s, 0, sizeof *s); }
 
 // The pitch period from s->lp, quarter samples, and how periodic the signal is there. nl: scratch for MBE_EST_LP
-static void pitch(const mbe_est_state_t *s, i16a *nl, mbe_est_t *e)
+static MBE_HOT void pitch(const mbe_est_state_t *s, i16a *nl, mbe_est_t *e)
 {
 	int16_t sc[LAG_MAX - LAG_MIN + 1];
 	const i16a *x = nl + (MBE_EST_LP - AC_LEN);
@@ -136,7 +136,7 @@ static void pitch(const mbe_est_state_t *s, i16a *nl, mbe_est_t *e)
 	e->periodic = sc[pick];
 }
 
-void mbe_est_frame(mbe_est_state_t *s, const int16_t pcm[MBE_FRAME_LEN], int32_t *buf, mbe_est_t *e)
+MBE_HOT void mbe_est_frame(mbe_est_state_t *s, const int16_t pcm[MBE_FRAME_LEN], int32_t *buf, mbe_est_t *e)
 {
 	i16a *comb = (i16a *)(buf + COMB_AT), *sp = (i16a *)buf;
 	u32a *pw = (u32a *)(buf + BINS);
@@ -230,7 +230,7 @@ typedef struct {
 } harm_t;
 
 // harmonic l of a fundamental at c1 bins (Q16)
-static void harmonic(const int32_t *buf, uint32_t c1, int l, harm_t *h)
+static MBE_HOT void harmonic(const int32_t *buf, uint32_t c1, int l, harm_t *h)
 {
 	const i16a *sp = (const i16a *)buf;
 	const u32a *pw = (const u32a *)(buf + BINS);
@@ -281,7 +281,7 @@ static void harmonic(const int32_t *buf, uint32_t c1, int l, harm_t *h)
 	}
 }
 
-int mbe_est_mismatch(const int32_t *buf, uint32_t w0)
+MBE_HOT int mbe_est_mismatch(const int32_t *buf, uint32_t w0)
 {
 	uint32_t c1 = w0 >> 7, se = 0, sr = 0;	// bins of the 512-point FFT, Q16
 
@@ -304,7 +304,7 @@ int mbe_est_mismatch(const int32_t *buf, uint32_t w0)
 // What a band must leave unexplained less of to be voiced, Q15. Noise alone leaves 1 - 3.17 / (bins per harmonic)
 // unexplained (one fitted sinusoid always explains about 3.17 bins of it), so the threshold is a share of that: less
 // toward the top bands, where speech is less regular, and more for a band that was voiced in the last frame
-static int32_t band_threshold(uint32_t c1, int k, int K, int was)
+static MBE_HOT int32_t band_threshold(uint32_t c1, int k, int K, int was)
 {
 	int32_t noise = 32768 - (int32_t)(((uint32_t)W_NOISE_BINS << 13) / ((c1 >> 2) | 1u));
 	int32_t th;
@@ -319,7 +319,7 @@ static int32_t band_threshold(uint32_t c1, int k, int K, int was)
 }
 
 // bands: per harmonics each, or (per 0) wb wide (a phase step, as w0)
-void mbe_est_bands(mbe_est_state_t *s, const int32_t *buf, const mbe_est_t *e, mbe_params_t *p, int per, uint32_t wb,
+MBE_HOT void mbe_est_bands(mbe_est_state_t *s, const int32_t *buf, const mbe_est_t *e, mbe_params_t *p, int per, uint32_t wb,
 		   int K)
 {
 	uint32_t c1 = p->w0 >> 7;
@@ -388,7 +388,7 @@ void mbe_est_bands(mbe_est_state_t *s, const int32_t *buf, const mbe_est_t *e, m
 #define OCTAVE_GAIN	500	// mismatch (Q15) half the period may be worse by and still win
 
 // The code nearest a period or the neighbor of it the spectrum fits best, and that code's mismatch
-static int near_code(const int32_t *buf, const mbe_grid_t *g, int period4, int *code)
+static MBE_HOT int near_code(const int32_t *buf, const mbe_grid_t *g, int period4, int *code)
 {
 	int c = g->code(period4), best = 0x7FFFFFFF, mis_at = 32768;
 
@@ -409,7 +409,7 @@ static int near_code(const int32_t *buf, const mbe_grid_t *g, int period4, int *
 	return mis_at;
 }
 
-int mbe_est_pitch(const mbe_est_state_t *s, const int32_t *buf, mbe_est_t *e, const mbe_grid_t *g)
+MBE_HOT int mbe_est_pitch(const mbe_est_state_t *s, const int32_t *buf, mbe_est_t *e, const mbe_grid_t *g)
 {
 	int code, mis;
 

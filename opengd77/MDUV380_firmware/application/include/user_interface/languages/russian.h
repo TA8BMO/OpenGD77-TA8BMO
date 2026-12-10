@@ -332,6 +332,7 @@ const stringsTable_t russianLanguage =
 .channelZone			= "\xCD\xE0\xF1\xF2\xF0\xEE\xE9\xEA\xE0 \xF0\xE0\xF6\xE8\xE8", // MaxLen 16
 .fiveToneContacts		= "\xCA\xEE\xED\xF2\xE0\xEA\xF2\xFB 5T", // MaxLen 16
 .p25Test				= "P25 Test", // MaxLen 16
+.digitalModes			= "Digital Modes", // MaxLen 16
 };
 /********************************************************************
  *

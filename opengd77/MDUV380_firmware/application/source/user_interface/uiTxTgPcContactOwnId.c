@@ -25,6 +25,7 @@
  * USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
  */
+#include "functions/p25RxTest.h"
 #include "user_interface/uiGlobals.h"
 #include "hardware/HR-C6000.h"
 #include "user_interface/menuSystem.h"
@@ -56,6 +57,18 @@ static menuStatus_t menuNumericalExitStatus = MENU_STATUS_SUCCESS;
 // public interface
 menuStatus_t menuNumericalEntry(uiEvent_t *ev, bool isFirstRun)
 {
+	// All Mode: P25, C4FM, NXDN and M17 have a target of their own, entered on a screen of their own
+	static bool digital = false;
+
+	if (isFirstRun)
+	{
+		digital = p25ModeIsOn();
+	}
+	if (digital)
+	{
+		return menuDigitalTarget(ev, isFirstRun);
+	}
+
 	if (isFirstRun)
 	{
 		inAnalog = (trxGetMode() == RADIO_MODE_ANALOG);

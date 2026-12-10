@@ -1,0 +1,87 @@
+/*
+ * Copyright (C) 2026 TA8BMO
+ *
+ *
+ * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer
+ *    in the documentation and/or other materials provided with the distribution.
+ *
+ * 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived
+ *    from this software without specific prior written permission.
+ *
+ * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden. This includes, without limitation,
+ *    incorporation in a commercial product or incorporation into a product or project which allows commercial use.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING,
+ * BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT
+ * SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+ * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ */
+#ifndef _OPENGD77_DIGMODES_H_
+#define _OPENGD77_DIGMODES_H_
+
+#include <stdint.h>
+#include <stdbool.h>
+
+// All Mode: what P25, C4FM and NXDN keep for themselves over a power cycle: each its own talk group (DMR's is not
+// theirs), and the codes the PTT sends. A record of its own in the flash, after the settings block and in the same
+// sector: settingsStruct_t (and so every setting already in a radio) stays as it is. A record that does not check is
+// not used: the defaults are. The other modes' settings (NXDN ID, NXDN Frk, M17's) are where they were, in
+// settingsStruct_t's spare bits (p25RxTest.c).
+#define DIGM_TG_MAX          0xFFFFu
+#define DIGM_NAC_AUTO        0xFFFFu   // the NAC last heard, else 293
+#define DIGM_NAC_MAX         0xFFFu
+#define DIGM_RAN_AUTO        0xFFu     // the RAN last heard, else 1
+#define DIGM_RAN_MAX         63u
+#define DIGM_DGID_MAX        99u       // 0: everyone
+
+// D-STAR's own record, after the other one: that one is as the firmware before D-STAR wrote it, and stays good both ways
+#define DIGM_DST_MODULES     5u        // the hotspot's module: A .. E
+#define DIGM_DST_NUM_MAX     999u
+#define DIGM_DST_TYPES       4u        // DCS, XRF, REF, XLX
+
+typedef struct
+{
+	uint32_t magic;
+	uint16_t reflNum;                  // 0 .. DIGM_DST_NUM_MAX
+	uint8_t reflType;                  // 0 .. DIGM_DST_TYPES - 1
+	uint8_t reflModule;                // 0 .. 25: A .. Z
+	uint8_t module;                    // 0 .. DIGM_DST_MODULES - 1
+	uint8_t spare;                     // 0
+	uint16_t crc;
+} digDstar_t;
+
+typedef struct
+{
+	uint32_t magic;
+	uint16_t p25Tg;                    // 0: not chosen yet
+	uint16_t nxdnTg;                   // the same
+	uint16_t p25Nac;                   // 0 .. DIGM_NAC_MAX, or DIGM_NAC_AUTO
+	uint8_t nxdnRan;                   // 0 .. DIGM_RAN_MAX, or DIGM_RAN_AUTO
+	uint8_t ysfDgid;                   // 0 .. DIGM_DGID_MAX
+	uint16_t spare;                    // 0
+	uint16_t crc;                      // of everything before it
+	digDstar_t ds;
+} digModes_t;
+
+void digModesLoad(void);                   // at start-up, with the settings
+void digModesDefaults(void);               // with the settings' reset; saved by the digModesSave() after it
+bool digModesSave(void);                   // into the flash, when something changed since
+const digModes_t *digModesGet(void);
+void digModesPut(const digModes_t *from);  // a copy taken before (a menu left without saving)
+void digModesSetP25Tg(uint32_t tg);        // past DIGM_TG_MAX: not taken
+void digModesSetNxdnTg(uint32_t tg);
+void digModesSetP25Nac(uint32_t nac);      // past DIGM_NAC_MAX: automatic
+void digModesSetNxdnRan(uint32_t ran);     // past DIGM_RAN_MAX: automatic
+void digModesSetYsfDgid(uint32_t dgid);    // past DIGM_DGID_MAX: not taken
+void digModesSetDstarModule(uint32_t v);   // each past its largest value: not taken
+void digModesSetDstarReflType(uint32_t v);
+void digModesSetDstarReflNum(uint32_t v);
+void digModesSetDstarReflModule(uint32_t v);
+
+#endif

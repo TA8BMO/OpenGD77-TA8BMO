@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry, core/mbe), MIT licence:
 // LICENSE.RadioFoundry next to this file (the mbelib parts: the ISC notice above). Only the include paths are
-// changed, and core/config.h is replaced by CONFIG_MBE_OPTS 0 (the full-rate front end alone).
+// changed, and core/config.h is replaced by CONFIG_MBE_OPTS (rfMbe.h).
 // What the full-rate vocoder's dequantizer (imbe_dec.c) and quantizer (imbe_enc.c) share: the bit allocation, the order
 // of the bits in a frame, and the prediction from the last frame. Not for other code.
 #ifndef IMBE_Q_H

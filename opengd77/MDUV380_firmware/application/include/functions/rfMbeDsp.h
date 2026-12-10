@@ -2,11 +2,19 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry, core/mbe), MIT licence:
 // LICENSE.RadioFoundry next to this file (the mbelib parts: the ISC notice above). Only the include paths are
-// changed, and core/config.h is replaced by CONFIG_MBE_OPTS 0 (the full-rate front end alone).
+// changed, and core/config.h is replaced by CONFIG_MBE_OPTS (rfMbe.h).
 // Fixed-point helpers of the MBE core: sine and cosine of a 32-bit phase, 2^x and log2 in Q11, a noise source and the
 // real FFT the unvoiced synthesis uses. No codec knowledge, no float, no libm.
 #ifndef MBE_DSP_H
 #define MBE_DSP_H
+
+// (TA8BMO) The core's larger functions, RadioFoundry's "hot" ones. On the radio they go to the flash after the DMR vocoder
+// (.hiconst, STM32F405VGTX_FLASH.ld): the room before it is used up
+#if defined(STM32F405xx)
+#define MBE_HOT		__attribute__((section(".hiconst.mbe")))
+#else
+#define MBE_HOT
+#endif
 
 #include <stdint.h>
 

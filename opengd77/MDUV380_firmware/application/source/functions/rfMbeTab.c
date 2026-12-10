@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry, core/mbe), MIT licence:
 // LICENSE.RadioFoundry next to this file (the mbelib parts: the ISC notice above). Only the include paths are
-// changed, and core/config.h is replaced by CONFIG_MBE_OPTS 0 (the full-rate front end alone).
+// changed, and core/config.h is replaced by CONFIG_MBE_OPTS (rfMbe.h).
 // Tables of the MBE core's fixed-point helpers (mbe_dsp.h). Plain function tables: one quarter of a sine wave, 2^x and
 // log2 over one octave, 64 steps each, linearly interpolated by the callers.
 #include "functions/rfMbeDsp.h"

@@ -90,6 +90,7 @@ menuDataGlobal_t menuDataGlobal =
 #if !defined(PLATFORM_GD77S)
 				NULL,// APRS options
 #endif
+				NULL,// Digital modes
 				// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 				NULL,// MessageBox
 				NULL,// hotspot mode
@@ -168,6 +169,7 @@ static const menuFunctionPointer_t menuFunctions[] =
 #if !defined(PLATFORM_GD77S)
 		menuAPRSOptions,
 #endif
+		menuDigitalModes,
 		// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 		uiMessageBox,
 		menuHotspotMode,
@@ -766,6 +768,7 @@ static const menuItemNewData_t optionsMenuItems[] =
 {
 	{ 190, MENU_GENERAL         },
 	{ 191, MENU_RADIO           },
+	{ 280, MENU_DIGITAL_MODES   },// stringsTable_t.digitalModes ("Dijital Modlar")
 	{  10, MENU_DISPLAY         },
 	{  11, MENU_SOUND           },
 	{  13, MENU_LANGUAGE        },
@@ -777,6 +780,10 @@ static const menuItemNewData_t optionsMenuItems[] =
 	{ 257, MENU_APRS            },
 #endif
 };
+
+_Static_assert(((__builtin_offsetof(stringsTable_t, digitalModes) - __builtin_offsetof(stringsTable_t, LANGUAGE_NAME)) / LANGUAGE_TEXTS_LENGTH) == 280,
+		"stringsTable_t.digitalModes is not string 280 - the Options menu would show the wrong label");
+_Static_assert(MENU_DIGITAL_MODES < 32, "MENU_DIGITAL_MODES does not fit a quickkey");
 
 const menuItemsList_t menuDataOptions =
 {

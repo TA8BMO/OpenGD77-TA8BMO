@@ -741,10 +741,18 @@ void uiVFOModeUpdateScreen(int txTimeSecs)
 							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%s %u",
 									(((PCorTG >> 24) == PC_CALL_FLAG) ? currentLanguage->pc : currentLanguage->tg),
 									(PCorTG & 0xFFFFFF));
+							if (p25ModeIsOn())
+							{
+								digModeTargetText(buffer, SCREEN_LINE_BUFFER_SIZE); // All Mode: the mode's own target
+							}
 						}
 						else
 						{
-							if (nonVolatileSettings.overrideTG != 0)
+							if (p25ModeIsOn())
+							{
+								digModeTargetText(buffer, SCREEN_LINE_BUFFER_SIZE);
+							}
+							else if (nonVolatileSettings.overrideTG != 0)
 							{
 								uiUtilityBuildTgOrPCDisplayName(buffer, SCREEN_LINE_BUFFER_SIZE);
 								uiUtilityDisplayInformation(NULL, DISPLAY_INFO_CONTACT_OVERRIDE_FRAME, (trxTransmissionEnabled ? DISPLAY_Y_POS_CONTACT_TX_FRAME : -1));
@@ -1312,8 +1320,20 @@ static void handleEvent(uiEvent_t *ev)
 
 		uint32_t tg = (LinkHead->talkGroupOrPcId & 0xFFFFFF);
 
+		// All Mode: the same in P25 and NXDN, into the mode's own talk group
+		if (uiDataGlobal.isDisplayingQSOData && BUTTONCHECK_SHORTUP(ev, BUTTON_SK2) && digModeCallIsOther(LinkHead->talkGroupOrPcId))
+		{
+			lastHeardClearLastID();
+			(void) digModeSetTarget(LinkHead->talkGroupOrPcId, false);
+			uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+			uiVFOModeUpdateScreen(0);
+			uiDataGlobal.displayQSOState = QSO_DISPLAY_CALLER_DATA_UPDATE;
+			soundSetMelody(MELODY_ACK_BEEP);
+			return;
+		}
+
 		// If Blue button is pressed during reception it sets the Tx TG to the incoming TG
-		if (uiDataGlobal.isDisplayingQSOData && BUTTONCHECK_SHORTUP(ev, BUTTON_SK2) && (trxGetMode() == RADIO_MODE_DIGITAL) &&
+		if ((p25ModeIsOn() == false) && uiDataGlobal.isDisplayingQSOData && BUTTONCHECK_SHORTUP(ev, BUTTON_SK2) && (trxGetMode() == RADIO_MODE_DIGITAL) &&
 				((trxTalkGroupOrPcId != tg) ||
 						((dmrMonitorCapturedTS != -1) && (dmrMonitorCapturedTS != trxGetDMRTimeSlot())) ||
 						(trxGetDMRColourCode() != currentChannelData->txColor)))
@@ -1541,18 +1561,33 @@ static void handleEvent(uiEvent_t *ev)
 						}
 						else
 						{
-							// All Mode: FM -> DMR -> P25 -> C4FM -> FM. P25 and C4FM keep this screen (p25RxTest.c): DMR's
-							// set-up with their receiver in the DMR engine's place
+							// All Mode: FM -> DMR -> P25 -> C4FM -> NXDN -> M17 -> D-STAR -> FM. P25, C4FM, NXDN and M17 keep
+							// this screen (p25RxTest.c): DMR's set-up with their receiver in the DMR engine's place
 							bool nextOn = false;
 
 							if (p25ModeIsOn() == false)
 							{
 								nextOn = p25ModeStart();
 							}
-							else if (c4fmModeIsOn() == false)
+							else if ((c4fmModeIsOn() == false) && (nxdnModeIsOn() == false) && (m17ModeIsOn() == false) && (dstarModeIsOn() == false))
 							{
 								p25ModeStop();
 								nextOn = c4fmModeStart();
+							}
+							else if (c4fmModeIsOn())
+							{
+								p25ModeStop();
+								nextOn = nxdnModeStart();
+							}
+							else if (nxdnModeIsOn())
+							{
+								p25ModeStop();
+								nextOn = m17ModeStart();
+							}
+							else if (m17ModeIsOn())
+							{
+								p25ModeStop();
+								nextOn = dstarModeStart();
 							}
 
 							if (nextOn)
@@ -1870,7 +1905,7 @@ static void handleEvent(uiEvent_t *ev)
 					uiChannelModeOrVFOModeThemeDaytimeChange(true, false);
 					return;
 				}
-				if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) && (uiDataGlobal.tgBeforePcMode != 0))
+				if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) && (uiDataGlobal.tgBeforePcMode != 0) && (p25ModeIsOn() == false))
 				{
 					settingsSet(nonVolatileSettings.overrideTG, uiDataGlobal.tgBeforePcMode);
 					updateTrxID();
@@ -1977,7 +2012,15 @@ static void handleEvent(uiEvent_t *ev)
 						if (uiDataGlobal.Scan.active == false)
 						{
 #endif
-							if (trxGetMode() == RADIO_MODE_DIGITAL)
+							if (p25ModeIsOn())
+							{
+								// All Mode: M17's next destination, or a hint: DMR's talk group is not changed here
+								digModeStepTarget(true);
+								uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+								uiVFOModeUpdateScreen(0);
+								announceItem(PROMPT_SEQUENCE_CONTACT_TG_OR_PC,PROMPT_THRESHOLD_3);
+							}
+							else if (trxGetMode() == RADIO_MODE_DIGITAL)
 							{
 								if (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup != 0)
 								{
@@ -2081,7 +2124,15 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					else
 					{
-						if (trxGetMode() == RADIO_MODE_DIGITAL)
+						if (p25ModeIsOn())
+						{
+							// All Mode: M17's next destination, or a hint: DMR's talk group is not changed here
+							digModeStepTarget(false);
+							uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+							uiVFOModeUpdateScreen(0);
+							announceItem(PROMPT_SEQUENCE_CONTACT_TG_OR_PC,PROMPT_THRESHOLD_3);
+						}
+						else if (trxGetMode() == RADIO_MODE_DIGITAL)
 						{
 							if (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup != 0)
 							{

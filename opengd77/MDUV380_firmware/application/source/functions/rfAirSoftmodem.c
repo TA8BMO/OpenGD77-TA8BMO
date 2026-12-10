@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry), MIT licence:
-// LICENSE.RadioFoundry next to this file. Only the include paths are changed, and air_softmodem_rx_fit (the board's tap description) is left out.
+// LICENSE.RadioFoundry next to this file. Only the include paths are changed, air_softmodem_rx_fit (the board's tap description) is left out,
+// (TA8BMO) two-level patterns have a tolerance of their own (Q_MAX_2), and (for M17's 8-symbol syncs) while locked, commit() takes no sync well under the lock's level or off a
+// symbol grid two syncs agreed on.
 // The soft modem's receiver (air_softmodem.h, docs/spec/air-interface.md 6).
 //
 // Input samples -> minus the tap's offset -> polyphase interpolator to five samples per symbol -> integrate and
@@ -30,6 +32,9 @@
 // A fit's error: 256 x the mean square distance of the samples from the fitted line, in symbol levels. 92 is 0.6
 // of a level RMS, where slicing already fails often: a sync worse than that gives no timing worth taking
 #define Q_MAX		92
+// (TA8BMO) Two levels (D-STAR's GMSK): a symbol reads wrong three levels off, not one, and the Gaussian pulse itself
+// leaves a lone symbol well short of its level: the fit may be worse
+#define Q_MAX_2		300
 #define LVL_NOM		(LINE_LVL * 256)
 #define LVL_MAX		(LVL_NOM * 3 / 2)
 #define LVL_MIN_KNOWN	(LVL_NOM * 7 / 12)	// as the framer's limits
@@ -111,6 +116,7 @@ void air_softmodem_rx_reset(air_softmodem_t *m)
 	m->track_shift = TRACK_SHIFT_MIN;
 	m->track_n = 1u << TRACK_SHIFT_MIN;
 	m->locked = false;
+	m->on_grid = false;
 	m->running = false;
 	m->cand_q = m->cand_prev_q = m->last_q = Q_NONE;
 	m->hold = 0;
@@ -270,7 +276,23 @@ static void commit(air_softmodem_t *m, uint8_t back, uint16_t q_next)
 	int32_t lvl = m->cand_lvl, off = m->cand_off;
 	uint8_t first = (uint8_t)(back + (s->nsyms - 1) * SPS), d;
 	int8_t sub = 0;
+	bool near;
 
+	// Locked, two kinds of fit are symbols of a payload with a pattern's signs (a short pattern turns up so now and
+	// then), not a sync, and the lock's timing, level and offset keep:
+	// - well under the lock's level: a run of inner symbols fits at a third of it, a run of +1s and -3s at two thirds
+	//   and an offset of a level (such a fit never comes out above the signal's level, so a lock taken on one in
+	//   noise gives way to the real sync behind it)
+	// - more than a sample off the symbol grid two syncs of the lock agreed on (between two syncs the timing drifts by
+	//   hundredths of a symbol; a lock not confirmed so, one taken on noise, gives way)
+	d = (uint8_t)((m->due + 5 * SPS - first % SPS) % SPS);
+	near = d <= 1 || d >= SPS - 1;
+	if (m->locked && ((m->on_grid && !near) || (lvl * 5 < (((AIR_SOFT_OUTER / 3) * 65536) / m->scale) * 4))) {
+		m->cand_q = Q_NONE;
+		m->hold = SPS;
+		return;
+	}
+	m->on_grid = m->locked && near;
 	// The level far from nominal (a tap of unknown or wrong scale): bring the line and the gain to it, so the
 	// samples keep their resolution and their headroom
 	if (lvl < LVL_NOM * 4 / 5 || lvl > LVL_NOM * 5 / 4) {
@@ -300,7 +322,6 @@ static void commit(air_softmodem_t *m, uint8_t back, uint16_t q_next)
 	}
 	// The next symbol to leave moves to the nearest center of the new timing: no symbol is lost or sent twice,
 	// whatever the old timing was. It is still ahead of the sync's first symbol (EMIT_AT is past a sync's length)
-	d = (uint8_t)((m->due + 5 * SPS - first % SPS) % SPS);
 	if (d || sub != m->sub)
 		flush(m);		// the symbols before are on the old timing: the next chunk's time is the new one
 	m->sub = sub;
@@ -404,7 +425,7 @@ static void filtered(air_softmodem_t *m, int32_t v, uint32_t t_us)
 	int32_t y = fxp_clamp(fxp_scale16(v, m->gain), -127, 127);
 	unsigned at = m->line_at, ph = m->phase;
 	unsigned steps = ((unsigned)m->steps[ph] << 1 | (unsigned)(y > m->line[at >= SPS ? at - SPS : at + LINE - SPS])) & 0xFFFFu;
-	uint16_t q = Q_NONE;
+	uint16_t q = Q_NONE, qMax = (m->p->levels == 2) ? Q_MAX_2 : Q_MAX;
 	uint8_t which = 0;
 	int16_t lvl = 0, off = 0;
 
@@ -421,7 +442,7 @@ static void filtered(air_softmodem_t *m, int32_t v, uint32_t t_us)
 	// near side is the sample before, fitted now if it was not then
 	if (!m->hold && (m->cand_q != Q_NONE || gate(m, steps))) {
 		q = search(m, 0, &which, &lvl, &off);
-		if (!m->fitted && q <= Q_MAX) {
+		if (!m->fitted && q <= qMax) {
 			uint8_t w;
 			int16_t l, o;
 
@@ -444,7 +465,7 @@ static void filtered(air_softmodem_t *m, int32_t v, uint32_t t_us)
 		} else {
 			commit(m, 1, q);
 		}
-	} else if (q <= Q_MAX) {
+	} else if (q <= qMax) {
 		m->cand_prev_q = m->last_q;
 		m->cand_q = q;
 		m->cand_sync = which;
@@ -457,8 +478,10 @@ static void filtered(air_softmodem_t *m, int32_t v, uint32_t t_us)
 		m->due = (uint8_t)(m->due - SPS);
 	}
 	// A lock ends when the syncs stop coming: the averages follow the input again
-	if (m->locked && m->since_sync > (sync_spacing(m->p) ? 2u * sync_spacing(m->p) : 4800u) + 2 * AIR_SYNC_SYMS_MAX)
+	if (m->locked && m->since_sync > (sync_spacing(m->p) ? 2u * sync_spacing(m->p) : 4800u) + 2 * AIR_SYNC_SYMS_MAX) {
 		m->locked = false;
+		m->on_grid = false;
+	}
 }
 
 void air_softmodem_rx(air_softmodem_t *m, const int16_t *samples, uint16_t n, uint32_t t_us)

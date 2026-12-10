@@ -28,6 +28,7 @@
  */
 
 #include "interfaces/settingsStorage.h"
+#include "functions/digModes.h"
 #include "functions/settings.h"
 #include "functions/sound.h"
 #include "functions/trx.h"
@@ -102,6 +103,8 @@ bool settingsSaveSettings(bool includeVFOs)
 
 	bool ret = settingsStorageWrite((uint8_t *)&nonVolatileSettings, sizeof(settingsStruct_t));
 
+	(void) digModesSave(); // All Mode: the digital modes' own record (digModes.c); written only when it changed
+
 	if (ret)
 	{
 		settingsDirty = false;
@@ -123,6 +126,8 @@ bool settingsLoadSettings(bool reset)
 		settingsLoadSettings(false);
 		return true;
 	}
+
+	digModesLoad(); // All Mode: the digital modes' talk groups and codes
 
 	// Force Hotspot mode to off for existing RD-5R users.
 #if defined(PLATFORM_RD5R)
@@ -421,6 +426,8 @@ bool settingsRestoreDefaultSettings(void)
 	currentChannelData = &settingsVFOChannel[nonVolatileSettings.currentVFONumber];// Set the current channel data to point to the VFO data since the default screen will be the VFO
 
 	//readDone: // Used when upgrading
+
+	digModesDefaults();
 
 	settingsDirty = true;
 

@@ -1619,6 +1619,11 @@ void uiUtilityDisplayInformation(const char *str, displayInformation_t line, int
 				p += snprintf(p, bufLen, "%s %u",
 						(((PCorTG >> 24) == PC_CALL_FLAG) ? currentLanguage->pc : currentLanguage->tg),
 						(PCorTG & 0xFFFFFF));
+				if (p25ModeIsOn())
+				{
+					digModeTargetText(buf, bufLen); // All Mode: the mode's own target
+					p = (buf + strlen(buf));
+				}
 			}
 
 #if (defined(CPU_MK22FN512VLL12) || defined(PLATFORM_MD9600))
@@ -1880,6 +1885,7 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 	const int POWER_X_CENTER = 63;
 	const int COLOR_CODE_X_CENTER = 92;
 #endif
+	int16_t digModeEndX = 0; // All Mode: where P25's, C4FM's, NXDN's, M17's or D-STAR's texts end; DMR and FM: 0
 	char buffer[SCREEN_LINE_BUFFER_SIZE];
 	static bool scanBlinkPhase = true;
 	static uint32_t blinkTime = 0;
@@ -2078,7 +2084,8 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 
 				if ((isVFODualWatchScanning == false) && (isVFOSweepScanning == false))
 				{
-					if ((scanIsActive ? (scanBlinkPhase == false) : true) && (nonVolatileSettings.dmrDestinationFilter > DMR_DESTINATION_FILTER_NONE))
+					if ((scanIsActive ? (scanBlinkPhase == false) : true) && (nonVolatileSettings.dmrDestinationFilter > DMR_DESTINATION_FILTER_NONE) &&
+							(p25ModeIsOn() == false)) // All Mode: DMR's filter, the other modes do not use it
 					{
 						displayFillRect(0, DISPLAY_Y_POS_HEADER - 1, 20, 9, false);
 					}
@@ -2088,16 +2095,18 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 				{
 					if (scanIsActive ? scanBlinkPhase == false : true)
 					{
-						bool isInverted = isVFODualWatchScanning ? false : ((scanIsActive ? scanBlinkPhase : false) ^ (nonVolatileSettings.dmrDestinationFilter > DMR_DESTINATION_FILTER_NONE));
+						bool isInverted = isVFODualWatchScanning ? false : ((scanIsActive ? scanBlinkPhase : false) ^ ((nonVolatileSettings.dmrDestinationFilter > DMR_DESTINATION_FILTER_NONE) && (p25ModeIsOn() == false)));
+						const char *modeName = (isVFODualWatchScanning ? "[DW]" : (p25ModeIsOn() ? (c4fmModeIsOn() ? "YSF" : (nxdnModeIsOn() ? "NXDN" :
+								(m17ModeIsOn() ? "M17" : (dstarModeIsOn() ? "DSTAR" : "P25")))) : "DMR"));
 
 						if (uiDataGlobal.talkaround)
 						{
 							isInverted = true;
-							displayFillRect(1, 1, (3 * 6), 8 + 1, false);
+							displayFillRect(1, 1, (strlen(modeName) * 6), 8 + 1, false);
 						}
 
 						headerSetColour(newScreen, headerBg, modeDark, modeLight);
-						displayPrintCore(MODE_TEXT_X_OFFSET, DISPLAY_Y_POS_HEADER, isVFODualWatchScanning ? "[DW]" : (p25ModeIsOn() ? (c4fmModeIsOn() ? "YSF" : "P25") : "DMR"), ((nonVolatileSettings.hotspotType != HOTSPOT_TYPE_OFF) ? FONT_SIZE_1_BOLD : FONT_SIZE_1), TEXT_ALIGN_LEFT, isInverted);
+						displayPrintCore(MODE_TEXT_X_OFFSET, DISPLAY_Y_POS_HEADER, modeName, ((nonVolatileSettings.hotspotType != HOTSPOT_TYPE_OFF) ? FONT_SIZE_1_BOLD : FONT_SIZE_1), TEXT_ALIGN_LEFT, isInverted);
 						headerSetColour(newScreen, headerBg, HEADER_TEXT_COLOURS);
 					}
 
@@ -2109,6 +2118,20 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 						{
 							// All Mode: C4FM has no timeslot; the DG-ID (the one heard last) instead
 							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "DG%02u", (unsigned) c4fmModeDgid());
+						}
+						else if (nxdnModeIsOn())
+						{
+							// All Mode: NXDN has no timeslot; its RAN (the one heard last, else the one sent) instead
+							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "RAN%u", (unsigned) nxdnModeRan());
+						}
+						else if (m17ModeIsOn())
+						{
+							// All Mode: M17 has no timeslot; its CAN (the call's being heard, else the one sent) instead
+							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "CAN%u", (unsigned) m17ModeCan());
+						}
+						else if (dstarModeIsOn())
+						{
+							strncpy(buffer, "DV", SCREEN_LINE_BUFFER_SIZE); // All Mode: D-STAR has neither a timeslot nor a code
 						}
 						else if (p25ModeIsOn())
 						{
@@ -2128,7 +2151,16 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 
 						int16_t tsPixLen = (strlen(buffer) * 6);
 						int16_t tsXPos = ((FILTER_TEXT_X_CENTER + (itemOffset * 1)) - (tsPixLen >> 1));
-						if (!(nonVolatileSettings.dmrCcTsFilter & DMR_TS_FILTER_PATTERN))
+
+						if (p25ModeIsOn())
+						{
+							// All Mode: a name longer than DMR's three letters moves what follows it (the colour code's place is free)
+							int16_t nameEndX = (MODE_TEXT_X_OFFSET + ((dstarModeIsOn() ? 5 : (nxdnModeIsOn() ? 4 : 3)) * 6));
+
+							tsXPos = SAFE_MAX(tsXPos, (nameEndX + 3));
+							digModeEndX = (tsXPos + tsPixLen);
+						}
+						else if (!(nonVolatileSettings.dmrCcTsFilter & DMR_TS_FILTER_PATTERN))
 						{
 							displayFillRect((tsXPos - 1), DISPLAY_Y_POS_HEADER - 1, (tsPixLen + 1), 9, false);
 							tsInverted = true;
@@ -2151,7 +2183,13 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 	}
 	else
 	{
-		displayPrintCore(((POWER_X_CENTER + (itemOffset * 2)) - ((strlen(buffer) * 6) >> 1)), DISPLAY_Y_POS_HEADER, buffer,
+		int16_t powerXPos = ((POWER_X_CENTER + (itemOffset * 2)) - ((strlen(buffer) * 6) >> 1));
+
+		if ((digModeEndX != 0) && (powerXPos < (digModeEndX + 4)))
+		{
+			powerXPos = (digModeEndX + 4);
+		}
+		displayPrintCore(powerXPos, DISPLAY_Y_POS_HEADER, buffer,
 				((isPerChannelPower && (nonVolatileSettings.extendedInfosOnScreen & (INFO_ON_SCREEN_PWR & INFO_ON_SCREEN_BOTH))) ? FONT_SIZE_1_BOLD : FONT_SIZE_1), TEXT_ALIGN_LEFT, false);
 	}
 
@@ -2386,6 +2424,11 @@ void uiUtilityDrawDMRMicLevelBarGraph(void)
 
 void setOverrideTGorPC(uint32_t tgOrPc, bool privateCall)
 {
+	if (digModeSetTarget(tgOrPc, privateCall)) // All Mode: P25, C4FM, NXDN or M17 is on: its own target, DMR's stays
+	{
+		return;
+	}
+
 	uiDataGlobal.tgBeforePcMode = 0;
 
 	if (privateCall == true)
@@ -2608,6 +2651,15 @@ ANNOUNCE_STATIC void announceDistance(bool voicePromptWasPlaying)
 
 ANNOUNCE_STATIC void announceContactNameTgOrPc(bool voicePromptWasPlaying)
 {
+	if (p25ModeIsOn())
+	{
+		char target[SCREEN_LINE_BUFFER_SIZE];
+
+		digModeTargetText(target, sizeof(target)); // All Mode: the mode's own target
+		voicePromptsAppendString(target);
+		return;
+	}
+
 	if (nonVolatileSettings.overrideTG == 0)
 	{
 		if (!voicePromptWasPlaying)
@@ -3107,6 +3159,12 @@ void uiUtilityBuildTgOrPCDisplayName(char *nameBuf, int bufferLen)
 	struct_codeplugContact_t contact;
 	uint32_t id = (trxTalkGroupOrPcId & 0x00FFFFFF);
 	int8_t manTS = tsGetManualOverrideFromCurrentChannel();
+
+	if (p25ModeIsOn())
+	{
+		digModeTargetText(nameBuf, bufferLen); // All Mode: the mode's own target
+		return;
+	}
 
 	if ((trxTalkGroupOrPcId >> 24) == TG_CALL_FLAG)
 	{

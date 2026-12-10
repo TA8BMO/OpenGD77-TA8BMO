@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry), MIT licence:
-// LICENSE.RadioFoundry next to this file. Only the include paths are changed, and air_softmodem_rx_fit (the board's tap description) is left out.
+// LICENSE.RadioFoundry next to this file. Only the include paths are changed, air_softmodem_rx_fit (the board's tap description) is left out,
+// and (TA8BMO) on_grid is added (rfAirSoftmodem.c).
 // The soft modem (docs/spec/air-interface.md 6): discriminator samples from a board's tap (hal_baseband.h) to the
 // air interface's symbol chunks, for a provider that receives through a tap. It resamples to five samples per
 // symbol, applies a receive filter, finds the profile's sync patterns in the filtered samples (a least squares fit
@@ -45,6 +46,7 @@ typedef struct {
 	bool gain_known;			// the tap gave counts_per_khz: the level is not tracked, only fitted on syncs
 	bool running;				// samples have come since the open or the last reset
 	bool locked;				// a sync set the timing and levels not long ago: the averages hold
+	bool on_grid;				// (TA8BMO) two syncs of the lock on one symbol grid: a sync off it is not taken
 	int16_t in[2 * AIR_SOFTMODEM_TAPS];	// the newest input samples, each written twice, TAPS apart: the last TAPS
 	uint8_t in_at;				// are always one run, in[in_at + 1] the oldest
 	uint16_t step, den;			// input samples per filtered sample, as a fraction

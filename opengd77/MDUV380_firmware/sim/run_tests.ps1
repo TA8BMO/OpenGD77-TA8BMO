@@ -74,6 +74,10 @@ if (-not $SkipHost)
         'test_aprs'  = @("$Sim\host\test_aprs.c", "$Sim\host\sim_common.c", "$src\aprsDecode.c", "$src\modeArena.c")
         'test_p25'   = @("$Sim\host\test_p25.c", "$Sim\host\sim_common.c", "$Sim\host\sim_c4fm.c") + $objs
         'test_ysf'   = @("$Sim\host\test_ysf.c", "$Sim\host\sim_common.c", "$Sim\host\sim_c4fm.c") + $objs
+        'test_nxdn'  = @("$Sim\host\test_nxdn.c", "$Sim\host\sim_common.c", "$Sim\host\sim_c4fm.c") + $objs
+        'test_codec2' = @("$Sim\host\test_codec2.c", "$Sim\host\sim_common.c", "$src\rfCodec2.c", "$src\rfCodec2Tab.c")
+        'test_m17'   = @("$Sim\host\test_m17.c", "$Sim\host\sim_common.c", "$Sim\host\sim_c4fm.c", "$src\allModeTestFrames.c") + $objs
+        'test_dstar' = @("$Sim\host\test_dstar.c", "$Sim\host\sim_common.c") + $objs
     }
 
     $env:SIM_OUT = $Out

@@ -1242,7 +1242,19 @@ void applicationMainTask(void)
 					{
 						int contactIndex = QUICKKEY_CONTACTVALUE(keyFunction);
 
-						if ((contactIndex >= CODEPLUG_CONTACTS_MIN) && (contactIndex <= CODEPLUG_CONTACTS_MAX))
+						if ((contactIndex >= CODEPLUG_CONTACTS_MIN) && (contactIndex <= CODEPLUG_CONTACTS_MAX) && p25ModeIsOn())
+						{
+							// All Mode: into the mode's own target; DMR's contact, talk group and timeslot stay
+							struct_codeplugContact_t quickContact;
+
+							if (codeplugContactGetDataForIndex(contactIndex, &quickContact))
+							{
+								(void) digModeSetTarget(quickContact.tgNumber, (quickContact.callType == CONTACT_CALLTYPE_PC));
+								ev.function = FUNC_REDRAW;
+								function_event = FUNCTION_EVENT;
+							}
+						}
+						else if ((contactIndex >= CODEPLUG_CONTACTS_MIN) && (contactIndex <= CODEPLUG_CONTACTS_MAX))
 						{
 							if (codeplugContactGetDataForIndex(contactIndex, &currentContactData))
 							{

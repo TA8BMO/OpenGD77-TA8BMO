@@ -1718,7 +1718,9 @@ void aprsBeaconingUpdateSystemSettingsFromConfiguration(void)
 
 	settingsSet(nonVolatileSettings.aprsBeaconingSettingsPart1[1], v32);
 
-	v16 = (((aprsBcnData.settings.state & 0xFF) << 4) | (aprsBcnData.settings.initialInterval & 0xF));
+	// The top four bits are All Mode's NXDN transmit frequency correction (p25RxTest.c nxdnTxFreqUnits): kept
+	v16 = (((aprsBcnData.settings.state & 0xFF) << 4) | (aprsBcnData.settings.initialInterval & 0xF) |
+			(nonVolatileSettings.aprsBeaconingSettingsPart2 & 0xF000));
 
 	settingsSet(nonVolatileSettings.aprsBeaconingSettingsPart2, v16);
 }

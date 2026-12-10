@@ -83,7 +83,7 @@ static void scenarioInterleave(void)
 static void scenarioAlignment(void)
 {
 	CHECK((((uintptr_t) modeArenaMem) & 7u) == 0, "the arena is 8-byte aligned", "%p", (void *) modeArenaMem);
-	CHECK(MODE_ARENA_SIZE >= 10068u, "the arena holds the largest owner (P25 / YSF, 10068 bytes)", "%u", (unsigned) MODE_ARENA_SIZE);
+	CHECK(MODE_ARENA_SIZE >= 18344u, "the arena holds the largest owner (P25 / YSF / NXDN / M17 / D-STAR, 18344 bytes)", "%u", (unsigned) MODE_ARENA_SIZE);
 }
 
 int main(void)

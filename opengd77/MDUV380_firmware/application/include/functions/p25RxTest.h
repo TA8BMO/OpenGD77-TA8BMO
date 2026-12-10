@@ -29,19 +29,57 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 // All Mode: the P25 Phase 1 mode, after DMR in the mode cycle (FM -> DMR -> P25 -> FM).
 // The radio keeps DMR's screens and set-up; the P25 receiver runs in the HR-C6000
-// task in place of the DMR engine, the PTT sends a P25 call to the DMR screen's
-// talk group.
+// task in place of the DMR engine, the PTT sends a P25 call to the mode's own
+// talk group (digModes.h), not DMR's.
 bool p25ModeStart(void);          // from DMR; false: not on DMR, or transmitting
 bool c4fmModeStart(void);         // the same for C4FM (System Fusion DN); also false without the DMR vocoder
 bool c4fmModeIsOn(void);          // the mode that is on (p25ModeIsOn) is C4FM
-uint8_t c4fmModeDgid(void);       // C4FM: the DG-ID last heard (0 before any)
+uint8_t c4fmModeDgid(void);       // C4FM: the DG-ID of the call being heard, else the one the PTT sends
+bool nxdnModeStart(void);         // the same for NXDN (NXDN48, 6.25 kHz); also false without the DMR vocoder
+bool nxdnModeIsOn(void);          // the mode that is on (p25ModeIsOn) is NXDN
+uint8_t nxdnModeRan(void);        // NXDN: the RAN of the call being heard, else the one the PTT sends
+uint16_t nxdnOwnId(void);         // NXDN: the radio's own unit ID (Dijital Modlar: NXDN ID; else the DMR ID's low 16 bits)
+int8_t nxdnTxFreqUnits(void);     // NXDN: the transmit frequency's correction, 62.5 Hz units (Dijital Modlar: NXDN Frk; saved)
+void nxdnTxFreqSetUnits(int8_t u); // -31 .. 31
+int16_t nxdnTxFreqHz(void);       // the same in Hz
+bool nxdnSweepIsArmed(void);      // Dijital Modlar: NXDN Tara: the next NXDN PTT sends the frequency sweep
+void nxdnSweepArm(bool on);
+bool m17ModeStart(void);          // the same for M17 (Codec2 3200, its own vocoder)
+bool m17ModeIsOn(void);           // the mode that is on (p25ModeIsOn) is M17
+bool dstarModeStart(void);        // the same for D-STAR (DV), its own vocoder
+bool dstarModeIsOn(void);         // the mode that is on (p25ModeIsOn) is D-STAR
+uint8_t m17ModeCan(void);         // M17: the CAN of the call being heard, else the one the PTT sends
+uint8_t m17Can(void);             // M17: the CAN the PTT sends (Dijital Modlar: M17 CAN; saved)
+void m17CanSet(uint8_t can);      // 0 .. 15
+uint8_t m17DstIndex(void);        // M17: where the PTT sends (Dijital Modlar: M17 Hedef; saved): an index into ...
+void m17DstIndexSet(uint8_t i);
+uint8_t m17DstCount(void);        // ... this many: @ALL, ECHO, UNLINK, INFO, the channel's name
+const char *m17DstText(uint8_t i);
+// D-STAR: the same: CQCQCQ, echo, info, link to the reflector set (Dijital Modlar), unlink. Not saved: CQCQCQ each time
+// the mode starts, and again after a call that was a command
+uint8_t dstarDstIndex(void);
+void dstarDstIndexSet(uint8_t i);
+uint8_t dstarDstCount(void);
+void dstarDstText(uint8_t i, char *buf, size_t len);
+const char *dstarReflTypeText(uint8_t type);
+// Where the mode that is on sends. P25 and NXDN: a talk group each; C4FM: a DG-ID; M17 and D-STAR: one
+// of a list
+typedef enum { DIGMODE_NONE = 0, DIGMODE_P25, DIGMODE_YSF, DIGMODE_NXDN, DIGMODE_M17, DIGMODE_DSTAR } digModeKind_t;
+digModeKind_t digModeKind(void);  // DIGMODE_NONE: DMR or FM
+void digModeTargetText(char *buf, size_t len);      // as the screens show it
+// A talk group chosen in a list, or the caller's: the mode's target when it takes one, else a message says why not.
+// False: no digital mode is on, it is DMR's
+bool digModeSetTarget(uint32_t tgOrPc, bool privateCall);
+bool digModeCallIsOther(uint32_t tgOrPc);           // a call on this one is not on the mode's target
+void digModeStepTarget(bool up);                    // the left and right keys
 void p25ModeStop(void);           // back to DMR receive
-bool p25ModeIsOn(void);           // P25 or C4FM: the DMR engine stands aside
+bool p25ModeIsOn(void);           // P25, C4FM, NXDN, M17 or D-STAR: the DMR engine stands aside
 bool p25ModeInCall(void);         // a P25 call is being heard
-uint16_t p25ModeNac(void);        // the NAC last heard (293 before any)
+uint16_t p25ModeNac(void);        // the NAC of the call being heard, else the one the PTT sends
 void p25ModeService(void);        // the HR-C6000 task, every tick while the mode is on
 void p25ModeUiTick(void);         // the main loop: the caller into the Last Heard list
 void p25ModeTransmit(void);       // the main loop's PTT: transmit until it is let go

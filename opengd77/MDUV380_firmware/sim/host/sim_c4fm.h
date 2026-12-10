@@ -18,6 +18,7 @@ typedef struct
 	float rolloff;      // the raised cosine's, 0.2
 	bool invert;
 	bool plainRc;       // the raised cosine alone at the discriminator, not C4FM's shaping (see sim_c4fm.c)
+	bool rootRc;        // a root raised cosine at the discriminator (M17's transmit filter, the receiver's not in it)
 } simC4fm_t;
 
 void simC4fmDefaults(simC4fm_t *c);

@@ -314,6 +314,7 @@ enum MENU_SCREENS
 #if !defined(PLATFORM_GD77S)
 	MENU_APRS,
 #endif
+	MENU_DIGITAL_MODES, // All Mode: P25, C4FM, NXDN and M17 settings (menuDigitalModes.c)
 	// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 	UI_MESSAGE_BOX,
 	UI_HOTSPOT_MODE,
@@ -546,6 +547,8 @@ menuStatus_t menuCalibration(uiEvent_t *ev, bool isFirstRun);
 #if !defined(PLATFORM_GD77S)
 menuStatus_t menuAPRSOptions(uiEvent_t *ev, bool isFirstRun);
 #endif
+menuStatus_t menuDigitalModes(uiEvent_t *ev, bool isFirstRun);
+menuStatus_t menuDigitalTarget(uiEvent_t *ev, bool isFirstRun); // the # key in those modes (menuNumericalEntry)
 #if defined(HAS_COLOURS)
 menuStatus_t menuThemeOptions(uiEvent_t *ev, bool isFirstRun);
 menuStatus_t menuThemeItemsBrowser(uiEvent_t *ev, bool isFirstRun);

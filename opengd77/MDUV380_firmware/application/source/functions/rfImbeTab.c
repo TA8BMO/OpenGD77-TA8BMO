@@ -18,7 +18,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry, core/mbe), MIT licence:
 // LICENSE.RadioFoundry next to this file (the mbelib parts: the ISC notice above). Only the include paths are
-// changed, and core/config.h is replaced by CONFIG_MBE_OPTS 0 (the full-rate front end alone).
+// changed, and core/config.h is replaced by CONFIG_MBE_OPTS (rfMbe.h).
 
 // Tables of the full-rate vocoder's parameter dequantizer (TIA-102.BABA, bit allocation and quantizer annexes), in
 // integers: bit counts, step sizes in units of 1e-5, the gain codebook as Q12 plus 3, the higher-order coefficient step

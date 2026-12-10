@@ -29,7 +29,8 @@
 // The mode arena (RAM plan, stage 3): one block of CCM shared by work buffers that are never needed at the same time.
 // Each of them used to have CCM of its own all the time; now they take turns:
 //
-//  - DIGITAL:  the P25 / YSF receiver, voice and transmitter (p25RxTest.c). Only on a DMR channel with the mode on.
+//  - DIGITAL:  the P25 / YSF / NXDN / M17 receiver, voice and transmitter (p25RxTest.c). Only on a DMR channel with
+//              the mode on.
 //  - RECORDER: the FM receive recorder's PCM queue, encoded frames and page being written (voiceRecorder.c). Only
 //              while a recording is being made, which is only on an FM channel.
 //  - APRS:     the AFSK decoder's HDLC states (aprsDecode.c). Only on an FM channel, and never while recording.
@@ -47,7 +48,7 @@
 //     past it stops the build rather than overwriting the memory after the arena.
 // New digital modes (NXDN, M17, ...) go in as DIGITAL: they are never on at the same time as P25 or YSF.
 
-#define MODE_ARENA_SIZE 10072u   // the largest owner: P25 / YSF, 10068 bytes (9 Dec)
+#define MODE_ARENA_SIZE 18344u   // the largest owner: P25 / YSF / NXDN / M17 / D-STAR, 18344 bytes (M17's Codec2 scratch, D-STAR's link)
 
 typedef enum
 {

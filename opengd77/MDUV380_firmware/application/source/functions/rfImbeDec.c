@@ -18,7 +18,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry, core/mbe), MIT licence:
 // LICENSE.RadioFoundry next to this file (the mbelib parts: the ISC notice above). Only the include paths are
-// changed, and core/config.h is replaced by CONFIG_MBE_OPTS 0 (the full-rate front end alone).
+// changed, and core/config.h is replaced by CONFIG_MBE_OPTS (rfMbe.h).
 //
 // Full-rate vocoder decoder front end (imbe.h), in integers. The dequantization follows TIA-102.BABA: the pitch code,
 // the voicing bands, the gain and the DCT blocks of the log amplitudes, and the prediction from the last frame (the

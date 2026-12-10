@@ -288,6 +288,7 @@ const stringsTable_t turkishLanguage =
 	.channelZone = "Telsiz Kurulumu",
 	.fiveToneContacts = "5T Ki\x96ileri",
 	.p25Test = "P25 Test",
+	.digitalModes = "Dijital Modlar",
 };
 
 #endif

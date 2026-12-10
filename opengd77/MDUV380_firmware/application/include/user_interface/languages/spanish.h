@@ -327,6 +327,7 @@ const stringsTable_t spanishLanguage =
 .channelZone			= "Config. radio", // MaxLen 16
 .fiveToneContacts		= "Contactos 5T", // MaxLen 16
 .p25Test				= "P25 Test", // MaxLen 16
+.digitalModes			= "Modos digitales", // MaxLen 16
 };
 /********************************************************************
  *

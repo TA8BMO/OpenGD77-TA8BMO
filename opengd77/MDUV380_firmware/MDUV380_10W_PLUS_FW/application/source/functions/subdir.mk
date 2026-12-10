@@ -28,6 +28,15 @@ C_SRCS += \
 ../application/source/functions/rfHrc6000AirRx.c \
 ../application/source/functions/rfP25Rx.c \
 ../application/source/functions/rfP25Unit.c \
+../application/source/functions/rfNxdn.c \
+../application/source/functions/rfM17.c \
+../application/source/functions/digModes.c \
+../application/source/functions/rfCodec2.c \
+../application/source/functions/rfCodec2Tab.c \
+../application/source/functions/rfDstar.c \
+../application/source/functions/rfMbe2400.c \
+../application/source/functions/rfMbe2400Frame.c \
+../application/source/functions/rfMbe2400Tab.c \
 ../application/source/functions/rfYsf.c \
 ../application/source/functions/modeArena.c \
 ../application/source/functions/rfFecBch63.c \
@@ -73,6 +82,15 @@ OBJS += \
 ./application/source/functions/rfHrc6000AirRx.o \
 ./application/source/functions/rfP25Rx.o \
 ./application/source/functions/rfP25Unit.o \
+./application/source/functions/rfNxdn.o \
+./application/source/functions/rfM17.o \
+./application/source/functions/digModes.o \
+./application/source/functions/rfCodec2.o \
+./application/source/functions/rfCodec2Tab.o \
+./application/source/functions/rfDstar.o \
+./application/source/functions/rfMbe2400.o \
+./application/source/functions/rfMbe2400Frame.o \
+./application/source/functions/rfMbe2400Tab.o \
 ./application/source/functions/rfYsf.o \
 ./application/source/functions/modeArena.o \
 ./application/source/functions/rfFecBch63.o \
@@ -118,6 +136,15 @@ C_DEPS += \
 ./application/source/functions/rfHrc6000AirRx.d \
 ./application/source/functions/rfP25Rx.d \
 ./application/source/functions/rfP25Unit.d \
+./application/source/functions/rfNxdn.d \
+./application/source/functions/rfM17.d \
+./application/source/functions/digModes.d \
+./application/source/functions/rfCodec2.d \
+./application/source/functions/rfCodec2Tab.d \
+./application/source/functions/rfDstar.d \
+./application/source/functions/rfMbe2400.d \
+./application/source/functions/rfMbe2400Frame.d \
+./application/source/functions/rfMbe2400Tab.d \
 ./application/source/functions/rfYsf.d \
 ./application/source/functions/modeArena.d \
 ./application/source/functions/rfFecBch63.d \
@@ -149,7 +176,7 @@ application/source/functions/hotspot.o: ../application/source/functions/hotspot.
 clean: clean-application-2f-source-2f-functions
 
 clean-application-2f-source-2f-functions:
-	-$(RM) ./application/source/functions/aprs.cyclo ./application/source/functions/aprs.d ./application/source/functions/aprs.o ./application/source/functions/aprs.su ./application/source/functions/calibration.cyclo ./application/source/functions/calibration.d ./application/source/functions/calibration.o ./application/source/functions/calibration.su ./application/source/functions/codeplug.cyclo ./application/source/functions/codeplug.d ./application/source/functions/codeplug.o ./application/source/functions/codeplug.su ./application/source/functions/hotspot.cyclo ./application/source/functions/hotspot.d ./application/source/functions/hotspot.o ./application/source/functions/hotspot.su ./application/source/functions/rxPowerSaving.cyclo ./application/source/functions/rxPowerSaving.d ./application/source/functions/rxPowerSaving.o ./application/source/functions/rxPowerSaving.su ./application/source/functions/satellite.cyclo ./application/source/functions/satellite.d ./application/source/functions/satellite.o ./application/source/functions/satellite.su ./application/source/functions/settings.cyclo ./application/source/functions/settings.d ./application/source/functions/settings.o ./application/source/functions/settings.su ./application/source/functions/sound.cyclo ./application/source/functions/sound.d ./application/source/functions/sound.o ./application/source/functions/sound.su ./application/source/functions/ticks.cyclo ./application/source/functions/ticks.d ./application/source/functions/ticks.o ./application/source/functions/ticks.su ./application/source/functions/trx.cyclo ./application/source/functions/trx.d ./application/source/functions/trx.o ./application/source/functions/trx.su ./application/source/functions/voicePrompts.cyclo ./application/source/functions/voicePrompts.d ./application/source/functions/voicePrompts.o ./application/source/functions/voicePrompts.su ./application/source/functions/vox.cyclo ./application/source/functions/vox.d ./application/source/functions/vox.o ./application/source/functions/vox.su
+	-$(RM) ./application/source/functions/aprs.cyclo ./application/source/functions/aprs.d ./application/source/functions/aprs.o ./application/source/functions/aprs.su ./application/source/functions/calibration.cyclo ./application/source/functions/calibration.d ./application/source/functions/calibration.o ./application/source/functions/calibration.su ./application/source/functions/codeplug.cyclo ./application/source/functions/codeplug.d ./application/source/functions/codeplug.o ./application/source/functions/codeplug.su ./application/source/functions/hotspot.cyclo ./application/source/functions/hotspot.d ./application/source/functions/hotspot.o ./application/source/functions/hotspot.su ./application/source/functions/rxPowerSaving.cyclo ./application/source/functions/rxPowerSaving.d ./application/source/functions/rxPowerSaving.o ./application/source/functions/rxPowerSaving.su ./application/source/functions/satellite.cyclo ./application/source/functions/satellite.d ./application/source/functions/satellite.o ./application/source/functions/satellite.su ./application/source/functions/settings.cyclo ./application/source/functions/settings.d ./application/source/functions/settings.o ./application/source/functions/settings.su ./application/source/functions/sound.cyclo ./application/source/functions/sound.d ./application/source/functions/sound.o ./application/source/functions/sound.su ./application/source/functions/ticks.cyclo ./application/source/functions/ticks.d ./application/source/functions/ticks.o ./application/source/functions/ticks.su ./application/source/functions/trx.cyclo ./application/source/functions/trx.d ./application/source/functions/trx.o ./application/source/functions/trx.su ./application/source/functions/voicePrompts.cyclo ./application/source/functions/voicePrompts.d ./application/source/functions/voicePrompts.o ./application/source/functions/voicePrompts.su ./application/source/functions/vox.cyclo ./application/source/functions/vox.d ./application/source/functions/vox.o ./application/source/functions/vox.su ./application/source/functions/rfM17.cyclo ./application/source/functions/rfM17.d ./application/source/functions/rfM17.o ./application/source/functions/rfM17.su ./application/source/functions/digModes.cyclo ./application/source/functions/digModes.d ./application/source/functions/digModes.o ./application/source/functions/digModes.su ./application/source/functions/rfCodec2.cyclo ./application/source/functions/rfCodec2.d ./application/source/functions/rfCodec2.o ./application/source/functions/rfCodec2.su ./application/source/functions/rfCodec2Tab.cyclo ./application/source/functions/rfCodec2Tab.d ./application/source/functions/rfCodec2Tab.o ./application/source/functions/rfCodec2Tab.su ./application/source/functions/rfDstar.cyclo ./application/source/functions/rfDstar.d ./application/source/functions/rfDstar.o ./application/source/functions/rfDstar.su ./application/source/functions/rfMbe2400.cyclo ./application/source/functions/rfMbe2400.d ./application/source/functions/rfMbe2400.o ./application/source/functions/rfMbe2400.su ./application/source/functions/rfMbe2400Frame.cyclo ./application/source/functions/rfMbe2400Frame.d ./application/source/functions/rfMbe2400Frame.o ./application/source/functions/rfMbe2400Frame.su ./application/source/functions/rfMbe2400Tab.cyclo ./application/source/functions/rfMbe2400Tab.d ./application/source/functions/rfMbe2400Tab.o ./application/source/functions/rfMbe2400Tab.su
 
 .PHONY: clean-application-2f-source-2f-functions
 

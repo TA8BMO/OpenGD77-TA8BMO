@@ -326,7 +326,8 @@ const stringsTable_t germanLanguage =
 .userManual				= "Handbuch", // MaxLen 16
 .channelZone			= "Funk-Setup", // MaxLen 16
 .fiveToneContacts		= "5T Kontakte",
-.p25Test				= "P25 Test"
+.p25Test				= "P25 Test",
+.digitalModes			= "Digitalmodi"
 };
 /********************************************************************
  *

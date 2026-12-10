@@ -26,8 +26,9 @@ void simC4fmDefaults(simC4fm_t *c)
 static double pulseTab[PULSE_LEN];
 static double pulseRolloff = -1.0;
 static bool pulseC4fm;
+static bool pulseRoot;
 
-static void pulseMake(double a, bool c4fm)
+static void pulseMake(double a, bool c4fm, bool root)
 {
 	const int nf = 4000;
 	double fmax = (1.0 + a) / 2.0, peak = 0.0;
@@ -48,7 +49,11 @@ static void pulseMake(double a, bool c4fm)
 			{
 				h = 0.5 * (1.0 + cos((M_PI / a) * (f - ((1.0 - a) / 2.0))));
 			}
-			if (c4fm)
+			if (root)
+			{
+				h = sqrt(h);
+			}
+			else if (c4fm)
 			{
 				h *= (M_PI * f) / sin(M_PI * f);
 			}
@@ -66,6 +71,7 @@ static void pulseMake(double a, bool c4fm)
 	}
 	pulseRolloff = a;
 	pulseC4fm = c4fm;
+	pulseRoot = root;
 }
 
 static double pulse(double t)
@@ -92,9 +98,9 @@ int16_t *simC4fmModulate(const simC4fm_t *c, const uint8_t *packed, uint32_t nsy
 	int16_t *out = malloc(sizeof(int16_t) * (n + 1));
 	double scale = (double) c->outer / 3.0 * (c->invert ? -1.0 : 1.0);
 
-	if ((pulseRolloff != (double) c->rolloff) || (pulseC4fm != !c->plainRc))
+	if ((pulseRolloff != (double) c->rolloff) || (pulseC4fm != !c->plainRc) || (pulseRoot != c->rootRc))
 	{
-		pulseMake(c->rolloff, !c->plainRc);
+		pulseMake(c->rolloff, !c->plainRc, c->rootRc);
 	}
 
 	for (uint32_t k = 0; k < n; k++)

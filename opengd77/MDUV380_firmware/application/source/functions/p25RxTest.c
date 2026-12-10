@@ -45,6 +45,9 @@
 //   rfFec*.c          BCH, Golay, Hamming, Reed-Solomon (core/fec)
 // Voice: RadioFoundry's IMBE decoder (rfImbe*.c) to the speaker, its encoder
 // (rfImbeEnc.c, rfMbeEst.c) and call transmitter (rfP25CallTx.c) from the mic.
+// D-STAR (receive only): rfDstar.c (link layer) and rfMbe2400*.c, the 2400 bit/s front end of the same MBE core as P25's.
+// C4FM and NXDN: rfYsf.c, rfNxdn.c and the DMR vocoder. M17: rfM17.c (link layer)
+// and Codec2 3200 (rfCodec2.c, LGPL-2.1: LICENSE.codec2 next to it) both ways.
 // ---------------------------------------------------------------------------
 
 #include "functions/p25RxTest.h"
@@ -55,9 +58,16 @@
 #include "functions/rfImbe.h"
 #include "functions/rfMbeEst.h"
 #include "functions/rfYsf.h"
+#include "functions/rfNxdn.h"
+#include "functions/rfM17.h"
+#include "functions/rfDstar.h"
+#include "functions/rfMbe2400.h"
+#include "functions/rfCodec2.h"
+#include "hardware/AT1846S.h"
 #include "dmr_codec/codec.h"
 #include "functions/fiveToneDecode.h"
 #include "functions/modeArena.h"
+#include "functions/digModes.h"
 #include "functions/voiceRecorder.h"
 #include "interfaces/i2s.h"
 #include "functions/trx.h"
@@ -112,6 +122,44 @@ typedef struct
 			uint32_t frames;
 			uint32_t fichBad;
 		} y;                  // C4FM
+		struct
+		{
+			nxdn_lich_t lich;  // the last LICH read (a frame whose LICH was hit goes by it)
+			bool lichOk;
+			bool ended;        // the end (TX_REL) came: the call is over
+			bool idOk;         // src / dst from a VCALL (header, superframe or a stolen FACCH1)
+			bool ranOk;
+			bool group;
+			uint8_t ran;
+			uint8_t sfMask;    // the superframe's quarters in hand (bit 0 the first)
+			uint8_t sf[NXDN_L3_BYTES];
+			uint16_t src;
+			uint16_t dst;
+			uint32_t frames;
+			uint32_t lichBad;
+		} n;                  // NXDN
+		struct
+		{
+			uint8_t lsf[M17_LSF_BYTES];   // the call's LSF: its own frame, or put together from the stream frames' LICH
+			m17_lich_acc_t acc;
+			bool lsfOk;
+			bool ended;        // the last stream frame (EOS) or the end marker came: the call is over
+			bool mute;         // the LSF says encrypted, or Codec2 1600: not played
+			uint8_t can;
+			char src[M17_CALL_CHARS + 2u];
+			char dst[M17_CALL_CHARS + 2u];
+			uint32_t frames;
+			uint32_t skipped;  // stream frames too damaged to play
+		} m;                  // M17
+		struct
+		{
+			dstar_rx_t rx;     // the link layer: the header and the message are in it
+			uint8_t syncLeft;  // symbols to the last one of the sync the soft modem found
+			bool resync;       // a call ended: the soft modem forgets its timing
+			bool ended;
+			char src[DSTAR_CALL_CHARS];
+			char dst[DSTAR_CALL_CHARS];
+		} d;                  // D-STAR
 	};
 	uint8_t hard[P25_UNIT_BYTES_MAX];
 	int8_t soft[P25_UNIT_SYMS_MAX];
@@ -149,8 +197,20 @@ static volatile bool p25tActive = false;
 static volatile bool p25tCapture = false;
 // A P25 transmission from the receive test (PTT): the interrupts are the transmitter's (the TX section below)
 static volatile bool p25tTx = false;
-// The mode is C4FM (System Fusion), not P25: the same chain with the YSF framer mode and the DMR vocoder
-static volatile bool p25mYsf = false;
+// Which digital mode is on: P25, or C4FM (System Fusion) or NXDN - the same chain with their framer modes and the DMR
+// vocoder (AMBE+2) in place of IMBE - or M17 (Codec2 3200 in its place)
+#define DIG_P25              0u
+#define DIG_YSF              1u
+#define DIG_NXDN             2u
+#define DIG_M17              3u
+#define DIG_DSTAR            4u        // MBE at 2400 bit/s
+static volatile uint8_t p25mKind = DIG_P25;
+#define p25mP25              (p25mKind == DIG_P25)
+#define p25mYsf              (p25mKind == DIG_YSF)
+#define p25mNxdn             (p25mKind == DIG_NXDN)
+#define p25mM17              (p25mKind == DIG_M17)
+#define p25mDstar            (p25mKind == DIG_DSTAR)
+#define p25mAmbe             (p25mYsf || p25mNxdn)   // the modes on the DMR vocoder
 static void p25TxSysISR(void);
 static void p25TxSlotISR(void);
 static bool p25TxRun(void);
@@ -223,13 +283,31 @@ typedef struct
 	uint8_t qErrs[P25V_QUEUE];
 	uint8_t qHead;       // the unit hook and the decoder both run in the task
 	uint8_t qTail;
-	// The decoder's kept and scratch memory (rfImbe.h, rfMbe.h)
-	imbe_dec_state_t st;
-	mbe_params_t pr;
-	mbe_state_t ms;
-	mbe_frame_t prev;
-	mbe_frame_t cur;
-	int32_t buf[MBE_BUF_WORDS];
+	union
+	{
+		// P25: the IMBE decoder's kept and scratch memory (rfImbe.h, rfMbe.h). D-STAR: the 2400 bit/s decoder's, on the
+		// same synthesis core
+		struct
+		{
+			union
+			{
+				imbe_dec_state_t st;
+				mbe2400_state_t st24;
+			};
+			mbe_params_t pr;
+			mbe_state_t ms;
+			mbe_frame_t prev;
+			mbe_frame_t cur;
+			int32_t buf[MBE_BUF_WORDS];
+		};
+		// M17: the Codec2 decoder's state, and the scratch that Codec2 (both ways) and rfM17's frame decoding share:
+		// they take turns in the HR-C6000 task, and the transmitter's encoder has it while the receiver is off
+		struct
+		{
+			c2_dec_t c2;
+			uint32_t m17Scratch[C2_SCRATCH_BYTES / 4u];
+		};
+	};
 	// Decoded samples: the task writes whole frames at wr, TIM7 reads chunks at rd (free-running counts)
 	int16_t ring[P25V_RING];
 	volatile uint32_t wr;
@@ -251,6 +329,19 @@ typedef struct
 #define P25A_OV_OFF          (P25A_PV_OFF + P25A_ALIGN(sizeof(p25voice_t)))
 #define pv                   (*(p25voice_t *)(void *)&modeArenaMem[P25A_PV_OFF])
 static imbe_mem_t pvMem;
+static mbe2400_mem_t pvMem24;
+_Static_assert((C2_SCRATCH_BYTES % 4u) == 0u, "the Codec2 scratch is kept as words");
+_Static_assert(M17_WORK_BYTES <= C2_SCRATCH_BYTES, "rfM17's decoding memory must fit the Codec2 scratch");
+#define M17_WORK             ((void *)pv.m17Scratch)
+
+// A key beep (sound.c's beep task) goes through the same prompt tone FIFO, and turns it off (4:0x06 bit 1) when it
+// ends. While a beep or a melody plays the voice is not written (the beep would stutter and the two mix); it runs on,
+// dropped, so the call keeps its time. Then, once the beep task has been quiet a while, the FIFO goes on again: the
+// call goes on being heard (it was silent after a beep until the next call)
+extern volatile int16_t sine_beep_duration;
+#define P25V_BEEP_HOLD       10u       // TIM7 ticks (20 ms) of quiet after a beep before the voice takes the FIFO back
+static volatile uint8_t pvBeepHold;
+static uint8_t pvBeepOdd;
 
 // TIM7: up to two chunks into the FIFO while it has room
 void TIM7_IRQHandler(void)
@@ -258,7 +349,31 @@ void TIM7_IRQHandler(void)
 	TIM7->SR = 0;
 	if (pv.playing == false)
 	{
+		pvBeepHold = 0;
 		return;
+	}
+	if ((sine_beep_duration > 0) || soundMelodyIsPlaying())
+	{
+		pvBeepHold = P25V_BEEP_HOLD;
+		pvBeepOdd ^= 1u;
+		if ((pvBeepOdd != 0u) && ((pv.wr - pv.rd) >= P25V_CHUNK))
+		{
+			pv.rd += P25V_CHUNK;   // 32 samples every other 2 ms tick: 8 kHz, as the FIFO would have taken them
+		}
+		return;
+	}
+	if (pvBeepHold != 0u)
+	{
+		pvBeepHold--;
+		if (pvBeepHold != 0u)
+		{
+			return;
+		}
+		if (SPI0WritePageRegByte(0x04, 0x06, (uint8_t)(pv.saved06 | 0x02)) != 0)   // the FIFO on again
+		{
+			pvBeepHold = 1u;
+			return;
+		}
 	}
 	for (uint8_t n = 0; n < 2u; n++)
 	{
@@ -329,6 +444,24 @@ static void p25vTimer(bool on)
 	}
 }
 
+// The voice decoder from the start: Codec2's for M17, else the IMBE decoder's (C4FM and NXDN use the DMR vocoder: its
+// own start is codecInitInternalBuffers()). The two share their memory, so only the mode's own is touched
+static void pvDecReset(void)
+{
+	if (p25mM17)
+	{
+		c2_dec_init(&pv.c2);
+	}
+	else if (p25mDstar)
+	{
+		mbe2400_dec_init(&pvMem24);
+	}
+	else
+	{
+		imbe_dec_init(&pvMem);
+	}
+}
+
 static void p25vInit(void)
 {
 	memset((void *)&pv, 0, sizeof(pv));
@@ -338,7 +471,10 @@ static void p25vInit(void)
 	pvMem.mbe.prev = &pv.prev;
 	pvMem.mbe.cur = &pv.cur;
 	pvMem.mbe.buf = pv.buf;
-	imbe_dec_init(&pvMem);
+	pvMem24.s = &pv.st24;
+	pvMem24.p = &pv.pr;
+	pvMem24.mbe = pvMem.mbe;
+	pvDecReset();
 }
 
 // The nine voice frames of an LDU into the queue
@@ -368,7 +504,7 @@ static void p25vStop(void)
 	}
 	pv.ending = false;
 	pv.wr = pv.rd = 0;
-	imbe_dec_init(&pvMem);                                    // the next call starts with no prediction
+	pvDecReset();                                             // the next call starts with no prediction
 }
 
 // C4FM: one DN voice frame (49 AMBE+2 bits, DMR's vocoder) to 160 samples. Silence while a voice prompt plays: the
@@ -389,6 +525,29 @@ static void ysfvDecode(const uint8_t *ambe7, int16_t *pcm)
 	codecDecodeAmbe49ToPcm(bits, pcm);
 }
 
+// NXDN: one voice channel (72 bits as DMR's AMBE+2 frames) through DMR's own FEC (initFrame) to 160 samples
+_Static_assert(NXDN_VCH_BYTES <= P25_IMBE_BYTES, "an NXDN voice channel must fit the voice queue");
+static void nxdnvDecode(const uint8_t *vch, int16_t *pcm)
+{
+	uint16_t bits[49];
+
+	if (voicePromptsIsPlaying())
+	{
+		memset(pcm, 0, MBE_FRAME_LEN * sizeof(int16_t));
+		return;
+	}
+	initFrame((uint8_t *)vch, bits);
+	codecDecodeAmbe49ToPcm(bits, pcm);
+}
+
+// M17: one Codec2 3200 frame (8 bytes, half a stream frame's payload) to 160 samples
+_Static_assert(C2_FRAME_BYTES <= P25_IMBE_BYTES, "a Codec2 frame must fit the voice queue");
+_Static_assert(C2_FRAME_SAMPLES == MBE_FRAME_LEN, "a Codec2 3200 frame must be the voice ring's 20 ms");
+static void m17vDecode(const uint8_t *c2, int16_t *pcm)
+{
+	c2_decode(&pv.c2, pcm, c2, pv.m17Scratch);
+}
+
 // The next 160 samples into pcm: silence first, then the queue; false once the call is over
 static bool p25vNextFrame(int16_t *pcm)
 {
@@ -402,7 +561,25 @@ static bool p25vNextFrame(int16_t *pcm)
 	{
 		uint8_t i = (uint8_t)(pv.qTail % P25V_QUEUE);
 
-		if (p25mYsf)
+		if (p25mM17)
+		{
+			m17vDecode(pv.q[i], pcm);
+		}
+		else if (p25mDstar)
+		{
+			uint8_t errs = 0;
+
+			(void) mbe2400_dec_frame(&pvMem24, pv.q[i], &errs, pcm);   // a bad frame: the last good one again, then silence
+			if (MBE2400_ERRS_BAD(errs))
+			{
+				pv.bad++;
+			}
+		}
+		else if (p25mNxdn)
+		{
+			nxdnvDecode(pv.q[i], pcm);
+		}
+		else if (p25mYsf)
 		{
 			if (pv.qErrs[i] > YSFR_BAD_FIXES)
 			{
@@ -428,7 +605,11 @@ static bool p25vNextFrame(int16_t *pcm)
 		return false;
 	}
 	pv.empty++;
-	if (p25mYsf)
+	if (p25mDstar)
+	{
+		(void) mbe2400_dec_frame(&pvMem24, NULL, NULL, pcm);
+	}
+	else if (p25mP25 == false)
 	{
 		memset(pcm, 0, MBE_FRAME_LEN * sizeof(int16_t));
 	}
@@ -455,9 +636,13 @@ static void p25vService(void)
 			return;
 		}
 		pv.saved06 = v;
-		if (p25mYsf && (voicePromptsIsPlaying() == false))
+		if (p25mAmbe && (voicePromptsIsPlaying() == false))
 		{
 			codecInitInternalBuffers();   // the DMR vocoder starts the call with no history (DMR's codecInit())
+		}
+		else if (p25mM17)
+		{
+			c2_dec_init(&pv.c2);          // Codec2 the same
 		}
 		pv.wr = pv.rd = 0;
 		pv.lead = P25V_LEAD;
@@ -568,9 +753,16 @@ static void p25tLost(void *ctx)
 	p25t.lost++;
 }
 
+static void dstarChunk(const air_chunk_t *c);
+
 static void p25tChunk(const air_chunk_t *c, void *ctx)
 {
 	(void) ctx;
+	if (p25mDstar)
+	{
+		dstarChunk(c);         // its own framer: the sync comes every 21st frame only
+		return;
+	}
 	air_framer_rx(&p25t.fr, c);
 }
 
@@ -589,7 +781,7 @@ static void p25tChunk(const air_chunk_t *c, void *ctx)
 // is not digital (or the CPS) ends the mode.
 // ---------------------------------------------------------------------------
 #define P25M_ACTIVE_MS       1500u     // a call counts as being heard this long after its last unit
-#define P25M_TG_MAX          0xFFFFu   // P25 talk groups are 16 bit
+#define PTX_NAC_DEFAULT      0x293u    // what the PTT sends before a NAC is set or heard
 
 // ---------------------------------------------------------------------------
 // C4FM (System Fusion) receive: the framer finds the YSF sync (20 symbols) in the soft modem's symbols and cuts the
@@ -758,6 +950,515 @@ static void ysfRxLost(void *ctx)
 	p25t.lost++;
 }
 
+// ---------------------------------------------------------------------------
+// NXDN receive (NXDN48: 2400 symbols/s, 6.25 kHz, as MMDVM hotspots send it): the framer finds the frame sync word
+// (10 symbols) in the soft modem's symbols and cuts the 192 symbol (80 ms) frames; a sync is taken when the LICH
+// behind it is a voice call's (nxdnHead: ten symbols turn up in noise and payload). rfNxdn.c reads the LICH, the SACCH
+// (the RAN; the VCALL from a superframe's four), FACCH1 (the header's VCALL, the end's TX_REL) and the four voice
+// channels, which are DMR's AMBE+2 frames: initFrame and the DMR vocoder (nxdnvDecode), the same queue, ring and FIFO
+// as the other modes' voice. The soft modem takes 8 kHz to 2400 symbols/s as it takes 4800.
+// ---------------------------------------------------------------------------
+#define NXDN_RAN_DEFAULT     1u        // what the PTT sends before a RAN is heard (Pi-Star's default)
+
+static uint16_t nxdnHead(const air_frame_t *f, void *ctx);
+static void nxdnRxFrame(const air_frame_t *f, void *ctx);
+static void nxdnRxLost(void *ctx);
+
+// sim/host/test_nxdn.c has a copy: keep the two the same
+static const air_mode_t nxdn_air_mode = {
+	.name = "NXDN",
+	.profile = {
+		.sym_rate = 2400,
+		.levels = 4,
+		.shape = AIR_SHAPE_C4FM,       // NXDN's transmit filter is C4FM's kind (raised cosine and x / sin x)
+		.shape_param = 20,
+		.dev_outer_hz = 1050,          // NXDN48: +-1050 / +-350 Hz (the soft modem takes the level from each sync)
+		.timing = AIR_TIMING_CONTINUOUS,
+		.bw = 0,
+		.sync_every_syms = 0,
+		.sync_any_syms = NXDN_FRAME_SYMS,  // the frame sync word opens every frame
+		.idle = 0x77,
+		.nsyncs = 1,
+		.sync = { {
+			.id = 0,
+			.nsyms = NXDN_FSW_SYMS,
+			.max_errs = 1,
+			.frame_at = 0,
+			.syms = { 0xCD, 0xF5, 0x90 },
+		} },
+	},
+	.frame_syms = NXDN_FRAME_SYMS,
+	.head_syms = NXDN_HEAD_SYMS,
+	.lost_frames = 3,
+	.head = nxdnHead,
+	.rx_frame = nxdnRxFrame,
+	.rx_lost = nxdnRxLost,
+};
+
+// A new lock is taken only with a clean voice call LICH behind the sync; once confirmed, every frame is (a LICH hit by
+// noise must not lose the call: nxdnRxFrame goes by the last one)
+static uint16_t nxdnHead(const air_frame_t *f, void *ctx)
+{
+	(void) ctx;
+	return ((p25t.fr.confirmed || nxdn_head_ok(f->hard)) ? (uint16_t) NXDN_FRAME_SYMS : 0u);
+}
+
+// A VCALL or TX_REL: who calls whom
+static bool nxdnCall(const uint8_t *l3)
+{
+	nxdn_call_t c;
+
+	if ((nxdn_call_parse(l3, &c) == false) || (c.src == 0u))
+	{
+		return false;
+	}
+	p25t.n.src = c.src;
+	p25t.n.dst = c.dst;
+	p25t.n.group = c.group;
+	p25t.n.idOk = true;
+	p25t.lcOk++;
+	return (c.type == NXDN_MSG_TX_REL);
+}
+
+static void nxdnRxFrame(const air_frame_t *f, void *ctx)
+{
+	(void) ctx;
+	uint8_t fr[NXDN_FRAME_BYTES];
+	uint32_t now = ticksGetMillis();
+	bool inCall = (p25t.any && (p25t.n.ended == false) && ((now - p25t.lastUnitMs) < P25M_ACTIVE_MS));
+	bool end = false;
+	nxdn_lich_t l;
+	nxdn_sacch_t s;
+
+	if ((f->offset != 0u) || (f->nsyms < NXDN_FRAME_SYMS))
+	{
+		return;
+	}
+	memcpy(fr, f->hard, sizeof(fr));
+	nxdn_scramble(fr);
+	if (nxdn_lich_decode(fr, &l))
+	{
+		p25t.n.lich = l;
+		p25t.n.lichOk = true;
+	}
+	else if (inCall && p25t.n.lichOk)
+	{
+		l = p25t.n.lich;
+		p25t.n.lichBad++;
+	}
+	else
+	{
+		p25t.n.lichBad++;
+		return;
+	}
+	if (((l.rfct != NXDN_RFCT_RDCH) && (l.rfct != NXDN_RFCT_RTCH)) || ((l.usc != NXDN_USC_SACCH_NS) && (l.usc != NXDN_USC_SACCH_SS)))
+	{
+		return;   // control or data channel: not a voice call
+	}
+
+	if (inCall == false)
+	{
+		// A new call: nothing of the last one's caller
+		p25t.n.idOk = false;
+		p25t.n.sfMask = 0;
+	}
+	p25t.any = true;
+	p25t.n.ended = false;
+	p25t.n.frames++;
+	p25t.lastUnitMs = now;
+	p25t.units[l.usc & 3u]++;
+
+	if (nxdn_sacch_decode(fr, &s))
+	{
+		p25t.n.ran = s.ran;
+		p25t.n.ranOk = true;
+		if (l.usc == NXDN_USC_SACCH_SS)
+		{
+			// The superframe: the VCALL in four quarters (late entry, without the header)
+			if (s.sr == NXDN_SR_1_4)
+			{
+				memset(p25t.n.sf, 0, sizeof(p25t.n.sf));
+				p25t.n.sfMask = 0;
+			}
+			nxdn_sf_put(p25t.n.sf, s.sr, s.data);
+			p25t.n.sfMask |= (uint8_t)(1u << (3u - s.sr));
+			if ((s.sr == NXDN_SR_4_4) && (p25t.n.sfMask == 0x0Fu))
+			{
+				(void) nxdnCall(p25t.n.sf);
+				p25t.n.sfMask = 0;
+			}
+		}
+	}
+
+	// FACCH1: both halves in a header or the end, one half in a voice frame that steals it
+	uint8_t l3[NXDN_L3_BYTES];
+	uint8_t first = 0;   // voice channels from
+	uint8_t last = 0;    // up to, not including
+
+	if (l.usc == NXDN_USC_SACCH_NS)
+	{
+		if (nxdn_facch1_decode(fr, 0u, l3) || nxdn_facch1_decode(fr, 1u, l3))
+		{
+			end = nxdnCall(l3);
+		}
+		else
+		{
+			p25t.lcBad++;
+		}
+	}
+	else if (l.opt == NXDN_OPT_NONE)
+	{
+		last = NXDN_VCH_PER_FRAME;
+	}
+	else if (l.opt == NXDN_OPT_FACCH1_1)
+	{
+		first = 2u;
+		last = NXDN_VCH_PER_FRAME;
+		if (nxdn_facch1_decode(fr, 0u, l3))
+		{
+			end = nxdnCall(l3);
+		}
+	}
+	else if (l.opt == NXDN_OPT_FACCH1_2)
+	{
+		last = 2u;
+		if (nxdn_facch1_decode(fr, 1u, l3))
+		{
+			end = nxdnCall(l3);
+		}
+	}
+	else if (nxdn_facch1_decode(fr, 0u, l3) || nxdn_facch1_decode(fr, 1u, l3))
+	{
+		end = nxdnCall(l3);
+	}
+
+	for (uint8_t v = first; (end == false) && (v < last); v++)
+	{
+		if ((uint8_t)(pv.qHead - pv.qTail) >= P25V_QUEUE)
+		{
+			pv.overflow++;
+			continue;
+		}
+		uint8_t i = (uint8_t)(pv.qHead % P25V_QUEUE);
+
+		nxdn_vch_get(fr, v, pv.q[i]);
+		pv.qErrs[i] = 0;
+		pv.qHead++;
+	}
+	if (end)
+	{
+		p25t.n.ended = true;
+	}
+	p25t.lcValid = p25t.n.idOk;
+}
+
+static void nxdnRxLost(void *ctx)
+{
+	(void) ctx;
+	p25t.lost++;
+}
+
+// ---------------------------------------------------------------------------
+// M17 receive (4800 symbols/s, +-2.4 kHz, as MMDVM hotspots send it): the framer finds the 8-symbol sync words of the
+// LSF, the stream frames and the end marker in the soft modem's symbols and cuts the 192 symbol (40 ms) frames. A sync
+// is taken only when the frame behind it is one (m17Head: the LSF's CRC, the stream frame's LICH and code, the end
+// marker's symbols - eight symbols turn up in noise and payload). rfM17.c decodes the frames from the soft values;
+// each stream frame's two Codec2 3200 frames go through the same queue, ring and FIFO as the other modes' voice
+// (m17vDecode). The caller comes from the LSF, or from six stream frames' LICH for a receiver that came in late.
+// ---------------------------------------------------------------------------
+static uint16_t m17Head(const air_frame_t *f, void *ctx);
+static void m17RxFrame(const air_frame_t *f, void *ctx);
+static void m17RxLost(void *ctx);
+
+// sim/host/test_m17.c has a copy: keep the two the same
+static const air_mode_t m17_air_mode = {
+	.name = "M17",
+	.profile = {
+		.sym_rate = 4800,
+		.levels = 4,
+		.shape = AIR_SHAPE_RRC,
+		.shape_param = 50,             // M17's root raised cosine, 0.5
+		.dev_outer_hz = 2400,          // +-2400 / +-800 Hz (the soft modem takes the level from each sync)
+		.timing = AIR_TIMING_CONTINUOUS,
+		.bw = 0,
+		.sync_every_syms = 0,
+		.sync_any_syms = M17_FRAME_SYMS,   // a sync word opens every frame
+		.idle = M17_PREAMBLE_BYTE,
+		.nsyncs = 3,
+		.sync = {
+			{ .id = M17_SYNC_ID_STR, .nsyms = M17_SYNC_SYMS, .max_errs = 1, .frame_at = 0, .syms = { 0xFF, 0x5D } },
+			{ .id = M17_SYNC_ID_LSF, .nsyms = M17_SYNC_SYMS, .max_errs = 1, .frame_at = 0, .syms = { 0x55, 0xF7 } },
+			{ .id = M17_SYNC_ID_EOT, .nsyms = M17_SYNC_SYMS, .max_errs = 1, .frame_at = 0, .syms = { 0x55, 0x5D } },
+		},
+	},
+	.frame_syms = M17_FRAME_SYMS,
+	.head_syms = M17_FRAME_SYMS,
+	.lost_frames = 3,
+	.head = m17Head,
+	.rx_frame = m17RxFrame,
+	.rx_lost = m17RxLost,
+};
+
+// The frame's soft values (the framer keeps them; from the hard dibits if it did not)
+static const int8_t *m17Soft(const air_frame_t *f, int8_t *tmp)
+{
+	if (f->soft != NULL)
+	{
+		return f->soft;
+	}
+	m17_soft_from_hard(f->hard, tmp, M17_FRAME_SYMS);
+	return tmp;
+}
+
+// A new lock is taken only when the frame behind the sync is one; once confirmed, every frame is (a frame hit by noise
+// must not lose the call: m17RxFrame skips what it can't decode)
+static uint16_t m17Head(const air_frame_t *f, void *ctx)
+{
+	int8_t tmp[M17_FRAME_SYMS];
+
+	(void) ctx;
+	return ((p25t.fr.confirmed || ((f->nsyms >= M17_FRAME_SYMS) && m17_frame_ok(f->sync_id, m17Soft(f, tmp), M17_WORK))) ?
+			(uint16_t) M17_FRAME_SYMS : 0u);
+}
+
+// The call's LSF (its own frame, or the LICH's): the caller, the destination, the CAN, whether its voice is played.
+// TYPE: bit 0 a stream, bits 1-2 the data type (2 voice: Codec2 3200; 3 voice and data: Codec2 1600), bits 3-4 the
+// encryption. Any other data type is taken for 3200, so a station on a later spec's TYPE is heard all the same
+static void m17Lsf(const uint8_t *lsf)
+{
+	uint16_t type = m17_lsf_type(lsf);
+
+	memcpy(p25t.m.lsf, lsf, M17_LSF_BYTES);
+	m17_call_decode(&lsf[0], p25t.m.dst);
+	m17_call_decode(&lsf[M17_ADDR_BYTES], p25t.m.src);
+	p25t.m.can = (uint8_t)((type >> M17_CAN_SHIFT) & 0x0Fu);
+	p25t.m.mute = ((((type >> 3) & 3u) != 0u) || (((type >> 1) & 3u) == 3u));
+	p25t.m.lsfOk = true;
+	p25t.lcOk++;
+}
+
+// The end of a transmission (the end marker, or the signal lost): the next one starts with nothing of this one
+static void m17End(void)
+{
+	p25t.m.ended = true;
+	p25t.m.lsfOk = false;
+	p25t.m.mute = false;
+	m17_lich_acc_reset(&p25t.m.acc);
+}
+
+static void m17RxFrame(const air_frame_t *f, void *ctx)
+{
+	int8_t tmp[M17_FRAME_SYMS];
+	uint8_t id = f->sync_id;
+	uint32_t now = ticksGetMillis();
+
+	(void) ctx;
+	if ((f->offset != 0u) || (f->nsyms < M17_FRAME_SYMS))
+	{
+		return;
+	}
+	const int8_t *soft = m17Soft(f, tmp);
+
+	if ((f->flags & AIR_FRAME_NO_SYNC) != 0u)
+	{
+		if (p25t.m.ended)
+		{
+			return;
+		}
+		id = M17_SYNC_ID_STR;      // a stream frame of the call whose sync was hit
+	}
+	switch (id)
+	{
+		case M17_SYNC_ID_LSF:
+		{
+			uint8_t lsf[M17_LSF_BYTES];
+
+			if (m17_lsf_decode(soft, lsf, NULL, M17_WORK))
+			{
+				m17_lich_acc_reset(&p25t.m.acc);
+				m17Lsf(lsf);
+				p25t.m.ended = false;
+				p25t.any = true;
+				p25t.lastUnitMs = now;
+				p25t.units[0]++;
+			}
+			else
+			{
+				p25t.lcBad++;
+			}
+			break;
+		}
+		case M17_SYNC_ID_STR:
+		{
+			uint8_t lich[M17_LICH_BYTES];
+			uint8_t payload[M17_PAYLOAD_BYTES];
+			uint16_t fn;
+			uint16_t errs;
+			uint8_t bad = m17_stream_decode(soft, &fn, payload, lich, &errs, M17_WORK);
+
+			if (errs > M17_ERRS_BAD)
+			{
+				p25t.m.skipped++;      // as good as random: nothing of it is played (the queue conceals it)
+				break;
+			}
+			p25t.m.ended = false;
+			p25t.any = true;
+			p25t.lastUnitMs = now;
+			p25t.m.frames++;
+			p25t.units[1]++;
+			if ((bad == 0u) && (p25t.m.lsfOk == false) && m17_lich_acc_put(&p25t.m.acc, lich))
+			{
+				m17Lsf(p25t.m.acc.lsf);
+			}
+			for (uint8_t v = 0; (p25t.m.mute == false) && (v < 2u); v++)
+			{
+				if ((uint8_t)(pv.qHead - pv.qTail) >= P25V_QUEUE)
+				{
+					pv.overflow++;
+					continue;
+				}
+				uint8_t i = (uint8_t)(pv.qHead % P25V_QUEUE);
+
+				memcpy(pv.q[i], &payload[v * C2_FRAME_BYTES], C2_FRAME_BYTES);
+				pv.qErrs[i] = 0;
+				pv.qHead++;
+			}
+			if ((fn & M17_FN_EOS) != 0u)
+			{
+				p25t.m.ended = true;   // the last frame: the end marker follows
+			}
+			break;
+		}
+		case M17_SYNC_ID_EOT:
+			p25t.units[2]++;
+			m17End();
+			break;
+		default:
+			break;
+	}
+	p25t.lcValid = p25t.m.lsfOk;
+}
+
+static void m17RxLost(void *ctx)
+{
+	(void) ctx;
+	p25t.lost++;
+	m17End();
+	p25t.lcValid = false;
+}
+
+// ---------------------------------------------------------------------------
+// D-STAR receive (DV mode, 4800 bit/s GMSK): the soft modem finds the header's sync and the data syncs, rfDstar.c takes
+// its symbols one by one and gives out the header, the voice frames and the end. Nothing is transmitted in this mode.
+// ---------------------------------------------------------------------------
+// sim/host/test_dstar.c has a copy of the profile: keep the two the same
+static const air_mode_t dstar_air_mode = {
+	.name = "D-STAR",
+	.profile = {
+		.sym_rate = 4800,
+		.levels = 2,
+		.shape = AIR_SHAPE_GAUSS,
+		.shape_param = 50,             // GMSK, BT 0.5
+		.dev_outer_hz = 1200,          // (the soft modem takes the level from each sync)
+		.timing = AIR_TIMING_CONTINUOUS,
+		.bw = 0,
+		.sync_every_syms = 0,
+		.sync_any_syms = DSTAR_FRAME_BITS * DSTAR_SUPERFRAME,
+		.idle = 0x77,
+		.nsyncs = 2,
+		.sync = {
+			{ .id = DSTAR_SYNC_ID_DATA, .nsyms = DSTAR_SYNC_BITS, .max_errs = 3, .frame_at = 0, .syms = DSTAR_SYNC_SYMS_DATA },
+			{ .id = DSTAR_SYNC_ID_HEADER, .nsyms = DSTAR_SYNC_BITS, .max_errs = 2, .frame_at = 0, .syms = DSTAR_SYNC_SYMS_HEADER },
+		},
+	},
+	.frame_syms = DSTAR_FRAME_BITS,        // (the framer itself is not fed)
+	.lost_frames = 3,
+};
+_Static_assert(DSTAR_HEADER_SYMS <= P25_UNIT_SYMS_MAX, "D-STAR's header must fit the unit buffer");
+_Static_assert(DSTAR_VOICE_BYTES <= P25_IMBE_BYTES, "a D-STAR voice frame must fit the voice queue");
+
+static void dstarNames(void)
+{
+	dstar_header_my(p25t.d.rx.hdr, p25t.d.src);
+	dstar_header_ur(p25t.d.rx.hdr, p25t.d.dst);
+}
+
+static void dstarEnd(void)
+{
+	p25t.d.ended = true;
+	p25t.lcValid = false;
+}
+
+static void dstarChunk(const air_chunk_t *c)
+{
+	if ((c->flags & AIR_CHUNK_GAP) != 0u)
+	{
+		// The samples have a hole (the radio transmitted or was retuned): what was being received is gone
+		if (dstar_rx_in_call(&p25t.d.rx))
+		{
+			dstarEnd();
+		}
+		dstar_rx_reset(&p25t.d.rx);
+		p25t.d.syncLeft = 0;
+	}
+	for (uint16_t i = 0; i < c->nsyms; i++)
+	{
+		if ((c->sync_at >= 0) && (i == (uint16_t) c->sync_at))
+		{
+			p25t.d.syncLeft = DSTAR_SYNC_BITS;
+		}
+		bool sync = (p25t.d.syncLeft == 1u);
+
+		if (p25t.d.syncLeft != 0u)
+		{
+			p25t.d.syncLeft--;
+		}
+		switch (dstar_rx_bit(&p25t.d.rx, c->soft[i], sync))
+		{
+			case DSTAR_EV_HEADER:
+				dstarNames();
+				p25t.lcOk++;
+				p25t.d.ended = false;
+				p25t.any = true;
+				p25t.lcValid = true;
+				p25t.lastUnitMs = ticksGetMillis();
+				break;
+			case DSTAR_EV_FRAME:
+				p25t.d.ended = false;
+				p25t.any = true;
+				p25t.lastUnitMs = ticksGetMillis();
+				if (p25t.d.rx.hdrOk && (p25t.lcValid == false))
+				{
+					dstarNames();          // come into late: the header out of the slow data
+					p25t.lcOk++;
+					p25t.lcValid = true;
+				}
+				if ((uint8_t)(pv.qHead - pv.qTail) >= P25V_QUEUE)
+				{
+					pv.overflow++;
+				}
+				else
+				{
+					uint8_t q = (uint8_t)(pv.qHead % P25V_QUEUE);
+
+					memcpy(pv.q[q], p25t.d.rx.frame, DSTAR_VOICE_BYTES);
+					pv.qErrs[q] = 0;
+					pv.qHead++;
+				}
+				break;
+			case DSTAR_EV_LOST:
+				p25t.lost++;
+				// no break: the call is over either way
+			case DSTAR_EV_END:
+				dstarEnd();
+				p25t.d.resync = true;      // the next call has a timing of its own (p25ModeService)
+				break;
+			default:
+				break;
+		}
+	}
+}
+
 static volatile bool p25mOn = false;        // the mode is on
 static volatile bool p25mSvcRun = false;    // the service may run (paused while the UI task works the chip)
 static volatile bool p25mSvcBusy = false;   // the service is running now
@@ -787,8 +1488,9 @@ bool p25ModeIsOn(void)
 
 bool p25ModeInCall(void)
 {
-	return (p25mOn && p25t.lcValid && ((p25mYsf == false) || (p25t.y.ended == false)) &&
-			((ticksGetMillis() - p25t.lastUnitMs) < P25M_ACTIVE_MS));
+	bool ended = (p25mYsf ? p25t.y.ended : (p25mNxdn ? p25t.n.ended : (p25mM17 ? p25t.m.ended : (p25mDstar ? p25t.d.ended : false))));
+
+	return (p25mOn && p25t.lcValid && (ended == false) && ((ticksGetMillis() - p25t.lastUnitMs) < P25M_ACTIVE_MS));
 }
 
 bool c4fmModeIsOn(void)
@@ -796,14 +1498,359 @@ bool c4fmModeIsOn(void)
 	return (p25mOn && p25mYsf);
 }
 
+bool nxdnModeIsOn(void)
+{
+	return (p25mOn && p25mNxdn);
+}
+
+bool m17ModeIsOn(void)
+{
+	return (p25mOn && p25mM17);
+}
+
+bool dstarModeIsOn(void)
+{
+	return (p25mOn && p25mDstar);
+}
+
+// M17's own settings, in bits no setting uses. The CAN: the battery calibration byte's top four bits, which nothing
+// reads (7 on every radio, so kept as CAN ^ 7: 0 until it is set). The destination: the options' bits 8, 22 and 23
+// (other platforms' options, never set on this radio)
+#define M17_DST_COUNT        5u
+#define M17_DST_CHANNEL      4u        // the channel's name: a reflector and its module ("M17-XXX A"), as it is named
+static const char *const m17DstNames[M17_DST_COUNT] = { "@ALL", "ECHO", "UNLINK", "INFO", "Kanal ad\x93" };
+
+uint8_t m17Can(void)
+{
+	return (uint8_t)(((nonVolatileSettings.batteryCalibration >> 4) ^ 7u) & 0x0Fu);
+}
+
+void m17CanSet(uint8_t can)
+{
+	settingsSet(nonVolatileSettings.batteryCalibration,
+			(uint8_t)((nonVolatileSettings.batteryCalibration & 0x0Fu) | ((((uint32_t) can ^ 7u) & 0x0Fu) << 4)));
+}
+
+uint8_t m17ModeCan(void)
+{
+	return ((p25mOn && p25mM17 && p25t.any && p25t.m.lsfOk) ? p25t.m.can : m17Can());
+}
+
+uint8_t m17DstIndex(void)
+{
+	uint32_t o = nonVolatileSettings.bitfieldOptions;
+	uint32_t i = ((o >> 8) & 1u) | (((o >> 22) & 3u) << 1);
+
+	return (uint8_t)((i < M17_DST_COUNT) ? i : 0u);
+}
+
+void m17DstIndexSet(uint8_t i)
+{
+	uint32_t o = nonVolatileSettings.bitfieldOptions & ~((1u << 8) | (3u << 22));
+
+	if (i >= M17_DST_COUNT)
+	{
+		i = 0;
+	}
+	settingsSet(nonVolatileSettings.bitfieldOptions, (uint32_t)(o | (((uint32_t) i & 1u) << 8) | ((((uint32_t) i >> 1) & 3u) << 22)));
+}
+
+uint8_t m17DstCount(void)
+{
+	return M17_DST_COUNT;
+}
+
+const char *m17DstText(uint8_t i)
+{
+	return m17DstNames[(i < M17_DST_COUNT) ? i : 0u];
+}
+
+// D-STAR's targets. Not cleared at start-up: digModeStart() sets it, and only the mode that is on uses it
+enum { DSTAR_DST_CQ = 0, DSTAR_DST_ECHO, DSTAR_DST_INFO, DSTAR_DST_LINK, DSTAR_DST_UNLINK, DSTAR_DST_COUNT };
+__attribute__((section(".ccmnoload"))) static uint8_t dstarDst;
+
+uint8_t dstarDstIndex(void)
+{
+	return ((dstarDst < DSTAR_DST_COUNT) ? dstarDst : 0u);
+}
+
+void dstarDstIndexSet(uint8_t i)
+{
+	dstarDst = ((i < DSTAR_DST_COUNT) ? i : 0u);
+}
+
+uint8_t dstarDstCount(void)
+{
+	return DSTAR_DST_COUNT;
+}
+
+const char *dstarReflTypeText(uint8_t type)
+{
+	static const char *const names[DIGM_DST_TYPES] = { "DCS", "XRF", "REF", "XLX" };
+
+	return names[(type < DIGM_DST_TYPES) ? type : 0u];
+}
+
+void dstarDstText(uint8_t i, char *buf, size_t len)
+{
+	static const char *const names[DSTAR_DST_COUNT] = { "CQCQCQ", "Yank\x93", "Bilgi", "", "Ayr\x93l" };
+	const digDstar_t *d = &digModesGet()->ds;
+
+	if (i == DSTAR_DST_LINK)
+	{
+		snprintf(buf, len, "Ba\x98lan %s%03u%c", dstarReflTypeText(d->reflType), (unsigned)(d->reflNum % 1000u), (char)('A' + d->reflModule));
+	}
+	else
+	{
+		snprintf(buf, len, "%s", names[(i < DSTAR_DST_COUNT) ? i : 0u]);
+	}
+}
+
+// The RAN the PTT sends: the one set (Dijital Modlar: NXDN RAN), else the one heard last, else 1
+static uint8_t nxdnTxRan(void)
+{
+	uint8_t set = digModesGet()->nxdnRan;
+
+	if (set != DIGM_RAN_AUTO)
+	{
+		return set;
+	}
+	return ((p25mOn && p25mNxdn && p25t.any && p25t.n.ranOk) ? p25t.n.ran : (uint8_t) NXDN_RAN_DEFAULT);
+}
+
+uint8_t nxdnModeRan(void)
+{
+	return ((p25ModeInCall() && p25mNxdn && p25t.n.ranOk) ? p25t.n.ran : nxdnTxRan());
+}
+
+// NXDN's transmit frequency correction (Options > Radio > NXDN Frk). NXDN48's inner symbol is only 350 Hz: a hotspot's
+// fixed 4FSK slicer (MMDVM_HS, ADF7021 with no AFC) loses every frame once the carrier is about 300 Hz off its receive
+// frequency, where DMR, P25 and C4FM still decode cleanly. The UV380's transmit carrier is set with a fixed +3 kHz
+// (radioSetFrequency, "hack to fix the -3 kHz offset"), so its true error is whatever that hack leaves. Measured with
+// the sweep below, kept as a signed 6-bit count of the AT1846S's 62.5 Hz steps in bits no setting uses: the APRS
+// beacon word's top four (aprs.c keeps them) and the options' bits 30 and 31. 0 on every radio before (all clear)
+#define NXDN_FRQ_MAX         31
+// The sweep (Options > Radio > NXDN Tara). The first one (10 Dec, frequency only, 1050 Hz) had the hotspot decode a
+// header only at +125 and +250 Hz, BER 2 to 11 %, and lose the call right after it. This one tries each deviation at
+// each correction near there, a short call each. The talk group tells the hotspot's log both: deviation x 10 + steps,
+// so 11503 is 1150 Hz at +3 x 62.5 = +188 Hz. Every call starts with NXDN's pre-roll (ntxPreroll)
+#define NXDN_SWEEP_FRQ_FIRST 1         // corrections +1 .. +5 steps of 62.5 Hz
+#define NXDN_SWEEP_FRQ_N     5u
+#define NXDN_SWEEP_DEV_N     6u
+#define NXDN_SWEEP_STEPS     (NXDN_SWEEP_FRQ_N * NXDN_SWEEP_DEV_N)
+#define NXDN_SWEEP_VOICE     6u        // silent voice frames per call
+#define NXDN_PREROLL_BYTES   240u      // FIFO bytes (200 ms, MMDVM's NXDN TX delay) before a call; the sweep retunes early in it
+
+static const uint16_t nxdnSweepDevHz[NXDN_SWEEP_DEV_N] = { 850u, 1000u, 1150u, 1300u, 1450u, 1600u };
+
+static bool nxdnSweepArmed;
+
+int8_t nxdnTxFreqUnits(void)
+{
+	uint32_t v = (((uint32_t) nonVolatileSettings.aprsBeaconingSettingsPart2 >> 12) & 0x0Fu) |
+			(((nonVolatileSettings.bitfieldOptions >> 30) & 0x03u) << 4);
+
+	return (int8_t)(((v & 0x20u) != 0u) ? ((int32_t) v - 64) : (int32_t) v);
+}
+
+void nxdnTxFreqSetUnits(int8_t u)
+{
+	uint32_t v;
+
+	if (u > NXDN_FRQ_MAX)
+	{
+		u = NXDN_FRQ_MAX;
+	}
+	else if (u < -NXDN_FRQ_MAX)
+	{
+		u = -NXDN_FRQ_MAX;
+	}
+	v = (uint32_t)((int32_t) u) & 0x3Fu;
+	settingsSet(nonVolatileSettings.aprsBeaconingSettingsPart2,
+			(uint16_t)((nonVolatileSettings.aprsBeaconingSettingsPart2 & 0x0FFFu) | ((v & 0x0Fu) << 12)));
+	settingsSet(nonVolatileSettings.bitfieldOptions,
+			(uint32_t)((nonVolatileSettings.bitfieldOptions & ~(0x03u << 30)) | ((v >> 4) << 30)));
+}
+
+int16_t nxdnTxFreqHz(void)
+{
+	int32_t u = nxdnTxFreqUnits();
+
+	return (int16_t)((u * 125) / 2);
+}
+
+bool nxdnSweepIsArmed(void)
+{
+	return nxdnSweepArmed;
+}
+
+void nxdnSweepArm(bool on)
+{
+	nxdnSweepArmed = on;
+}
+
+// The transmit frequency (10 Hz units, as radioSetFrequency takes it) with a correction of u steps of 62.5 Hz
+static uint32_t ptxTxFreq(int32_t u)
+{
+	int32_t d = u * 25;
+
+	d = (d >= 0) ? ((d + 2) / 4) : -((-d + 2) / 4);
+	return (uint32_t)((int32_t) currentRadioDevice->currentTxFrequency + d);
+}
+
+// Kept in the settings' spare UNUSED_2 field (0 before it is set, as every older firmware left it): Options > Radio >
+// NXDN ID. Until then the DMR ID's low 16 bits (a DMR ID under 65536 is itself)
+uint16_t nxdnOwnId(void)
+{
+	uint16_t v = (uint16_t) nonVolatileSettings.UNUSED_2;
+
+	return ((v != 0u) ? v : (uint16_t)(trxDMRID & 0xFFFFu));
+}
+
 uint8_t c4fmModeDgid(void)
 {
-	return ((p25mOn && p25mYsf && p25t.any && p25t.y.fichOk) ? p25t.y.fich.dgid : 0u);
+	return ((p25ModeInCall() && p25mYsf && p25t.y.fichOk) ? p25t.y.fich.dgid : digModesGet()->ysfDgid);
+}
+
+// The NAC the PTT sends: the one set (Dijital Modlar: P25 NAC), else the one heard last, else 293
+static uint16_t p25TxNac(void)
+{
+	uint16_t set = digModesGet()->p25Nac;
+
+	if (set != DIGM_NAC_AUTO)
+	{
+		return set;
+	}
+	return ((p25mOn && p25t.any) ? p25t.lastNac : (uint16_t) PTX_NAC_DEFAULT);
 }
 
 uint16_t p25ModeNac(void)
 {
-	return ((p25mOn && p25t.any) ? p25t.lastNac : 0x293u);
+	return (p25ModeInCall() ? p25t.lastNac : p25TxNac());
+}
+
+// ---------------------------------------------------------------------------
+// Where the mode that is on sends: each has its own (digModes.c), DMR's talk group is not touched and not used.
+// ---------------------------------------------------------------------------
+digModeKind_t digModeKind(void)
+{
+	return ((p25mOn == false) ? DIGMODE_NONE : (p25mYsf ? DIGMODE_YSF : (p25mNxdn ? DIGMODE_NXDN : (p25mM17 ? DIGMODE_M17 : (p25mDstar ? DIGMODE_DSTAR : DIGMODE_P25)))));
+}
+
+// P25 and NXDN: the mode's talk group, 0 when none was chosen yet
+static uint16_t digModeTg(void)
+{
+	return (p25mNxdn ? digModesGet()->nxdnTg : digModesGet()->p25Tg);
+}
+
+static void digModeSay(const char *text) // up to 15 characters
+{
+	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, text, false);
+}
+
+void digModeTargetText(char *buf, size_t len)
+{
+	switch (digModeKind())
+	{
+		case DIGMODE_P25:
+		case DIGMODE_NXDN:
+			if (digModeTg() != 0u)
+			{
+				snprintf(buf, len, "TG %u", (unsigned) digModeTg());
+			}
+			else
+			{
+				snprintf(buf, len, "TG se\xE7 (#)");
+			}
+			break;
+		case DIGMODE_YSF:
+			if (digModesGet()->ysfDgid != 0u)
+			{
+				snprintf(buf, len, "DG-ID %u", (unsigned) digModesGet()->ysfDgid);
+			}
+			else
+			{
+				snprintf(buf, len, "Herkes");
+			}
+			break;
+		case DIGMODE_M17:
+			if (m17DstIndex() == M17_DST_CHANNEL)
+			{
+				char name[17];
+
+				memset(name, 0, sizeof(name));
+				codeplugUtilConvertBufToString(currentChannelData->name, name, 16);
+				snprintf(buf, len, "%s", name);
+			}
+			else
+			{
+				snprintf(buf, len, "%s", m17DstText(m17DstIndex()));
+			}
+			break;
+		case DIGMODE_DSTAR:
+			dstarDstText(dstarDstIndex(), buf, len);
+			break;
+		default:
+			buf[0] = 0;
+			break;
+	}
+}
+
+bool digModeSetTarget(uint32_t tgOrPc, bool privateCall)
+{
+	uint32_t tg = (tgOrPc & 0xFFFFFFu);
+	digModeKind_t kind = digModeKind();
+
+	if (kind == DIGMODE_NONE)
+	{
+		return false;
+	}
+	if ((kind == DIGMODE_YSF) || (kind == DIGMODE_M17) || (kind == DIGMODE_DSTAR))
+	{
+		digModeSay("Bu modda TG yok");
+	}
+	else if (privateCall || ((tgOrPc >> 24) == PC_CALL_FLAG) || (tg == 0u) || (tg > DIGM_TG_MAX))
+	{
+		digModeSay("TG: 1 - 65535");
+	}
+	else
+	{
+		if (kind == DIGMODE_NXDN)
+		{
+			digModesSetNxdnTg(tg);
+		}
+		else
+		{
+			digModesSetP25Tg(tg);
+		}
+		(void) digModesSave();
+	}
+	return true;
+}
+
+// The call in the Last Heard list's first place is not one the PTT would answer: another talk group, or a private call
+bool digModeCallIsOther(uint32_t tgOrPc)
+{
+	digModeKind_t kind = digModeKind();
+
+	return (((kind == DIGMODE_P25) || (kind == DIGMODE_NXDN)) && (tgOrPc != digModeTg()));
+}
+
+// The left and right keys: M17's and D-STAR's destinations one by one. The other modes' targets are numbers: the # key
+void digModeStepTarget(bool up)
+{
+	if (digModeKind() == DIGMODE_M17)
+	{
+		m17DstIndexSet((uint8_t)((m17DstIndex() + (up ? 1u : (M17_DST_COUNT - 1u))) % M17_DST_COUNT));
+	}
+	else if (digModeKind() == DIGMODE_DSTAR)
+	{
+		dstarDstIndexSet((uint8_t)((dstarDstIndex() + (up ? 1u : (DSTAR_DST_COUNT - 1u))) % DSTAR_DST_COUNT));
+	}
+	else
+	{
+		digModeSay((digModeKind() == DIGMODE_YSF) ? "DG-ID i\xE7in #" : "TG i\xE7in #");
+	}
 }
 
 // The UI task, before it works the chip itself: the service is not running when this returns, and does not start
@@ -823,10 +1870,10 @@ static void p25mSvcResume(void)
 	p25mSvcRun = true;
 }
 
-static bool digModeStart(bool ysf)
+static bool digModeStart(uint8_t kind)
 {
 	if (p25mOn || p25tActive || trxTransmissionEnabled || trxIsTransmitting || (trxGetMode() != RADIO_MODE_DIGITAL) ||
-			(ysf && (codecIsAvailable() == false)))
+			(((kind == DIG_YSF) || (kind == DIG_NXDN)) && (codecIsAvailable() == false)))
 	{
 		return false;
 	}
@@ -849,9 +1896,11 @@ static bool digModeStart(bool ysf)
 	while (HRC6000IRQHandlerIsRunning());
 
 	memset((void *)&p25t, 0, sizeof(p25t));
-	const air_mode_t *am = (ysf ? &ysf_air_mode : &p25_air_mode);
+	dstarDst = DSTAR_DST_CQ;
+	const air_mode_t *am = ((kind == DIG_YSF) ? &ysf_air_mode : ((kind == DIG_NXDN) ? &nxdn_air_mode :
+			((kind == DIG_M17) ? &m17_air_mode : ((kind == DIG_DSTAR) ? &dstar_air_mode : &p25_air_mode))));
 
-	if (ysf)
+	if (kind != DIG_P25)
 	{
 		air_framer_init(&p25t.fr, am, NULL, p25t.hard, p25t.soft, P25_UNIT_SYMS_MAX);
 	}
@@ -860,8 +1909,12 @@ static bool digModeStart(bool ysf)
 		p25_rx_init(&p25t.rx, P25_NAC_ANY, p25tUnit, p25tLost, NULL);
 		air_framer_init(&p25t.fr, am, &p25t.rx, p25t.hard, p25t.soft, P25_UNIT_SYMS_MAX);
 	}
+	if (kind == DIG_DSTAR)
+	{
+		dstar_rx_init(&p25t.d.rx, p25t.soft);  // the header's soft values in the framer's unit buffer
+	}
+	p25mKind = kind;                          // before p25vInit: the voice decoder is the mode's
 	p25vInit();
-	p25mYsf = ysf;
 
 	// The soft modem on the FM copy (modem-hrc6000.md 10.6): the tap's scale is not known, the modem takes the level
 	// from each sync
@@ -889,13 +1942,31 @@ static bool digModeStart(bool ysf)
 
 bool p25ModeStart(void)
 {
-	return digModeStart(false);
+	return digModeStart(DIG_P25);
 }
 
 // C4FM: needs the DMR vocoder (codecIsAvailable)
 bool c4fmModeStart(void)
 {
-	return digModeStart(true);
+	return digModeStart(DIG_YSF);
+}
+
+// NXDN: the same
+bool nxdnModeStart(void)
+{
+	return digModeStart(DIG_NXDN);
+}
+
+// M17: Codec2 is its own, no DMR vocoder needed
+bool m17ModeStart(void)
+{
+	return digModeStart(DIG_M17);
+}
+
+// D-STAR, receive only: its decoder is its own too
+bool dstarModeStart(void)
+{
+	return digModeStart(DIG_DSTAR);
 }
 
 // Back to DMR receive (the caller goes on to FM)
@@ -959,11 +2030,16 @@ void p25ModeService(void)
 			{
 				p25t.idxLast = sampleIdx;
 				air_softmodem_rx(&p25t.sm, p25t.samples, CAP_HALF, (p25t.idxBase + sampleIdx) * P25T_SAMPLE_US);
+				if (p25mDstar && p25t.d.resync)
+				{
+					p25t.d.resync = false;
+					air_softmodem_rx_reset(&p25t.sm);
+				}
 				p25vService();
 			}
 
 			// The green LED while P25 units are being framed
-			LedWrite(LED_GREEN, (air_framer_locked(&p25t.fr) && p25t.fr.confirmed) ? 1 : 0);
+			LedWrite(LED_GREEN, ((p25mDstar ? dstar_rx_in_call(&p25t.d.rx) : (air_framer_locked(&p25t.fr) && p25t.fr.confirmed)) ? 1 : 0));
 		}
 	}
 	__atomic_thread_fence(__ATOMIC_SEQ_CST);
@@ -1018,6 +2094,156 @@ static void ysfLastHeard(bool inCall)
 	p25mLhTg = tg;
 }
 
+// NXDN: the caller has a 16-bit unit ID, no DMR ID (and no database here). The Last Heard list takes an ID made from
+// it (0xD00000 and up: past every DMR ID, under C4FM's 0xE00000) and "NXDN <id>" as its text; the talk group is the
+// call's own
+static void nxdnLastHeard(bool inCall)
+{
+	if ((inCall == false) || (p25t.n.idOk == false))
+	{
+		return;
+	}
+	uint32_t id = 0xD00000u | p25t.n.src;
+	uint32_t tg = (p25t.n.dst != 0u) ? p25t.n.dst : 1u;
+	uint8_t flag = (p25t.n.group ? TG_CALL_FLAG : PC_CALL_FLAG);
+
+	if ((id == p25mLhSrc) && (tg == p25mLhTg))
+	{
+		return;
+	}
+	uint8_t lc[12];
+
+	memset(lc, 0, sizeof(lc));
+	lc[0] = flag;
+	lc[3] = (uint8_t)(tg >> 16);
+	lc[4] = (uint8_t)(tg >> 8);
+	lc[5] = (uint8_t)tg;
+	lc[6] = (uint8_t)(id >> 16);
+	lc[7] = (uint8_t)(id >> 8);
+	lc[8] = (uint8_t)id;
+	lastHeardListUpdate(lc, true);
+	if ((LinkHead != NULL) && (LinkHead->id == id))
+	{
+		snprintf(LinkHead->contact, sizeof(LinkHead->contact), "NXDN %u", (unsigned) p25t.n.src);
+		snprintf(LinkHead->talkerAlias, sizeof(LinkHead->talkerAlias), "NXDN %u", (unsigned) p25t.n.src);
+		snprintf(LinkHead->talkgroup, sizeof(LinkHead->talkgroup), "NXDN %s %u", (p25t.n.group ? "TG" : "ID"), (unsigned) p25t.n.dst);
+		uiDataGlobal.displayQSOState = QSO_DISPLAY_CALLER_DATA;
+	}
+	p25mLhSrc = id;
+	p25mLhTg = tg;
+}
+
+// M17: the caller has a callsign, no DMR ID. As C4FM's (ysfLastHeard): an ID made from the callsign (0xF00000 and up,
+// past C4FM's), the callsign as its text, the destination as the talk group's
+static void m17LastHeard(bool inCall)
+{
+	if ((inCall == false) || (p25t.m.lsfOk == false) || (p25t.m.src[0] == 0))
+	{
+		return;
+	}
+	uint32_t h = 2166136261u;
+
+	for (const char *c = p25t.m.src; *c != 0; c++)
+	{
+		h = (h ^ (uint8_t) *c) * 16777619u;
+	}
+	uint32_t id = 0xF00000u | (h % 0x0FFFFFu);
+	uint32_t tg = trxTalkGroupOrPcId & 0xFFFFFFu;
+	uint8_t flag = (((trxTalkGroupOrPcId >> 24) == PC_CALL_FLAG) ? PC_CALL_FLAG : TG_CALL_FLAG);
+
+	if (tg == 0u)
+	{
+		tg = 1u;
+	}
+	if ((id == p25mLhSrc) && (tg == p25mLhTg))
+	{
+		return;
+	}
+	uint8_t lc[12];
+
+	memset(lc, 0, sizeof(lc));
+	lc[0] = flag;
+	lc[3] = (uint8_t)(tg >> 16);
+	lc[4] = (uint8_t)(tg >> 8);
+	lc[5] = (uint8_t)tg;
+	lc[6] = (uint8_t)(id >> 16);
+	lc[7] = (uint8_t)(id >> 8);
+	lc[8] = (uint8_t)id;
+	lastHeardListUpdate(lc, true);
+	if ((LinkHead != NULL) && (LinkHead->id == id))
+	{
+		snprintf(LinkHead->contact, sizeof(LinkHead->contact), "%s", p25t.m.src);
+		snprintf(LinkHead->talkerAlias, sizeof(LinkHead->talkerAlias), "%s", p25t.m.src);
+		snprintf(LinkHead->talkgroup, sizeof(LinkHead->talkgroup), "M17 %s", p25t.m.dst);
+		uiDataGlobal.displayQSOState = QSO_DISPLAY_CALLER_DATA;
+	}
+	p25mLhSrc = id;
+	p25mLhTg = tg;
+}
+
+// D-STAR: as M17's, the ID from 0xC00000 up (under NXDN's), the header's UR as the talk group's text. The 20 character
+// message, when one is sent, follows the callsign: the screen puts what is after the first space on its second line
+static void dstarCaller(LinkItem_t *item, const char *text)
+{
+	bool more = (text[0] != 0);
+
+	snprintf(item->contact, sizeof(item->contact), "%s%s%.20s", p25t.d.src, (more ? " " : ""), text);
+	snprintf(item->talkerAlias, sizeof(item->talkerAlias), "%.10s%s%.20s", p25t.d.src, (more ? " " : ""), text);
+}
+
+static void dstarLastHeard(bool inCall)
+{
+	if ((inCall == false) || (p25t.d.src[0] == 0))
+	{
+		return;
+	}
+	uint32_t h = 2166136261u;
+
+	for (const char *c = p25t.d.src; *c != 0; c++)
+	{
+		h = (h ^ (uint8_t) *c) * 16777619u;
+	}
+	uint32_t id = 0xC00000u | (h % 0x0FFFFFu);
+	uint32_t tg = trxTalkGroupOrPcId & 0xFFFFFFu;
+	uint8_t flag = (((trxTalkGroupOrPcId >> 24) == PC_CALL_FLAG) ? PC_CALL_FLAG : TG_CALL_FLAG);
+
+	if (tg == 0u)
+	{
+		tg = 1u;
+	}
+	const char *text = p25t.d.rx.text;
+
+	if ((id == p25mLhSrc) && (tg == p25mLhTg))
+	{
+		// The message comes a little after the header
+		if ((text[0] != 0) && (LinkHead != NULL) && (LinkHead->id == id) && (strchr(LinkHead->contact, ' ') == NULL))
+		{
+			dstarCaller(LinkHead, text);
+			uiDataGlobal.displayQSOState = QSO_DISPLAY_CALLER_DATA;
+		}
+		return;
+	}
+	uint8_t lc[12];
+
+	memset(lc, 0, sizeof(lc));
+	lc[0] = flag;
+	lc[3] = (uint8_t)(tg >> 16);
+	lc[4] = (uint8_t)(tg >> 8);
+	lc[5] = (uint8_t)tg;
+	lc[6] = (uint8_t)(id >> 16);
+	lc[7] = (uint8_t)(id >> 8);
+	lc[8] = (uint8_t)id;
+	lastHeardListUpdate(lc, true);
+	if ((LinkHead != NULL) && (LinkHead->id == id))
+	{
+		dstarCaller(LinkHead, text);
+		snprintf(LinkHead->talkgroup, sizeof(LinkHead->talkgroup), "D-STAR %s", p25t.d.dst);
+		uiDataGlobal.displayQSOState = QSO_DISPLAY_CALLER_DATA;
+	}
+	p25mLhSrc = id;
+	p25mLhTg = tg;
+}
+
 // The UI task (main loop): a call heard goes into the Last Heard list, as a DMR call's link control does - the screen
 // takes the caller from there - and the screen is told when a call starts and ends
 void p25ModeUiTick(void)
@@ -1038,6 +2264,18 @@ void p25ModeUiTick(void)
 	if (p25mYsf)
 	{
 		ysfLastHeard(inCall);
+	}
+	else if (p25mNxdn)
+	{
+		nxdnLastHeard(inCall);
+	}
+	else if (p25mM17)
+	{
+		m17LastHeard(inCall);
+	}
+	else if (p25mDstar)
+	{
+		dstarLastHeard(inCall);
 	}
 	else if (inCall && (p25t.tgOnly == false) && (p25t.src != 0u))
 	{
@@ -1149,15 +2387,61 @@ typedef struct
 	uint8_t fn;                       // the next frame number
 } ysftx_t;
 
+// NXDN transmit (ntx below): the call being built
+typedef struct
+{
+	uint8_t frame[NXDN_FRAME_BYTES];  // the voice frame being filled
+	uint8_t l3[NXDN_L3_BYTES];        // the VCALL: the header's, and the superframes' in the voice frames' SACCHs
+	uint8_t silence[NXDN_VCH_BYTES];  // DMR's silence frame
+	uint8_t nv;                       // voice channels in frame
+	uint8_t sr;                       // the next SACCH's quarter of the VCALL
+	uint8_t ran;
+	// The sweep (Options > Radio > NXDN Tara): a short call at each deviation and correction in turn
+	bool sweep;
+	uint8_t swStep;                   // the call being queued
+	uint8_t swPart;                   // its next part: 0 its pre-roll, 1 header, 2 .. 1 + NXDN_SWEEP_VOICE voice, then the end
+	bool swRetune;                    // the call's frequency and deviation are due once the air is in its pre-roll
+	uint32_t swGapAt;                 // the FIFO position the pre-roll starts at
+	uint8_t swDevI;                   // the call's modulation pair (0x45, 0x46), for the timeslot interrupt to write:
+	uint8_t swDevQ;                   // the HR-C6000's SPI is the interrupt's while it transmits
+	volatile bool swDevPend;
+} nxdntx_t;
+
+// M17 transmit (mtx below): the stream being built
+typedef struct
+{
+	uint8_t lsf[M17_LSF_BYTES];
+	uint8_t payload[M17_PAYLOAD_BYTES];   // the stream frame being filled: two Codec2 frames
+	uint8_t nv;                           // Codec2 frames in it
+	uint16_t fn;                          // the next stream frame's number
+} m17tx_t;
+
+// D-STAR transmit (dtx below): the call, and its encoder's kept state
+typedef struct
+{
+	dstar_tx_t tx;
+	mbe2400_state_t enc;
+} dstartx_t;
+
 typedef struct
 {
 	union
 	{
 		p25_call_tx_t call;
 		ysftx_t y;
+		nxdntx_t n;
+		m17tx_t m;
+		dstartx_t d;
 	};
-	mbe_est_state_t est;
-	imbe_state_t enc;
+	union
+	{
+		struct
+		{
+			mbe_est_state_t est;          // P25: the IMBE encoder's; D-STAR: the 2400 bit/s one's
+			imbe_state_t enc;
+		};
+		c2_enc_t c2enc;                   // M17: Codec2's (its scratch is the receiver's, pv.m17Scratch)
+	};
 	int16_t mic[PTX_MIC_FRAMES][MBE_FRAME_LEN];
 	volatile uint8_t micHead;            // the I2S interrupt's
 	uint8_t micTail;
@@ -1190,7 +2474,7 @@ typedef union
 } p25ov_t;
 
 #define p25ov                (*(p25ov_t *)(void *)&modeArenaMem[P25A_OV_OFF])
-_Static_assert((P25A_OV_OFF + sizeof(p25ov_t)) <= MODE_ARENA_SIZE, "P25 / YSF no longer fit the mode arena");
+_Static_assert((P25A_OV_OFF + sizeof(p25ov_t)) <= MODE_ARENA_SIZE, "P25 / YSF / NXDN / M17 / D-STAR no longer fit the mode arena");
 
 extern volatile bool SPI0inUse;
 
@@ -1411,13 +2695,27 @@ static void p25mReapply(void)
 #define PTX_CAL_DEV_HZ       1944u     // the outer deviation the DMR calibration gives
 #define PTX_P25_DEV_HZ       1800u
 #define PTX_YSF_DEV_HZ       2700u     // C4FM (System Fusion): MMDVM's YSF levels are 1893 to DMR's 1362 (1944 Hz)
+#define PTX_NXDN_DEV_HZ      1050u     // NXDN48's outer symbol (MMDVM_HS sends 1097)
+#define PTX_NXDN_AIR_BYTES   (2u * NXDN_FRAME_BYTES)   // an NXDN frame on the 4800 symbol/s air: each symbol twice
+#define PTX_NXDN_PREBUF      (2u * PTX_NXDN_AIR_BYTES)
+#define PTX_NXDN_LOW         (PTX_NXDN_AIR_BYTES / 2u)
+#define PTX_M17_DEV_HZ       2400u     // M17's outer symbol
+// M17: the preamble, the LSF and three stream frames (120 ms of voice) queued before the air takes them; less than two
+// slots queued in a call and the frame being filled goes out now, filled up with silence
+#define PTX_M17_PREBUF       (5u * M17_FRAME_BYTES)
+#define PTX_M17_LOW          (2u * PTX_HALF_BYTES)
+#define PTX_DSTAR_DEV_HZ     1200u     // D-STAR's GMSK: a bit is an outer symbol
+// D-STAR: the header and five frames (100 ms of voice) queued before the air takes them; less than two slots queued in
+// a call and a silent frame goes out now
+#define PTX_DSTAR_PREBUF     (DSTAR_TX_START_BYTES + (5u * DSTAR_TX_FRAME_BYTES))
+#define PTX_DSTAR_LOW        (2u * PTX_HALF_BYTES)
 #define PTX_MAX_MS           (180u * 1000u)
 #define PTX_STALL_MS         200u
-#define PTX_NAC_DEFAULT      0x293u
 
 enum { PTX_OFF = 0, PTX_START, PTX_RUN, PTX_LAST, PTX_TAIL, PTX_DONE };
 
 static imbe_enc_mem_t ptxMem;
+__attribute__((section(".ccmnoload"))) static mbe2400_enc_mem_t ptxMem24;   // dtxBegin() sets it
 
 // I2S receive tap (interrupt): one call is 20 ms, the left channel's 160 samples
 static void ptxMicTap(uint32_t bufNum)
@@ -1573,7 +2871,7 @@ static void ptxWriteHalf(uint8_t addr, uint32_t n)
 {
 	uint8_t half[PTX_HALF_BYTES];
 
-	memset(half, PTX_IDLE, sizeof(half));
+	memset(half, (p25mDstar ? DSTAR_TX_IDLE : PTX_IDLE), sizeof(half));   // D-STAR: in step with the preamble after it
 	if (n > PTX_HALF_BYTES)
 	{
 		n = PTX_HALF_BYTES;
@@ -1598,6 +2896,15 @@ static void p25TxSlotISR(void)
 	uint8_t addr = (((ptx.slot + 1u) & 1u) == 0u) ? PTX_HALF0 : PTX_HALF1;
 	uint32_t n = ptxFifoCount();
 
+	// The sweep's next deviation (nswRetune), while that call's pre-roll is on air
+	if (p25mNxdn && ptx.n.sweep && ptx.n.swDevPend)
+	{
+		__atomic_thread_fence(__ATOMIC_ACQUIRE);
+		SPI0WritePageRegByte(0x04, 0x45, ptx.n.swDevI); // MOD2
+		SPI0WritePageRegByte(0x04, 0x46, ptx.n.swDevQ); // MOD1
+		ptx.n.swDevPend = false;
+	}
+
 	switch (ptx.state)
 	{
 		case PTX_START:
@@ -1612,7 +2919,8 @@ static void p25TxSlotISR(void)
 				radioFastTx(true);
 				ptx.pa = true;
 			}
-			if ((n < (p25mYsf ? PTX_YSF_PREBUF : PTX_PREBUF)) && (ptx.fifoDone == false))
+			if ((n < (p25mYsf ? PTX_YSF_PREBUF : (p25mNxdn ? PTX_NXDN_PREBUF : (p25mM17 ? PTX_M17_PREBUF : (p25mDstar ? PTX_DSTAR_PREBUF : PTX_PREBUF))))) &&
+					(ptx.fifoDone == false))
 			{
 				ptxWriteHalf(addr, 0);
 				SPI0WritePageRegByte(0x04, 0x41, 0x80);
@@ -1683,9 +2991,9 @@ static void p25TxSysISR(void)
 // What the call transmitter has final, into the FIFO (whole bytes: the units are whole bytes long)
 static void ptxPump(void)
 {
-	if (p25mYsf)
+	if (p25mP25 == false)
 	{
-		return;   // C4FM queues whole frames itself (ytxPush)
+		return;   // the others queue whole frames themselves (ytxPush, ntxPush, mtxPush, dtxPush)
 	}
 	for (;;)
 	{
@@ -1719,7 +3027,7 @@ static void ptxPump(void)
 // C4FM transmit: a DN call. Header (FI 0, CSD1 = "**********" + the radio's callsign), then communications frames
 // (FI 1, V/D mode 2) while the PTT is held: five 20 ms voice frames each, from the microphone through the DMR
 // vocoder (codecEncodeBlockFromPCM, then initFrame for the 49 AMBE+2 bits), and the data channel by frame number
-// (0 the destination, 1 the source, the rest blank); the terminator (FI 2) after. DG-ID 0, direct. The air is P25's
+// (0 the destination, 1 the source, the rest blank); the terminator (FI 2) after. Direct, with the DG-ID that is set. The air is P25's
 // (the same slots, FIFO, deviation): only the frames differ.
 // ---------------------------------------------------------------------------
 static const uint8_t YTX_DMR_SILENCE[9] = { 0xB9, 0xE8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x2A, 0x6B };
@@ -1762,6 +3070,7 @@ static void ytxSyncFich(uint8_t *fr, uint8_t fi, uint8_t fn)
 	f.fn = fn;
 	f.ft = 7u;
 	f.dt = YSF_DT_VD2;
+	f.dgid = digModesGet()->ysfDgid;
 	ysf_sync_put(fr);
 	ysf_fich_encode(fr, &f);
 }
@@ -1780,15 +3089,15 @@ static void ytxHeadTail(uint8_t fi)
 	ytxPush(fr);
 }
 
-static void ytxBegin(void)
+// The radio's callsign, capitals without spaces, filled up with blanks; false: it has none
+static bool ytxCallsign(uint8_t cs[YSF_CALLSIGN_LEN])
 {
 	char call[17];
-	uint16_t bits[49];
 	uint8_t n = 0;
 
 	memset(call, 0, sizeof(call));
 	codeplugGetRadioName(call);
-	memset(ptx.y.cs, ' ', sizeof(ptx.y.cs));
+	memset(cs, ' ', YSF_CALLSIGN_LEN);
 	for (uint8_t i = 0; (call[i] != 0) && (n < YSF_CALLSIGN_LEN); i++)
 	{
 		char c = call[i];
@@ -1797,8 +3106,16 @@ static void ytxBegin(void)
 		{
 			continue;
 		}
-		ptx.y.cs[n++] = (uint8_t)(((c >= 'a') && (c <= 'z')) ? (c - 'a' + 'A') : c);
+		cs[n++] = (uint8_t)(((c >= 'a') && (c <= 'z')) ? (c - 'a' + 'A') : c);
 	}
+	return (n != 0u);
+}
+
+static void ytxBegin(void)
+{
+	uint16_t bits[49];
+
+	(void) ytxCallsign(ptx.y.cs);
 	memset(ptx.y.csd1, '*', YSF_CALLSIGN_LEN);
 	memcpy(&ptx.y.csd1[YSF_CALLSIGN_LEN], ptx.y.cs, YSF_CALLSIGN_LEN);
 	initFrame((uint8_t *)YTX_DMR_SILENCE, bits);
@@ -1866,6 +3183,531 @@ static void ytxEnd(void)
 	ptx.fifoDone = true;
 }
 
+// ---------------------------------------------------------------------------
+// NXDN transmit: a call as an NXDN radio sends it to a repeater or an MMDVM hotspot (conventional, inbound, RAN the
+// last heard, else 1): the header (FACCH1 VCALL: source the NXDN ID, the DMR screen's talk group), voice frames while
+// the PTT is held - four 20 ms voice channels each from the microphone through the DMR vocoder
+// (codecEncodeBlockFromPCM: DMR's 72-bit AMBE+2 frame is NXDN's voice channel as it is), the VCALL in the SACCHs'
+// superframe - then the end (FACCH1 TX_REL). NXDN48 is 2400 symbols/s; the HR-C6000 sends 4800, so each symbol goes
+// out twice (rfHalAir.h AIR_FIT_RATE_DOUBLED): the slots, FIFO and PA are P25's, the deviation NXDN's 1050 Hz.
+// ---------------------------------------------------------------------------
+// A whole frame into the FIFO, each symbol twice; dropped when it has no room
+static void ntxPush(const uint8_t *fr)
+{
+	if ((PTX_FIFO - ptxFifoCount()) < PTX_NXDN_AIR_BYTES)
+	{
+		ptx.skipped++;
+		return;
+	}
+	for (uint32_t k = 0; k < NXDN_FRAME_BYTES; k++)
+	{
+		uint8_t b = fr[k];
+		uint8_t s0 = (uint8_t)(b >> 6);
+		uint8_t s1 = (uint8_t)((b >> 4) & 3u);
+		uint8_t s2 = (uint8_t)((b >> 2) & 3u);
+		uint8_t s3 = (uint8_t)(b & 3u);
+
+		ptx.fifo[(ptx.fHead + (2u * k)) % PTX_FIFO] = (uint8_t)((s0 << 6) | (s0 << 4) | (s1 << 2) | s1);
+		ptx.fifo[(ptx.fHead + (2u * k) + 1u) % PTX_FIFO] = (uint8_t)((s2 << 6) | (s2 << 4) | (s3 << 2) | s3);
+	}
+	__atomic_thread_fence(__ATOMIC_RELEASE);
+	ptx.fHead += PTX_NXDN_AIR_BYTES;
+}
+
+// NXDN's pre-roll as MMDVM's NXDN transmitter sends it before a call (NXDNTX.cpp: the TX delay in 0x5F, then the
+// preamble 0x57 0x75 0xFD): +3 +3 -3 -3 ... for the receiver's clock recovery to lock on before the first frame sync,
+// which an MMDVM_HS hotspot must see with no bit error. airBytes (even, 6 or more) on the 4800 symbol/s air, each
+// symbol twice as in ntxPush; the caller has made room
+static void ntxPreroll(uint32_t airBytes)
+{
+	static const uint8_t preamble[3] = { 0x57u, 0x75u, 0xFDu };
+	uint32_t n = airBytes / 2u;
+
+	for (uint32_t k = 0; k < n; k++)
+	{
+		uint8_t b = (k >= (n - 3u)) ? preamble[k - (n - 3u)] : 0x5Fu;
+		uint8_t s0 = (uint8_t)(b >> 6);
+		uint8_t s1 = (uint8_t)((b >> 4) & 3u);
+		uint8_t s2 = (uint8_t)((b >> 2) & 3u);
+		uint8_t s3 = (uint8_t)(b & 3u);
+
+		ptx.fifo[(ptx.fHead + (2u * k)) % PTX_FIFO] = (uint8_t)((s0 << 6) | (s0 << 4) | (s1 << 2) | s1);
+		ptx.fifo[(ptx.fHead + (2u * k) + 1u) % PTX_FIFO] = (uint8_t)((s2 << 6) | (s2 << 4) | (s3 << 2) | s3);
+	}
+	__atomic_thread_fence(__ATOMIC_RELEASE);
+	ptx.fHead += (2u * n);
+}
+
+static void ntxBegin(uint16_t tg)
+{
+	nxdn_call_t c;
+	uint8_t fr[NXDN_FRAME_BYTES];
+
+	c.type = NXDN_MSG_VCALL;
+	c.group = true;
+	c.src = nxdnOwnId();
+	c.dst = tg;
+	nxdn_call_build(ptx.n.l3, &c);
+	memcpy(ptx.n.silence, YTX_DMR_SILENCE, NXDN_VCH_BYTES);
+	ptx.n.ran = nxdnTxRan();
+	ptx.n.nv = 0;
+	ptx.n.sr = NXDN_SR_1_4;
+	nxdn_build_control(fr, ptx.n.ran, ptx.n.l3);
+	ntxPush(fr);
+}
+
+// One 20 ms voice channel (DMR's 72-bit AMBE+2 frame) into the frame being filled; the fourth sends it
+static void ntxVoice(const uint8_t *vch)
+{
+	if (ptx.n.nv == 0u)
+	{
+		memset(ptx.n.frame, 0, sizeof(ptx.n.frame));
+	}
+	nxdn_vch_put(ptx.n.frame, ptx.n.nv, vch);
+	ptx.n.nv++;
+	if (ptx.n.nv < NXDN_VCH_PER_FRAME)
+	{
+		return;
+	}
+	nxdn_build_voice(ptx.n.frame, ptx.n.ran, ptx.n.sr, ptx.n.l3);
+	ntxPush(ptx.n.frame);
+	ptx.frames++;
+	ptx.n.nv = 0;
+	ptx.n.sr = (uint8_t)((ptx.n.sr == NXDN_SR_4_4) ? NXDN_SR_1_4 : (ptx.n.sr - 1u));
+}
+
+// The last frame filled up with silence, the end (TX_REL), done
+static void ntxEnd(void)
+{
+	uint8_t l3[NXDN_L3_BYTES];
+	uint8_t fr[NXDN_FRAME_BYTES];
+
+	while (ptx.n.nv != 0u)
+	{
+		ntxVoice(ptx.n.silence);
+	}
+	memcpy(l3, ptx.n.l3, sizeof(l3));
+	l3[0] = (uint8_t)((l3[0] & 0xC0u) | NXDN_MSG_TX_REL);
+	nxdn_build_control(fr, ptx.n.ran, l3);
+	ntxPush(fr);
+	ptx.fifoDone = true;
+}
+
+static int32_t nswUnits(uint8_t step)
+{
+	return (NXDN_SWEEP_FRQ_FIRST + (int32_t)(step % NXDN_SWEEP_FRQ_N));
+}
+
+static uint32_t nswDevHz(uint8_t step)
+{
+	return nxdnSweepDevHz[(step / NXDN_SWEEP_FRQ_N) % NXDN_SWEEP_DEV_N];
+}
+
+// The sweep's parts into the FIFO as it has room: per call its pre-roll, a header, silent voice frames and the end
+// (TX_REL); the talk group tells the hotspot's log the call's deviation and correction. Done: the FIFO's end
+static void nswFeed(void)
+{
+	while ((ptx.fifoDone == false) && ((PTX_FIFO - ptxFifoCount()) >= NXDN_PREROLL_BYTES))
+	{
+		uint8_t fr[NXDN_FRAME_BYTES];
+
+		if (ptx.n.swPart == 0u)
+		{
+			ptx.n.swGapAt = ptx.fHead;
+			ntxPreroll(NXDN_PREROLL_BYTES);
+			ptx.n.swRetune = (ptx.n.swStep != 0u);   // the first call's are set as the transmission starts
+		}
+		else if (ptx.n.swPart == 1u)
+		{
+			ntxBegin((uint16_t)((nswDevHz(ptx.n.swStep) * 10u) + (uint32_t) nswUnits(ptx.n.swStep)));
+		}
+		else if (ptx.n.swPart <= (1u + NXDN_SWEEP_VOICE))
+		{
+			for (uint8_t k = 0; k < NXDN_VCH_PER_FRAME; k++)
+			{
+				ntxVoice(ptx.n.silence);
+			}
+		}
+		else
+		{
+			uint8_t l3[NXDN_L3_BYTES];
+
+			memcpy(l3, ptx.n.l3, sizeof(l3));
+			l3[0] = (uint8_t)((l3[0] & 0xC0u) | NXDN_MSG_TX_REL);
+			nxdn_build_control(fr, ptx.n.ran, l3);
+			ntxPush(fr);
+			if ((ptx.n.swStep + 1u) >= NXDN_SWEEP_STEPS)
+			{
+				ptx.fifoDone = true;
+				return;
+			}
+			ptx.n.swStep++;
+			ptx.n.swPart = 0u;
+			continue;
+		}
+		ptx.n.swPart++;
+	}
+}
+
+static uint8_t ptxScale(uint8_t cal, uint32_t targetHz);
+
+// The air in the call's pre-roll (the slot interrupt has taken 72 bytes of it: the call before is out, two slots at
+// most are queued): the carrier to the call's frequency, the AT1846S back to transmit (radioSetFrequency leaves it
+// receiving), and the call's deviation for the interrupt to write as its next slot starts
+static void nswRetune(void)
+{
+	if ((ptx.n.swRetune == false) || ((int32_t)(ptx.fTail - (ptx.n.swGapAt + (2u * PTX_HALF_BYTES))) < 0))
+	{
+		return;
+	}
+	radioSetFrequency(ptxTxFreq(nswUnits(ptx.n.swStep)), true);
+	radioWriteReg2byte(0x30, 0x60, 0xC6);
+	ptx.n.swDevI = ptxScale(digitalIGain, nswDevHz(ptx.n.swStep));
+	ptx.n.swDevQ = ptxScale(digitalQGain, nswDevHz(ptx.n.swStep));
+	__atomic_thread_fence(__ATOMIC_RELEASE);
+	ptx.n.swDevPend = true;
+	ptx.n.swRetune = false;
+}
+
+// C4FM and NXDN, the modes on the DMR vocoder: a voice frame from 160 microphone samples, a silent one, the end
+static void atxVoiceFromPcm(const int16_t *pcm)
+{
+	if (p25mNxdn)
+	{
+		uint8_t dmr[NXDN_VCH_BYTES];
+
+		codecEncodeBlockFromPCM(dmr, (const uint8_t *)pcm);
+		ntxVoice(dmr);
+	}
+	else
+	{
+		uint8_t ambe[YSF_AMBE_BYTES];
+
+		ytxEncode(pcm, ambe);
+		ytxVoice(ambe);
+	}
+}
+
+static void atxSilence(void)
+{
+	if (p25mNxdn)
+	{
+		ntxVoice(ptx.n.silence);
+	}
+	else
+	{
+		ytxVoice(ptx.y.silence);
+	}
+}
+
+static bool atxFrameOpen(void)
+{
+	return (p25mNxdn ? (ptx.n.nv != 0u) : (ptx.y.nv != 0u));
+}
+
+// ---------------------------------------------------------------------------
+// M17 transmit: a voice stream as an M17 radio sends it to an MMDVM hotspot. The preamble, the LSF (destination from
+// Options > Radio > M17 Hedef, source the radio's callsign, TYPE voice stream with the CAN from M17 CAN), stream frames
+// while the PTT is held - two 20 ms Codec2 3200 frames each, from the microphone through P25's level control (its
+// high-pass keeps hum out of the pitch search here too) and Codec2's encoder, the LSF a sixth at a time in their LICH
+// - the last one marked (EOS), then the end marker. 4800 symbols/s and the DMR dibit map, which are M17's: the slots,
+// FIFO and PA are P25's, the deviation M17's 2400 Hz, the carrier with the NXDN Frk correction (the radio's own error)
+// ---------------------------------------------------------------------------
+static const uint8_t M17_C2_SILENCE[C2_FRAME_BYTES] = { 0x01, 0x00, 0x09, 0x43, 0x9C, 0xE4, 0x21, 0x08 };   // Codec2's
+
+// A whole frame into the FIFO; dropped (false) when it has no room
+static bool mtxPush(const uint8_t *fr)
+{
+	if ((PTX_FIFO - ptxFifoCount()) < M17_FRAME_BYTES)
+	{
+		ptx.skipped++;
+		return false;
+	}
+	for (uint32_t k = 0; k < M17_FRAME_BYTES; k++)
+	{
+		ptx.fifo[(ptx.fHead + k) % PTX_FIFO] = fr[k];
+	}
+	__atomic_thread_fence(__ATOMIC_RELEASE);
+	ptx.fHead += M17_FRAME_BYTES;
+	return true;
+}
+
+// A name as an M17 address: capitals, the spaces at its ends off (and every space for the radio's callsign)
+static bool mtxAddress(const char *in, bool allSpaces, uint8_t addr[M17_ADDR_BYTES])
+{
+	char call[17];
+	uint8_t n = 0;
+
+	for (uint8_t i = 0; (in[i] != 0) && (n < 16u); i++)
+	{
+		char c = in[i];
+
+		if ((c == ' ') && (allSpaces || (n == 0u)))
+		{
+			continue;
+		}
+		call[n++] = (char)(((c >= 'a') && (c <= 'z')) ? (c - 'a' + 'A') : c);
+	}
+	while ((n > 0u) && (call[n - 1u] == ' '))
+	{
+		n--;
+	}
+	call[n] = 0;
+	return ((n != 0u) && m17_call_encode(call, addr));
+}
+
+// The call's addresses: false (with a message, nothing sent) when the radio has no callsign or the destination is
+// none (the channel's name chosen, and it is not one)
+static bool mtxAddresses(uint8_t dst[M17_ADDR_BYTES], uint8_t src[M17_ADDR_BYTES])
+{
+	char buf[17];
+	uint8_t i = m17DstIndex();
+
+	memset(buf, 0, sizeof(buf));
+	codeplugGetRadioName(buf);
+	if (mtxAddress(buf, true, src) == false)
+	{
+		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, "\xC7""a\x98r\x93 ad\x93 yok", true);
+		return false;
+	}
+	if (i == M17_DST_CHANNEL)
+	{
+		memset(buf, 0, sizeof(buf));
+		codeplugUtilConvertBufToString(currentChannelData->name, buf, 16);
+	}
+	else
+	{
+		snprintf(buf, sizeof(buf), "%s", m17DstNames[i]);
+	}
+	if (mtxAddress(buf, false, dst) == false)
+	{
+		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, "Hedef ge\xE7""ersiz", true);
+		return false;
+	}
+	return true;
+}
+
+// The preamble and the LSF; the encoder from the start
+static void mtxBegin(const uint8_t *dst, const uint8_t *src)
+{
+	uint8_t fr[M17_FRAME_BYTES];
+
+	m17_lsf_make(ptx.m.lsf, dst, src, m17Can());
+	ptx.m.nv = 0;
+	ptx.m.fn = 0;
+	c2_enc_init(&ptx.c2enc);
+	m17_preamble(fr);
+	(void) mtxPush(fr);
+	m17_lsf_frame(fr, ptx.m.lsf);
+	(void) mtxPush(fr);
+}
+
+// One 20 ms Codec2 frame into the stream frame being filled; the second sends it (the last one marked). A frame with
+// no room is dropped and keeps its number, so the numbers on air run on
+static void mtxVoice(const uint8_t *c2, bool last)
+{
+	uint8_t fr[M17_FRAME_BYTES];
+
+	memcpy(&ptx.m.payload[ptx.m.nv * C2_FRAME_BYTES], c2, C2_FRAME_BYTES);
+	ptx.m.nv++;
+	if (ptx.m.nv < 2u)
+	{
+		return;
+	}
+	ptx.m.nv = 0;
+	m17_stream_frame(fr, ptx.m.lsf, (uint16_t)(ptx.m.fn | (last ? M17_FN_EOS : 0u)), ptx.m.payload);
+	if (mtxPush(fr))
+	{
+		ptx.frames++;
+		ptx.m.fn = (uint16_t)((ptx.m.fn + 1u) & M17_FN_MASK);
+	}
+}
+
+// 160 microphone samples through the level control and Codec2 into the stream
+static void mtxVoiceFromPcm(const int16_t *raw)
+{
+	int16_t lv[MBE_FRAME_LEN];
+	uint8_t c2[C2_FRAME_BYTES];
+
+	ptxLevel(raw, lv);
+	c2_encode(&ptx.c2enc, c2, lv, pv.m17Scratch);
+	mtxVoice(c2, false);
+}
+
+// The air about to run dry: the frame being filled goes out now, filled up with silence
+static void mtxFlush(void)
+{
+	do
+	{
+		mtxVoice(M17_C2_SILENCE, false);
+	} while (ptx.m.nv != 0u);
+}
+
+// The last stream frame (filled up with silence, marked), the end marker, done. They must not be dropped: the air
+// makes room within a slot or two
+static void mtxEnd(void)
+{
+	uint8_t fr[M17_FRAME_BYTES];
+	uint32_t t0 = ticksGetMillis();
+
+	while (((PTX_FIFO - ptxFifoCount()) < (2u * M17_FRAME_BYTES)) && ((ticksGetMillis() - t0) < PTX_STALL_MS))
+	{
+		vTaskDelay(1);
+	}
+	if (ptx.m.nv == 0u)
+	{
+		mtxVoice(M17_C2_SILENCE, true);
+	}
+	mtxVoice(M17_C2_SILENCE, true);
+	m17_eot(fr);
+	(void) mtxPush(fr);
+	ptx.fifoDone = true;
+}
+
+// ---------------------------------------------------------------------------
+// D-STAR transmit: a DV call by way of an MMDVM hotspot. The preamble and the header (MY the radio's callsign, RPT1 it
+// and the module from Dijital Modlar, RPT2 it and G: the hotspot takes a header with its own names only; UR the target
+// chosen with the # key), a 12-byte frame every 20 ms - the microphone through P25's level control and the 2400 bit/s
+// encoder, with the message and the header in the slow data - then the end pattern. 4800 bit/s is the chip's symbol
+// rate: each bit goes out as one of the two outer symbols, at D-STAR's 1200 Hz. Slots, FIFO and PA are P25's, the
+// carrier has the NXDN Frk correction (the radio's own error)
+// ---------------------------------------------------------------------------
+#define DSTAR_TX_SUFFIX      "UV38"
+#define DSTAR_TX_TEXT        "OpenGD77 All Mode"
+#define DSTAR_CALL_MAX       7u        // the eighth character is the module's
+
+static bool dtxPush(const uint8_t *fr, uint32_t n)
+{
+	if ((PTX_FIFO - ptxFifoCount()) < n)
+	{
+		ptx.skipped++;
+		return false;
+	}
+	for (uint32_t k = 0; k < n; k++)
+	{
+		ptx.fifo[(ptx.fHead + k) % PTX_FIFO] = fr[k];
+	}
+	__atomic_thread_fence(__ATOMIC_RELEASE);
+	ptx.fHead += n;
+	return true;
+}
+
+// The radio's callsign: 3 to 7 capitals and digits, else false
+static bool dtxCallsign(char call[DSTAR_CALL_MAX + 1u])
+{
+	char name[17];
+	uint8_t n = 0;
+
+	memset(name, 0, sizeof(name));
+	codeplugGetRadioName(name);
+	for (uint8_t i = 0; name[i] != 0; i++)
+	{
+		char c = name[i];
+
+		if (c == ' ')
+		{
+			continue;
+		}
+		c = (char)(((c >= 'a') && (c <= 'z')) ? (c - 'a' + 'A') : c);
+		if ((n >= DSTAR_CALL_MAX) || ((((c >= 'A') && (c <= 'Z')) || ((c >= '0') && (c <= '9'))) == false))
+		{
+			return false;
+		}
+		call[n++] = c;
+	}
+	call[n] = 0;
+	return (n >= 3u);
+}
+
+static void dtxVoice(const uint8_t *voice)
+{
+	uint8_t fr[DSTAR_TX_FRAME_BYTES];
+
+	if ((PTX_FIFO - ptxFifoCount()) < sizeof(fr))
+	{
+		ptx.skipped++;                 // before the frame is made: the data syncs on air stay 21 frames apart
+		return;
+	}
+	dstar_tx_frame(&ptx.d.tx, voice, fr);
+	if (dtxPush(fr, sizeof(fr)))
+	{
+		ptx.frames++;
+	}
+}
+
+static void dtxVoiceFromPcm(const int16_t *raw)
+{
+	int16_t lv[MBE_FRAME_LEN];
+	uint8_t voice[DSTAR_VOICE_BYTES];
+
+	ptxLevel(raw, lv);
+	mbe2400_enc_frame(&ptxMem24, lv, voice);
+	dtxVoice(voice);
+}
+
+static void dtxBegin(void)
+{
+	char call[DSTAR_CALL_MAX + 1u];
+	char rpt1[9];
+	char rpt2[9];
+	char ur[9];
+	uint8_t out[DSTAR_TX_START_BYTES];
+	const digDstar_t *d = &digModesGet()->ds;
+
+	ptxMem24.s = &ptx.d.enc;
+	ptxMem24.est = &ptx.est;
+	ptxMem24.p = &pv.pr;
+	ptxMem24.buf = pv.buf;
+	mbe2400_enc_init(&ptxMem24);
+
+	(void) dtxCallsign(call);              // ptxRefusal() has checked it
+	snprintf(rpt1, sizeof(rpt1), "%-7s%c", call, (char)('A' + d->module));
+	snprintf(rpt2, sizeof(rpt2), "%-7s%c", call, 'G');
+	switch (dstarDst)
+	{
+		case DSTAR_DST_ECHO:
+			snprintf(ur, sizeof(ur), "%7s%c", "", 'E');
+			break;
+		case DSTAR_DST_INFO:
+			snprintf(ur, sizeof(ur), "%7s%c", "", 'I');
+			break;
+		case DSTAR_DST_LINK:
+			snprintf(ur, sizeof(ur), "%s%03u%cL", dstarReflTypeText(d->reflType), (unsigned)(d->reflNum % 1000u), (char)('A' + d->reflModule));
+			break;
+		case DSTAR_DST_UNLINK:
+			snprintf(ur, sizeof(ur), "%7s%c", "", 'U');
+			break;
+		default:
+			snprintf(ur, sizeof(ur), "%s", "CQCQCQ");
+			break;
+	}
+	dstar_tx_init(&ptx.d.tx, ur, rpt1, rpt2, call, DSTAR_TX_SUFFIX, DSTAR_TX_TEXT);
+	dstar_tx_start(&ptx.d.tx, out);
+	(void) dtxPush(out, sizeof(out));
+}
+
+// The end pattern must not be dropped: the air makes room within a slot or two
+static void dtxEnd(void)
+{
+	uint8_t out[DSTAR_TX_END_BYTES];
+	uint32_t t0 = ticksGetMillis();
+
+	while (((PTX_FIFO - ptxFifoCount()) < (DSTAR_TX_FRAME_BYTES + sizeof(out))) && ((ticksGetMillis() - t0) < PTX_STALL_MS))
+	{
+		vTaskDelay(1);
+	}
+	dtxVoice(mbe2400_silence);
+	dstar_tx_end(out);
+	(void) dtxPush(out, sizeof(out));
+	ptx.fifoDone = true;
+}
+
+// The outer symbol's deviation the mode sends
+static uint32_t ptxDevHz(void)
+{
+	return (p25mYsf ? PTX_YSF_DEV_HZ : (p25mNxdn ? PTX_NXDN_DEV_HZ : (p25mM17 ? PTX_M17_DEV_HZ : (p25mDstar ? PTX_DSTAR_DEV_HZ : PTX_P25_DEV_HZ))));
+}
+
 static uint8_t ptxScale(uint8_t cal, uint32_t targetHz)
 {
 	uint32_t v = (((uint32_t)cal * targetHz) + (PTX_CAL_DEV_HZ / 2u)) / PTX_CAL_DEV_HZ;
@@ -1910,16 +3752,51 @@ static void ptxDraw(bool mic, bool ending)
 	}
 }
 
+// Why the PTT can not send, in up to 15 characters; NULL: it can. (M17's addresses: mtxAddresses, with its own message)
+static const char *ptxRefusal(void)
+{
+	uint8_t cs[YSF_CALLSIGN_LEN];
+
+	if (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0)
+	{
+		return "Sadece dinleme";
+	}
+	if ((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) && (trxCheckFrequencyInAmateurBand(currentChannelData->txFreq) == false))
+	{
+		return "Bant d\x93\x96\x93";
+	}
+	switch (digModeKind())
+	{
+		case DIGMODE_DSTAR:
+		{
+			char call[DSTAR_CALL_MAX + 1u];
+
+			return ((dtxCallsign(call) == false) ? "\xC7""a\x98r\x93 ad\x93 yok" : NULL);
+		}
+		case DIGMODE_P25:
+			return ((digModeTg() == 0u) ? "TG se\xE7ilmedi" : (((trxDMRID & 0xFFFFFFu) == 0u) ? "DMR ID yok" : NULL));
+		case DIGMODE_NXDN:
+			return ((digModeTg() == 0u) ? "TG se\xE7ilmedi" : ((nxdnOwnId() == 0u) ? "NXDN ID yok" : NULL));
+		case DIGMODE_YSF:
+			return ((ytxCallsign(cs) == false) ? "\xC7""a\x98r\x93 ad\x93 yok" : NULL);
+		default:
+			return NULL;
+	}
+}
+
 // From the main loop's PTT while the P25 mode is on (p25ModeTransmit): transmit until it is let go, then back to the FM copy receive.
-// False (and nothing sent) on an RX only channel or outside the band limits
+// False (nothing sent, the reason on the screen) when it can not go: ptxRefusal
 static bool p25TxRun(void)
 {
-	// The talk group: the DMR screen's (contact, override, # entry); a private call or one past 16 bit can't go
-	uint32_t tg = trxTalkGroupOrPcId;
+	uint8_t m17Dst[M17_ADDR_BYTES];
+	uint8_t m17Src[M17_ADDR_BYTES];
+	const char *why = ptxRefusal();
 
-	if ((codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0) ||
-			((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) && (trxCheckFrequencyInAmateurBand(currentChannelData->txFreq) == false)) ||
-			((p25mYsf == false) && (((tg >> 24) != TG_CALL_FLAG) || ((tg & 0xFFFFFFu) == 0u) || ((tg & 0xFFFFFFu) > P25M_TG_MAX))))
+	if (why != NULL)
+	{
+		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, why, true);
+	}
+	if ((why != NULL) || (p25mM17 && (mtxAddresses(m17Dst, m17Src) == false)))
 	{
 		soundSetMelody(MELODY_ERROR_BEEP);
 		while (pttDown())
@@ -1940,8 +3817,8 @@ static bool p25TxRun(void)
 	LedWrite(LED_GREEN, 0);
 
 	memset((void *)&ptx, 0, sizeof(ptx));
-	ptx.nac = p25t.any ? p25t.lastNac : PTX_NAC_DEFAULT;
-	ptx.tg = (uint16_t)(tg & P25M_TG_MAX);
+	ptx.nac = p25TxNac();
+	ptx.tg = digModeTg();                              // P25 and NXDN; C4FM and M17 have none
 	ptx.agcGain = 1.0f;
 
 	trxIsTransmitting = true;
@@ -1951,14 +3828,20 @@ static bool p25TxRun(void)
 
 	// Frequency, power level and band switches as for a DMR transmission, PA off (allModeTest.c amtPrepareTx)
 	trxConfigurePA_DAC_ForFrequencyBand();
-	radioSetFrequency(currentRadioDevice->currentTxFrequency, true);
+	// NXDN, M17 and D-STAR with the correction (Options > Radio > NXDN Frk); the sweep starts at its first step
+	if (p25mNxdn && nxdnSweepArmed)
+	{
+		nxdnSweepArmed = false;
+		ptx.n.sweep = true;
+	}
+	radioSetFrequency(ptxTxFreq(p25mNxdn ? (ptx.n.sweep ? nswUnits(0) : nxdnTxFreqUnits()) : ((p25mM17 || p25mDstar) ? nxdnTxFreqUnits() : 0)), true);
 	HAL_GPIO_WritePin(R5_V_SW_GPIO_Port, R5_V_SW_Pin, GPIO_PIN_RESET);
 	HAL_GPIO_WritePin(R5_U_SW_GPIO_Port, R5_U_SW_Pin, GPIO_PIN_RESET);
 	HRC6000SetDMR();                                   // also the codec: mic on (0xE0 = 0xC9), the DMR mic gain
 	HAL_GPIO_WritePin(PA_SEL_SW_GPIO_Port, PA_SEL_SW_Pin,
 			((currentRadioDevice->trxCurrentBand[TRX_TX_FREQ_BAND] == RADIO_BAND_VHF) ? GPIO_PIN_RESET : GPIO_PIN_SET));
-	SPI0WritePageRegByte(0x04, 0x45, ptxScale(digitalIGain, (p25mYsf ? PTX_YSF_DEV_HZ : PTX_P25_DEV_HZ))); // MOD2
-	SPI0WritePageRegByte(0x04, 0x46, ptxScale(digitalQGain, (p25mYsf ? PTX_YSF_DEV_HZ : PTX_P25_DEV_HZ))); // MOD1
+	SPI0WritePageRegByte(0x04, 0x45, ptxScale(digitalIGain, ((p25mNxdn && ptx.n.sweep) ? nswDevHz(0) : ptxDevHz()))); // MOD2
+	SPI0WritePageRegByte(0x04, 0x46, ptxScale(digitalQGain, ((p25mNxdn && ptx.n.sweep) ? nswDevHz(0) : ptxDevHz()))); // MOD1
 
 	// The microphone
 	fiveToneDecodeReleaseCapture();
@@ -1976,12 +3859,35 @@ static bool p25TxRun(void)
 		i2sRxTapCallback = ptxMicTap;
 	}
 
-	if (p25mYsf)
+	if (p25mM17)
 	{
-		// C4FM: the DMR vocoder from the start (DMR's codecInit()), the header
+		mtxBegin(m17Dst, m17Src);
+	}
+	else if (p25mDstar)
+	{
+		dtxBegin();
+	}
+	else if (p25mAmbe)
+	{
+		// C4FM, NXDN: the DMR vocoder from the start (DMR's codecInit()), the header
 		voicePromptsTerminateNoTail();
 		codecInitInternalBuffers();
-		ytxBegin();
+		if (p25mNxdn)
+		{
+			if (ptx.n.sweep)
+			{
+				nswFeed();
+			}
+			else
+			{
+				ntxPreroll(NXDN_PREROLL_BYTES);   // as MMDVM sends it: the hotspot's clock recovery locks before the header
+				ntxBegin(ptx.tg);
+			}
+		}
+		else
+		{
+			ytxBegin();
+		}
 	}
 	else
 	{
@@ -2005,7 +3911,7 @@ static bool p25TxRun(void)
 	// Physical layer transmit set-up (allModeTest.c)
 	uint8_t idle[PTX_HALF_BYTES];
 
-	memset(idle, PTX_IDLE, sizeof(idle));
+	memset(idle, (p25mDstar ? DSTAR_TX_IDLE : PTX_IDLE), sizeof(idle));
 	SPI0WritePageRegByte(0x04, 0x41, 0x00);
 	SPI0WritePageRegByte(0x04, 0x10, 0x66);
 	SPI0WritePageRegByte(0x04, 0x20, 0x00);
@@ -2029,9 +3935,31 @@ static bool p25TxRun(void)
 	ptxDraw(mic, false);
 	while ((ptx.state != PTX_DONE) && ((ticksGetMillis() - ptx.lastIsrMs) < PTX_STALL_MS))
 	{
+		// The sweep: its calls out one by one, whatever the PTT does (about 19 s), the microphone unused
+		if (p25mNxdn && ptx.n.sweep)
+		{
+			nswRetune();
+			nswFeed();
+			ptx.micTail = ptx.micHead;
+			ending = ptx.fifoDone;
+			vTaskDelay(1);                // no screen redraw: a slow one could hold a retune past its gap
+			continue;
+		}
 		if ((ending == false) && ((pttDown() == false) || ((ticksGetMillis() - startMs) >= PTX_MAX_MS)))
 		{
-			if (p25mYsf)
+			if (p25mM17)
+			{
+				mtxEnd();
+			}
+			else if (p25mDstar)
+			{
+				dtxEnd();
+			}
+			else if (p25mNxdn)
+			{
+				ntxEnd();
+			}
+			else if (p25mYsf)
 			{
 				ytxEnd();
 			}
@@ -2047,20 +3975,41 @@ static bool p25TxRun(void)
 			while (ptx.micTail != ptx.micHead)
 			{
 				__atomic_thread_fence(__ATOMIC_ACQUIRE);
-				if (p25mYsf)
+				if (p25mM17 || p25mDstar)
 				{
-					// C4FM: the samples as DMR takes them (the codec's mic gain, no level control)
+					// M17, D-STAR: the level control and their encoder (a frame the call has no room for is dropped whole)
 					if (ending == false)
 					{
-						uint8_t ambe[YSF_AMBE_BYTES];
 						uint32_t t0 = ticksGetMillis();
 
-						ytxEncode(ptx.mic[ptx.micTail % PTX_MIC_FRAMES], ambe);
+						if (p25mDstar)
+						{
+							dtxVoiceFromPcm(ptx.mic[ptx.micTail % PTX_MIC_FRAMES]);
+						}
+						else
+						{
+							mtxVoiceFromPcm(ptx.mic[ptx.micTail % PTX_MIC_FRAMES]);
+						}
 						if ((ticksGetMillis() - t0) > ptx.encMaxMs)
 						{
 							ptx.encMaxMs = ticksGetMillis() - t0;
 						}
-						ytxVoice(ambe);
+					}
+					ptx.micTail++;
+					continue;
+				}
+				if (p25mAmbe)
+				{
+					// C4FM, NXDN: the samples as DMR takes them (the codec's mic gain, no level control)
+					if (ending == false)
+					{
+						uint32_t t0 = ticksGetMillis();
+
+						atxVoiceFromPcm(ptx.mic[ptx.micTail % PTX_MIC_FRAMES]);
+						if ((ticksGetMillis() - t0) > ptx.encMaxMs)
+						{
+							ptx.encMaxMs = ticksGetMillis() - t0;
+						}
 					}
 					ptx.micTail++;
 					continue;
@@ -2095,11 +4044,19 @@ static bool p25TxRun(void)
 		else if ((ticksGetMillis() - silentMs) >= 20u)
 		{
 			silentMs += 20u;
-			if ((ending == false) && p25mYsf)
+			if ((ending == false) && p25mM17)
 			{
-				ytxVoice(ptx.y.silence);
+				mtxVoice(M17_C2_SILENCE, false);
 			}
-			else if ((ending == false) && (p25mYsf == false) && p25_call_tx_wants_voice(&ptx.call))
+			else if ((ending == false) && p25mDstar)
+			{
+				dtxVoice(mbe2400_silence);
+			}
+			else if ((ending == false) && p25mAmbe)
+			{
+				atxSilence();
+			}
+			else if ((ending == false) && p25mP25 && p25_call_tx_wants_voice(&ptx.call))
 			{
 				p25_call_tx_voice(&ptx.call, imbe_silence);
 				ptx.frames++;
@@ -2110,17 +4067,27 @@ static bool p25TxRun(void)
 		// C4FM, the air about to run dry (the microphone or the encoder behind): the frame being filled goes out now,
 		// its missing voice frames silent, so the air never gets idle in the middle of a frame. The microphone frames
 		// that come in late make the FIFO full later, and ytxPush() drops a whole frame then: the sync holds either way
-		if (p25mYsf && (ending == false) && (ptx.state == PTX_RUN) && (ptxFifoCount() < PTX_YSF_LOW))
+		if (p25mM17 && (ending == false) && (ptx.state == PTX_RUN) && (ptxFifoCount() < PTX_M17_LOW))
+		{
+			mtxFlush();
+			ptx.underruns++;
+		}
+		else if (p25mDstar && (ending == false) && (ptx.state == PTX_RUN) && (ptxFifoCount() < PTX_DSTAR_LOW))
+		{
+			dtxVoice(mbe2400_silence);
+			ptx.underruns++;
+		}
+		else if (p25mAmbe && (ending == false) && (ptx.state == PTX_RUN) && (ptxFifoCount() < (p25mNxdn ? PTX_NXDN_LOW : PTX_YSF_LOW)))
 		{
 			do
 			{
-				ytxVoice(ptx.y.silence);
-			} while (ptx.y.nv != 0u);
+				atxSilence();
+			} while (atxFrameOpen());
 			ptx.underruns++;
 		}
 		// P25, the same: less than a slot queued and the LDU waiting for voice, a silent voice frame now. The microphone
 		// frame it stands for finds the LDU full later, and is skipped
-		else if ((p25mYsf == false) && (ending == false) && (ptx.state == PTX_RUN) &&
+		else if (p25mP25 && (ending == false) && (ptx.state == PTX_RUN) &&
 				(ptxFifoCount() < PTX_HALF_BYTES) && p25_call_tx_wants_voice(&ptx.call))
 		{
 			p25_call_tx_voice(&ptx.call, imbe_silence);
@@ -2159,7 +4126,16 @@ static bool p25TxRun(void)
 	// The FM copy again; the soft modem's time goes on with a gap, which restarts it
 	interruptsDisableC6000Interrupts();
 	while (HRC6000IRQHandlerIsRunning());
-	imbe_dec_init(&pvMem);                            // its scratch was the encoder's
+	pvDecReset();                                     // its scratch was the encoder's
+	if (p25mDstar)
+	{
+		dstar_rx_reset(&p25t.d.rx);                   // a call that was being heard is over for us
+		p25t.d.resync = true;
+		if ((dstarDst == DSTAR_DST_INFO) || (dstarDst == DSTAR_DST_LINK) || (dstarDst == DSTAR_DST_UNLINK))
+		{
+			dstarDst = DSTAR_DST_CQ;                  // a command is sent once: the next PTT is a conversation
+		}
+	}
 	p25t.idxBase += p25t.idxLast + P25T_COPY_HZ;
 	p25t.idxLast = 0;
 	capChipOn();

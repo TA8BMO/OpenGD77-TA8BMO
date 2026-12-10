@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry, core/mbe), MIT licence:
 // LICENSE.RadioFoundry next to this file (the mbelib parts: the ISC notice above). Only the include paths are
-// changed, and core/config.h is replaced by CONFIG_MBE_OPTS 0 (the full-rate front end alone).
+// changed, and core/config.h is replaced by CONFIG_MBE_OPTS 1 (the full-rate front end and mbe2400).
 // The MBE (multiband excitation) synthesis core: one 20 ms frame of model parameters in, 160 samples at 8 kHz out.
 // A harmonic model of the voiced part (an oscillator per harmonic, the upper ones dispersed by the frame's share of
 // noise), noise
@@ -22,7 +22,7 @@
 
 #include <stdint.h>
 #ifndef CONFIG_MBE_OPTS
-#define CONFIG_MBE_OPTS	0	// the full-rate front end alone (RadioFoundry core/config.h)
+#define CONFIG_MBE_OPTS	1	// the full-rate front end and the 2400 bit/s one, D-STAR's (RadioFoundry core/config.h)
 #endif
 
 #define MBE_MAXL		56	// most harmonics in a frame

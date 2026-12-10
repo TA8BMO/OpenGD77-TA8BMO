@@ -335,6 +335,7 @@ typedef struct
    const char channelZone[LANGUAGE_TEXTS_LENGTH]; // main menu entry, string 277
    const char fiveToneContacts[LANGUAGE_TEXTS_LENGTH]; // Contacts menu entry, string 278
    const char p25Test[LANGUAGE_TEXTS_LENGTH]; // main menu entry, string 279
+   const char digitalModes[LANGUAGE_TEXTS_LENGTH]; // Options menu entry, string 280
 } stringsTable_t;
 
 #endif // _OPENGD77_UILANGUAGE_H_
