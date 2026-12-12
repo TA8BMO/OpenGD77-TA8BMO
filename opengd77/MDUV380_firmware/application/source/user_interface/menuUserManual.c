@@ -61,13 +61,35 @@ static bool umReading = false; // false: the topic list; true: one topic's text
 #define UM_TOPICS  LANG5(umTopicsTR, umTopicsEN, umTopicsES, umTopicsRU, umTopicsDE)
 #define UM_COUNT   LANG5(UM_TOPIC_COUNT_TR, UM_TOPIC_COUNT_EN, UM_TOPIC_COUNT_ES, UM_TOPIC_COUNT_RU, UM_TOPIC_COUNT_DE)
 
-// Line n of the manual. The text is one packed block per language with a table
-// of where each line starts, kept in the flash after the codec (.hiconst) -
-// see userManualText.h.
-static const char *umLine(int n)
+// Line n of the manual, unpacked into out. The text is one block per language
+// with a table of where each line starts, in the flash after the codec
+// (.hiconst), packed by genUserManual.ps1: a byte with an entry in the pair table
+// stands for two others, and those may be such bytes again.
+static void umLine(int n, char out[UM_LINE_CHARS + 1])
 {
-	return LANG5((umTextTR + umOffsTR[n]), (umTextEN + umOffsEN[n]), (umTextES + umOffsES[n]), (umTextRU + umOffsRU[n]), (umTextDE + umOffsDE[n]));
+	const uint8_t *p = LANG5((umTextTR + umOffsTR[n]), (umTextEN + umOffsEN[n]), (umTextES + umOffsES[n]), (umTextRU + umOffsRU[n]), (umTextDE + umOffsDE[n]));
+	const uint8_t *pair = LANG5(umPairTR, umPairEN, umPairES, umPairRU, umPairDE);
+	uint8_t stack[UM_LINE_CHARS + 2]; // each byte on it is at least one character of the line
+	int sp = 0;
+	int len = 0;
+
+	while ((len < UM_LINE_CHARS) && ((sp > 0) || (*p != 0)))
+	{
+		uint8_t c = ((sp > 0) ? stack[--sp] : *p++);
+
+		if ((pair[c * 2] != 0) && (sp < UM_LINE_CHARS))
+		{
+			stack[sp++] = pair[(c * 2) + 1];
+			stack[sp++] = pair[c * 2];
+		}
+		else
+		{
+			out[len++] = (char) c;
+		}
+	}
+	out[len] = 0;
 }
+
 static int  umScroll  = 0;     // first line of the topic that is on screen
 
 static int umMaxScroll(int topic)
@@ -112,7 +134,10 @@ static void umDrawPage(void)
 
 	for (int i = 0; (i < UM_BODY_LINES) && ((umScroll + i) < count); i++)
 	{
-		displayPrintAt(2, (UM_BODY_TOP + (i * UM_LINE_PITCH)), (char *) umLine(UM_TOPICS[t].first + umScroll + i), FONT_SIZE_1);
+		char line[UM_LINE_CHARS + 1];
+
+		umLine((UM_TOPICS[t].first + umScroll + i), line);
+		displayPrintAt(2, (UM_BODY_TOP + (i * UM_LINE_PITCH)), line, FONT_SIZE_1);
 	}
 
 	// Scroll bar: a thin track with a thumb sized to the share of the topic that

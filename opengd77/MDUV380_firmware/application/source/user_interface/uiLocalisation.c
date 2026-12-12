@@ -33,7 +33,7 @@
 #include "functions/settings.h"
 #include "hardware/HX8353E.h"
 
-const stringsTable_t languages[] =
+const stringsTable_t languages[] __attribute__((section(".hiconst"))) =
 {
 		turkishLanguage
 };
@@ -95,10 +95,9 @@ void languageApply(int index)
  * Add new languages at the end of the list
  *
  */
-// Five tables, about 4.7KB each. They sit in the normal flash before the codec:
-// the manuals now fill the flash after the codec (.hiconst), so the five language
-// tables go back here where there is still room.
-const stringsTable_t languages[] =
+// Five tables, about 4.7KB each, in the flash after the codec (.hiconst): the
+// flash before it is for code, and the packed manuals leave room there.
+const stringsTable_t languages[] __attribute__((section(".hiconst"))) =
 {
 		englishLanguage,        // englishLanguageName
 #if defined(LANGUAGE_BUILD_JAPANESE)

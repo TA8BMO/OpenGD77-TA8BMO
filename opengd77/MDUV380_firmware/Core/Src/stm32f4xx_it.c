@@ -97,6 +97,20 @@ void NMI_Handler(void)
 /**
   * @brief This function handles Hard fault interrupt.
   */
+#if defined(LINK_EDITION)
+// Link edition: note where the fault happened and restart, rather than hang (perhaps transmitting).
+// Naked, so the stack pointer handed on still points at the exception frame.
+__attribute__((naked)) void HardFault_Handler(void)
+{
+  __asm volatile(
+      "tst lr, #4        \n"
+      "ite eq            \n"
+      "mrseq r0, msp     \n"
+      "mrsne r0, psp     \n"
+      "movs r1, #1       \n"
+      "b linkFaultReset  \n");
+}
+#else
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
@@ -108,6 +122,7 @@ void HardFault_Handler(void)
     /* USER CODE END W1_HardFault_IRQn 0 */
   }
 }
+#endif
 
 /**
   * @brief This function handles Memory management fault.

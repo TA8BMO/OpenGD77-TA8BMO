@@ -336,6 +336,20 @@ typedef struct
    const char fiveToneContacts[LANGUAGE_TEXTS_LENGTH]; // Contacts menu entry, string 278
    const char p25Test[LANGUAGE_TEXTS_LENGTH]; // main menu entry, string 279
    const char digitalModes[LANGUAGE_TEXTS_LENGTH]; // Options menu entry, string 280
+   const char abListen[LANGUAGE_TEXTS_LENGTH]; // Options menu entry, string 281
+   const char grpChannel[LANGUAGE_TEXTS_LENGTH]; // menu, string 282
+   const char grpTools[LANGUAGE_TEXTS_LENGTH]; // menu, string 283
+   const char grpAprs[LANGUAGE_TEXTS_LENGTH]; // menu, string 284
+   const char grpGps[LANGUAGE_TEXTS_LENGTH]; // menu, string 285
+   const char grpSound[LANGUAGE_TEXTS_LENGTH]; // menu, string 286
+   const char grpDisplay[LANGUAGE_TEXTS_LENGTH]; // menu, string 287
+   const char grpRadio[LANGUAGE_TEXTS_LENGTH]; // menu, string 288
+   const char grpSystem[LANGUAGE_TEXTS_LENGTH]; // menu, string 289
+   const char logBook[LANGUAGE_TEXTS_LENGTH]; // menu, string 290
+   const char toolFiveTone[LANGUAGE_TEXTS_LENGTH]; // menu, string 291
+   const char toolDmrFinder[LANGUAGE_TEXTS_LENGTH]; // menu, string 292
+   const char toolMorse[LANGUAGE_TEXTS_LENGTH]; // menu, string 293
+   const char toolFoxHunt[LANGUAGE_TEXTS_LENGTH]; // menu, string 294
 } stringsTable_t;
 
 #endif // _OPENGD77_UILANGUAGE_H_

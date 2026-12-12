@@ -32,6 +32,7 @@
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "interfaces/clockManager.h"
 #include "functions/satellite.h"
 #include "functions/rxPowerSaving.h"
@@ -859,6 +860,18 @@ void menuTxScreenHandleTxTermination(uiEvent_t *ev, txTerminationReason_t reason
 
 #if !defined(PLATFORM_GD77S)
 	displayThemeResetToDefault();
+	if (uiUtilityNewScreen())
+	{
+		if (reason == TXSTOP_TIMEOUT)
+		{
+			umWarning(UM_AMBER, "!", currentLanguage->timeout, UM_T("G\366nderme durdu", "Transmission ended"));
+		}
+		else
+		{
+			umWarning(UM_RED, "X", UM_T("G\366nderilemez", "Cannot transmit"), ((codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0) ? currentLanguage->rx_only : currentLanguage->out_of_band));
+		}
+		displayThemeResetToDefault();
+	}
 	displayRender();
 	displayLightOverrideTimeout(-1);
 #endif
@@ -911,6 +924,10 @@ static void selCallShowScreen(bool sending)
 	{
 		displayPrintCentered((DISPLAY_SIZE_Y - 26), LANG5("YESIL = Gonder", "GREEN = Send", "VERDE = Enviar", "\xC7\xC5\xCB = \xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC", "GR\xDCN = Senden"), FONT_SIZE_1);
 		displayPrintCentered((DISPLAY_SIZE_Y - 14), LANG5("KIRMIZI = Sil / Cikis", "RED = Delete / Exit", "ROJO = Borrar / Salir", "\xCA\xD0\xC0\xD1 = \xD3\xE4\xE0\xEB / \xC2\xFB\xF5\xEE\xE4", "ROT = L\xF6sch / Ende"), FONT_SIZE_1);
+	}
+	if (uiUtilityNewScreen())
+	{
+		umSelectiveCall(selCallDigits, selCallNumDigits, sending);
 	}
 	displayRender();
 }
@@ -1480,6 +1497,17 @@ static void morseShowScreen(bool sending, char preview)
 		displayPrintCentered((DISPLAY_SIZE_Y - 20), LANG5("YESIL = Gonder", "GREEN = Send", "VERDE = Enviar", "\xC7\xC5\xCB = \xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC", "GR\xDCN = Senden"), FONT_SIZE_1);
 		displayPrintCentered((DISPLAY_SIZE_Y - 10), LANG5("KIRMIZI = Sil / Basili = Cikis", "RED = Delete / Hold = Exit", "ROJO=Borrar / Largo=Salir", "\xCA\xD0\xC0\xD1=\xD3\xE4\xE0\xEB / \xC4\xEE\xEB\xE3\xEE=\xC2\xFB\xF5\xEE\xE4", "ROT=L\xF6sch / Lang=Ende"), FONT_SIZE_1);
 	}
+	if (uiUtilityNewScreen())
+	{
+		char keyed[MORSE_KEYER_LIVE_LEN];
+
+		keyed[0] = 0;
+		if (sending == false)
+		{
+			morseKeyerLive(keyed, sizeof(keyed));
+		}
+		umMorse(line, keyed, (int) morseWpm, sending);
+	}
 	displayRender();
 }
 
@@ -1900,6 +1928,23 @@ static bool aprsFindCompressedPosition(const char *info, int *latDeg, int *latFr
 	{
 		p = 8; // a timestamp comes first
 	}
+	else if ((t == ';') && (len > 18) && ((info[10] == '*') || (info[10] == '_')))
+	{
+		p = 18; // an object: nine characters of name, alive or not, a timestamp
+	}
+	else if (t == ')')
+	{
+		// An item: a name of three to nine characters, ended by alive or not.
+		for (p = 4; (p <= 10) && (p < len) && (info[p] != '!') && (info[p] != '_'); p++)
+		{
+		}
+
+		if ((p > 10) || (p >= len))
+		{
+			return false;
+		}
+		p++;
+	}
 	else
 	{
 		return false;
@@ -2211,7 +2256,7 @@ typedef struct
 	const char  rows[12][13];
 } aprsIcon_t;
 
-static const aprsIcon_t aprsIcons[] =
+static const aprsIcon_t aprsIcons[] __attribute__((section(".hiconst"))) =
 {
 	{ ">jaPf", { // car - and the jeep, ambulance, police and fire engine with it
 		"............",
@@ -3875,7 +3920,19 @@ static uint8_t aprsMsgTextLen = 0; // uint8_t: main RAM is full, and none of the
 static bool aprsMsgFieldIsText = false; // false = addressee, true = message
 static bool aprsMsgIncludePosition = false;
 static uint8_t aprsMsgSentCount = 0; // uint8_t: main RAM is full, and none of these passes 255
-static uint8_t aprsMsgIdCounter = 1;
+static uint8_t aprsMsgIdCounter = 0; // 0: none given out since power-on
+
+// The identifier for the next message. The first one is not always the same: a
+// station that still remembers it from before the radio was switched off would
+// take the new message for a copy of the old one.
+static int aprsMsgNextId(void)
+{
+	if (aprsMsgIdCounter == 0)
+	{
+		aprsMsgIdCounter = (uint8_t)(1 + (ticksGetMillis() % 99));
+	}
+	return (int) aprsMsgIdCounter;
+}
 
 // A live GPS fix, if the receiver has one and is switched on.
 static bool aprsMsgPositionIsAvailable(void)
@@ -4067,12 +4124,13 @@ static void aprsMsgSend(void)
 			aprsMsgAppendPosition(body, (int) sizeof(body));
 		}
 
-		snprintf(info, sizeof(info), ":%-9.9s:%s{%d", aprsMsgTo, body, (int) aprsMsgIdCounter);
+		snprintf(info, sizeof(info), ":%-9.9s:%s{%d", aprsMsgTo, body, aprsMsgNextId());
 	}
 
 	if (aprsSendInfoField(info))
 	{
 		aprsMsgSentCount++;
+		aprsMessageTrack(info);
 		aprsMsgIdCounter = (uint8_t)((aprsMsgIdCounter >= 99) ? 1 : (aprsMsgIdCounter + 1));
 		soundSetMelody(MELODY_ACK_BEEP);
 	}
@@ -4411,11 +4469,12 @@ static void waSend(void)
 	// nine characters, space padded - so the gateway sees it as one. The
 	// identifier is shared with the normal composer so two messages sent close
 	// together cannot end up quoting the same one back.
-	snprintf(info, sizeof(info), ":%-9.9s:%s %s{%d", "WTSAPP", num, waText, (int) aprsMsgIdCounter);
+	snprintf(info, sizeof(info), ":%-9.9s:%s %s{%d", "WTSAPP", num, waText, aprsMsgNextId());
 
 	if (aprsSendInfoField(info))
 	{
 		waSentCount++;
+		aprsMessageTrack(info);
 		aprsMsgIdCounter = (uint8_t)((aprsMsgIdCounter >= 99) ? 1 : (aprsMsgIdCounter + 1));
 		soundSetMelody(MELODY_ACK_BEEP);
 	}
@@ -4702,11 +4761,12 @@ static void emailSend(void)
 	// nine characters, space padded - so the gateway sees it as one. The
 	// identifier is shared with the other composers so two messages sent close
 	// together cannot end up quoting the same one back.
-	snprintf(info, sizeof(info), ":%-9.9s:%s %s{%d", "EMAIL-2", emailAddr, emailText, (int) aprsMsgIdCounter);
+	snprintf(info, sizeof(info), ":%-9.9s:%s %s{%d", "EMAIL-2", emailAddr, emailText, aprsMsgNextId());
 
 	if (aprsSendInfoField(info))
 	{
 		emailSentCount++;
+		aprsMessageTrack(info);
 		aprsMsgIdCounter = (uint8_t)((aprsMsgIdCounter >= 99) ? 1 : (aprsMsgIdCounter + 1));
 		soundSetMelody(MELODY_ACK_BEEP);
 	}

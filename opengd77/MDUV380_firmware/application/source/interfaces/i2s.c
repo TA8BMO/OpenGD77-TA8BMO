@@ -27,6 +27,7 @@
  */
 #include "main.h"
 #include "interfaces/i2s.h"
+#include "functions/link.h"
 
 volatile bool g_TX_SAI_in_use = false;
 volatile bool isSending = false;
@@ -73,6 +74,9 @@ void HAL_I2SEx_TxRxHalfCpltCallback(I2S_HandleTypeDef *hi2s)
 		{
 			i2sRxTapCallback(0);
 		}
+#if defined(LINK_EDITION)
+		linkI2SBlock(0);
+#endif
 	}
 	else
 	{
@@ -97,6 +101,9 @@ void HAL_I2SEx_TxRxCpltCallback(I2S_HandleTypeDef *hi2s)
 		{
 			i2sRxTapCallback(1);
 		}
+#if defined(LINK_EDITION)
+		linkI2SBlock(1);
+#endif
 	}
 	else
 	{

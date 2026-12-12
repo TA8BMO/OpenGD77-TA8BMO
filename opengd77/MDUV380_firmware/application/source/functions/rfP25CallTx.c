@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry, core/p25/p25_call.c), MIT licence:
 // LICENSE.RadioFoundry next to this file. The transmit half only (the receive half is not used here); include path
-// changed, trunking left out (CONFIG_P25_TRUNK 0).
+// changed.
 // A conventional P25 voice call (p25.h): on transmit, the units are built and released symbol by symbol. Clause
 // numbers are TIA-102.BAAA-A's.
 

@@ -32,6 +32,7 @@
 #include "interfaces/adc.h"
 #include "io/buttons.h"
 #include "main.h"
+#include "functions/link.h"
 
 static uint32_t prevButtonState;
 static uint32_t mbuttons;
@@ -192,6 +193,14 @@ uint32_t buttonsRead(void)
 	{
 		result |= BUTTON_PTT;
 	}
+
+#if defined(LINK_EDITION)
+	result |= linkVirtualButtons; // SK1/SK2/Orange held from the USB link's page
+	if (linkPttIsDown())
+	{
+		result |= BUTTON_PTT;
+	}
+#endif
 
 	return result;
 }

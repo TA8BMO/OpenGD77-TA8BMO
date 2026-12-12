@@ -26,6 +26,7 @@
 #include <string.h>
 #include <stddef.h>
 #include "functions/digModes.h"
+#include "functions/p25Trunk.h"
 #include "hardware/EEPROM.h"
 
 extern bool spiFlashInitHasFailed;   // applicationMain.c
@@ -186,6 +187,19 @@ void digModesSetNxdnTg(uint32_t tg)
 void digModesSetP25Nac(uint32_t nac)
 {
 	digmSet16(&dm.p25Nac, (uint16_t)((nac <= DIGM_NAC_MAX) ? nac : DIGM_NAC_AUTO));
+}
+
+uint8_t digModesP25Trunk(void)
+{
+	return ((dm.p25Trunk < P25_TRUNK_MODES) ? dm.p25Trunk : P25_TRUNK_OFF);
+}
+
+void digModesSetP25Trunk(uint32_t mode)
+{
+	if (mode < P25_TRUNK_MODES)
+	{
+		digmSet8(&dm.p25Trunk, (uint8_t) mode);
+	}
 }
 
 void digModesSetNxdnRan(uint32_t ran)

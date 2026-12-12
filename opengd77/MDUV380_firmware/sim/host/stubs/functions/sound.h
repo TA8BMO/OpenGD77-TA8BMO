@@ -6,4 +6,5 @@ extern const int16_t MELODY_ACK_BEEP[];
 extern const int16_t MELODY_ERROR_BEEP[];
 void soundSetMelody(const int16_t *melody);
 extern int sim_beeps;
+static const int16_t MELODY_PRIVATE_CALL[1] __attribute__((unused)) = { 0 };
 #endif

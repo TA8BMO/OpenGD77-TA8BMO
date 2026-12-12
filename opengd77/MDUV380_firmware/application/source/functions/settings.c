@@ -146,6 +146,9 @@ bool settingsLoadSettings(bool reset)
 	// in it at power-off. That is where I listen, so that is where it starts.
 	settingsVFOChannel[CHANNEL_VFO_A].rxFreq = 14550000;
 	settingsVFOChannel[CHANNEL_VFO_A].txFreq = 14550000;
+	// And VFO B on 433.500 simplex, the UHF calling frequency.
+	settingsVFOChannel[CHANNEL_VFO_B].rxFreq = 43350000;
+	settingsVFOChannel[CHANNEL_VFO_B].txFreq = 43350000;
 
 	/* 2020.10.27  vk3kyy. This should not be necessary as the rest of the firmware e.g. on the VFO screen and in the contact lookup handles when Rx Group and / or Contact is set to none
 	settingsInitVFOChannel(0);// clean up any problems with VFO data

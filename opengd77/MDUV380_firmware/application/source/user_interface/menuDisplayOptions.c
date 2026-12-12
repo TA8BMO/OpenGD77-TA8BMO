@@ -96,7 +96,9 @@ enum
 	DISPLAY_TIMEZONE_VALUE,
 	DISPLAY_TIME_UTC_OR_LOCAL,
 	DISPLAY_SHOW_DISTANCE,
-	DISPLAY_CLASSIC_SCREEN, // last, so no existing item (or quick key) moves
+	DISPLAY_CLASSIC_SCREEN, // from here on at the end, so no existing item (or quick key) moves
+	DISPLAY_MENU_LOOK,
+	DISPLAY_PASSWORD_LOOK,
 	NUM_DISPLAY_MENU_ITEMS
 };
 
@@ -311,6 +313,20 @@ static void updateScreen(bool isFirstRun)
 							LANG5("Klasik", "Classic", "Cl\xE1sico", "\xCE\xE1\xFB\xF7\xED\xFB\xE9", "Klassisch") :
 							LANG5("Renkli", "Colour", "Color", "\xD6\xE2\xE5\xF2\xED\xEE\xE9", "Farbig")));
 					break;
+
+				case DISPLAY_MENU_LOOK: // the texts are handled like those of the entry above
+					leftSide = LANG5("Men\374", "Menu", "Men\372", "\xCC\xE5\xED\xFE", "Men\374");
+					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", settingsIsOptionBitSet(BIT_MENU_LOOK_KEYPAD) ? LANG5("Tu\x96lar", "Keypad", "Teclado", "\xCA\xEB\xE0\xE2\xE8\xF8\xE8", "Tasten") : (settingsIsOptionBitSet(BIT_MENU_LOOK_SCALE) ?
+							LANG5("Skala", "Scale", "Escala", "\xD8\xEA\xE0\xEB\xE0", "Skala") :
+							LANG5("Kadran", "Dial", "Dial", "\xC4\xE8\xF1\xEA", "Drehrad")));
+					break;
+
+				case DISPLAY_PASSWORD_LOOK:
+					leftSide = LANG5("Parola", "Password", "Clave", "\xCF\xE0\xF0\xEE\xEB\xFC", "Passwort");
+					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", (settingsIsOptionBitSet(BIT_PIN_LOOK_BOXES) ?
+							LANG5("Kutular", "Boxes", "Cajas", "\xCA\xEB\xE5\xF2\xEA\xE8", "Felder") :
+							LANG5("Kilit", "Lock", "Bloqueo", "\xC7\xE0\xEC\xEE\xEA", "Schloss")));
+					break;
 			}
 
 			// workaround for non standard format of line for colour display
@@ -327,7 +343,7 @@ static void updateScreen(bool isFirstRun)
 
 				if (!wasPlaying || (menuDataGlobal.newOptionSelected || (menuDataGlobal.menuOptionsTimeout > 0)))
 				{
-					if (mNum == DISPLAY_CLASSIC_SCREEN)
+					if (mNum >= DISPLAY_CLASSIC_SCREEN)
 					{
 						voicePromptsAppendString(leftSide); // not a language table entry
 					}
@@ -677,6 +693,20 @@ static void handleEvent(uiEvent_t *ev)
 						settingsSetOptionBit(BIT_CLASSIC_SCREEN, true);
 					}
 					break;
+				case DISPLAY_MENU_LOOK: // Dial > Scale > Keypad
+					if (settingsIsOptionBitSet(BIT_MENU_LOOK_SCALE))
+					{
+						settingsSetOptionBit(BIT_MENU_LOOK_SCALE, false);
+						settingsSetOptionBit(BIT_MENU_LOOK_KEYPAD, true);
+					}
+					else if (settingsIsOptionBitSet(BIT_MENU_LOOK_KEYPAD) == false)
+					{
+						settingsSetOptionBit(BIT_MENU_LOOK_SCALE, true);
+					}
+					break;
+				case DISPLAY_PASSWORD_LOOK:
+					settingsSetOptionBit(BIT_PIN_LOOK_BOXES, true);
+					break;
 			}
 		}
 		else if (KEYCHECK_PRESS(ev->keys, KEY_LEFT)
@@ -858,6 +888,20 @@ static void handleEvent(uiEvent_t *ev)
 					{
 						settingsSetOptionBit(BIT_CLASSIC_SCREEN, false);
 					}
+					break;
+				case DISPLAY_MENU_LOOK:
+					if (settingsIsOptionBitSet(BIT_MENU_LOOK_KEYPAD))
+					{
+						settingsSetOptionBit(BIT_MENU_LOOK_KEYPAD, false);
+						settingsSetOptionBit(BIT_MENU_LOOK_SCALE, true);
+					}
+					else
+					{
+						settingsSetOptionBit(BIT_MENU_LOOK_SCALE, false);
+					}
+					break;
+				case DISPLAY_PASSWORD_LOOK:
+					settingsSetOptionBit(BIT_PIN_LOOK_BOXES, false);
 					break;
 			}
 		}

@@ -73,6 +73,7 @@ if (-not $SkipHost)
         'test_arena' = @("$Sim\host\test_arena.c", "$Sim\host\sim_common.c", "$src\modeArena.c")
         'test_aprs'  = @("$Sim\host\test_aprs.c", "$Sim\host\sim_common.c", "$src\aprsDecode.c", "$src\modeArena.c")
         'test_p25'   = @("$Sim\host\test_p25.c", "$Sim\host\sim_common.c", "$Sim\host\sim_c4fm.c") + $objs
+        'test_trunk' = @("$Sim\host\test_trunk.c", "$Sim\host\sim_common.c", "$Sim\host\sim_c4fm.c", "$src\p25Trunk.c") + $objs
         'test_ysf'   = @("$Sim\host\test_ysf.c", "$Sim\host\sim_common.c", "$Sim\host\sim_c4fm.c") + $objs
         'test_nxdn'  = @("$Sim\host\test_nxdn.c", "$Sim\host\sim_common.c", "$Sim\host\sim_c4fm.c") + $objs
         'test_codec2' = @("$Sim\host\test_codec2.c", "$Sim\host\sim_common.c", "$src\rfCodec2.c", "$src\rfCodec2Tab.c")

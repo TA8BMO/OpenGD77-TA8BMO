@@ -2498,6 +2498,58 @@ bool codeplugAPRSSetDataForIndex(int index, codeplugAPRS_Config_t *config)
 	return true;
 }
 
+// The frequency beacons are sent on, 0 for the channel's own. Only the newer
+// format has one; in the older the same bytes were unused and may hold anything.
+uint32_t codeplugAPRSGetTxFrequency(const codeplugAPRS_Config_t *config)
+{
+	if ((config->magicVer != APRS_MAGIC_VERSION_2) || (config->txFrequency == 0xFFFFFFFFU))
+	{
+		return 0U;
+	}
+
+	return config->txFrequency;
+}
+
+// Setting a frequency takes a config of the older format to the newer one,
+// which is the only one that can hold it. Clearing it leaves the format alone,
+// so a config that never had one stays readable by every CPS version.
+void codeplugAPRSSetTxFrequency(codeplugAPRS_Config_t *config, uint32_t frequency)
+{
+	if (config->magicVer != APRS_MAGIC_VERSION_2)
+	{
+		if (frequency == 0U)
+		{
+			return;
+		}
+
+		config->flags = (uint8_t) (((config->flags & 0xF0U) << 1) | (config->flags & 0x0FU)); // the ambiguity moved up a bit
+		memset(config->reserved, 0, sizeof(config->reserved));
+		config->magicVer = APRS_MAGIC_VERSION_2;
+	}
+
+	config->txFrequency = frequency;
+}
+
+uint8_t codeplugAPRSGetAmbiguity(const codeplugAPRS_Config_t *config)
+{
+	return ((config->magicVer == APRS_MAGIC_VERSION_2) ? (config->flags >> 5) : (config->flags >> 4));
+}
+
+// A channel whose beacons go out on the channel itself is an APRS channel: its
+// tones and VOX are not used. One whose APRS config has a frequency of its own
+// is an ordinary channel that only leaves for the moment a beacon takes.
+bool codeplugAPRSChannelIsBeaconOnly(const struct_codeplugChannel_t *channel)
+{
+	codeplugAPRS_Config_t config;
+
+	if (channel->aprsConfigIndex == 0)
+	{
+		return false;
+	}
+
+	return ((codeplugAPRSGetDataForIndex(channel->aprsConfigIndex, &config) && (codeplugAPRSGetTxFrequency(&config) != 0U)) == false);
+}
+
 // Deletes APRS config index (1..count) from the radio (Radio Setup > APRS
 // Settings). The configs are counted only up to the first empty one, so the
 // ones after it move up a place, and the whole block is written back in one go.

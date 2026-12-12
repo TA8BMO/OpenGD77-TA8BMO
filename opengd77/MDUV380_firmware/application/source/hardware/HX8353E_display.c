@@ -198,6 +198,11 @@ void displayKeepPixels(const displayPixel_t *pixels, uint32_t count)
 	keptPixelsCount = count;
 }
 
+uint16_t displayPixelToNative(displayPixel_t pixel)
+{
+	return palette[pixel];
+}
+
 // The screen as the bytes of the 16 bit buffer it was (the CPS reads the screen this way)
 void displayCopyNativeBytes(uint8_t *dest, uint32_t byteOffset, uint32_t length)
 {

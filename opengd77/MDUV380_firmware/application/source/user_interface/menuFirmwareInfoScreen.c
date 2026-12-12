@@ -28,6 +28,7 @@
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/photoTA8BMO.h" // colour photo shown at the end of the message
 #include <string.h>
@@ -402,6 +403,16 @@ static void displayBuildDetails(bool playVP)
 #endif
 
 	displayFillTriangle(63 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 1), 59 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), 67 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), blink);
+#if defined(STM32F405xx) && ! defined(PLATFORM_MD9600)
+	if (uiUtilityNewScreen())
+	{
+		char built[SCREEN_LINE_BUFFER_SIZE + 4];
+
+		snprintf(built, sizeof(built), "%02d.%02d.%d %02d:%02d", BUILD_DAY, BUILD_MONTH, BUILD_YEAR, BUILD_HOUR, BUILD_MIN);
+		versionBuf[11] = 0; // without the brackets
+		umFirmwareBuild(built, &versionBuf[2], (NumInterruptPriorityBits == 4), cpuGetSignature(), cpuGetRevision(), cpuGetPackage(), cpuGetFlashSize());
+	}
+#endif
 	displayRender();
 #endif
 }
@@ -536,7 +547,11 @@ static void displayCredits(bool playVP, uint32_t pageNumber)
 		// Page 1: "Developed by TA8BMO - Special Edition" branding, nicely laid out.
 		displayPrintCentered(16, "Developed by", FONT_SIZE_2);
 		displayPrintCentered(30, "TA8BMO", FONT_SIZE_3);
+#if defined(LINK_EDITION)
+		displayPrintCentered(50, "All Mode + Link", FONT_SIZE_2);
+#else
 		displayPrintCentered(50, "Special Edition", FONT_SIZE_2);
+#endif
 		// Turkish flag emblem just below the text.
 		drawTurkishFlag((DISPLAY_SIZE_X / 2), 82, 15);
 	}
@@ -556,6 +571,15 @@ static void displayCredits(bool playVP, uint32_t pageNumber)
 	}
 
 	displayFillTriangle(63 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 5), 59 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), 67 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), blink);
+
+	if (uiUtilityNewScreen())
+	{
+		umFirmwareCredits(pageNumber, openGD77Credits, (int) (sizeof(openGD77Credits) / sizeof(openGD77Credits[0])));
+		if (pageNumber == 1)
+		{
+			drawTurkishFlag((DISPLAY_SIZE_X / 2), 97, 15);
+		}
+	}
 
 	displayRender();
 }

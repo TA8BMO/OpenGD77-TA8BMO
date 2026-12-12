@@ -31,6 +31,10 @@ Sağ kenardaki ince çubuk, metnin neresinde olduğunu gösterir.
 
 Kılavuza her zaman Menü > Kılavuz yolundan ulaşabilirsin.
 
+Ana menü 12 gruptur, telsizin tuşlarıyla aynı sırada: 1 Kanal ve Zon, 2 Kişiler, 3 Kayıtlar, 4 Araçlar, 5 APRS, 6 GPS ve Saat, 7 Uydu, 8 Ses, 9 Ekran, * Telsiz, 0 Sistem, # Kılavuz. Eski Seçenekler listesinin tamamı Sistem > Seçenekler altında durur.
+Araçlar: Sinyal ölçer, 5-Ton Çağrı, DMR Bulucu, Mors ve Tilki Avı. 5-Ton, Mors ve Tilki Avı yalnızca FM kanalda, DMR Bulucu yalnızca DMR kanalda açılır.
+Menü görünümü Ekran > Ekran Seç. > Menü satırından seçilir: Kadran, Skala ya da Tuşlar. Tuşlar görünümünde numaraya (ya da * ve #) basınca o grup açılır; * ve # uzun basılınca tuş kilidi ve PTT kilidi olur.
+
 @@ Tuşlar
 Kılavuzda geçen tuş adları:
 - Yeşil: menü, onay ve gönder tuşu
@@ -68,14 +72,55 @@ Ekranda görebileceklerin:
 
 Not: Bu kısayollar yalnızca analog kanalda çalışır. Dijital (DMR) kanalda * tuşu zaman dilimini (TS) değiştirir.
 
+@@ A/B Dinleme
+Telsiz iki kanalı sırayla dinler: A ve B. Menü > Telsiz > A/B Dinleme ile açılır.
+
+Telsizde tek alıcı vardır. Bu yüzden iki kanal arasında hızla gidip gelir, sinyal bulduğu tarafta durur. İki kanalda birden konuşulursa yalnızca birini duyarsın; konuşmanın ilk anı kaçabilir.
+
+[AYARLAR]
+- A/B: aç veya kapat
+- Ekran: "İki eşit" iki aynı boy kutu, "Büyük+küçük" ise bir büyük bir küçük kutu gösterir
+- B tarafı: kanal veya VFO
+- PTT: "Seçili" hep seçili tarafta gönderir, "Son duyulan" en son duyulan tarafta
+- Bekleme: konuşma bitince o tarafta kaç saniye kalınacağı (2, 5 veya 10)
+Değeri sağ/sol ile değiştir, Yeşil ile kaydet.
+
+[TUŞLAR]
+- Kırmızı kısa bas: A ve B arasında geç
+- Kırmızı uzun bas: VFO ekranı
+- Yukarı/Aşağı ok: seçili tarafın kanalını değiştir. B tarafı VFO ise frekans adım adım değişir.
+- Rakamlar ve Yeşil: B tarafı VFO ise frekans yaz (1455 = 145.500)
+
+[EKRAN]
+- "PTT" yazan kutu: basınca gönderilecek taraf
+- Yeşil kutu: o taraf alıyor
+- Kırmızı kutu: gönderiyorsun
+- "Bekliyor": konuşma bitti, cevap bekleniyor
+- "Duyuldu": bu tarafta en son duyulan saat
+- "Ton uymuyor": sinyal var ama tonu kanalınki değil. Telsiz orada durmaz.
+
+[VFO EKRANI]
+A/B açıkken VFO ekranında VFO A ile VFO B sırayla dinlenir. Kanal ekranındaki A ve B bundan etkilenmez.
+- Kırmızı kısa bas: VFO A ve VFO B arasında geç
+- Kırmızı uzun bas: kanal ekranı
+- "TX-0.600": gönderme frekansının farkı. "TX=RX": fark yok.
+- Mor büyük rakamlar: ok tuşları şu an gönderme frekansını değiştiriyor (SK2+Aşağı ile girilir, SK2+Yukarı ile çıkılır)
+- Altta sağda frekans adımı yazar.
+- Aralık taramada seçili VFO tarar, öteki dinlenmez. İkili izleme ve spektrum kendi ekranlarını kullanır.
+
+[BİLMEN GEREKENLER]
+- A/B açıkken Ekonomi çalışmaz, pil biraz daha hızlı biter.
+- Tonsuz bir FM kanalda kesilmeyen bir taşıyıcı varsa telsiz o tarafta kalır.
+- Menülerde ve taramada yalnızca seçili taraf dinlenir.
+
 @@ 5-Ton Gönderme
 5-Ton, Aselsan telsizlerinin de kullandığı CCIR seçmeli çağrı sistemidir. Her kanala 5 haneli bir kimlik kodu (ANI) verilebilir.
 
 [STANDART]
-Menü > Seçenekler > Genel Seçenekler > 5-Ton ile standart seçilir: CCIR (100 ms), CCIR-70, ZVEI-1, ZVEI-2, PZVEI (70 ms) veya EIA (33 ms). Telsiz hem gönderirken hem çözerken bunu kullanır; karşı telsizle aynı standardı seç. Aynı anda tek standart çözülür.
+Menü > Telsiz > Genel Seçenekler > 5-Ton ile standart seçilir: CCIR (100 ms), CCIR-70, ZVEI-1, ZVEI-2, PZVEI (70 ms) veya EIA (33 ms). Telsiz hem gönderirken hem çözerken bunu kullanır; karşı telsizle aynı standardı seç. Aynı anda tek standart çözülür.
 
 [KOD AYARLAMA]
-Menü > Kanal Ayrıntısı içinde "5T:" satırına gel ve rakam tuşlarıyla 5 haneyi yaz. Baştaki sıfırlar korunur (örnek: 03310). Beşinci hane yazılınca kod kaydedilir ve gönderim "St" moduna geçer. Yazarken Yeşil kaydeder, Kırmızı vazgeçer.
+Menü > Kanal ve Zon > Kanal Ayrıntısı içinde "5T:" satırına gel ve rakam tuşlarıyla 5 haneyi yaz. Baştaki sıfırlar korunur (örnek: 03310). Beşinci hane yazılınca kod kaydedilir ve gönderim "St" moduna geçer. Yazarken Yeşil kaydeder, Kırmızı vazgeçer.
 
 Gönderim modunu kanal düğmesiyle değiştir:
 - St: PTT'ye basınca gönder
@@ -110,14 +155,14 @@ En fazla 63 kişi kaydedilebilir. Bu kişiler Kişiler > DTMF listesinde de gör
 - Kişisi olmayan kod, numara olarak gösterilir.
 
 [ÇAGRI KAYDI]
-Menü > Kayıtlar > Çağrı Kaydı. Gelen her 5-Ton çağrısı ve her DTMF dizisi saat ve frekansla kaydedilir; telsiz kapansa da silinmez. En yenisi en üsttedir, en fazla 32 çağrı tutulur (dolunca en eskisinin üstüne yazılır).
+Menü > Kayıtlar > APRS/Çağrı/Mors > Çağrı Kaydı. Gelen her 5-Ton çağrısı ve her DTMF dizisi saat ve frekansla kaydedilir; telsiz kapansa da silinmez. En yenisi en üsttedir, en fazla 32 çağrı tutulur (dolunca en eskisinin üstüne yazılır).
 - Satırda saat, tür (5T ya da DT) ve isim (kişisi varsa) ya da kod görünür.
 - Yeşil: çağrının ayrıntısı - tür, frekans, kod, isim, tarih ve saat. Yukarı/Aşağı ile önceki ve sonraki çağrıya geçilir.
 - # tuşunu basılı tutmak kaydı temizler.
 Tek rakamlık DTMF'ler kaydedilmez (konuşmadan çıkmış olabilir); bir DTMF dizisi 2 saniye sessizlikten sonra kaydedilir. Saat ayarlı değilken gelen çağrının saati --:-- görünür.
 
 [OTOMATİK CEVAP]
-Menü > Kanal Ayrıntısı içindeki "5T Cevap" satırını kanal düğmesiyle Açık yap. Kanalda bir ANI kodu da kayıtlı olmalı.
+Menü > Kanal ve Zon > Kanal Ayrıntısı içindeki "5T Cevap" satırını kanal düğmesiyle Açık yap. Kanalda bir ANI kodu da kayıtlı olmalı.
 
 Biri seni çağırdığında telsiz:
 - yaklaşık 1,2 saniye bekler,
@@ -143,7 +188,7 @@ DTMF çalınırken 5-Ton ve Mors çözücü bekler, böylece DTMF'ten sahte 5-To
 @@ Dinleme Kaydı
 FM'de duyduğun her yayını kendiliğinden kaydeder, sonra tekrar dinlersin. Kayıtlar telsiz kapansa da silinmez.
 
-Açmak için: Menü > Kayıtlar > Dinleme Kaydı. En üst satır "Kayıt: Açık/Kapalı"dır; Yeşil ile açılıp kapanır. İlk açılışta kapalıdır.
+Açmak için: Menü > Kayıtlar > APRS/Çağrı/Mors > Dinleme Kaydı. En üst satır "Kayıt: Açık/Kapalı"dır; Yeşil ile açılıp kapanır. İlk açılışta kapalıdır.
 
 [NASIL KAYDEDER]
 - Squelch açılınca kayıt başlar, kapanınca biter; her yayın ayrı bir kayıttır.
@@ -151,7 +196,7 @@ Açmak için: Menü > Kayıtlar > Dinleme Kaydı. En üst satır "Kayıt: Açık
 - Yayında 5-ton ya da DTMF kodu çözülürse kayda kimin konuştuğu da yazılır.
 - Kayıt açıkken kanal ve VFO ekranında sinyal çubuğunun solunda kırmızı REC yazar; o anda bir yayın kaydediliyorsa yanında kırmızı bir nokta da yanar. Ekran ters (siyah) moddayken de kırmızı kalır.
 - Kayıt sırasında APRS ve Mors çözücüler bekler; 5-ton ve DTMF çalışmaya devam eder.
-- APRS frekansında (144.800) ve DMR'de kayıt yapılmaz.
+- APRS frekansında (144.800 ya da kanalın APRS ayarındaki TX frekansı) ve DMR'de kayıt yapılmaz.
 - Telsiz bilgisayara USB ile bağlıyken kayıt yapılmaz.
 
 [KLASÖRLER]
@@ -214,7 +259,7 @@ Mesajını tuş takımıyla yaz (en fazla 20 karakter). Yeşil'e basınca mesaj 
 - Yukarı/Aşağı ok: hız. 5 ile 30 WPM arası, başlangıç 12.
 - Kırmızı kısa: son harfi sil. Boşken çıkar.
 - Kırmızı uzun: hepsini sil ve çık.
-- *: Mors kayıt ekranına geç (Menü > Kayıtlar > Mors Kaydı ile de açılır).
+- *: Mors kayıt ekranına geç (Menü > Kayıtlar > APRS/Çağrı/Mors > Mors Kaydı ile de açılır).
 
 [PTT İLE YAZMA]
 Bu ekranda PTT düz manipülatör (straight key) gibi çalışır. PTT ile mors vurduğunda telsiz YAYIN YAPMAZ; vuruşlarını çözer ve harf olarak mesaja ekler. Mesaj hazır olunca Yeşil ile yayınlarsın.
@@ -253,9 +298,9 @@ Tuşlar:
 - Kırmızı: çık
 
 @@ APRS Alma
-Telsiz, 144.800 MHz'de analog FM kanalda duyduğu APRS paketlerini kendiliğinden çözer. Bu frekansta güç tasarrufu (eco) otomatik kapanır, böylece kısa paketler kaçmaz.
+Telsiz, 144.800 MHz'de analog FM kanalda duyduğu APRS paketlerini kendiliğinden çözer. Bu frekansta güç tasarrufu (eco) otomatik kapanır, böylece kısa paketler kaçmaz. Başka bir APRS frekansı kullanıyorsan onu kanalın APRS ayarında TX olarak yaz; orada da kapanır.
 
-Açmak: Menü > Kayıtlar > APRS Kaydı.
+Açmak: Menü > Kayıtlar > APRS/Çağrı/Mors > APRS Kaydı.
 
 Son 16 istasyon tutulur. Aynı istasyon tekrar duyulursa eski kaydının yerine geçer ve en üste çıkar; böylece sık beacon atan bir istasyon diğerlerini listeden atamaz. Sana gelen mesajlar bu yüzden silinmez. Liste yenilenirken baktığın istasyon seçili kalır. Ekran iki görünümlüdür.
 
@@ -282,7 +327,7 @@ Yön, senden istasyona doğru pusula yönüdür: K kuzey, KD kuzeydoğu, D doğu
 - Kenwood ve Yaesu telsizlerin çoğunun kullandığı Mic-E biçimindeki konumlar da çözülür.
 
 [TÜRKÇE HARFLER]
-Yorumlardaki Türkçe harfler (ç ğ ı ö ş ü) telsizin fontuyla doğru gösterilir. Kendi yorumunda bozuk harf görüyorsan sebebi CPS'tir: CPS yorumu Türkçe harfleri desteklemeyen bir kodlamayla kaydeder. Yorumu Menü > Telsiz Kurulumu > APRS Ayarları > Yorum'dan Türkçe harf kullanmadan yeniden yaz.
+Yorumlardaki Türkçe harfler (ç ğ ı ö ş ü) telsizin fontuyla doğru gösterilir. Kendi yorumunda bozuk harf görüyorsan sebebi CPS'tir: CPS yorumu Türkçe harfleri desteklemeyen bir kodlamayla kaydeder. Yorumu Menü > Kanal ve Zon > Telsiz Kurulumu > APRS Ayarları > Yorum'dan Türkçe harf kullanmadan yeniden yaz.
 
 [KIYAS TESTİ]
 SK2, sabit bir test paketini farklı gürültü seviyelerinde çözer; sonuç ekranın altında görünür. Yazılım değişikliklerini karşılaştırmak içindir, gerçek alımı ölçmez. Paket yokken ekranda "Sinyal %" yazar: 90'ın üstü iyidir.
@@ -297,7 +342,9 @@ Açmak: APRS Kaydı ekranında * bas.
 - Kırmızı uzun: iki alanı da temizle
 - * veya SK1: WhatsApp ekranına geç
 
-Mesajın sonuna bir sıra numarası eklenir; karşı istasyon bu numarayla alındı onayı gönderebilir.
+Mesajın sonuna bir sıra numarası eklenir. Karşı istasyondan onay gelince "Ulaştı" yazar. Onay gelmezse mesaj 30, 60 ve 120 saniye arayla üç kez daha gönderilir, sonra "Onay yok" yazar. WhatsApp ve e-posta için de aynıdır.
+
+Sana mesaj gelince ayrı bir ses çalar ve ekranda gönderen yazar. Kanalda APRS ayarı varsa ve mesaj tam senin çağrı işaretine (SSID dahil) geldiyse telsiz onayı kendisi yayınlar. Frekans doluysa bekler; tarama sırasında ve başka kanalda göndermez.
 
 @@ WhatsApp
 APRS üzerinden bir telefon numarasına WhatsApp mesajı gönderir. Mesaj, APRS ağındaki WTSAPP geçidi tarafından iletilir. Bunun için bölgende APRS'i internete aktaran bir istasyon (iGate) bulunmalıdır.
@@ -338,26 +385,27 @@ Adres eksikse (@ yoksa ya da @ işaretinden sonra nokta yoksa) mesaj gönderilme
 Tuşlar WhatsApp ekranıyla aynıdır: Yukarı/Aşağı alan değiştirir, Yeşil gönderir, Kırmızı siler ya da çıkar, uzun Kırmızı temizler.
 
 @@ APRS Beacon
-Beacon, konumunu belirli aralıklarla APRS ağına yayınlar. Ayarları: Menü > Seçenekler > APRS options.
+Beacon, konumunu belirli aralıklarla APRS ağına yayınlar. Ayarları: Menü > APRS > APRS Ayarları.
 
 Gönderilen konum şu sırayla seçilir: APRS ayarındaki sabit konum (girilmişse), yoksa GPS fix'i. Bu konum 0,0 çıkarsa (sabit konum sıfır bırakılmış ya da GPS henüz fix almamış) telsiz 0,0 göndermez; GPS'in o anki fix'ini, o da yoksa telsizin kaydettiği son konumu (son GPS fix'i ya da elle girilen konum) gönderir. aprs.fi 0,0 konumunu geçersiz sayıp haritaya koymadığı için bu önemlidir. Telsiz hiç konum almadıysa beacon yine 0,0 ile gider; haritada görünmek için bir kez GPS fix'i al ya da sabit konum gir.
 
-Beacon'ın hangi APRS ayarını kullanacağı kanal başına seçilir: Menü > Kanal Ayrıntısı > APRS satırı.
+Beacon'ın hangi APRS ayarını kullanacağı kanal başına seçilir: Menü > Kanal ve Zon > Kanal Ayrıntısı > APRS satırı.
 
 [APRS AYARLARI]
-Menü > Telsiz Kurulumu > APRS Ayarları. CPS olmadan APRS ayarı eklenir ve düzenlenir (en fazla 8). "+ Yeni APRS Ayarı" en üsttedir; yeni ayar SSID 7, WIDE1-1, WIDE2-1 ve yaya simgesiyle başlar.
+Menü > Kanal ve Zon > Telsiz Kurulumu > APRS Ayarları. CPS olmadan APRS ayarı eklenir ve düzenlenir (en fazla 8). "+ Yeni APRS Ayarı" en üsttedir; yeni ayar SSID 7, WIDE1-1, WIDE2-1 ve yaya simgesiyle başlar.
 - Ad: ayarın adı (en fazla 8). Yeşil ile düzenlenir.
 - SSID: Sol/Sağ ile 0-15. Satırda nasıl görüneceği yazar, örneğin TA8BMO-7.
 - Yol 1 / Yol 2: Yeşil ile düzenlenir, örneğin WIDE1-1. Yol 2 boş bırakılabilir, Yol 1 gerekli.
 - Simge: Sol/Sağ ile yaya, araba, ev, motosiklet, bisiklet, kamyon, otobüs, gemi, uçak, röle, I-Gate ve diğerleri.
 - Yorum: Yeşil ile düzenlenir, en fazla 23 karakter.
+- TX: beacon'ın gideceği frekans. Rakamlarla yazılır, örneğin 144800. Sol/Sağ "Kanal"a döndürür: beacon kanalın kendi frekansından gider. Frekans yazılıysa telsiz beacon için o frekansa geçer, FM ve tonsuz gönderir, sonra kanala döner; kanal tonlarını korur ve DMR kanalı da olabilir. O frekans doluysa bekleyip yeniden dener. PTT modunda bu frekans kullanılmaz.
 - Konum: Sol/Sağ ile GPS ya da sabit konum. Yeşil, telsizin şu anki konumunu (son GPS fix'i) sabit konum olarak alır. Sabit konum ekranda 2 ondalıkla görünür, 4 ondalıkla saklanır.
 - KAYDET: ayar ancak KAYDET ile yazılır; Kırmızı kaydetmeden çıkar. Kayıttan sonra beacon yeni ayarı hemen kullanır.
 - SİL: kayıtlı bir ayarı açınca formun sonunda görünür; Evet/Hayır sorar (Hayır seçili başlar). Ayarı kullanan kanallarda APRS kapanır; sonraki ayarlar bir sıra yukarı kayar ve onları kullanan kanallar aynı ayarı kullanmaya devam eder.
 Metin düzenlerken Kırmızı son harfi siler, boşken değiştirmeden geri döner. Yol ve çağrı işareti otomatik büyük harfe çevrilir.
 
 [ÇAGRI İŞARETİ]
-Menü > Telsiz Kurulumu > Çağrı İşareti. Telsizin çağrı işaretini değiştirir (harf ve rakam, en fazla 8). APRS bunun ilk 6 karakterini kullanır. Hemen geçerli olur.
+Menü > Kanal ve Zon > Telsiz Kurulumu > Çağrı İşareti. Telsizin çağrı işaretini değiştirir (harf ve rakam, en fazla 8). APRS bunun ilk 6 karakterini kullanır. Hemen geçerli olur.
 
 Mesaj, WhatsApp ve e-posta göndermek konum gerektirmez.
 
@@ -407,14 +455,14 @@ Kanal ve VFO ekranında saat (SS:DD) görünür.
 
 GPS açıksa, uydu bağlantısı (fix) kurulduğu anda saat kendiliğinden ayarlanır. 2D fix yeterlidir. Telsiz uzun süre kapalı kalsa ya da batarya çıkıp saat sıfırlansa bile GPS bağlandığı ilk anda saat düzelir.
 
-Saat dilimi ayarlanmamışsa Türkiye saati (UTC+3) kullanılır. Başka bir saat dilimi için: Menü > Seçenekler > Ekran Seç. > Zaman Dilimi.
+Saat dilimi ayarlanmamışsa Türkiye saati (UTC+3) kullanılır. Başka bir saat dilimi için: Menü > Ekran > Ekran Seç. > Zaman Dilimi.
 
 GPS fix için gökyüzünü gören açık bir yerde birkaç dakika bekle. Bina içinde fix gelmeyebilir.
 
 GPS ayarındaki "Log" (iz kaydı) kipi bu yazılımda kapalıdır; o flash alanı Dinleme Kaydı'na ayrıldı.
 
 @@ Kanal ve Zon
-Menü > Telsiz Kurulumu. Bilgisayar ve CPS olmadan, doğrudan telsizden kanal ve zon oluşturulur, zonlar düzenlenir, çağrı işareti ve APRS ayarları (bkz. APRS Beacon) ve açılış parolası ayarlanır. Bu menüdeki listeler en üstten başlar.
+Menü > Kanal ve Zon > Telsiz Kurulumu. Bilgisayar ve CPS olmadan, doğrudan telsizden kanal ve zon oluşturulur, zonlar düzenlenir, çağrı işareti ve APRS ayarları (bkz. APRS Beacon) ve açılış parolası ayarlanır. Bu menüdeki listeler en üstten başlar.
 
 [YENİ ZON]
 "Yeni Zon Oluştur"u seç ve Yeşil'e bas. Zon adını tuş takımıyla yaz (en fazla 16 harf). Kırmızı son harfi siler, ad boşken Kırmızı geri çıkar. Yeşil ile zon oluşturulur. Aynı adla ikinci bir zon oluşturulamaz. Yeni zon, bir sonraki yeni kanal için hazır seçili gelir.
@@ -432,7 +480,7 @@ Menü > Telsiz Kurulumu. Bilgisayar ve CPS olmadan, doğrudan telsizden kanal ve
 Yeni kanal analog FM'dir. Güç ve squelch telsizin genel ayarını kullanır, 5-Ton ve APRS kapalıdır. Bunlar sonradan Kanal Ayrıntısı'ndan değiştirilebilir. Kırmızı'yı uzun basmak formu kaydetmeden kapatır. Zon doluysa (80 kanal) kaydedilmez.
 
 [KANAL SİLME]
-Silmek istediğin kanala geç. Menü > Kanal Ayrıntısı listesinin en altındaki "Kanalı Sil" satırına gel ve Yeşil'e bas.
+Silmek istediğin kanala geç. Menü > Kanal ve Zon > Kanal Ayrıntısı listesinin en altındaki "Kanalı Sil" satırına gel ve Yeşil'e bas.
 - Telsizde açılış parolası varsa (CPS'de ayarlanan) önce parola sorulur. Rakamları yaz, Yeşil ile onayla. Kırmızı son rakamı siler, boşken geri çıkar.
 - Sonra "Kanalı silmek istiyor musun?" sorusu gelir. HAYIR seçili gelir. Sol/Sağ ok ya da kanal düğmesi ile EVET/HAYIR arasında geçilir, Yeşil seçimi onaylar.
 - EVET: kanal silinir ve bütün zonlardan çıkarılır. Telsiz kanal ekranına döner ve sıradaki kanala geçer.
@@ -456,7 +504,7 @@ Telsiz Kurulumu > Açılış Parolası. Telsiz açılırken sorulan parolayı ko
 Yeni parolayı unutma: telsiz açılışta onu sorar. Kanal ve zon silerken de aynı parola sorulur.
 
 @@ Yazılım Bilgisi
-Menü > Yazılım Bilgisi. Aşağı ok ile sayfalar arasında gezilir:
+Menü > Sistem > Yazılım Bilgisi. Aşağı ok ile sayfalar arasında gezilir:
 - 1. sayfa: yazılım sürümü, derleme tarihi ve işlemci bilgisi
 - 2. sayfa: "Developed by TA8BMO - Special Edition" ve Türk bayrağı
 - 3. sayfa: OpenGD77'yi yazan geliştiriciler (Roger VK3KYY, Daniel F1RMB ve diğerleri)

@@ -81,8 +81,12 @@
 #include "hardware/SPI_Flash.h"
 #include "hardware/radioHardwareInterface.h"
 #include "interfaces/i2s.h"
+#include "functions/aprs.h"
 #include "user_interface/uiGlobals.h"
 #include "user_interface/uiUtilities.h"
+#if defined(LINK_EDITION)
+#include "functions/link.h"
+#endif
 
 #define VR_SECTOR_SIZE        4096U
 #define VR_SECTORS            ((int)((VOICE_RECORDER_FLASH_END - VOICE_RECORDER_FLASH_START) / VR_SECTOR_SIZE))
@@ -102,7 +106,6 @@
 #define VR_ERASE_GAP_MS       100
 #define VR_LIST_MAX           96
 #define VR_LATE_CALLER_MS     3000        // a DTMF code is only logged 2s after it ends
-#define VR_APRS_FREQ          14480000U   // 144.800MHz: packets, not speech
 #define VR_START_DELAY_MS     3000        // let the boot finish - the DMR ID database is read then
 #define VR_WS_PROBE_MS        6
 
@@ -228,6 +231,22 @@ static bool vrUsbIsLive(void)
 	return vrUsbLive;
 }
 
+// Is the computer on the USB perhaps the CPS, which may be using the flash? Then the recorder
+// neither writes, erases nor plays. The TA8BMO Link bridge is a computer on the USB too, but not
+// the CPS (it holds the port while the link is up): with it the radio records calls as usual, and
+// a recording played back is heard on the phone. Asked again before every flash write, so a CPS
+// plugged in after the link has gone is kept clear of as before.
+static bool vrCpsMayBeOnUsb(void)
+{
+#if defined(LINK_EDITION)
+	if (linkActive)
+	{
+		return false;
+	}
+#endif
+	return vrUsbIsLive();
+}
+
 static bool vrFlashIsRightSize(void)
 {
 	return ((flashChipPartNumber == 0x4018U) || (flashChipPartNumber == 0x7018U)); // 128Mbit, 16MB
@@ -237,7 +256,7 @@ static bool vrFlashIsRightSize(void)
 // DMR ID database at any time.
 static bool vrSpaceIsOurs(void)
 {
-	return (vrFlashIsRightSize() && (dmrIDDatabaseEndAddress() <= VOICE_RECORDER_FLASH_START) && (vrUsbIsLive() == false));
+	return (vrFlashIsRightSize() && (dmrIDDatabaseEndAddress() <= VOICE_RECORDER_FLASH_START) && (vrCpsMayBeOnUsb() == false));
 }
 
 static uint32_t vrSectorAddr(int s)
@@ -888,7 +907,7 @@ static uint32_t vrFrameAddr(int firstSector, uint32_t k)
 bool voiceRecorderPlay(int index)
 {
 	if ((vrStatus != VOICE_RECORDER_STATUS_OK) || (index < 0) || (index >= vrListCount) || vrRecording || vrPlaying || vrSignal ||
-			(trxGetMode() != RADIO_MODE_ANALOG) || trxTransmissionEnabled || trxIsTransmitting || voicePromptsIsPlaying() || vrUsbIsLive())
+			(trxGetMode() != RADIO_MODE_ANALOG) || trxTransmissionEnabled || trxIsTransmitting || voicePromptsIsPlaying() || vrCpsMayBeOnUsb())
 	{
 		return false;
 	}
@@ -1004,13 +1023,13 @@ void voiceRecorderTick(bool hasSignal)
 	}
 
 	vrSignal = hasSignal;
-	usb = vrUsbIsLive();
+	usb = vrCpsMayBeOnUsb();
 
 	if (vrPlaying)
 	{
 		// A live transmission comes first: the playback stops and that is heard,
 		// and recorded, instead.
-		if (hasSignal || trxTransmissionEnabled || trxIsTransmitting || (trxGetMode() != RADIO_MODE_ANALOG) || usb)
+		if (hasSignal || trxTransmissionEnabled || trxIsTransmitting || (trxGetMode() != RADIO_MODE_ANALOG) || vrCpsMayBeOnUsb())
 		{
 			voiceRecorderStop();
 		}
@@ -1023,7 +1042,7 @@ void voiceRecorderTick(bool hasSignal)
 
 	canRecord = (voiceRecorderGetEnabled() && (usb == false) && (trxGetMode() == RADIO_MODE_ANALOG) &&
 			(trxTransmissionEnabled == false) && (trxIsTransmitting == false) && (voicePromptsIsPlaying() == false) &&
-			(currentChannelData != NULL) && (currentChannelData->rxFreq != VR_APRS_FREQ));
+			(currentChannelData != NULL) && (aprsChannelIsPackets() == false));
 
 	if (vrRecording)
 	{

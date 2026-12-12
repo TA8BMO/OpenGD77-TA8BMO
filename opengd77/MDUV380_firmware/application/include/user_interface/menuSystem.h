@@ -182,6 +182,7 @@ void uiVFOModeStopScanning(void);
 bool uiVFOModeIsScanning(void);
 bool uiVFOModeDualWatchIsScanning(void);
 bool uiVFOModeSweepScanning(bool includePaused);
+bool uiCloseCallIsSweeping(void); // near signal finder is stepping the receiver (uiVFOMode.c)
 void uiVFOSweepScanModePause(bool pause, bool forceDigitalOnPause);
 bool uiVFOModeFrequencyScanningIsActiveAndEnabled(uint32_t *lowFreq, uint32_t *highFreq);
 void uiChannelModeStopScanning(void);
@@ -355,8 +356,24 @@ enum MENU_SCREENS
 	UI_CHANNEL_ZONE, // after MENU_GAMES on purpose: PTT is blocked while it writes the codeplug
 	UI_DMR_FINDER,   // after MENU_GAMES on purpose: no TX while the DMR filters are off
 	UI_P25_TEST,     // after MENU_GAMES on purpose: no TX while the C6000 is set up for P25 receive
+	UI_CLOSE_CALL,   // after MENU_GAMES on purpose: the near signal finder must never transmit
+	UI_AB_OPTIONS,   // A/B listening settings (uiAbMode.c)
+	// The main menu groups (TA8BMO menu layout): lists of the screens above. After
+	// MENU_GAMES, but PTT works in them like in the main menu (MENU_TX_BLOCKED)
+	MENU_GROUP_CHANNEL,
+	MENU_GROUP_LOGS,
+	MENU_GROUP_TOOLS,
+	MENU_GROUP_APRS,
+	MENU_GROUP_GPS,
+	MENU_GROUP_DISPLAY,
+	MENU_GROUP_RADIO,
+	MENU_GROUP_SYSTEM,
 	NUM_MENU_ENTRIES
 };
+
+#define MENU_IS_GROUP(m)    (((m) >= MENU_GROUP_CHANNEL) && ((m) <= MENU_GROUP_SYSTEM))
+// No TX from the screens from MENU_GAMES on, except the menu groups
+#define MENU_TX_BLOCKED(m)  (((m) >= MENU_GAMES) && (MENU_IS_GROUP(m) == false))
 
 
 // QuickMenus
@@ -391,6 +408,7 @@ enum VFO_SCREEN_QUICK_MENU_ITEMS
 	VFO_SCREEN_QUICK_MENU_TONE_SCAN,
 	VFO_SCREEN_QUICK_MENU_DUAL_SCAN,
 	VFO_SCREEN_QUICK_MENU_FREQ_BIND_MODE,
+	VFO_SCREEN_QUICK_MENU_CLOSE_CALL, // near signal finder (last, so no saved QuickKey moves)
 	NUM_VFO_SCREEN_QUICK_MENU_ITEMS
 };
 
@@ -458,6 +476,7 @@ enum
 
 extern menuDataGlobal_t 		menuDataGlobal;
 extern const menuItemsList_t 	menuDataMainMenu;
+const char *menuSystemGroupTitle(int menu);
 extern const menuItemsList_t 	menuDataContact;
 extern const menuItemsList_t 	menuDataOptions;
 extern bool lockscreenIsRearming;
@@ -489,6 +508,7 @@ menuStatus_t menuUserManual(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuChannelZone(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuDMRFinder(uiEvent_t *event, bool isFirstRun); // uiChannelMode.c
 menuStatus_t menuP25Test(uiEvent_t *event, bool isFirstRun); // p25RxTest.c
+menuStatus_t menuCloseCall(uiEvent_t *event, bool isFirstRun); // uiVFOMode.c
 void menuChannelZoneStartDelete(int channelIndex); // opens the delete confirmation for this channel
 const char *menuChannelZoneDeleteLabel(void);     // "Kanali Sil" / "Delete Channel"
 menuStatus_t menuMorseTrain(uiEvent_t *event, bool isFirstRun);
@@ -518,11 +538,17 @@ void uiChannelModeSaveSquelch(void); // writes a squelch set with Up/Down that i
 int16_t uiChannelModeNsInfoY(void);    // NS_INFO_Y, or NS_DMR_INFO_Y in DMR
 int16_t uiChannelModeNsFreqMidY(void); // the middle of the frequency line, for the VFO's marker
 bool uiVFOModeNewScreenActive(void); // the VFO is in a state the colour screen draws
+bool uiVFOModeIsRangeScan(void); // the VFO in use is set to the range scan, running or not
+void uiVFOModeSideSelected(void); // A/B listening has made the other VFO the one in use
+void uiVFOModeStepText(char *buf, size_t len); // the tuning step: 12.5k
 void uiChannelModeNsPrint(int16_t x, int16_t y, const char *text, ucFont_t font, ucTextAlign_t align, uint32_t onDark, uint32_t onLight);
 int16_t uiChannelModeNsChip(int16_t x, int16_t y, int16_t maxX, const char *text, uint32_t padDark, uint32_t padLight, uint32_t textDark, uint32_t textLight);
 void uiChannelModeNsFrequency(uint32_t freq, uint32_t onDark, uint32_t onLight);
 void uiChannelModeNsLowerHalf(int txTimeSecs); // labels, S-meter and caller, or the talk time; then the footer
 void uiChannelModeNsFooter(void);
+bool uiChannelModeClockText(char *buf, size_t len); // "14:30"; false while the clock is not set
+void uiChannelModeToneText(char *buf, size_t len, char prefix, uint16_t tone);
+int uiChannelModeTypedNumber(void); // the channel number being typed, 0 when none is
 menuStatus_t menuRSSIScreen(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuLastHeard(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuGeneralOptions(uiEvent_t *event, bool isFirstRun);

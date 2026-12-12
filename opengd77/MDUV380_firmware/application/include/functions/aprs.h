@@ -161,6 +161,22 @@ void aprsBeaconingResetTimers(void);
 // Sends an arbitrary APRS information field - a message or its acknowledgement.
 // Keys the radio; aprsBeaconingTxStateTick() unkeys when the frame has gone.
 bool aprsSendInfoField(const char *info);
+// The current channel is on an APRS frequency.
+bool aprsChannelIsPackets(void);
+
+// Messages between stations. One sent from here is sent again until the other
+// station acknowledges it, and one received is acknowledged by itself when the
+// channel has an APRS config - without one the radio has no SSID to answer with.
+#define APRS_MESSAGE_NOTE_MS              10000U // how long "message from ..." stays on the screen
+// Looks after a message that has just been sent: the information field with its
+// "{identifier" at the end.
+void aprsMessageTrack(const char *info);
+// A message for this station was heard; id is "" when the sender wants no answer.
+void aprsMessageReceived(const char *from, const char *addressee, const char *id);
+// An acknowledgement or a refusal was heard. False when nothing sent matches it.
+bool aprsMessageAcknowledged(const char *from, const char *id, bool refused);
+// Something is still to be sent or answered, so the receiver has to stay on.
+bool aprsMessageIsWaiting(void);
 void aprsBeaconingPrepareSatelliteConfig(void);
 void aprsBeaconingInvalidateFixedPosition(void);
 bool aprsBeaconingIsSuspended(void);

@@ -48,7 +48,7 @@
 //     past it stops the build rather than overwriting the memory after the arena.
 // New digital modes (NXDN, M17, ...) go in as DIGITAL: they are never on at the same time as P25 or YSF.
 
-#define MODE_ARENA_SIZE 18344u   // the largest owner: P25 / YSF / NXDN / M17 / D-STAR, 18344 bytes (M17's Codec2 scratch, D-STAR's link)
+#define MODE_ARENA_SIZE 18856u   // the largest owner: P25 / YSF / NXDN / M17 / D-STAR (M17's Codec2 scratch, D-STAR's link, the P25 trunk follower)
 
 typedef enum
 {

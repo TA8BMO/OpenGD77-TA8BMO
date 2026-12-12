@@ -352,7 +352,11 @@ typedef struct
 	uint8_t		SSID;
 } APRS_Paths_t;
 
-typedef struct
+// 64 bytes, as the CPS writes it. Newer CPS versions (format marker 0x4153) keep
+// a transmit frequency where the older format (0x4152) had unused bytes, and
+// hold the ambiguity one bit higher in the flags. Read those two through
+// codeplugAPRSGetTxFrequency() and codeplugAPRSGetAmbiguity(), not directly.
+typedef struct __attribute__((packed))
 {
 	char 			name[8];
 	uint8_t 		senderSSID;
@@ -362,7 +366,8 @@ typedef struct
 	uint8_t			iconTable;
 	uint8_t			iconIndex;
 	char 			comment[24];
-	uint8_t			reserved[6];
+	uint32_t		txFrequency; // 10 Hz units, 0 = the channel's own
+	uint8_t			reserved[2];
 	uint8_t			flags;
 	uint16_t		magicVer;
 } 	codeplugAPRS_Config_t;
@@ -496,6 +501,10 @@ bool codeplugSaveLastUsedChannelInZone(void);
 int codeplugAPRSConfigGetCount(void);
 bool codeplugAPRSGetDataForIndex(int index, codeplugAPRS_Config_t *APRS_Buf);
 bool codeplugAPRSSetDataForIndex(int index, codeplugAPRS_Config_t *config); // index up to count + 1
+uint32_t codeplugAPRSGetTxFrequency(const codeplugAPRS_Config_t *config); // 10 Hz units, 0 = beacons go out on the channel's own
+void codeplugAPRSSetTxFrequency(codeplugAPRS_Config_t *config, uint32_t frequency);
+uint8_t codeplugAPRSGetAmbiguity(const codeplugAPRS_Config_t *config);
+bool codeplugAPRSChannelIsBeaconOnly(const struct_codeplugChannel_t *channel); // an APRS channel, with no tones or VOX of its own
 bool codeplugAPRSDeleteIndex(int index); // 1..count; later configs move up, channels are renumbered to match
 bool codeplugSetRadioName(const char *name);
 int codeplugAPRSGetIndexOfName(char *configName);

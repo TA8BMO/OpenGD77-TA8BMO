@@ -31,6 +31,7 @@
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "functions/voicePrompts.h"
 
 #define NUM_DTMF_DIGITS  16
@@ -142,9 +143,16 @@ static void updateCursor(void)
 		{
 			sLen *= 8;
 
-			displayThemeApply(THEME_ITEM_FG_TEXT_INPUT, THEME_ITEM_BG);
-			displayPrintCore((((DISPLAY_SIZE_X - sLen) >> 1) + sLen), (DISPLAY_SIZE_Y / 2), "_", FONT_SIZE_3, 0, blink);
-			displayThemeResetToDefault();
+			if (uiUtilityNewScreen())
+			{
+				umNumberEntry(menuName[menuDataGlobal.currentItemIndex], digits, NULL, blink);
+			}
+			else
+			{
+				displayThemeApply(THEME_ITEM_FG_TEXT_INPUT, THEME_ITEM_BG);
+				displayPrintCore((((DISPLAY_SIZE_X - sLen) >> 1) + sLen), (DISPLAY_SIZE_Y / 2), "_", FONT_SIZE_3, 0, blink);
+				displayThemeResetToDefault();
+			}
 
 			blink = !blink;
 			lastBlink = m;
@@ -224,6 +232,10 @@ static void updateScreen(bool inputModeHasChanged)
 	}
 
 	displayThemeResetToDefault();
+	if (uiUtilityNewScreen())
+	{
+		umNumberEntry(menuName[menuDataGlobal.currentItemIndex], digits, ((pcIdx == 0) ? NULL : buf), (pcIdx == 0));
+	}
 	displayRender();
 }
 

@@ -25,6 +25,7 @@
  * USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
  */
+#include "user_interface/uiAbMode.h"
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiLocalisation.h"
@@ -67,7 +68,7 @@ typedef struct
 	ticksTimer_t           hideTimer;
 	uiNotificationType_t   type;
 	uiNotificationID_t     id;
-	char                   message[16]; // 15 char + NULL
+	char                   message[20]; // 19 char + NULL, what fits inside the box
 } uiNotificationData_t;
 
 static uiNotificationData_t notificationData =
@@ -135,6 +136,21 @@ void uiNotificationRefresh(void)
 {
 	if (notificationData.visible)
 	{
+		// The new screens' box (as on the A/B screen) also over the menus and the
+		// other screens, for the volume and plain messages: the squelch and power
+		// boxes of the A/B screen name its A or B side, so they stay A/B only
+		if (uiAbPopupActive() ||
+				(uiUtilityNewScreen() && (trxTransmissionEnabled == false) &&
+						((notificationData.type == NOTIFICATION_TYPE_MESSAGE)
+#if defined(HAS_SOFT_VOLUME)
+								|| (notificationData.type == NOTIFICATION_TYPE_VOLUME)
+#endif
+						)))
+		{
+			uiAbDrawPopup(notificationData.type, notificationData.message, screenNotificationBufData);
+			return;
+		}
+
 #if defined(PLATFORM_MD9600) || defined(PLATFORM_GD77) || defined(PLATFORM_GD77S) || defined(PLATFORM_DM1801) || defined(PLATFORM_DM1801A) || defined(PLATFORM_RD5R)
 		// copy the primary screen content
 		memcpy(screenNotificationBufData, displayGetPrimaryScreenBuffer(), sizeof(screenNotificationBufData));

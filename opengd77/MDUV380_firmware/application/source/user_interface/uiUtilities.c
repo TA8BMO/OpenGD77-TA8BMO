@@ -34,6 +34,7 @@
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiAbMode.h"
 #include "hardware/SPI_Flash.h"
 #include "functions/trx.h"
 #include "functions/rxPowerSaving.h"
@@ -1873,6 +1874,71 @@ static void headerSetColour(bool newScreen, uint16_t bg, uint32_t onDark, uint32
 
 #define HEADER_TEXT_COLOURS  0xC8D2E6U, 0x203050U
 
+// GPS for the header: 0 off, 1 searching, 2 satellites seen, 3 fix.
+int uiUtilityGpsState(void)
+{
+#if defined(HAS_GPS)
+	if (nonVolatileSettings.gps < GPS_MODE_ON)
+	{
+		return 0;
+	}
+	if ((gpsData.Status & GPS_STATUS_HAS_FIX) == GPS_STATUS_HAS_FIX)
+	{
+		return 3;
+	}
+	return (((gpsData.SatsInViewGP + gpsData.SatsInViewBD) > 0) ? 2 : 1);
+#else
+	return 0;
+#endif
+}
+
+// True once each time the state has changed, so that the screen redraws its header.
+bool uiUtilityGpsStateChanged(void)
+{
+	static int last = -1;
+	int now = uiUtilityGpsState();
+
+	if (now != last)
+	{
+		bool first = (last == -1);
+
+		last = now;
+		return (first == false);
+	}
+	return false;
+}
+
+// A small cross-hair, centred on cx/cy, 9x9: grey searching, amber with
+// satellites in view, green with a fix (filled centre). Nothing when off.
+void uiUtilityDrawGpsIcon(int16_t cx, int16_t cy)
+{
+	static const uint32_t dark[4] = { 0, 0x9AA6BDU, 0xFFC857U, 0x3BD16FU };
+	static const uint32_t light[4] = { 0, 0x5A6478U, 0x9A6A00U, 0x107A30U };
+	int state = uiUtilityGpsState();
+	uint16_t fg, bg;
+
+	if (state == 0)
+	{
+		return;
+	}
+	displayGetForegroundAndBackgroundColours(&fg, &bg);
+	displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(dark[state], light[state]), bg);
+	displayDrawCircle(cx, cy, 3, false);
+	displayFillRect((cx - 4), cy, 1, 1, false);
+	displayFillRect((cx + 4), cy, 1, 1, false);
+	displayFillRect(cx, (cy - 4), 1, 1, false);
+	displayFillRect(cx, (cy + 4), 1, 1, false);
+	if (state == 3)
+	{
+		displayFillCircle(cx, cy, 1, false);
+	}
+	else
+	{
+		displayFillRect(cx, cy, 1, 1, false);
+	}
+	displaySetForegroundAndBackgroundColours(fg, bg);
+}
+
 void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 {
 	const int MODE_TEXT_X_OFFSET = 1;
@@ -1896,6 +1962,12 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 	int volts = -1, mvolts = -1;
 	int batteryPercentage = -1;
 	int16_t itemOffset = 0;
+
+	if (uiAbScreenActive())
+	{
+		uiAbDrawHeader();
+		return;
+	}
 
 	if (settingsIsOptionBitSet(BIT_BATTERY_VOLTAGE_IN_HEADER))
 	{
@@ -2220,8 +2292,12 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 	{
 		bool hasFix = ((gpsData.Status & GPS_STATUS_HAS_FIX) == GPS_STATUS_HAS_FIX);
 
-		// Green once there is a fix, on both screens.
-		if (hasFix)
+		// The new screens: the cross-hair. Classic: the word, green once there is a fix.
+		if (newScreen)
+		{
+			uiUtilityDrawGpsIcon((DISPLAY_SIZE_X - 45), (DISPLAY_Y_POS_HEADER + 3));
+		}
+		else if (hasFix)
 		{
 			uint16_t fg, bg;
 

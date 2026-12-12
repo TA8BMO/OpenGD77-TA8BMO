@@ -113,6 +113,7 @@ typedef enum
 #endif
 	BIT_SATELLITE_MANUAL_AUTO       = (1 << 9),
 	BIT_UNUSED_1			       	= (1 << 10),
+#define BIT_MENU_LOOK_KEYPAD BIT_UNUSED_1 // the main menu as a live keypad (uiModernScreens.c). Never set before
 #if defined(PLATFORM_MD9600)
 	BIT_SPEAKER_CLICK_SUPPRESS      = (1 << 11),
 #endif
@@ -140,6 +141,8 @@ typedef enum
 	BIT_LANGUAGE_RUSSIAN            = (1 << 27), // fourth built-in language; wins over the two above. Never set before either
 	BIT_LANGUAGE_GERMAN             = (1 << 28), // fifth built-in language; wins over the three above. Never set before either
 	BIT_CLASSIC_SCREEN              = (1 << 29), // the stock channel screen instead of the colour one. Never set before, so every radio gets the new screen
+	BIT_MENU_LOOK_SCALE             = (1 << 30), // the menus as a tuning scale instead of a dial (uiModern.c). Never set before
+	BIT_PIN_LOOK_BOXES              = (int) (1U << 31), // the password asked for in boxes instead of on a lock screen (uiModern.c). Never set before
 } bitfieldOptions_t;
 
 #if defined(PLATFORM_MD9600)

@@ -53,6 +53,7 @@
 // or the I2S link themselves.
 // ---------------------------------------------------------------------------
 #include <math.h>
+#include "user_interface/uiAbMode.h"
 #include "functions/fiveToneDecode.h"
 #include "functions/callLog.h"
 #include "functions/dtmfDecode.h"
@@ -452,7 +453,13 @@ static void ftStop(void)
 
 	if (ftHaveSavedE0)
 	{
-		SPI0WritePageRegByte(FT_C6000_PAGE, FT_C6000_CODEC_REG, ftSavedE0);
+		// The saved value belongs to FM receive. Once the radio is transmitting, or
+		// has gone over to DMR, the register has been set up afresh for that, with
+		// the microphone on: putting the old value back would cut it off.
+		if ((trxGetMode() == RADIO_MODE_ANALOG) && (trxTransmissionEnabled == false))
+		{
+			SPI0WritePageRegByte(FT_C6000_PAGE, FT_C6000_CODEC_REG, ftSavedE0);
+		}
 		ftHaveSavedE0 = false;
 	}
 
@@ -528,12 +535,12 @@ void fiveToneDecodeTick(bool hasSignal)
 	{
 		static uint32_t ftWatchedRxFreq = 0;
 
-		if (currentChannelData->rxFreq != ftWatchedRxFreq)
+		if (uiAbWatchedRxFreq() != ftWatchedRxFreq)
 		{
 			char dtmfCode[DTMF_DECODE_CODE_LEN + 1];
 			bool wasShowing = (ftHaveCode || dtmfDecodeGetLast(dtmfCode, NULL));
 
-			ftWatchedRxFreq = currentChannelData->rxFreq;
+			ftWatchedRxFreq = uiAbWatchedRxFreq();
 			fiveToneDecodeClearLast();
 			dtmfDecodeClearLast();
 

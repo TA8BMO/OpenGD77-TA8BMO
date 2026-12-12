@@ -64,7 +64,8 @@ typedef struct
 	uint16_t p25Nac;                   // 0 .. DIGM_NAC_MAX, or DIGM_NAC_AUTO
 	uint8_t nxdnRan;                   // 0 .. DIGM_RAN_MAX, or DIGM_RAN_AUTO
 	uint8_t ysfDgid;                   // 0 .. DIGM_DGID_MAX
-	uint16_t spare;                    // 0
+	uint8_t p25Trunk;                  // p25TrunkMode_t (p25Trunk.h); 0, off, in a record from before it
+	uint8_t spare;                     // 0
 	uint16_t crc;                      // of everything before it
 	digDstar_t ds;
 } digModes_t;
@@ -77,6 +78,8 @@ void digModesPut(const digModes_t *from);  // a copy taken before (a menu left w
 void digModesSetP25Tg(uint32_t tg);        // past DIGM_TG_MAX: not taken
 void digModesSetNxdnTg(uint32_t tg);
 void digModesSetP25Nac(uint32_t nac);      // past DIGM_NAC_MAX: automatic
+uint8_t digModesP25Trunk(void);            // p25TrunkMode_t
+void digModesSetP25Trunk(uint32_t mode);   // past the last one: not taken
 void digModesSetNxdnRan(uint32_t ran);     // past DIGM_RAN_MAX: automatic
 void digModesSetYsfDgid(uint32_t dgid);    // past DIGM_DGID_MAX: not taken
 void digModesSetDstarModule(uint32_t v);   // each past its largest value: not taken

@@ -31,6 +31,10 @@ Der schmale Balken rechts zeigt, wo du im Text bist.
 
 Das Handbuch ist immer über Menü > Handbuch erreichbar.
 
+Das Hauptmenü hat 12 Gruppen in der Reihenfolge der Tasten: 1 Kanäle/Zonen, 2 Kontakte, 3 Logs, 4 Werkzeuge, 5 APRS, 6 GPS & Uhr, 7 Satellit, 8 Ton, 9 Anzeige, * Funkgerät, 0 System, # Handbuch. Die ganze alte Optionen-Liste liegt unter System > Optionen.
+Werkzeuge: Signalmesser, 5-Ton-Ruf, DMR-Finder, Morse und Fuchsjagd. 5-Ton, Morse und Fuchsjagd nur auf einem FM-Kanal, der DMR-Finder nur auf einem DMR-Kanal.
+Das Menü-Aussehen wird unter Anzeige > Anzeige > Menü gewählt: Drehrad, Skala oder Tasten. Bei Tasten öffnet eine Zahl (oder * und #) die Gruppe; langes * oder # sperrt die Tasten oder die PTT.
+
 @@ Tasten
 Tastennamen in diesem Handbuch:
 - Grün: Menü-, Bestätigungs- und Sendetaste
@@ -68,14 +72,55 @@ Was auf dem Bildschirm zu sehen ist:
 
 Hinweis: Diese Tastenkürzel gelten nur auf analogen Kanälen. Auf einem digitalen (DMR) Kanal wechselt * den Zeitschlitz (TS).
 
+@@ A/B Empfang
+Das Funkgerät hört zwei Kanäle abwechselnd: A und B. Einschalten unter Menü > Funkgerät > A/B Empfang.
+
+Es gibt nur einen Empfänger. Er wechselt schnell zwischen den beiden Kanälen und bleibt dort stehen, wo er ein Signal findet. Sind beide belegt, hört man nur einen, und der Anfang eines Rufs kann fehlen.
+
+[EINSTELLUNGEN]
+- A/B: ein oder aus
+- Bild: "Zwei gleich" zeigt zwei gleich große Felder, "Groß+klein" ein großes und ein kleines
+- Seite B: ein Kanal oder der VFO
+- PTT: "Gewählte" sendet immer auf der gewählten Seite, "Zul. gehört" auf der zuletzt gehörten
+- Warten: wie viele Sekunden es nach einem Ruf dort bleibt (2, 5 oder 10)
+Wert mit links/rechts ändern, mit Grün speichern.
+
+[TASTEN]
+- Rot kurz: zwischen A und B wechseln
+- Rot lang: VFO-Bildschirm
+- Pfeil auf/ab: Kanal der gewählten Seite wechseln. Ist B der VFO, ändert sich die Frequenz um einen Schritt.
+- Ziffern und Grün: Frequenz eingeben, wenn B der VFO ist (1455 = 145.500)
+
+[BILDSCHIRM]
+- Das Feld mit "PTT": auf dieser Seite wird gesendet
+- Grünes Feld: diese Seite empfängt
+- Rotes Feld: du sendest
+- "Wartet": der Ruf ist zu Ende, es wird auf Antwort gewartet
+- "Gehört": wann diese Seite zuletzt gehört wurde
+- "Falscher Ton": ein Signal ist da, aber nicht mit dem Ton des Kanals. Das Gerät bleibt dort nicht stehen.
+
+[VFO-BILDSCHIRM]
+Ist A/B an, hört der VFO-Bildschirm VFO A und VFO B abwechselnd. A und B des Kanalbildschirms bleiben, wie sie sind.
+- Rot kurz: zwischen VFO A und VFO B wechseln
+- Rot lang: Kanalbildschirm
+- "TX-0.600": Ablage der Sendefrequenz. "TX=RX": keine Ablage.
+- Große violette Ziffern: die Pfeile ändern jetzt die Sendefrequenz (SK2+Ab zum Einschalten, SK2+Auf zum Beenden)
+- Unten rechts steht das Frequenzraster.
+- Beim Bereichs-Suchlauf sucht der gewählte VFO, der andere ist nicht zu hören. Zweikanalüberwachung und Spektrum haben eigene Bildschirme.
+
+[GUT ZU WISSEN]
+- Eco arbeitet nicht, solange A/B an ist; der Akku hält etwas kürzer.
+- Ein Dauerträger auf einem FM-Kanal ohne Ton hält das Gerät auf dieser Seite.
+- In Menüs und beim Suchlauf hört man nur die gewählte Seite.
+
 @@ 5-Ton senden
 5-Ton ist das CCIR-Selektivrufsystem, das auch Aselsan-Geräte nutzen. Jeder Kanal kann einen 5-stelligen Identcode (ANI) bekommen.
 
 [STANDARD]
-Menü > Einstellungen > Einstellungen > 5-Ton wählt den Standard: CCIR (100 ms), CCIR-70, ZVEI-1, ZVEI-2, PZVEI (70 ms) oder EIA (33 ms). Das Funkgerät nutzt ihn zum Senden und zum Dekodieren, also denselben wie die anderen Geräte wählen. Es wird immer nur ein Standard dekodiert.
+Menü > Funkgerät > Einstellungen > 5-Ton wählt den Standard: CCIR (100 ms), CCIR-70, ZVEI-1, ZVEI-2, PZVEI (70 ms) oder EIA (33 ms). Das Funkgerät nutzt ihn zum Senden und zum Dekodieren, also denselben wie die anderen Geräte wählen. Es wird immer nur ein Standard dekodiert.
 
 [CODE SETZEN]
-In Menü > Kanal die Zeile "5T:" aufrufen und die 5 Ziffern eingeben. Führende Nullen bleiben erhalten (Beispiel: 03310). Nach der fünften Ziffer wird der Code gespeichert und das Senden wechselt auf "St". Beim Eingeben speichert Grün, Rot bricht ab.
+In Menü > Kanäle/Zonen > Kanal die Zeile "5T:" aufrufen und die 5 Ziffern eingeben. Führende Nullen bleiben erhalten (Beispiel: 03310). Nach der fünften Ziffer wird der Code gespeichert und das Senden wechselt auf "St". Beim Eingeben speichert Grün, Rot bricht ab.
 
 Sendemodus mit dem Kanalknopf ändern:
 - St: senden beim PTT-Druck
@@ -110,14 +155,14 @@ Bis zu 63 Kontakte sind möglich. Sie erscheinen auch in Kontakte > DTMF und kö
 - Ein Code ohne Kontakt wird als Zahl angezeigt.
 
 [ANRUF-LOG]
-Menü > Logs > Anruf-Log. Jeder 5-Ton-Ruf und jede empfangene DTMF-Folge wird mit Zeit und Frequenz gespeichert und bleibt nach dem Ausschalten erhalten. Der neueste oben; bis zu 32 Anrufe (ist es voll, wird der älteste überschrieben).
+Menü > Logs > APRS/Rufe/Morse > Anruf-Log. Jeder 5-Ton-Ruf und jede empfangene DTMF-Folge wird mit Zeit und Frequenz gespeichert und bleibt nach dem Ausschalten erhalten. Der neueste oben; bis zu 32 Anrufe (ist es voll, wird der älteste überschrieben).
 - Eine Zeile zeigt Zeit, Typ (5T oder DT) und Name (bei Kontakt) oder Code.
 - Grün: der Anruf vollständig - Typ, Frequenz, Code, Name, Datum und Zeit. Hoch/Runter zum neueren und älteren Anruf.
 - # halten löscht das Log.
 Eine einzelne DTMF-Ziffer wird nicht geloggt (könnte aus Sprache stammen); eine DTMF-Folge nach 2 Sekunden Stille. War die Uhr nicht gestellt, zeigt die Zeit --:--.
 
 [AUTOMATISCHE ANTWORT]
-In Menü > Kanal die Zeile "5T Antw." mit dem Kanalknopf auf An stellen. Der Kanal braucht auch einen ANI-Code.
+In Menü > Kanäle/Zonen > Kanal die Zeile "5T Antw." mit dem Kanalknopf auf An stellen. Der Kanal braucht auch einen ANI-Code.
 
 Wenn dich jemand ruft, das Gerät:
 - wartet etwa 1,2 Sekunden,
@@ -143,7 +188,7 @@ Während DTMF läuft, warten die 5-Ton- und Morse-Decoder, damit DTMF keinen fal
 @@ RX Recorder
 Nimmt jede gehörte FM-Aussendung selbst auf, zum späteren Anhören. Aufnahmen bleiben nach dem Ausschalten erhalten.
 
-Öffnen: Menü > Logs > RX Recorder. Oberste Zeile ist "Aufnahme: An/Aus", Grün schaltet um. Startet ausgeschaltet.
+Öffnen: Menü > Logs > APRS/Rufe/Morse > RX Recorder. Oberste Zeile ist "Aufnahme: An/Aus", Grün schaltet um. Startet ausgeschaltet.
 
 [WIE ES AUFNIMMT]
 - Die Aufnahme beginnt beim Öffnen des Squelch und endet beim Schließen; jede Aussendung ist eine Aufnahme.
@@ -151,7 +196,7 @@ Nimmt jede gehörte FM-Aussendung selbst auf, zum späteren Anhören. Aufnahmen 
 - Wird während einer Aussendung ein 5-Ton- oder DTMF-Code decodiert, zeigt die Aufnahme auch, wer sprach.
 - Bei eingeschaltetem Recorder zeigt ein rotes REC links vom Signalbalken auf Kanal- und VFO-Bildschirm, mit rotem Punkt während der Aufnahme. Es bleibt auch im invertierten (schwarzen) Modus rot.
 - Während der Aufnahme warten APRS- und Morse-Decoder; 5-Ton und DTMF laufen weiter.
-- Auf der APRS-Frequenz (144.800) und in DMR wird nicht aufgenommen.
+- Auf der APRS-Frequenz (144.800 oder die TX-Frequenz der APRS-Einstellung des Kanals) und in DMR wird nicht aufgenommen.
 - Bei angeschlossenem USB-Computer wird nicht aufgenommen.
 
 [ORDNER]
@@ -214,7 +259,7 @@ Nachricht mit der Tastatur eingeben (höchstens 20 Zeichen). Grün drücken, und
 - Pfeil hoch/runter: Tempo, 5 bis 30 WPM, Start bei 12.
 - Rot kurz: letzten Buchstaben löschen. Ist es leer, verlassen.
 - Rot lang: alles löschen und verlassen.
-- *: zum Morse-Log (auch Menü > Logs > Morse Log).
+- *: zum Morse-Log (auch Menü > Logs > APRS/Rufe/Morse > Morse Log).
 
 [MIT PTT EINGEBEN]
 Auf diesem Bildschirm arbeitet die PTT als Taste. Gibst du Morse mit der PTT, SENDET das Gerät NICHT; es decodiert deine Tastung und fügt sie als Buchstaben hinzu. Ist die Nachricht fertig, sende sie mit Grün.
@@ -253,9 +298,9 @@ Tasten:
 - Rot: verlassen
 
 @@ APRS Empfang
-Das Gerät decodiert automatisch die APRS-Pakete, die es auf 144.800 MHz auf einem analogen FM-Kanal hört. Auf dieser Frequenz wird das Energiesparen (Eco) automatisch abgeschaltet, um kurze Pakete nicht zu verpassen.
+Das Gerät decodiert automatisch die APRS-Pakete, die es auf 144.800 MHz auf einem analogen FM-Kanal hört. Auf dieser Frequenz wird das Energiesparen (Eco) automatisch abgeschaltet, um kurze Pakete nicht zu verpassen. Nutzt du eine andere APRS-Frequenz, trage sie als TX in die APRS-Einstellung des Kanals ein, dann gilt es auch dort.
 
-Öffnen: Menü > Logs > APRS Log.
+Öffnen: Menü > Logs > APRS/Rufe/Morse > APRS Log.
 
 Die letzten 16 Stationen werden gespeichert. Eine erneut gehörte Station ersetzt ihren alten Eintrag und rückt nach oben, so kann eine viel bakende Station die anderen nicht verdrängen. Nachrichten an dich werden so nie entfernt. Die betrachtete Station bleibt gewählt, während die Liste sich aktualisiert. Der Bildschirm hat zwei Ansichten.
 
@@ -297,7 +342,9 @@ Zwei Felder: An (das Rufzeichen der anderen Station, höchstens 9 Zeichen) und N
 - Rot lang: beide Felder löschen
 - * oder SK1: zum WhatsApp-Bildschirm
 
-Am Ende der Nachricht wird eine Folgenummer angehängt, damit die andere Station bestätigen kann.
+Am Ende der Nachricht wird eine Folgenummer angehängt. Bestätigt die andere Station, erscheint "Erhalten". Sonst wird die Nachricht noch dreimal gesendet, nach 30, 60 und 120 Sekunden, dann erscheint "Ohne ACK". Das gilt auch für WhatsApp und E-Mail.
+
+Eine Nachricht an dich hat einen eigenen Ton und zeigt den Absender. Hat der Kanal eine APRS-Einstellung und ist die Nachricht genau an dein Rufzeichen mit SSID gerichtet, sendet das Funkgerät die Bestätigung selbst. Ist die Frequenz belegt, wartet es; beim Suchlauf und auf einem anderen Kanal sendet es nicht.
 
 @@ WhatsApp
 Sendet eine WhatsApp-Nachricht an eine Telefonnummer über APRS. Weitergeleitet vom WTSAPP-Gateway im APRS-Netz. Dafür muss es in deiner Nähe eine Station geben, die APRS mit dem Internet verbindet (ein iGate).
@@ -338,26 +385,27 @@ Ist die Adresse unvollständig (kein @, oder kein Punkt nach dem @), wird nicht 
 Tasten wie beim WhatsApp-Bildschirm: Hoch/Runter wechselt das Feld, Grün sendet, Rot löscht oder verlässt, Rot lang löscht alles.
 
 @@ APRS Bake
-Die Bake sendet deine Position in Abständen ins APRS-Netz. Einstellungen: Menü > Optionen > APRS Einstell.
+Die Bake sendet deine Position in Abständen ins APRS-Netz. Einstellungen: Menü > APRS > APRS Einstell.
 
 Die gesendete Position wird in dieser Reihenfolge gewählt: die feste Position aus der APRS-Einstellung (falls gesetzt), sonst der GPS-Fix. Ergibt das 0,0 (feste Position auf null, oder GPS noch ohne Fix), sendet das Gerät nicht 0,0: es sendet den aktuellen GPS-Fix, sonst die zuletzt gespeicherte Position (letzter GPS-Fix oder von Hand eingegeben). Das ist wichtig, weil aprs.fi 0,0 als ungültig behandelt und dich nicht auf der Karte zeigt. Hatte das Gerät nie eine Position, geht die Bake trotzdem mit 0,0 raus; hole einmal einen GPS-Fix oder gib eine feste Position ein, um auf der Karte zu erscheinen.
 
-Welche APRS-Einstellung die Bake nutzt, wird pro Kanal gewählt: Menü > Kanal > die APRS-Zeile.
+Welche APRS-Einstellung die Bake nutzt, wird pro Kanal gewählt: Menü > Kanäle/Zonen > Kanal > die APRS-Zeile.
 
 [APRS EINSTELLUNGEN]
-Menü > Funk-Setup > APRS Einstell. APRS-Einstellungen werden ohne CPS angelegt und geändert (bis zu 8). "+ Neue APRS Einst." ist oben; eine neue beginnt mit SSID 7, WIDE1-1, WIDE2-1 und dem Personensymbol.
+Menü > Kanäle/Zonen > Funk-Setup > APRS Einstell. APRS-Einstellungen werden ohne CPS angelegt und geändert (bis zu 8). "+ Neue APRS Einst." ist oben; eine neue beginnt mit SSID 7, WIDE1-1, WIDE2-1 und dem Personensymbol.
 - Name: der Name der Einstellung (bis 8). Mit Grün bearbeiten.
 - SSID: 0-15 mit links/rechts. Die Zeile zeigt, wie es aussieht, z.B. TA8BMO-7.
 - Pfad 1 / Pfad 2: mit Grün bearbeiten, z.B. WIDE1-1. Pfad 2 darf leer sein; Pfad 1 ist nötig.
 - Symbol: mit links/rechts - Person, Auto, Haus, Motorrad, Fahrrad, LKW, Bus, Schiff, Flugzeug, Repeater, I-Gate u.a.
 - Kommentar: mit Grün bearbeiten, bis 23 Zeichen.
+- TX: die Frequenz, auf der die Bake gesendet wird, mit den Ziffern eingegeben, z.B. 144800. Links/rechts stellt "Kanal" zurück: die Bake geht auf dem Kanal selbst hinaus. Mit einer Frequenz wechselt das Gerät dorthin, sendet die Bake in FM ohne Töne und kehrt zurück; der Kanal behält seine Töne und darf ein DMR-Kanal sein. Ist die Frequenz belegt, wartet es und versucht es erneut. Im PTT-Modus nicht benutzt.
 - Pos: GPS oder feste Position mit links/rechts. Grün nimmt die aktuelle Position (letzter GPS-Fix) als feste. Mit 2 Nachkommastellen gezeigt, mit 4 gespeichert.
 - SPEICHERN: die Einstellung wird nur mit SPEICHERN geschrieben; Rot verlässt ohne Speichern. Danach nutzt die Bake sofort die neue Einstellung.
 - LÖSCHEN: am Ende des Formulars bei bestehender Einstellung; fragt ja/nein (beginnend bei nein). Kanäle, die sie nutzten, bleiben ohne APRS; die folgenden Einstellungen rücken einen Platz auf, und Kanäle behalten dieselbe Einstellung.
 Beim Textbearbeiten löscht Rot das letzte Zeichen und kehrt bei leerem Feld unverändert zurück. Pfade und Rufzeichen werden großgeschrieben.
 
 [RUFZEICHEN]
-Menü > Funk-Setup > Rufzeichen. Ändert das Rufzeichen des Geräts (Buchstaben und Ziffern, bis 8). APRS nutzt die ersten 6 Zeichen. Wirkt sofort.
+Menü > Kanäle/Zonen > Funk-Setup > Rufzeichen. Ändert das Rufzeichen des Geräts (Buchstaben und Ziffern, bis 8). APRS nutzt die ersten 6 Zeichen. Wirkt sofort.
 
 Für Nachrichten, WhatsApp und E-Mail wird keine Position gebraucht.
 
@@ -407,14 +455,14 @@ Die Uhr (HH:MM) erscheint auf Kanal- und VFO-Bildschirm.
 
 Ist GPS an, wird die Uhr selbst gestellt, sobald ein Satelliten-Fix da ist. Ein 2D-Fix genügt. Auch wenn das Gerät lange aus war oder der Akku entfernt und die Uhr zurückgesetzt wurde, wird sie korrigiert, sobald GPS einen Fix hat.
 
-Ist keine Zeitzone gesetzt, wird türkische Zeit (UTC+3) genutzt. Für eine andere Zone: Menü > Optionen > Anzeige > Zeitzone.
+Ist keine Zeitzone gesetzt, wird türkische Zeit (UTC+3) genutzt. Für eine andere Zone: Menü > Anzeige > Anzeige > Zeitzone.
 
 Für einen GPS-Fix einige Minuten im Freien mit Himmelssicht warten. Drinnen gibt es evtl. keinen Fix.
 
 Der "Log"-Modus (Track) der GPS-Einstellung ist in dieser Firmware aus; sein Flash-Platz gehört dem RX Recorder.
 
 @@ Kanäle/Zonen
-Menü > Funk-Setup. Kanäle und Zonen werden angelegt, Zonen bearbeitet, und Rufzeichen, APRS-Einstellungen (siehe APRS Bake) und Einschaltpasswort werden am Gerät selbst gesetzt, ohne Computer oder CPS. Die Listen in diesem Menü beginnen oben.
+Menü > Kanäle/Zonen > Funk-Setup. Kanäle und Zonen werden angelegt, Zonen bearbeitet, und Rufzeichen, APRS-Einstellungen (siehe APRS Bake) und Einschaltpasswort werden am Gerät selbst gesetzt, ohne Computer oder CPS. Die Listen in diesem Menü beginnen oben.
 
 [NEUE ZONE]
 "Neue Zone" wählen und Grün drücken. Zonennamen mit der Tastatur eingeben (bis 16 Zeichen). Rot löscht das letzte Zeichen; bei leerem Namen geht Rot zurück. Grün legt die Zone an. Eine zweite Zone mit gleichem Namen wird abgelehnt. Die neue Zone wird zuerst für den nächsten neuen Kanal angeboten.
@@ -429,10 +477,10 @@ Menü > Funk-Setup. Kanäle und Zonen werden angelegt, Zonen bearbeitet, und Ruf
 - Zone: die Zone für den Kanal (links/rechts). Bei "All Channels" kommt der Kanal in keine Zone und erscheint nur in All Channels.
 - SPEICHERN: Grün speichert den Kanal.
 
-Der neue Kanal ist analog FM. Leistung und Squelch folgen den allgemeinen Einstellungen, 5-Ton und APRS sind aus. Alles später in Menü > Kanal änderbar. Langer Druck auf Rot schließt das Formular ohne Speichern. Ist die Zone voll (80 Kanäle), wird nicht gespeichert.
+Der neue Kanal ist analog FM. Leistung und Squelch folgen den allgemeinen Einstellungen, 5-Ton und APRS sind aus. Alles später in Menü > Kanäle/Zonen > Kanal änderbar. Langer Druck auf Rot schließt das Formular ohne Speichern. Ist die Zone voll (80 Kanäle), wird nicht gespeichert.
 
 [KANAL LÖSCHEN]
-Auf den zu löschenden Kanal gehen. In Menü > Kanal zur Zeile "Kanal löschen" am Listenende und Grün drücken.
+Auf den zu löschenden Kanal gehen. In Menü > Kanäle/Zonen > Kanal zur Zeile "Kanal löschen" am Listenende und Grün drücken.
 - Hat das Gerät ein Einschaltpasswort (in der CPS gesetzt), wird es zuerst gefragt. Ziffern eingeben und mit Grün bestätigen. Rot löscht die letzte Ziffer, ohne Eingabe geht es zurück.
 - Dann erscheint die Löschfrage, mit NEIN gewählt. Pfeile links/rechts oder Kanalknopf wechseln JA und NEIN; Grün bestätigt.
 - JA: der Kanal wird gelöscht und aus allen Zonen entfernt. Das Gerät kehrt zum Kanalbildschirm zurück, auf den nächsten Kanal.
@@ -456,7 +504,7 @@ Funk-Setup > Einschaltpasswort. Setzt, ändert oder entfernt das Passwort, das b
 Vergiss kein neues Passwort: das Gerät fragt es beim Einschalten. Dasselbe Passwort wird beim Löschen von Kanälen und Zonen gefragt.
 
 @@ Firmware-Info
-Menü > Firmware-Info. Seiten mit Pfeil runter blättern:
+Menü > System > Firmware-Info. Seiten mit Pfeil runter blättern:
 - Seite 1: Firmware-Version, Build-Datum und Prozessor
 - Seite 2: "Developed by TA8BMO - Special Edition" und die türkische Flagge
 - Seite 3: die Entwickler von OpenGD77 (Roger VK3KYY, Daniel F1RMB und andere)

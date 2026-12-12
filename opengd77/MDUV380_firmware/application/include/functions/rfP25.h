@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry, core/p25), MIT licence:
-// LICENSE.RadioFoundry next to this file. Include paths changed; trunking left out (CONFIG_P25_TRUNK 0).
+// LICENSE.RadioFoundry next to this file. Include paths changed; trunking (receive only) on since CONFIG_P25_TRUNK 1.
 // P25 Phase 1 (TIA-102.BAAA-A, the FDMA common air interface) at the frame level: the data units of a conventional
 // voice call as they are on air, their fields and their FEC. docs/spec/p25.md.
 //
@@ -14,7 +14,7 @@
 #include <stdint.h>
 
 #ifndef CONFIG_P25_TRUNK
-#define CONFIG_P25_TRUNK 0
+#define CONFIG_P25_TRUNK 1
 #endif
 #include "functions/rfAirFramer.h"
 

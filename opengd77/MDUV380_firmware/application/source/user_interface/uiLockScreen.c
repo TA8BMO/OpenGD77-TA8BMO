@@ -28,6 +28,7 @@
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "user_interface/uiUtilities.h"
 
 enum LOCK_STATE { LOCK_NONE = 0x00, LOCK_KEYPAD = 0x01, LOCK_PTT = 0x02, LOCK_BOTH = 0x03 };
@@ -171,6 +172,10 @@ static void redrawScreen(bool update, bool state)
 	}
 
 	displayThemeResetToDefault();
+	if (uiUtilityNewScreen())
+	{
+		umLockScreen(state, keypadLocked, PTTLocked);
+	}
 	displayRender();
 	lockDisplayed = true;
 }

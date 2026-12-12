@@ -29,6 +29,8 @@
 
 #if !defined(PLATFORM_GD77S)
 
+#include <ctype.h>
+#include "user_interface/uiAbMode.h"
 #include "main.h"
 #include "functions/settings.h"
 #include "user_interface/uiLocalisation.h"
@@ -44,7 +46,10 @@
 #endif
 #endif // CPU_MK22FN512VLL12
 #include "functions/aprs.h"
+#include "functions/p25RxTest.h"
 #include "functions/fiveToneDecode.h"
+#include "functions/voiceRecorder.h"
+#include "functions/sound.h"
 #include "hardware/HR-C6000.h"
 #include "functions/satellite.h"
 #if defined(HAS_GPS)
@@ -75,7 +80,21 @@
 #define APRS_CONFIG_SATELLITE            0U
 #define APRS_CONFIG_CHANNEL              1U
 #define APRS_ANTI_COLLISION_MS_MAX    2000U
+#define APRS_QSY_SETTLE_MS              40U // after changing frequency, before the receiver or transmitter is used
+#define APRS_QSY_CLEAR_READS             2U // readings in a row without a signal before sending on a config's own frequency
+#define APRS_QSY_RETRY_MS             5000U // found busy: wait this long, then twice, three and four times it
+#define APRS_QSY_RETRY_MULT_MAX          4U
 #define APRS_USE_COURSETO_FOR_BEARING     1
+
+#define APRS_MESSAGE_JOBS                  4 // messages and acknowledgements looked after at a time
+#define APRS_MESSAGE_INFO_MAX            112 // the longest message composed on the radio is 108 characters
+#define APRS_MESSAGE_SENDS_MAX            4U // the first one included
+#define APRS_MESSAGE_LIFE_MS         600000U // given up after this, for one that cannot be sent again
+#define APRS_MESSAGE_ACK_LIFE_MS      30000U // an acknowledgement later than this is no use
+#define APRS_MESSAGE_ACK_DELAY_MS      1000U // plus up to as much again: digipeaters repeat the message first
+#define APRS_MESSAGE_ACK_HOLD_MS      10000U // copies of a message heard this soon after answering it are the same sending
+#define APRS_MESSAGE_LATER_MS          2000U // cannot transmit just now: look again after this
+#define APRS_MESSAGE_CLEAR_READS          3U // readings in a row without a signal before sending
 
 
 #if defined(CPU_MK22FN512VLL12)
@@ -226,6 +245,9 @@ typedef struct
 	bool                         triggerBeaconing;
 	uint8_t                      decayMult; // 1 to 32
 
+	bool                         hasDoneQSY; // on the config's own frequency, the channel still to be put back
+	uint8_t                      qsyBusyCount; // tries in a row that found that frequency busy
+
 	aprsBeaconingSettings_t      settings;
 }  aprsBeaconingData_t;
 
@@ -279,6 +301,25 @@ static codeplugAPRS_Config_t *aprsConfig;
 
 volatile aprsSendProgress_t aprsTxProgress = APRS_TX_IDLE; // used in the ISR
 
+
+typedef struct
+{
+	uint32_t     rxFreq; // the channel it belongs to: it is only sent, and answered, there
+	uint32_t     txFreq;
+	ticksTimer_t nextTimer;
+	ticksTimer_t lifeTimer;
+	bool         isAck;
+	uint8_t      sends;
+	char         to[10];
+	char         id[6];
+	char         info[APRS_MESSAGE_INFO_MAX];
+} aprsMessageJob_t;
+
+// Main RAM is full. Nothing here is cleared at power-on: aprsMessageJobsUsed says
+// which are in use, one bit each.
+__attribute__((section(".ccmnoload"))) static aprsMessageJob_t aprsMessageJobs[APRS_MESSAGE_JOBS];
+static uint8_t aprsMessageJobsUsed = 0;
+static uint8_t aprsMessageClearReads = 0;
 
 static bool aprsBeaconingStateEnabled(aprsBeaconingStates_t s);
 static bool aprsBeaconingLocationIsValid(aprsBeaconingLocation_t *location);
@@ -412,9 +453,11 @@ static void enqueueHeader(AX25Encoder_t *encoderData)
 		enqueuePadOfLength(encoderData, (6U - len));
 	}
 
-	enqueueCharNrzi(encoderData, ((aprsConfig->senderSSID + '0') << 1), true);
+	// Without a path - a message from a channel that has no APRS config - the
+	// sender is the last address. A path of six spaces is not a valid one.
+	uint8_t numPaths = ((strlen(aprsConfig->paths[0].name) == 0) ? 0U : ((strlen(aprsConfig->paths[1].name) == 0) ? 1U : 2U));
 
-	uint8_t numPaths = ((strlen(aprsConfig->paths[1].name) == 0) ? 1U : 2U);
+	enqueueCharNrzi(encoderData, (((aprsConfig->senderSSID + '0') << 1) + ((numPaths == 0U) ? 1U : 0U)), true);
 
 	for (uint8_t p = 0; p < numPaths; p++)
 	{
@@ -632,6 +675,18 @@ static void aprsStartBitStream(void)
 #endif // CPU_MK22FN512VLL12
 }
 
+// Position masking: the middle of the square the position is in, 0.0005, 0.001,
+// 0.005, 0.01, 0.05, 0.1, 0.5 or 1 degree wide. It used to send the corner nearest
+// 0,0, always off the same way, and every other size was less than half of what
+// it should be, so it hid less than was asked for.
+static double aprsMaskCoordinate(double degrees, int ambiguity)
+{
+	static const uint16_t squaresPerDegree[] = { 2000, 1000, 200, 100, 20, 10, 2 };
+	double squares = ((ambiguity <= 7) ? squaresPerDegree[ambiguity - 1] : 1);
+
+	return ((floor(degrees * squares) + 0.5) / squares);
+}
+
 static bool aprsSendPacket(codeplugAPRS_Config_t *config, aprsBeaconingLocation_t *previousLocation, aprsBeaconingLocation_t *currentLocation)
 {
 	double lat;
@@ -652,7 +707,7 @@ static bool aprsSendPacket(codeplugAPRS_Config_t *config, aprsBeaconingLocation_
 	codeplugGetRadioName(myCall);
 	myCall[6] = 0; //truncate to 6 chars max
 
-	int ambiguity = (aprsConfig->flags & 0xF0) >> 4;
+	int ambiguity = codeplugAPRSGetAmbiguity(aprsConfig);
 	bool usePosition = (aprsConfig->flags & 0x02);
 
 	if (usePosition)
@@ -707,41 +762,8 @@ static bool aprsSendPacket(codeplugAPRS_Config_t *config, aprsBeaconingLocation_
 
 	if (ambiguity != 0)
 	{
-		int tmp;
-		double ambCoeff;
-
-		switch (ambiguity)
-		{
-			case 1: //0.0005 deg
-				ambCoeff = 5000;
-				break;
-			case 2: //0.001 deg
-				ambCoeff = 1000;
-				break;
-			case 3: //0.005 deg
-				ambCoeff = 500;
-				break;
-			case 4: //0.01 deg
-				ambCoeff = 100;
-				break;
-			case 5: //0.05 deg
-				ambCoeff = 50;
-				break;
-			case 6: //0.1 deg
-				ambCoeff = 10;
-				break;
-			case 7: //0.5 deg
-				ambCoeff = 5;
-				break;
-			default:
-				ambCoeff = 1;
-				break;
-		}
-		tmp = lat * ambCoeff;
-		lat = tmp / ambCoeff;
-
-		tmp = lon * ambCoeff;
-		lon = tmp / ambCoeff;
+		lat = aprsMaskCoordinate(lat, ambiguity);
+		lon = aprsMaskCoordinate(lon, ambiguity);
 	}
 
 	if (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_COMPRESSED_FORMAT))
@@ -789,23 +811,13 @@ static bool aprsSendPacket(codeplugAPRS_Config_t *config, aprsBeaconingLocation_
 	}
 	else
 	{
-		bool latHemisphere = (lat >= 0);
-		bool lonHemisphere = (lon >= 0);
+		// Rounded as a whole. Rounding the hundredths by themselves turned 12.996
+		// minutes into "12.100", one character too long, and nobody could read it.
+		int latHundredths = (int)round(fabs(lat) * 6000.0); // hundredths of a minute
+		int lonHundredths = (int)round(fabs(lon) * 6000.0);
 
-		lat = fabs(lat);
-		lon = fabs(lon);
-
-		int latDeg = (int)lat;
-		double latMins = ((lat - latDeg) * 60.0);
-		int latMinsInt = (int)latMins;
-		int latMinsDecimal = (int)round(((latMins - latMinsInt) * 1E2));
-		int lonDeg = (int)lon;
-		double lonMins = ((lon - lonDeg) * 60.0);
-		int lonMinsInt = (int)lonMins;
-		int lonMinsDecimal = (int)round(((lonMins - lonMinsInt) * 1E2));
-
-		snprintf(latStr, 16, "%02d%02d.%02d%c", latDeg, latMinsInt, latMinsDecimal, latHemisphere ? 'N' : 'S');
-		snprintf(lonStr, 16, "%03d%02d.%02d%c", lonDeg, lonMinsInt, lonMinsDecimal, lonHemisphere ? 'E' : 'W');
+		snprintf(latStr, 16, "%02d%02d.%02d%c", (latHundredths / 6000), ((latHundredths / 100) % 60), (latHundredths % 100), ((lat >= 0) ? 'N' : 'S'));
+		snprintf(lonStr, 16, "%03d%02d.%02d%c", (lonHundredths / 6000), ((lonHundredths / 100) % 60), (lonHundredths % 100), ((lon >= 0) ? 'E' : 'W'));
 
 		if (gpsAndLocationAreValid)
 		{
@@ -832,10 +844,29 @@ static bool aprsSendPacket(codeplugAPRS_Config_t *config, aprsBeaconingLocation_
 	return true;
 }
 
+// The current channel's APRS config, whether or not the beacon is in use. A
+// channel without one gets an empty one: no SSID and no path.
+static bool aprsMessageLoadConfig(void)
+{
+	codeplugAPRS_Config_t *config = &aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL];
+
+	if (codeplugAPRSGetDataForIndex(currentChannelData->aprsConfigIndex, config))
+	{
+		return true;
+	}
+
+	memset(config, 0x00, sizeof(codeplugAPRS_Config_t));
+	return false;
+}
+
 // Sends an arbitrary APRS information field: a message, or the acknowledgement
 // of one. The frame is identical to a beacon apart from what goes after the
 // header, so everything here reuses the beacon's own encoder and transmit path
 // rather than repeating it.
+//
+// The SSID and the path come from the channel's APRS config. That is read here,
+// as the beacon only loads it when it is switched on: with the beacon off a
+// message went out without its SSID and path, or with another channel's.
 //
 // The radio is keyed here and left transmitting; aprsBeaconingTxStateTick(),
 // which the main loop already calls, sees the bit stream finish and unkeys. Do
@@ -854,6 +885,7 @@ bool aprsSendInfoField(const char *info)
 		return false;
 	}
 
+	aprsMessageLoadConfig();
 	aprsConfig = &aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL];
 
 	codeplugGetRadioName(myCall);
@@ -1295,6 +1327,61 @@ static void aprsBeaconingDecayTick(bool reset)
 	}
 }
 
+// Puts the radio back on its channel after a beacon on the config's own
+// frequency. Does nothing if it never left. The order is the one the channel
+// and VFO screens load a channel in.
+static void aprsBeaconingRestoreChannel(void)
+{
+	if (aprsBcnData.hasDoneQSY == false)
+	{
+		return;
+	}
+
+	aprsBcnData.hasDoneQSY = false;
+
+	// The hotspot and the CPS run the radio themselves, and are not to be disturbed.
+	if ((menuSystemGetCurrentMenuNumber() != UI_HOTSPOT_MODE) && (trxGetMode() != RADIO_MODE_NONE))
+	{
+		bool isDigital = (currentChannelData->chMode == RADIO_MODE_DIGITAL);
+		bool forceDMO = (isDigital && (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_FORCE_DMO) != 0));
+		bool isReversed = uiDataGlobal.reverseRepeaterVFO;
+		uint32_t rxFreq;
+		uint32_t txFreq;
+
+		if (menuSystemGetRootMenuNumber() == UI_CHANNEL_MODE)
+		{
+			isReversed = uiDataGlobal.reverseRepeaterChannel;
+			forceDMO = (forceDMO || (isDigital && isReversed));
+		}
+
+		rxFreq = (isReversed ? currentChannelData->txFreq : currentChannelData->rxFreq);
+		txFreq = (isReversed ? currentChannelData->rxFreq : currentChannelData->txFreq);
+
+		if ((menuSystemGetRootMenuNumber() == UI_CHANNEL_MODE) && uiDataGlobal.talkaround)
+		{
+			txFreq = rxFreq;
+		}
+
+		trxSetFrequency(rxFreq, txFreq, (forceDMO ? DMR_MODE_DMO : DMR_MODE_AUTO));
+		trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+
+		if (isDigital == false)
+		{
+			trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
+		}
+
+		vTaskDelay((APRS_QSY_SETTLE_MS / portTICK_PERIOD_MS));
+
+		if (isDigital)
+		{
+			HRC6000ResetTimeSlotDetection();
+			HRC6000ClearActiveDMRID();
+		}
+	}
+
+	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+}
+
 static void aprsBeaconingTxStateTick(uiEvent_t *ev)
 {
 	switch(aprsTxProgress)
@@ -1317,7 +1404,7 @@ static void aprsBeaconingTxStateTick(uiEvent_t *ev)
 			}
 #endif
 			// Need to wrap this in Task Critical to avoid bus contention on the I2C bus.
-			trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
+			trxSetRxCSS(RADIO_DEVICE_PRIMARY, (aprsBcnData.hasDoneQSY ? CODEPLUG_CSS_TONE_NONE : currentChannelData->rxTone));
 			trxActivateRx(true);
 			trxIsTransmitting = false;
 			PTTToggledDown = false;
@@ -1328,6 +1415,7 @@ static void aprsBeaconingTxStateTick(uiEvent_t *ev)
 		case APRS_TX_WAIT_PTT_OFF:
 			if ((ev->buttons & BUTTON_PTT) == 0)
 			{
+				aprsBeaconingRestoreChannel();
 				aprsTxProgress = APRS_TX_IDLE;
 
 				if (aprsBcnData.settings.mode == APRS_BEACONING_MODE_MANUAL)
@@ -1390,6 +1478,7 @@ void aprsBeaconingResetTimers(void)
 		aprsBcnData.rateMessageCount = 0;
 #endif
 		aprsBcnData.decayMult = APRS_BEACON_DECAY_MULT_MIN;
+		aprsBcnData.qsyBusyCount = 0U;
 
 		aprsBeaconingInvalidateLocation(&aprsBcnData.previousLocation);
 		aprsBeaconingInvalidateFixedPosition();
@@ -1479,6 +1568,7 @@ void aprsBeaconingSetSuspend(bool suspend)
 			if (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_ENABLED) == false)
 			{
 				//aprsBcnData.decayMult = APRS_BEACON_DECAY_MULT_MIN;
+				aprsBcnData.qsyBusyCount = 0U;
 				ticksTimerStart(&aprsBcnData.checkTimer, MILLISECS_PER_SEC); // 1s timer
 				aprsBeaconingStateSetEnable(APRS_BEACONING_STATE_ENABLED, true);
 			}
@@ -1508,7 +1598,19 @@ aprsBeaconingMode_t aprsBeaconingGetMode(void)
 // Returns true if the beacon has been sent.
 bool aprsBeaconingSendBeacon(bool fromSatScreen)
 {
-	if (uiDataGlobal.Scan.active || (trxGetMode() != RADIO_MODE_ANALOG) ||
+	// A config can have a frequency of its own. The radio then goes there for the
+	// beacon, in FM and without tones, and comes back when it has been sent, so
+	// the channel can be a DMR one. In PTT mode the beacon rides on the end of an
+	// over, and from the satellite screen on the satellite's uplink: both stay
+	// where they are.
+	uint32_t qsyFrequency = (((fromSatScreen == false) && (aprsBcnData.settings.mode != APRS_BEACONING_MODE_PTT) &&
+			aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG)) ?
+					codeplugAPRSGetTxFrequency(&aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL]) : 0U);
+	uint32_t txFrequency = ((qsyFrequency != 0U) ? qsyFrequency : currentChannelData->txFreq);
+
+	if (uiDataGlobal.Scan.active || p25ModeIsOn() || // All Mode: the P25, C4FM, NXDN, M17 or D-STAR receiver has the C6000
+			((trxGetMode() != RADIO_MODE_ANALOG) && ((trxGetMode() != RADIO_MODE_DIGITAL) || (qsyFrequency == 0U))) ||
+			((trxGetMode() == RADIO_MODE_DIGITAL) && ((slotState != DMR_STATE_IDLE) || trxTransmissionEnabled)) || // not in the middle of an over
 			((fromSatScreen == false) && ((aprsBcnData.settings.mode == APRS_BEACONING_MODE_OFF) || (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_ENABLED) == false)))
 			|| (aprsTxProgress != APRS_TX_IDLE)
 	)
@@ -1585,9 +1687,10 @@ bool aprsBeaconingSendBeacon(bool fromSatScreen)
 			case APRS_BEACONING_MODE_MANUAL:
 			case APRS_BEACONING_MODE_AUTO:
 			case APRS_BEACONING_MODE_SMART_BEACONING:
-				if ((currentChannelData->txFreq != 0) &&
-						(codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) == 0) &&
-						((nonVolatileSettings.txFreqLimited == BAND_LIMITS_NONE) || trxCheckFrequencyInAmateurBand(currentChannelData->txFreq)
+				if ((txFrequency != 0) &&
+						((qsyFrequency != 0U) ? (trxGetBandFromFrequency(qsyFrequency) != FREQUENCY_OUT_OF_BAND) :
+								(codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) == 0)) &&
+						((nonVolatileSettings.txFreqLimited == BAND_LIMITS_NONE) || trxCheckFrequencyInAmateurBand(txFrequency)
 #if defined(PLATFORM_MD9600)
 								|| (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_OUT_OF_BAND) != 0)
 #endif
@@ -1606,11 +1709,39 @@ bool aprsBeaconingSendBeacon(bool fromSatScreen)
 
 					// Avoid collision.
 					uint32_t waitingForXmit = (APRS_ANTI_COLLISION_MS_MAX / RSSI_NOISE_SAMPLE_PERIOD_PIT);
-					while((waitingForXmit > 0) && (LedRead(LED_GREEN) || ((getAudioAmpStatus() & AUDIO_AMP_MODE_RF) != 0)))
+
+					if (qsyFrequency != 0U)
 					{
-						vTaskDelay((RSSI_NOISE_SAMPLE_PERIOD_PIT / portTICK_PERIOD_MS));
-						waitingForXmit--;
-						trxCheckAnalogSquelch();
+						uint32_t clearReads = 0U;
+
+						fiveToneDecodeReleaseCapture(); // the receive decoders let go of the codec before the mode changes
+
+						aprsBcnData.hasDoneQSY = true;
+						radioSetTRxDevice(RADIO_DEVICE_PRIMARY);
+						trxSetFrequency(qsyFrequency, qsyFrequency, DMR_MODE_AUTO);
+						trxSetModeAndBandwidth(RADIO_MODE_ANALOG, false);
+						trxSetRxCSS(RADIO_DEVICE_PRIMARY, CODEPLUG_CSS_TONE_NONE);
+						trxSetTxCSS(CODEPLUG_CSS_TONE_NONE);
+						trxTerminateCheckAnalogSquelch(RADIO_DEVICE_PRIMARY); // what the squelch knew was about the channel
+						LedWrite(LED_GREEN, 0);
+
+						vTaskDelay((APRS_QSY_SETTLE_MS / portTICK_PERIOD_MS));
+
+						while ((waitingForXmit > 0U) && (clearReads < APRS_QSY_CLEAR_READS))
+						{
+							clearReads = (trxFrequencyIsBusy() ? 0U : (clearReads + 1U));
+							vTaskDelay((RSSI_NOISE_SAMPLE_PERIOD_PIT / portTICK_PERIOD_MS));
+							waitingForXmit--;
+						}
+					}
+					else
+					{
+						while((waitingForXmit > 0) && (LedRead(LED_GREEN) || ((getAudioAmpStatus() & AUDIO_AMP_MODE_RF) != 0)))
+						{
+							vTaskDelay((RSSI_NOISE_SAMPLE_PERIOD_PIT / portTICK_PERIOD_MS));
+							waitingForXmit--;
+							trxCheckAnalogSquelch();
+						}
 					}
 
 					watchdogRun(true);
@@ -1623,8 +1754,19 @@ bool aprsBeaconingSendBeacon(bool fromSatScreen)
 							gpsDataInputStartStop(true);
 						}
 #endif
+						if (qsyFrequency != 0U)
+						{
+							aprsBeaconingRestoreChannel();
+
+							if (aprsBcnData.qsyBusyCount < APRS_QSY_RETRY_MULT_MAX)
+							{
+								aprsBcnData.qsyBusyCount++;
+							}
+						}
 						return false;
 					}
+
+					aprsBcnData.qsyBusyCount = 0U;
 
 					LedWrite(LED_GREEN, 0);
 					LedWrite(LED_RED, 1);
@@ -1741,6 +1883,311 @@ void aprsBeaconingSetSettings(aprsBeaconingSettings_t *src)
 	}
 }
 
+// Is the channel tuned to packets rather than speech? The frequencies below are
+// APRS ones around the world that are not used for speech elsewhere. Any other is
+// recognised when the channel's APRS config has it as its TX frequency.
+bool aprsChannelIsPackets(void)
+{
+	static const uint32_t knownFrequencies[] = { 14480000U, 14439000U, 14464000U, 14466000U, 14457500U, 14462000U, 14493000U };
+	static uint32_t configFrequency = 0U;
+	static ticksTimer_t readTimer = { 0, 0 };
+	static uint8_t configIndex = 0U;
+
+	if (currentChannelData == NULL)
+	{
+		return false;
+	}
+
+	for (size_t i = 0; i < (sizeof(knownFrequencies) / sizeof(knownFrequencies[0])); i++)
+	{
+		if (currentChannelData->rxFreq == knownFrequencies[i])
+		{
+			return true;
+		}
+	}
+
+	if (currentChannelData->aprsConfigIndex == 0U)
+	{
+		return false;
+	}
+
+	// The config is in the flash chip, and this is asked on every turn of the main loop.
+	if ((configIndex != currentChannelData->aprsConfigIndex) || ticksTimerHasExpired(&readTimer))
+	{
+		codeplugAPRS_Config_t config;
+
+		configIndex = currentChannelData->aprsConfigIndex;
+		configFrequency = (codeplugAPRSGetDataForIndex(configIndex, &config) ? codeplugAPRSGetTxFrequency(&config) : 0U);
+		ticksTimerStart(&readTimer, (2U * MILLISECS_PER_SEC));
+	}
+
+	return ((configFrequency != 0U) && (configFrequency == currentChannelData->rxFreq));
+}
+
+// The same station, whatever the SSID: a message typed without one is answered
+// with it.
+static bool aprsMessageSameStation(const char *a, const char *b)
+{
+	while ((*a != 0) && (*a != '-') && (toupper((unsigned char) *a) == toupper((unsigned char) *b)))
+	{
+		a++;
+		b++;
+	}
+
+	return (((*a == 0) || (*a == '-')) && ((*b == 0) || (*b == '-')));
+}
+
+static bool aprsMessageJobIsUsed(int i)
+{
+	return ((aprsMessageJobsUsed & (1U << i)) != 0);
+}
+
+static void aprsMessageJobFree(int i)
+{
+	aprsMessageJobsUsed &= (uint8_t) ~(1U << i);
+}
+
+// A place for a new one. When all are taken a message makes room by dropping the
+// one sent most often, or an acknowledgement; a new acknowledgement does not, as
+// the sender will repeat the message anyway.
+static aprsMessageJob_t *aprsMessageJobNew(bool isAck, const char *to, const char *id, uint32_t lifeMs)
+{
+	int slot = -1;
+
+	for (int i = 0; i < APRS_MESSAGE_JOBS; i++)
+	{
+		if (aprsMessageJobIsUsed(i) == false)
+		{
+			slot = i;
+			break;
+		}
+	}
+
+	if (slot < 0)
+	{
+		if (isAck)
+		{
+			return NULL;
+		}
+
+		slot = 0;
+		for (int i = 1; i < APRS_MESSAGE_JOBS; i++)
+		{
+			if ((aprsMessageJobs[slot].isAck == false) &&
+					(aprsMessageJobs[i].isAck || (aprsMessageJobs[i].sends > aprsMessageJobs[slot].sends)))
+			{
+				slot = i;
+			}
+		}
+	}
+
+	aprsMessageJob_t *job = &aprsMessageJobs[slot];
+
+	memset(job, 0, sizeof(aprsMessageJob_t));
+	job->rxFreq = currentChannelData->rxFreq;
+	job->txFreq = currentChannelData->txFreq;
+	job->isAck = isAck;
+	snprintf(job->to, sizeof(job->to), "%s", to);
+	snprintf(job->id, sizeof(job->id), "%s", id);
+	ticksTimerStart(&job->lifeTimer, lifeMs);
+	aprsMessageJobsUsed |= (uint8_t) (1U << slot);
+
+	return job;
+}
+
+static void aprsMessageNotify(const char *what, const char *call, const int16_t *melody)
+{
+	char note[20];
+
+	snprintf(note, sizeof(note), "%s %s", what, call);
+	displayLightTrigger(false);
+	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 4000, note, true);
+	soundSetMelody(melody);
+}
+
+static void aprsMessageNotifyFailed(const char *call)
+{
+	aprsMessageNotify(LANG5("Onay yok", "No ack", "Sin ACK", "\xCD\xE5\xF2 \xEE\xF2\xE2.", "Ohne ACK"), call, MELODY_NACK_BEEP);
+}
+
+void aprsMessageTrack(const char *info)
+{
+	const char *id = strrchr(info, '{');
+	char to[10];
+	int n = 0;
+
+	if ((id == NULL) || (strlen(info) >= APRS_MESSAGE_INFO_MAX))
+	{
+		return;
+	}
+
+	while ((n < 9) && (info[n + 1] != ' '))
+	{
+		to[n] = info[n + 1];
+		n++;
+	}
+	to[n] = 0;
+
+	aprsMessageJob_t *job = aprsMessageJobNew(false, to, (id + 1), APRS_MESSAGE_LIFE_MS);
+
+	strcpy(job->info, info);
+	job->sends = 1U;
+	ticksTimerStart(&job->nextTimer, (30U * MILLISECS_PER_SEC));
+}
+
+void aprsMessageReceived(const char *from, const char *addressee, const char *id)
+{
+	char call[16];
+	char own[20];
+	int n = 0;
+
+	// Nobody is to be answered while scanning or on a satellite, nor for a
+	// message without an identifier.
+	if ((id[0] == 0) || uiDataGlobal.Scan.active || (aprsMessageLoadConfig() == false))
+	{
+		return;
+	}
+
+	// Only the station it is addressed to, SSID and all: another radio with the
+	// same callsign may be the one that should answer.
+	codeplugGetRadioName(call);
+	while ((n < 6) && (call[n] > ' '))
+	{
+		n++;
+	}
+	call[n] = 0;
+
+	if (aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].senderSSID != 0)
+	{
+		snprintf(own, sizeof(own), "%s-%u", call, (unsigned int) aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].senderSSID);
+	}
+	else
+	{
+		snprintf(own, sizeof(own), "%s", call);
+	}
+
+	if (strcasecmp(own, addressee) != 0)
+	{
+		return;
+	}
+
+	for (int i = 0; i < APRS_MESSAGE_JOBS; i++)
+	{
+		if (aprsMessageJobIsUsed(i) && aprsMessageJobs[i].isAck &&
+				(strcmp(aprsMessageJobs[i].to, from) == 0) && (strcmp(aprsMessageJobs[i].id, id) == 0))
+		{
+			return; // a digipeater's copy of one that is being answered
+		}
+	}
+
+	aprsMessageJob_t *job = aprsMessageJobNew(true, from, id, APRS_MESSAGE_ACK_LIFE_MS);
+
+	if (job != NULL)
+	{
+		snprintf(job->info, sizeof(job->info), ":%-9.9s:ack%s", job->to, job->id);
+		ticksTimerStart(&job->nextTimer, (APRS_MESSAGE_ACK_DELAY_MS + (ticksGetMillis() % APRS_MESSAGE_ACK_DELAY_MS)));
+	}
+}
+
+bool aprsMessageAcknowledged(const char *from, const char *id, bool refused)
+{
+	for (int i = 0; i < APRS_MESSAGE_JOBS; i++)
+	{
+		aprsMessageJob_t *job = &aprsMessageJobs[i];
+		size_t idLen = (aprsMessageJobIsUsed(i) ? strlen(job->id) : 0U);
+
+		// After the identifier comes padding, or a '}' and what newer software adds.
+		if ((idLen != 0U) && (job->isAck == false) && (strncmp(job->id, id, idLen) == 0) &&
+				((id[idLen] == 0) || (id[idLen] == ' ') || (id[idLen] == '}')) && aprsMessageSameStation(job->to, from))
+		{
+			aprsMessageJobFree(i);
+
+			if (refused)
+			{
+				aprsMessageNotifyFailed(from);
+			}
+			else
+			{
+				aprsMessageNotify(LANG5("Ula\x96t\x93", "Delivered", "Entregado", "\xC4\xEE\xF8\xEB\xEE", "Erhalten"), from, MELODY_ACK_BEEP);
+			}
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool aprsMessageIsWaiting(void)
+{
+	return (aprsMessageJobsUsed != 0U);
+}
+
+// Sends what is due: an acknowledgement once, a message again and again until it
+// is acknowledged, 30s, 60s and 120s apart.
+static void aprsMessageTick(uiEvent_t *ev, int currentMenu)
+{
+	for (int i = 0; i < APRS_MESSAGE_JOBS; i++)
+	{
+		aprsMessageJob_t *job = &aprsMessageJobs[i];
+
+		if ((aprsMessageJobIsUsed(i) == false) || (ticksTimerHasExpired(&job->nextTimer) == false))
+		{
+			continue;
+		}
+
+		if ((job->isAck && (job->sends != 0U)) || (job->sends >= APRS_MESSAGE_SENDS_MAX) || ticksTimerHasExpired(&job->lifeTimer))
+		{
+			aprsMessageJobFree(i);
+
+			if (job->isAck == false)
+			{
+				aprsMessageNotifyFailed(job->to);
+			}
+			return;
+		}
+
+		// Never where something else has the radio, and only on the channel the
+		// message belongs to: the other station is listening there.
+		if (trxTransmissionEnabled || trxIsTransmitting || ((ev->buttons & BUTTON_PTT) != 0) || uiDataGlobal.Scan.active ||
+				(trxGetMode() != RADIO_MODE_ANALOG) || voiceRecorderIsPlaying() || soundMelodyIsPlaying() ||
+				(currentMenu == UI_CPS) || (currentMenu == UI_CHANNEL_ZONE) || (currentMenu == UI_MORSE) || (currentMenu == UI_MORSE_TRAIN) ||
+				(currentChannelData->rxFreq != job->rxFreq) || (currentChannelData->txFreq != job->txFreq))
+		{
+			ticksTimerStart(&job->nextTimer, APRS_MESSAGE_LATER_MS);
+			return;
+		}
+
+		rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
+
+		// The default squelch decides whether the channel is busy, so that one held
+		// open by hand does not stop the answer.
+		if (trxFrequencyIsBusy())
+		{
+			aprsMessageClearReads = 0U;
+			ticksTimerStart(&job->nextTimer, (APRS_QSY_SETTLE_MS + (ticksGetMillis() % 250U)));
+			return;
+		}
+
+		if (++aprsMessageClearReads < APRS_MESSAGE_CLEAR_READS)
+		{
+			return;
+		}
+		aprsMessageClearReads = 0U;
+
+		if (aprsSendInfoField(job->info))
+		{
+			job->sends++;
+			ticksTimerStart(&job->nextTimer, (job->isAck ? APRS_MESSAGE_ACK_HOLD_MS :
+					(((job->sends >= APRS_MESSAGE_SENDS_MAX) ? 60U : (30U << (job->sends - 1U))) * MILLISECS_PER_SEC)));
+		}
+		else
+		{
+			ticksTimerStart(&job->nextTimer, APRS_MESSAGE_LATER_MS); // receive only, or outside the band limits
+		}
+		return;
+	}
+}
+
 void aprsBeaconingTick(uiEvent_t *ev)
 {
 	if (aprsTxProgress != APRS_TX_IDLE)
@@ -1752,12 +2199,18 @@ void aprsBeaconingTick(uiEvent_t *ev)
 	int currentMenu = menuSystemGetCurrentMenuNumber();
 
 	// Do not automatically beaconing while in Satellite or TX screens
-	if ((currentMenu == MENU_SATELLITE) || (currentMenu == UI_TX_SCREEN) || (currentMenu == UI_HOTSPOT_MODE))
+	if ((currentMenu == MENU_SATELLITE) || (currentMenu == UI_TX_SCREEN) || (currentMenu == UI_HOTSPOT_MODE) || (currentMenu == UI_CLOSE_CALL))
 	{
 		return;
 	}
 
-	if (((uiDataGlobal.Scan.active == false) && (aprsBcnData.settings.mode != APRS_BEACONING_MODE_OFF) && aprsBeaconingStateEnabled(APRS_BEACONING_STATE_ENABLED))
+	aprsMessageTick(ev, currentMenu);
+	if (aprsTxProgress != APRS_TX_IDLE)
+	{
+		return; // one has just gone out, so no beacon on top of it
+	}
+
+	if (((uiDataGlobal.Scan.active == false) && uiAbIsOnSelected() && (aprsBcnData.settings.mode != APRS_BEACONING_MODE_OFF) && aprsBeaconingStateEnabled(APRS_BEACONING_STATE_ENABLED))
 			&& aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG))
 	{
 		if (ticksTimerHasExpired(&aprsBcnData.checkTimer))
@@ -1883,7 +2336,9 @@ void aprsBeaconingTick(uiEvent_t *ev)
 			}
 
 			exitRearmTimer:
-			ticksTimerStart(&aprsBcnData.checkTimer, MILLISECS_PER_SEC); // 1s timer
+			// Every look at a busy frequency of the config's own takes the radio off
+			// its channel for two seconds, so those tries are spaced out.
+			ticksTimerStart(&aprsBcnData.checkTimer, ((aprsBcnData.qsyBusyCount != 0U) ? (APRS_QSY_RETRY_MS * aprsBcnData.qsyBusyCount) : MILLISECS_PER_SEC)); // 1s timer
 		}
 	}
 }

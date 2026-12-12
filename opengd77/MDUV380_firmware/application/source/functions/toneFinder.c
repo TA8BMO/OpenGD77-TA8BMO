@@ -82,12 +82,12 @@ static struct
 
 #define TF(tr, en, es, ru, de) LANG5((tr), (en), (es), (ru), (de)) // Turkish, English, Spanish, Russian, German
 
-static int tfCandidateCount(void)
+int tfCandidateCount(void)
 {
 	return (TRX_NUM_CTCSS + (2 * TRX_NUM_DCS));
 }
 
-static uint16_t tfCandidate(int i)
+uint16_t tfCandidate(int i)
 {
 	if (i < TRX_NUM_CTCSS)
 	{
@@ -123,7 +123,7 @@ static void tfRepaint(void)
 	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 }
 
-static void tfFormatTone(char *out, size_t len, uint16_t tone)
+void tfFormatTone(char *out, size_t len, uint16_t tone)
 {
 	if (codeplugGetCSSType(tone) == CSS_TYPE_CTCSS)
 	{
@@ -195,6 +195,11 @@ static struct
 static bool tpRunning(void)
 {
 	return ((tp.state == TP_WAIT_CLEAR) || (tp.state == TP_LISTEN));
+}
+
+bool toneFinderIsBusy(void)
+{
+	return (tfSearching() || tpRunning());
 }
 
 static void tpAddFirst(uint16_t tone)
@@ -516,6 +521,18 @@ void toneFinderToggle(void)
 	tf.resultMs = tf.stepStartMs;
 	trxArmRxCSSDetector(tfCandidate(0));
 	tfRepaint();
+}
+
+// Both searches off, whatever is running (the near signal finder takes the receiver).
+void toneFinderStop(void)
+{
+	toneProbeStop();
+	if (tfSearching())
+	{
+		tf.state = TF_OFF;
+		tfRestore();
+		tfRepaint();
+	}
 }
 
 void toneFinderTick(void)

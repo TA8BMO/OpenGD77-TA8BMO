@@ -33,6 +33,7 @@
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "hardware/HR-C6000.h"
 #include "functions/settings.h"
 #include "functions/sound.h"
@@ -141,6 +142,14 @@ menuStatus_t menuHotspotMode(uiEvent_t *ev, bool isFirstRun)
 		displayPrintCentered(0, "Hotspot", FONT_SIZE_3);
 		displayPrintCentered(32, "Waiting for", FONT_SIZE_3);
 		displayPrintCentered(48, "Pi-Star", FONT_SIZE_3);
+		if (uiUtilityNewScreen())
+		{
+			umHead("Hotspot", "DMR");
+			umDot(80, 48, 22, umMix(UM_CYAN, UM_BG, 4));
+			umIcon(UM_ICON_RADIO, 65, 33, 2, UM_CYAN);
+			umCentre(80, 80, UM_T("Pi-Star bekleniyor", "Waiting for Pi-Star"), FONT_SIZE_1, UM_WHITE);
+			displayThemeResetToDefault();
+		}
 		displayRender();
 
 		hotspotInit();

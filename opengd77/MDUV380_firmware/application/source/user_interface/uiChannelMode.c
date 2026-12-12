@@ -25,6 +25,7 @@
  * USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
  */
+#include "user_interface/uiAbMode.h"
 #include "user_interface/uiGlobals.h"
 #include "functions/trx.h"
 #include "user_interface/menuSystem.h"
@@ -204,11 +205,12 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 
 		lastHeardClearLastID();
 		uiDataGlobal.displayQSOStatePrev = QSO_DISPLAY_IDLE;
+		bool abReload = uiAbBeforeScreenStart(); // A/B: the receiver back on the selected side
 		currentChannelData = &channelScreenChannelData;// Need to set this as currentChannelData is used by functions called by loadChannelData()
 
 		if (currentChannelData->rxFreq != 0x00)
 		{
-			uiChannelModeLoadChannelData(true, false);
+			uiChannelModeLoadChannelData((abReload == false), false);
 		}
 		else
 		{
@@ -218,6 +220,7 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 #endif
 			uiChannelModeLoadChannelData(false, false);
 		}
+		uiAbAfterScreenStart();
 
 		if ((uiDataGlobal.displayQSOState == QSO_DISPLAY_CALLER_DATA) && (trxGetMode() == RADIO_MODE_ANALOG))
 		{
@@ -312,8 +315,16 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 			{
 				uiChannelModeUpdateScreen(0);
 			}
+			else if (uiAbScreenActive())
+			{
+				uiAbLiveUpdate(ev->time);
+			}
 			else
 			{
+				if (uiUtilityGpsStateChanged())
+				{
+					uiUtilityRedrawHeaderOnly(false, false);
+				}
 				if ((ev->time - m) > RSSI_UPDATE_COUNTER_RELOAD)
 				{
 					if (rxPowerSavingIsRxOn())
@@ -567,6 +578,12 @@ static void scanApplyNextChannel(void)
 // as before.
 static void sqlNoteChange(void)
 {
+	if (uiAbSelectedIsVfo())
+	{
+		uiAbVfoStore();
+		return;
+	}
+
 	if ((uiDataGlobal.Scan.active == false) && (currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone > 0) &&
 			(currentChannelData == &channelScreenChannelData))
 	{
@@ -596,17 +613,22 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 {
 	bool rxGroupValid = true;
 
+	uiAbBeforeLoad();
 	uiChannelModeSaveSquelch(); // the channel being left keeps what was set on it
 #if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 	bool wasLoadingZone = (currentChannelData->rxFreq == 0x00);
 #endif
 	int previousSelectedChannelNumber = uiDataGlobal.currentSelectedChannelNumber;
 
-	uiDataGlobal.currentSelectedChannelNumber = codeplugGetLastUsedChannelNumberInCurrentZone();
+	uiDataGlobal.currentSelectedChannelNumber = (uiAbSelectedIsVfo() ? CH_DETAILS_VFO_CHANNEL : codeplugGetLastUsedChannelNumberInCurrentZone());
 
 	if (!useChannelDataInMemory)
 	{
-		if (currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone > 0)
+		if (uiAbSelectedIsVfo())
+		{
+			uiAbVfoLoad();
+		}
+		else if (currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone > 0)
 		{
 			codeplugChannelGetDataForIndex(uiDataGlobal.currentSelectedChannelNumber, &channelScreenChannelData);
 		}
@@ -663,7 +685,7 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 
 	if (currentChannelData->chMode == RADIO_MODE_ANALOG)
 	{
-		if (currentChannelData->aprsConfigIndex != 0)
+		if (codeplugAPRSChannelIsBeaconOnly(currentChannelData))
 		{
 			currentChannelData->rxTone = CODEPLUG_CSS_TONE_NONE;
 			currentChannelData->txTone = CODEPLUG_CSS_TONE_NONE;
@@ -1342,6 +1364,22 @@ static void nsDrawFooter(void)
 void uiChannelModeNsFooter(void)
 {
 	nsDrawFooter();
+}
+
+// For the A/B screen (uiAbMode.c)
+bool uiChannelModeClockText(char *buf, size_t len)
+{
+	return clockText(buf, len);
+}
+
+void uiChannelModeToneText(char *buf, size_t len, char prefix, uint16_t tone)
+{
+	nsToneText(buf, len, prefix, tone);
+}
+
+int uiChannelModeTypedNumber(void)
+{
+	return directChannelNumber;
 }
 
 extern LinkItem_t *LinkHead; // uiUtilities.c: the Last Heard list, newest first
@@ -2046,6 +2084,13 @@ void uiChannelModeUpdateScreen(int txTimeSecs)
 			uiDataGlobal.isDisplayingQSOData = false;
 			uiDataGlobal.receivedPcId = 0x00;
 
+			if (uiAbScreenActive())
+			{
+				uiAbDraw(txTimeSecs);
+				displayRender();
+				break;
+			}
+
 			if (nsActive())
 			{
 				drawNewChannelScreen(txTimeSecs);
@@ -2182,6 +2227,13 @@ void uiChannelModeUpdateScreen(int txTimeSecs)
 			uiDataGlobal.displayQSOStatePrev = QSO_DISPLAY_CALLER_DATA;
 			uiDataGlobal.isDisplayingQSOData = true; // kept: SK2 then takes the caller's talkgroup
 			uiDataGlobal.displayChannelSettings = false;
+
+			if (uiAbScreenActive())
+			{
+				uiAbDraw(0);
+				displayRender();
+				break;
+			}
 
 			// The colour screen stays up while a DMR call comes in; the caller is
 			// on its "Last:" line, as the Last Heard list has them.
@@ -2431,7 +2483,30 @@ static void handleEvent(uiEvent_t *ev)
 #endif
 		if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 		{
-			if (directChannelNumber > 0)
+			if ((directChannelNumber > 0) && uiAbSelectedIsVfo())
+			{
+				// The VFO as side B: 145500 is 145.50000
+				int freq = directChannelNumber;
+
+				while (freq < 10000000)
+				{
+					freq *= 10;
+				}
+				directChannelNumber = 0;
+
+				if (uiAbVfoSetFrequency((uint32_t) freq))
+				{
+					lastHeardClearLastID();
+					uiChannelModeLoadChannelData(true, true);
+				}
+				else
+				{
+					soundSetMelody(MELODY_ERROR_BEEP);
+				}
+				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+				uiChannelModeUpdateScreen(0);
+			}
+			else if (directChannelNumber > 0)
 			{
 				if(CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone))
 				{
@@ -2506,6 +2581,14 @@ static void handleEvent(uiEvent_t *ev)
 			uiChannelModeOrVFOModeThemeDaytimeChange(false, true);
 			return;
 		}
+		else if (KEYCHECK_LONGDOWN(ev->keys, KEY_RED) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_RED) == false) && uiAbEnabled() && (p25ModeIsOn() == false))
+		{
+			// With A/B on, a short Red swaps the sides, so the VFO is on a long one.
+			directChannelNumber = 0;
+			uiAbGoSelected();
+			menuSystemSetCurrentMenu(UI_VFO_MODE);
+			return;
+		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 		{
 			if (BUTTONCHECK_DOWN(ev, BUTTON_SK1))
@@ -2531,6 +2614,14 @@ static void handleEvent(uiEvent_t *ev)
 				directChannelNumber = 0;
 				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 				uiChannelModeUpdateScreen(0);
+			}
+			else if (uiAbEnabled() && (p25ModeIsOn() == false)) // a digital mode: A/B stands aside, Red is the VFO as ever
+			{
+				if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0)
+				{
+					uiAbToggle();
+				}
+				return;
 			}
 			else
 			{
@@ -2803,6 +2894,7 @@ static void handleEvent(uiEvent_t *ev)
 						trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
 					}
 				}
+				uiAbVfoStore();
 
 				announceItem(PROMPT_SEQUENCE_MODE, PROMPT_THRESHOLD_1);
 				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
@@ -2960,7 +3052,16 @@ static void handleEvent(uiEvent_t *ev)
 			else if ((keyval < 10) && (!BUTTONCHECK_DOWN(ev, BUTTON_SK2)))
 			{
 				directChannelNumber = (directChannelNumber * 10) + keyval;
-				if (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone))
+
+				if (uiAbSelectedIsVfo())
+				{
+					if (directChannelNumber > 99999999)
+					{
+						directChannelNumber = 0;
+						soundSetMelody(MELODY_ERROR_BEEP);
+					}
+				}
+				else if (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone))
 				{
 					// All Channels virtual zone
 					if(directChannelNumber > CODEPLUG_CONTACTS_MAX)
@@ -2981,7 +3082,7 @@ static void handleEvent(uiEvent_t *ev)
 				if (directChannelNumber > 0)
 				{
 					voicePromptsInit();
-					if (directChannelNumber < 10)
+					if ((directChannelNumber < 10) && (uiAbSelectedIsVfo() == false))
 					{
 						voicePromptsAppendLanguageString(currentLanguage->gotoChannel);
 					}
@@ -3030,8 +3131,29 @@ static void selectPrevNextZone(bool nextZone)
 	currentChannelData->rxFreq = 0x00; // Flag to the Channel screen that the channel data is now invalid and needs to be reloaded
 }
 
+// Side B is the VFO and selected: Up/Down step the frequency, and it has no zone.
+static void abVfoUpDown(uiEvent_t *ev, int direction)
+{
+	if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) || (uiAbVfoStep(direction) == false))
+	{
+		menuChannelExitStatus |= MENU_STATUS_ERROR;
+		return;
+	}
+
+	lastHeardClearLastID();
+	uiChannelModeLoadChannelData(true, true);
+	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+	uiChannelModeUpdateScreen(0);
+}
+
 static void handleUpKey(uiEvent_t *ev)
 {
+	if (uiAbSelectedIsVfo())
+	{
+		abVfoUpDown(ev, 1);
+		return;
+	}
+
 	if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
 	{
 		selectPrevNextZone(true);
@@ -3118,6 +3240,12 @@ static void handleUpKey(uiEvent_t *ev)
 
 static void handleDownKey(uiEvent_t *ev)
 {
+	if (uiAbSelectedIsVfo())
+	{
+		abVfoUpDown(ev, -1);
+		return;
+	}
+
 	if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
 	{
 		selectPrevNextZone(false);
@@ -3512,6 +3640,13 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 		{
 			quickKeyApply: // branching here when to quickkey was used.
 
+			if (uiAbSelectedIsVfo() && ((menuDataGlobal.currentItemIndex == CH_SCREEN_QUICK_MENU_COPY2VFO) ||
+					(menuDataGlobal.currentItemIndex == CH_SCREEN_QUICK_MENU_COPY_FROM_VFO)))
+			{
+				menuQuickChannelExitStatus |= MENU_STATUS_ERROR; // it is the VFO
+				return;
+			}
+
 			switch(menuDataGlobal.currentItemIndex)
 			{
 				case CH_SCREEN_QUICK_MENU_COPY2VFO:
@@ -3788,7 +3923,7 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 static void scanStart(bool longPressBeep)
 {
 	// At least two channels are needed to run a scan process.
-	if (canCurrentZoneBeScanned(&uiDataGlobal.Scan.availableChannelsCount) == false)
+	if (uiAbSelectedIsVfo() || (canCurrentZoneBeScanned(&uiDataGlobal.Scan.availableChannelsCount) == false))
 	{
 		menuChannelExitStatus |= MENU_STATUS_ERROR;
 		return;

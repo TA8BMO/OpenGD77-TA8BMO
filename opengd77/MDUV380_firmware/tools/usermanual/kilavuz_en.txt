@@ -31,6 +31,10 @@ The thin bar on the right shows where you are in the text.
 
 You can always reach the manual from Menu > User Manual.
 
+The main menu has 12 groups, in the order of the radio's keys: 1 Channels/Zones, 2 Contacts, 3 Logs, 4 Tools, 5 APRS, 6 GPS & Clock, 7 Satellite, 8 Sound, 9 Display, * Radio, 0 System, # User Manual. The whole old Options list is under System > Options.
+Tools: signal meter, 5-Tone Call, DMR Finder, Morse and Fox Hunt. 5-Tone, Morse and Fox Hunt open on an FM channel only, the DMR Finder on a DMR channel only.
+The menu look is picked in Display > Display options > Menu: Dial, Scale or Keypad. With Keypad, a number (or * and #) opens that group; a long * or # locks the keys or the PTT.
+
 @@ Keys
 Key names used in this manual:
 - Green: menu, confirm and send key
@@ -68,14 +72,55 @@ What you may see on the screen:
 
 Note: These shortcuts only work on analog channels. On a digital (DMR) channel the * key changes the timeslot (TS).
 
+@@ A/B Listening
+The radio listens to two channels in turn: A and B. Turn it on in Menu > Radio > A/B Listening.
+
+The radio has one receiver, so it switches quickly between the two channels and stops on the side where it finds a signal. If both are busy you hear only one, and the very start of a call can be missed.
+
+[SETTINGS]
+- A/B: on or off
+- Screen: "Two equal" shows two boxes of the same size, "Big+small" one big and one small box
+- B side: a channel or the VFO
+- PTT: "Selected" always sends on the selected side, "Last heard" on the side heard last
+- Wait: how many seconds it stays there after a call ends (2, 5 or 10)
+Change a value with left/right and save with Green.
+
+[KEYS]
+- Short Red: swap between A and B
+- Long Red: the VFO screen
+- Up/Down arrow: change the channel of the selected side. When B is the VFO, the frequency goes up or down one step.
+- Digits and Green: type a frequency when B is the VFO (1455 = 145.500)
+
+[SCREEN]
+- The box marked "PTT": the side you will send on
+- Green box: that side is receiving
+- Red box: you are sending
+- "Waiting": the call has ended, waiting for an answer
+- "Heard": the time this side was last heard
+- "Wrong tone": there is a signal, but not with the tone of the channel. The radio does not stay there.
+
+[VFO SCREEN]
+With A/B on, the VFO screen listens to VFO A and VFO B in turn. The A and B of the channel screen stay as they are.
+- Short Red: swap between VFO A and VFO B
+- Long Red: the channel screen
+- "TX-0.600": how far the transmit frequency is away. "TX=RX": no shift.
+- Large violet digits: the arrows now change the transmit frequency (SK2+Down to enter, SK2+Up to leave)
+- The tuning step is at the bottom right.
+- During a range scan the selected VFO scans and the other one is not heard. Dual watch and the spectrum use their own screens.
+
+[GOOD TO KNOW]
+- Eco does not work while A/B is on, so the battery runs down a little faster.
+- A steady carrier on an FM channel without a tone keeps the radio on that side.
+- In menus and while scanning only the selected side is heard.
+
 @@ 5-Tone Sending
 5-Tone is the CCIR selective calling system, also used by Aselsan radios. Each channel can be given a 5-digit identity code (ANI).
 
 [STANDARD]
-Menu > Options > General options > 5-Tone picks the standard: CCIR (100 ms), CCIR-70, ZVEI-1, ZVEI-2, PZVEI (70 ms) or EIA (33 ms). The radio uses it both to send and to decode, so choose the same one as the other radios. Only one standard is decoded at a time.
+Menu > Radio > General options > 5-Tone picks the standard: CCIR (100 ms), CCIR-70, ZVEI-1, ZVEI-2, PZVEI (70 ms) or EIA (33 ms). The radio uses it both to send and to decode, so choose the same one as the other radios. Only one standard is decoded at a time.
 
 [SETTING THE CODE]
-In Menu > Channel details, go to the "5T:" row and type the 5 digits with the number keys. Leading zeros are kept (example: 03310). When the fifth digit is typed the code is saved and sending switches to "St" mode. While typing, Green saves and Red cancels.
+In Menu > Channels/Zones > Channel details, go to the "5T:" row and type the 5 digits with the number keys. Leading zeros are kept (example: 03310). When the fifth digit is typed the code is saved and sending switches to "St" mode. While typing, Green saves and Red cancels.
 
 Change the sending mode with the channel knob:
 - St: send when PTT is pressed
@@ -110,14 +155,14 @@ Up to 63 contacts can be kept. They also appear in Contacts > DTMF and can be se
 - A code with no contact is shown as a number.
 
 [CALL LOG]
-Menu > Logs > Call Log. Every 5-Tone call and every DTMF sequence received is recorded with the time and frequency, and kept through power-off. The newest is at the top; up to 32 calls are kept (when full, the oldest is overwritten).
+Menu > Logs > APRS/Calls/Morse > Call Log. Every 5-Tone call and every DTMF sequence received is recorded with the time and frequency, and kept through power-off. The newest is at the top; up to 32 calls are kept (when full, the oldest is overwritten).
 - A row shows the time, the type (5T or DT) and the name (if there is a contact) or the code.
 - Green: the call in full - type, frequency, code, name, date and time. Up/Down move to the newer and older call.
 - Holding the # key clears the log.
 Single-digit DTMF is not logged (it may have come from speech); a DTMF sequence is logged after 2 seconds of silence. A call that came in while the clock was not set shows its time as --:--.
 
 [AUTOMATIC REPLY]
-In Menu > Channel details, set the "5T Cevap" row to On with the channel knob. The channel must also have an ANI code.
+In Menu > Channels/Zones > Channel details, set the "5T Cevap" row to On with the channel knob. The channel must also have an ANI code.
 
 When someone calls you, the radio:
 - waits about 1.2 seconds,
@@ -143,7 +188,7 @@ While DTMF is playing, the 5-Tone and Morse decoders wait, so DTMF does not leav
 @@ RX Recorder
 Records every transmission you hear on FM by itself, so you can listen again later. Recordings survive a power-off.
 
-To open: Menu > Logs > RX Recorder. The top row is "Record: On/Off"; Green switches it. It starts off.
+To open: Menu > Logs > APRS/Calls/Morse > RX Recorder. The top row is "Record: On/Off"; Green switches it. It starts off.
 
 [HOW IT RECORDS]
 - Recording starts when the squelch opens and ends when it closes; each transmission is its own recording.
@@ -151,7 +196,7 @@ To open: Menu > Logs > RX Recorder. The top row is "Record: On/Off"; Green switc
 - If a 5-tone or DTMF code is decoded during a transmission, the recording also says who was talking.
 - While the recorder is on, a red REC shows at the left of the signal bar on the channel and VFO screens, with a red dot beside it while a transmission is being recorded. It stays red in inverse (black) display mode too.
 - While recording, the APRS and Morse decoders wait; 5-tone and DTMF carry on.
-- Nothing is recorded on the APRS frequency (144.800) or on DMR.
+- Nothing is recorded on the APRS frequency (144.800, or the TX frequency in the channel's APRS setting) or on DMR.
 - Nothing is recorded while a computer is connected over USB.
 
 [FOLDERS]
@@ -214,7 +259,7 @@ Type your message on the keypad (20 characters at most). Press Green and the mes
 - Up/Down arrow: speed, 5 to 30 WPM, starting at 12.
 - Red short: delete the last letter. When empty, leave.
 - Red long: clear everything and leave.
-- *: go to the Morse log screen (also opened with Menu > Logs > Morse Log).
+- *: go to the Morse log screen (also opened with Menu > Logs > APRS/Calls/Morse > Morse Log).
 
 [TYPING WITH PTT]
 On this screen the PTT works as a straight key. When you key Morse with the PTT the radio DOES NOT TRANSMIT; it decodes your keying and adds it to the message as letters. When the message is ready, transmit it with Green.
@@ -253,9 +298,9 @@ Keys:
 - Red: leave
 
 @@ APRS Receive
-The radio automatically decodes the APRS packets it hears on 144.800 MHz on an analog FM channel. Power saving (eco) is switched off automatically on this frequency, so short packets are not missed.
+The radio automatically decodes the APRS packets it hears on 144.800 MHz on an analog FM channel. Power saving (eco) is switched off automatically on this frequency, so short packets are not missed. If you use another APRS frequency, enter it as TX in the channel's APRS setting and it is switched off there too.
 
-To open: Menu > Logs > APRS Log.
+To open: Menu > Logs > APRS/Calls/Morse > APRS Log.
 
 The last 16 stations are kept. A station heard again replaces its older entry and moves to the top, so one station beaconing often cannot push the others out. Messages to you are never removed this way. The station you are looking at stays selected while the list updates. The screen has two views.
 
@@ -282,7 +327,7 @@ The direction is the compass bearing from you to the station: N, NE, E, SE, S, S
 - Positions in the Mic-E format, which most Kenwood and Yaesu radios use, are decoded too.
 
 [TURKISH LETTERS]
-Turkish letters in comments are shown properly in the radio's font. If your own comment shows broken letters, the cause is the CPS: it saves the comment in an encoding without Turkish letters. Type the comment again in Menu > Radio Setup > APRS Settings > Comment.
+Turkish letters in comments are shown properly in the radio's font. If your own comment shows broken letters, the cause is the CPS: it saves the comment in an encoding without Turkish letters. Type the comment again in Menu > Channels/Zones > Radio Setup > APRS Settings > Comment.
 
 [BENCHMARK]
 SK2 decodes a fixed test packet at several noise levels; the result shows at the bottom of the screen. It is for comparing firmware changes and does not measure real reception. With no packets the screen shows "Signal %": above 90 is good.
@@ -297,7 +342,9 @@ There are two fields: To (the other station's callsign, 9 characters at most) an
 - Red long: clear both fields
 - * or SK1: go to the WhatsApp screen
 
-A sequence number is added to the end of the message, so the other station can acknowledge it.
+A sequence number is added to the end of the message. When the other station acknowledges it, "Delivered" is shown. If not, the message is sent three more times, 30, 60 and 120 seconds apart, and then "No ack" is shown. The same goes for WhatsApp and e-mail.
+
+A message to you has its own sound and shows who sent it. If the channel has an APRS setting and the message is addressed to exactly your callsign, SSID included, the radio transmits the acknowledgement by itself. It waits while the frequency is busy, and does not send while scanning or on another channel.
 
 @@ WhatsApp
 Sends a WhatsApp message to a phone number over APRS. The message is passed on by the WTSAPP gateway on the APRS network. For this there must be a station in your area that links APRS to the internet (an iGate).
@@ -338,26 +385,27 @@ If the address is incomplete (no @, or no dot after the @) the message is not se
 The keys are the same as on the WhatsApp screen: Up/Down changes field, Green sends, Red deletes or leaves, long Red clears.
 
 @@ APRS Beacon
-The beacon broadcasts your position to the APRS network at intervals. Settings: Menu > Options > APRS options.
+The beacon broadcasts your position to the APRS network at intervals. Settings: Menu > APRS > APRS options.
 
 The position sent is chosen in this order: the fixed position in the APRS setting (if one is entered), otherwise the GPS fix. If that comes out as 0,0 (the fixed position left at zero, or the GPS has no fix yet) the radio does not send 0,0: it sends the GPS's current fix, or failing that the last position the radio saved (the last GPS fix, or one typed in). This matters because aprs.fi treats 0,0 as invalid and leaves you off the map. If the radio has never had a position the beacon still goes with 0,0; get a GPS fix once, or enter a fixed position, to appear on the map.
 
-Which APRS setting the beacon uses is chosen per channel: Menu > Channel details > the APRS row.
+Which APRS setting the beacon uses is chosen per channel: Menu > Channels/Zones > Channel details > the APRS row.
 
 [APRS SETTINGS]
-Menu > Radio Setup > APRS Settings. APRS settings are added and edited without the CPS (up to 8). "+ New APRS Setting" is at the top; a new setting starts with SSID 7, WIDE1-1, WIDE2-1 and the person symbol.
+Menu > Channels/Zones > Radio Setup > APRS Settings. APRS settings are added and edited without the CPS (up to 8). "+ New APRS Setting" is at the top; a new setting starts with SSID 7, WIDE1-1, WIDE2-1 and the person symbol.
 - Name: the setting's name (up to 8). Edited with Green.
 - SSID: 0-15 with Left/Right. The row shows how it will look, for example TA8BMO-7.
 - Path 1 / Path 2: edited with Green, for example WIDE1-1. Path 2 may be left empty; Path 1 is needed.
 - Icon: with Left/Right - person, car, house, motorcycle, bicycle, truck, bus, ship, aircraft, repeater, I-Gate and more.
 - Comment: edited with Green, up to 23 characters.
+- TX: the frequency the beacon goes out on, typed with the digits, for example 144800. Left/Right puts back "Channel": the beacon goes out on the channel itself. With a frequency set, the radio goes there for the beacon, sends it in FM without tones, and comes back; the channel keeps its tones and can be a DMR one. If that frequency is busy it waits and tries again. It is not used in PTT mode.
 - Pos: GPS or a fixed position with Left/Right. Green takes the radio's current position (the last GPS fix) as the fixed one. It is shown with 2 decimals and kept with 4.
 - SAVE: the setting is only written by SAVE; Red leaves without saving. After saving, the beacon uses the new setting at once.
 - DELETE: shown at the end of the form when an existing setting is opened; asks yes/no (starting on no). Channels that used it are left without APRS; the settings after it move up a place, and the channels using them keep the same setting.
 While editing text, Red deletes the last character and, when empty, goes back unchanged. Paths and the callsign are made upper case.
 
 [CALLSIGN]
-Menu > Radio Setup > Callsign. Changes the radio's callsign (letters and digits, up to 8). APRS uses its first 6 characters. It takes effect at once.
+Menu > Channels/Zones > Radio Setup > Callsign. Changes the radio's callsign (letters and digits, up to 8). APRS uses its first 6 characters. It takes effect at once.
 
 Sending messages, WhatsApp and e-mail does not need a position.
 
@@ -407,14 +455,14 @@ The clock (HH:MM) is shown on the channel and VFO screens.
 
 If GPS is on, the clock is set by itself as soon as a satellite fix is made. A 2D fix is enough. Even if the radio has been off for a long time, or the battery was removed and the clock reset, it is put right the moment GPS gets a fix.
 
-If no timezone is set, Turkey time (UTC+3) is used. For another timezone: Menu > Options > Display options > Timezone.
+If no timezone is set, Turkey time (UTC+3) is used. For another timezone: Menu > Display > Display options > Timezone.
 
 For a GPS fix, wait a few minutes in an open place with a view of the sky. Indoors there may be no fix.
 
 The GPS setting's "Log" (track log) mode is switched off in this firmware; its flash space belongs to the RX Recorder.
 
 @@ Channels/Zones
-Menu > Radio Setup. Channels and zones are made, zones are edited, and the callsign, APRS settings (see APRS Beacon) and power-on password are set on the radio itself, without a computer or the CPS. The lists in this menu start at the top.
+Menu > Channels/Zones > Radio Setup. Channels and zones are made, zones are edited, and the callsign, APRS settings (see APRS Beacon) and power-on password are set on the radio itself, without a computer or the CPS. The lists in this menu start at the top.
 
 [NEW ZONE]
 Choose "New Zone" and press Green. Type the zone name on the keypad (up to 16 characters). Red deletes the last character; with the name empty, Red goes back. Green creates the zone. A second zone with the same name is refused. The new zone is offered first for the next new channel.
@@ -432,7 +480,7 @@ Choose "New Channel" and press Green. Move between the rows with the Up/Down arr
 The new channel is analog FM. Power and squelch follow the radio's general settings, and 5-Tone and APRS are off. All of these can be changed later in Channel Details. A long press on Red closes the form without saving. If the zone is full (80 channels) the channel is not saved.
 
 [DELETING A CHANNEL]
-Go to the channel you want to delete. In Menu > Channel Details, go to the "Delete Channel" row at the bottom of the list and press Green.
+Go to the channel you want to delete. In Menu > Channels/Zones > Channel Details, go to the "Delete Channel" row at the bottom of the list and press Green.
 - If the radio has a power-on password (set in the CPS), it is asked for first. Type the digits and confirm with Green. Red deletes the last digit, and with nothing typed goes back.
 - Then the question "Delete this channel?" appears, with NO selected. The Left/Right arrows or the channel knob switch between YES and NO; Green confirms the choice.
 - YES: the channel is deleted and taken out of every zone. The radio returns to the channel screen, on the next channel.
@@ -456,7 +504,7 @@ Radio Setup > Power-on Password. Sets, changes or removes the password asked for
 Do not forget a new password: the radio asks for it at power-on. The same password is asked for when deleting channels and zones.
 
 @@ Firmware Info
-Menu > Firmware info. Move between the pages with the Down arrow:
+Menu > System > Firmware info. Move between the pages with the Down arrow:
 - Page 1: firmware version, build date and processor
 - Page 2: "Developed by TA8BMO - Special Edition" and the Turkish flag
 - Page 3: the developers who wrote OpenGD77 (Roger VK3KYY, Daniel F1RMB and others)

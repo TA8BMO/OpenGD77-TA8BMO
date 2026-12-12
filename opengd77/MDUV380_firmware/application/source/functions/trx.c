@@ -35,6 +35,7 @@
 #include "functions/trx.h"
 #include "functions/rxPowerSaving.h"
 #include "functions/aprs.h"
+#include "functions/fiveToneDecode.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include <FreeRTOS.h>
@@ -425,6 +426,24 @@ bool trxCarrierDetected(RadioDevice_t deviceId)
 	return (radioDevice->trxRxNoise < squelch);
 }
 
+// Is someone on the frequency the receiver is on now? For a look at a frequency
+// that is not the channel's: the band's default squelch decides, not the
+// channel's, and neither the LED nor the audio is touched. A default squelch set
+// fully open would call every frequency busy, so the factory one stands in.
+bool trxFrequencyIsBusy(void)
+{
+	uint8_t level = nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]];
+
+	if (level <= 1U)
+	{
+		level = 10U;
+	}
+
+	trxReadRSSIAndNoise(true);
+
+	return (currentRadioDevice->trxRxNoise < (TRX_SQUELCH_MAX - ((level - 1U) * TRX_SQUELCH_INC)));
+}
+
 bool trxCheckDigitalSquelch(RadioDevice_t deviceId)
 {
 	TRXDevice_t *radioDevice = &radioDevices[deviceId];// Get pointer to device to make code below more efficient
@@ -491,7 +510,7 @@ bool trxCheckAnalogSquelch(void)
 		return false;
 	}
 
-	if (uiVFOModeSweepScanning(false) || (currentRadioDevice->currentMode == RADIO_MODE_NONE))
+	if (uiVFOModeSweepScanning(false) || uiCloseCallIsSweeping() || (currentRadioDevice->currentMode == RADIO_MODE_NONE))
 	{
 		return false;
 	}
@@ -712,6 +731,38 @@ void trxSetFrequency(uint32_t fRx, uint32_t fTx, int dmrMode)
 	}
 }
 
+// Receive-only retune for the near signal finder (TA8BMO).
+//
+// trxSetFrequency() does a full channel change on every call: the HR-C6000
+// reference/MOD2 calibration (3 SPI writes), the TX I/Q gain lookups, the AT1846S
+// frequency, RX mode (GPIO, reg 0x30, the C6000 FM RX setup) and the bandwidth
+// table. Within one band, in FM receive, only the PLL changes: the calibration
+// values depend on the band alone, the gains are only used for TX, and mode and
+// bandwidth stay as they are. So this writes only the AT1846S frequency (reg
+// 0x30 RX off, 0x29/0x2A, 0x30 RX on - the others hit the register cache).
+// Anything else (another band, DMR, eco sleep, TX) takes the full path. The TX
+// frequency is set to the RX one so the pair never points anywhere unexpected;
+// nothing here ever enables the transmitter.
+void trxSetRxFrequencyFast(uint32_t fRx)
+{
+	if ((trxGetBandFromFrequency(fRx) != currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]) ||
+			(currentRadioDevice->currentMode != RADIO_MODE_ANALOG) || (rxPowerSavingIsRxOn() == false) ||
+			trxTransmissionEnabled || trxIsTransmitting)
+	{
+		trxSetFrequency(fRx, fRx, DMR_MODE_DMO);
+		return;
+	}
+
+	if (currentRadioDevice->currentRxFrequency != fRx)
+	{
+		taskENTER_CRITICAL();
+		currentRadioDevice->currentRxFrequency = fRx;
+		currentRadioDevice->currentTxFrequency = fRx;
+		radioSetFrequency(fRx, false);
+		taskEXIT_CRITICAL();
+	}
+}
+
 uint32_t trxGetFrequency(void)
 {
 	if (trxTransmissionEnabled)
@@ -742,6 +793,14 @@ void trxConfigurePA_DAC_ForFrequencyBand(void)
 
 void trxSetTX(void)
 {
+	// The receive decoders hold the codec while the squelch is open, and put its
+	// register back the way receive had it when they let go: microphone off. Left
+	// to their own tick, that came after the transmitter had opened the microphone
+	// and closed it again, so keying up with the squelch still open (a repeater's
+	// tail, or SQL fully open) sent a carrier and the tone but no voice. They let
+	// go here, before anything is set up for transmit, whoever is keying the radio.
+	fiveToneDecodeReleaseCapture();
+
 	trxConfigurePA_DAC_ForFrequencyBand();
 
 	trxTransmissionEnabled = true;

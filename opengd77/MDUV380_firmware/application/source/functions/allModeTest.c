@@ -53,6 +53,7 @@
 // ---------------------------------------------------------------------------
 
 #include "functions/allModeTest.h"
+#include "functions/link.h"
 #include "functions/trx.h"
 #include "functions/codeplug.h"
 #include "functions/settings.h"
@@ -270,6 +271,9 @@ bool allModeTestSend(allModeTest_t which)
 			((ticksGetMillis() - startMs) < maxMs) &&
 			((ticksGetMillis() - amt.lastIsrMs) < AMT_STALL_MS))
 	{
+#if defined(LINK_EDITION)
+		linkWatchdogFeed(); // this holds the main loop
+#endif
 		vTaskDelay((1 / portTICK_PERIOD_MS));
 	}
 

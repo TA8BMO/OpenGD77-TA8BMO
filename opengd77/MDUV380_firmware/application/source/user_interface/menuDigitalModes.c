@@ -29,6 +29,7 @@
 #include "user_interface/uiUtilities.h"
 #include "functions/digModes.h"
 #include "functions/p25RxTest.h"
+#include "functions/p25Trunk.h"
 #include "utils.h"
 
 // All Mode: two screens for P25, C4FM, NXDN, M17 and D-STAR.
@@ -58,13 +59,15 @@ enum
 	DIGITAL_MENU_DST_REFL,     // the reflector the target "Baglan" links to: its kind, number and module
 	DIGITAL_MENU_DST_NUM,
 	DIGITAL_MENU_DST_REFLMOD,
+	DIGITAL_MENU_P25_TRUNK,    // at the end: the quick keys keep an item's place in the list
 	NUM_DIGITAL_MENU_ITEMS
 };
 
 static const char *const itemNames[NUM_DIGITAL_MENU_ITEMS] =
 {
 	"P25 TG", "P25 NAC", "NXDN TG", "NXDN ID", "NXDN RAN", "NXDN Frk", "NXDN Tara", "YSF DG-ID", "M17 Hedef", "M17 CAN",
-	"DST Mod\xFCl", "DST Refl.", "DST Refl.No", "DST Refl.Mod"
+	"DST Mod\xFCl", "DST Refl.", "DST Refl.No", "DST Refl.Mod",
+	"P25 Trunk"
 };
 
 #define TARGET_DIGITS        5u
@@ -274,6 +277,10 @@ static void itemValue(int item, char *buf, size_t len)
 		case DIGITAL_MENU_DST_REFLMOD:
 			snprintf(buf, len, "%c", (char)('A' + digModesGet()->ds.reflModule));
 			return;
+		case DIGITAL_MENU_P25_TRUNK:
+			snprintf(buf, len, "%s", ((digModesP25Trunk() == P25_TRUNK_OFF) ? "Kapal\x93" :
+					((digModesP25Trunk() == P25_TRUNK_TG) ? "Se\xE7ili" : "T\xFCm TG")));
+			return;
 	}
 	if (v == NUM_AUTO)
 	{
@@ -306,6 +313,9 @@ static void itemStep(int item, bool up)
 			break;
 		case DIGITAL_MENU_DST_REFLMOD:
 			digModesSetDstarReflModule((digModesGet()->ds.reflModule + (up ? 1u : 25u)) % 26u);
+			break;
+		case DIGITAL_MENU_P25_TRUNK:
+			digModesSetP25Trunk((digModesP25Trunk() + (up ? 1u : (P25_TRUNK_MODES - 1u))) % P25_TRUNK_MODES);
 			break;
 		default:
 			if (up)

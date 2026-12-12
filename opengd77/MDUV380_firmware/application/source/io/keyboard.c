@@ -34,6 +34,7 @@
 #include "interfaces/gpio.h"
 #include "interfaces/adc.h"
 #include "io/buttons.h"
+#include "functions/link.h"
 
 // Keyboard Keys
 typedef struct
@@ -266,6 +267,13 @@ uint32_t keyboardRead(void)
 {
 	uint32_t result = KEY_NONE;
 	GPIO_InitTypeDef GPIO_InitStruct = { 0 };
+
+#if defined(LINK_EDITION)
+	if (linkVirtualKey != KEY_NONE)
+	{
+		return linkVirtualKey; // a key held down from the USB link's page
+	}
+#endif
 
 	GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
 	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;

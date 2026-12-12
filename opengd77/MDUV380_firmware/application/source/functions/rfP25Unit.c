@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry, core/p25), MIT licence:
-// LICENSE.RadioFoundry next to this file. Include paths changed; trunking left out (CONFIG_P25_TRUNK 0).
+// LICENSE.RadioFoundry next to this file. Include paths changed.
 // P25 data units (p25.h): where each field sits among the status symbols, and its code words. Clause numbers are
 // TIA-102.BAAA-A's.
 

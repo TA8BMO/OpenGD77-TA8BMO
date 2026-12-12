@@ -66,8 +66,10 @@
 #include "hardware/AT1846S.h"
 #include "dmr_codec/codec.h"
 #include "functions/fiveToneDecode.h"
+#include "functions/link.h"
 #include "functions/modeArena.h"
 #include "functions/digModes.h"
+#include "functions/p25Trunk.h"
 #include "functions/voiceRecorder.h"
 #include "interfaces/i2s.h"
 #include "functions/trx.h"
@@ -110,7 +112,15 @@ typedef struct
 	air_framer_t fr;
 	union
 	{
-		p25_rx_t rx;          // P25: the framer's mode context
+		struct
+		{
+			p25_rx_t rx;       // P25: the framer's mode context
+			p25Trunk_t trk;    // ... and the trunked system listened to (Dijital Modlar: P25 Trunk)
+			uint8_t trkWant;   // the setting trk was started with
+			uint8_t trkSkip;   // halves of the FM copy still of the channel left
+			uint32_t trkHz;    // where the receiver is, 0: not known (the channel's)
+			uint8_t trkShown;  // the state the screen shows (p25ModeUiTick)
+		};
 		struct
 		{
 			ysf_fich_t fich;   // the last FICH read (or counted on, see ysfRxFrame)
@@ -204,6 +214,7 @@ static volatile bool p25tTx = false;
 #define DIG_NXDN             2u
 #define DIG_M17              3u
 #define DIG_DSTAR            4u        // MBE at 2400 bit/s
+static volatile bool p25mOn = false;        // the mode is on
 static volatile uint8_t p25mKind = DIG_P25;
 #define p25mP25              (p25mKind == DIG_P25)
 #define p25mYsf              (p25mKind == DIG_YSF)
@@ -358,6 +369,9 @@ void TIM7_IRQHandler(void)
 		pvBeepOdd ^= 1u;
 		if ((pvBeepOdd != 0u) && ((pv.wr - pv.rd) >= P25V_CHUNK))
 		{
+#if defined(LINK_EDITION)
+			linkVoiceChunk(&pv.ring[pv.rd % P25V_RING], P25V_CHUNK);
+#endif
 			pv.rd += P25V_CHUNK;   // 32 samples every other 2 ms tick: 8 kHz, as the FIFO would have taken them
 		}
 		return;
@@ -408,6 +422,9 @@ void TIM7_IRQHandler(void)
 		}
 		if ((pv.wr - rd) >= P25V_CHUNK)
 		{
+#if defined(LINK_EDITION)
+			linkVoiceChunk(&pv.ring[rd % P25V_RING], P25V_CHUNK);
+#endif
 			pv.rd = rd + P25V_CHUNK;
 		}
 	}
@@ -673,6 +690,8 @@ static void p25vService(void)
 	}
 }
 
+static void trkUnit(const p25_rx_unit_t *u);
+
 static void p25tLc(const uint8_t raw[P25_LC_BYTES])
 {
 	p25_lc_t lc;
@@ -698,11 +717,16 @@ static void p25tUnit(const p25_rx_unit_t *u, void *ctx)
 	p25t.lastNac = u->nac;
 	p25t.lastDuid = u->duid;
 	p25t.lastNidErrs = u->nid_errs;
-	p25t.lastUnitMs = ticksGetMillis();
 	if (u->nid_errs < 0)
 	{
 		p25t.coasted++;
 	}
+	if (p25TrunkIsOn(&p25t.trk))
+	{
+		trkUnit(u);
+		return;
+	}
+	p25t.lastUnitMs = ticksGetMillis();
 
 	switch (u->duid)
 	{
@@ -751,6 +775,138 @@ static void p25tLost(void *ctx)
 {
 	(void) ctx;
 	p25t.lost++;
+}
+
+// ---------------------------------------------------------------------------
+// P25 trunking, listening only (p25Trunk.c). The channel's frequency is the control channel; the AT1846S alone moves to
+// a voice channel and back, the radio's own frequency (trx.c, the screen) stays the channel's, so every way out of the
+// mode that sets the receiver up again brings it back there. All of it runs in the HR-C6000 task.
+// ---------------------------------------------------------------------------
+#define TRK_HI(name)         __attribute__((section(".hiconst.trk." name)))   // above the DMR codec, not in .text
+
+static bool trkOn(void)
+{
+	return (p25mOn && p25mP25 && p25TrunkIsOn(&p25t.trk));
+}
+
+TRK_HI("frq") static void trkTune(uint32_t hz)
+{
+	uint32_t f = hz / 10u;
+
+	if ((p25t.trkHz != hz) && (trxGetBandFromFrequency(f) != FREQUENCY_OUT_OF_BAND))
+	{
+		taskENTER_CRITICAL();
+		radioSetFrequency(f, false);
+		taskEXIT_CRITICAL();
+		p25t.trkHz = hz;
+	}
+}
+
+// The receiver back on the channel
+TRK_HI("home") static void trkHome(void)
+{
+	if (p25mP25 && (p25t.trkHz != 0u))
+	{
+		p25t.trkHz = 0u;
+		taskENTER_CRITICAL();
+		radioSetFrequency(currentRadioDevice->currentRxFrequency, false);
+		taskEXIT_CRITICAL();
+	}
+}
+
+TRK_HI("fresh") static void trkFramerFresh(void)
+{
+	air_softmodem_rx_reset(&p25t.sm);
+	p25_rx_init(&p25t.rx, P25_NAC_ANY, p25tUnit, p25tLost, NULL);
+	p25t.rx.trunk = p25TrunkIsOn(&p25t.trk);
+	air_framer_init(&p25t.fr, &p25_air_mode, &p25t.rx, p25t.hard, p25t.soft, P25_UNIT_SYMS_MAX);
+}
+
+// The half of the FM copy just taken is not to be used: the receiver was moving
+TRK_HI("skip") static bool trkSkipHalf(void)
+{
+	if ((p25mP25 == false) || (p25t.trkSkip == 0u))
+	{
+		return false;
+	}
+	if (--p25t.trkSkip == 0u)
+	{
+		trkFramerFresh();
+		p25TrunkTuned(&p25t.trk, ticksGetMillis());
+	}
+	return true;
+}
+
+// Every tick, outside the receive chain: the setting followed, the timers, and the tune the follower asked for
+TRK_HI("svc") static void trkService(void)
+{
+	uint32_t now = ticksGetMillis();
+	uint32_t hz;
+	uint8_t want;
+
+	if (p25mP25 == false)
+	{
+		return;
+	}
+	want = digModesP25Trunk();
+	if (want != p25t.trkWant)
+	{
+		p25t.trkWant = want;
+		p25t.trkSkip = 0;
+		p25t.lcValid = false;
+		if (want != P25_TRUNK_OFF)
+		{
+			p25TrunkBegin(&p25t.trk, want, (currentRadioDevice->currentRxFrequency * 10u), digModesGet()->p25Tg, now);
+		}
+		else
+		{
+			p25TrunkEnd(&p25t.trk);
+			trkHome();
+			trkFramerFresh();
+		}
+	}
+	if (want == P25_TRUNK_OFF)
+	{
+		return;
+	}
+	p25TrunkSetTg(&p25t.trk, digModesGet()->p25Tg);
+	p25TrunkTick(&p25t.trk, now);
+	if ((p25t.trkSkip == 0u) && p25TrunkTuneWanted(&p25t.trk, &hz))
+	{
+		uint32_t idx;
+
+		p25t.lcValid = false;
+		trkTune(hz);
+		while (capTake(p25t.samples, &idx))   // what is waiting is of the channel left
+		{
+			p25t.idxLast = idx;
+		}
+		p25t.trkSkip = 1;                     // ... and so is the start of the half coming in
+	}
+}
+
+// A unit while trunking: the follower has it first, the voice only of a call known to be clear
+TRK_HI("unit") static void trkUnit(const p25_rx_unit_t *u)
+{
+	const p25_follow_view_t *w = &p25t.trk.fo.view;
+
+	if (p25TrunkUnit(&p25t.trk, u, ticksGetMillis()))
+	{
+		const p25_call_t *c = &p25t.trk.call;
+
+		p25vQueueLdu(u->air);
+		p25t.lcf = P25_LCF_GROUP;
+		p25t.tg = w->tg;
+		p25t.dst = 0;
+		p25t.src = (c->have_lc ? c->lc.src : w->src);
+		p25t.tgOnly = (p25t.src == 0u);
+		p25t.lcValid = true;
+		p25t.lastUnitMs = ticksGetMillis();
+	}
+	else if (p25TrunkInVoice(&p25t.trk) == false)
+	{
+		p25t.lcValid = false;
+	}
 }
 
 static void dstarChunk(const air_chunk_t *c);
@@ -1459,7 +1615,6 @@ static void dstarChunk(const air_chunk_t *c)
 	}
 }
 
-static volatile bool p25mOn = false;        // the mode is on
 static volatile bool p25mSvcRun = false;    // the service may run (paused while the UI task works the chip)
 static volatile bool p25mSvcBusy = false;   // the service is running now
 static uint32_t p25mGen;                    // HRC6000GetInitCount() when the FM copy was last set up
@@ -1473,7 +1628,27 @@ static bool p25mWasInCall;
 static bool pttDown(void)
 {
 	return ((HAL_GPIO_ReadPin(PTT_GPIO_Port, PTT_Pin) == GPIO_PIN_RESET) ||
-			(HAL_GPIO_ReadPin(PTT_EXTERNAL_GPIO_Port, PTT_EXTERNAL_Pin) == GPIO_PIN_RESET));
+			(HAL_GPIO_ReadPin(PTT_EXTERNAL_GPIO_Port, PTT_EXTERNAL_Pin) == GPIO_PIN_RESET)
+#if defined(LINK_EDITION)
+			|| linkPttIsDown() // the remote's, while it keeps asking (link.c)
+#endif
+			);
+}
+
+// The loops below hold the main loop, which is where the USB link runs: it has to go on from here. Without it a remote
+// PTT would never be let go, its audio would not reach the C6000 and the link's watchdog would restart the radio.
+static void p25LinkTick(void)
+{
+#if defined(LINK_EDITION)
+	linkTick(false);
+#endif
+}
+
+static void p25LinkFeed(void)
+{
+#if defined(LINK_EDITION)
+	linkWatchdogFeed();
+#endif
 }
 
 static bool anyKeyDown(void)
@@ -1726,7 +1901,7 @@ static uint16_t p25TxNac(void)
 
 uint16_t p25ModeNac(void)
 {
-	return (p25ModeInCall() ? p25t.lastNac : p25TxNac());
+	return ((p25ModeInCall() || (trkOn() && p25TrunkHasControl(&p25t.trk))) ? p25t.lastNac : p25TxNac());
 }
 
 // ---------------------------------------------------------------------------
@@ -1753,6 +1928,34 @@ void digModeTargetText(char *buf, size_t len)
 	switch (digModeKind())
 	{
 		case DIGMODE_P25:
+			if (trkOn())
+			{
+				uint16_t encTg;
+
+				// All Mode: listening to a trunked system: what it is doing between the calls
+				if (p25TrunkEncNote(&p25t.trk, ticksGetMillis(), &encTg))
+				{
+					snprintf(buf, len, "TG %u \x96ifreli", (unsigned) encTg);
+				}
+				else if (p25TrunkHasControl(&p25t.trk) == false)
+				{
+					snprintf(buf, len, "Trunk: aran\x93yor");
+				}
+				else if (p25t.trk.mode == P25_TRUNK_ALL)
+				{
+					snprintf(buf, len, "Trunk: t\xFCm TG");
+				}
+				else if (digModeTg() != 0u)
+				{
+					snprintf(buf, len, "Trunk TG %u", (unsigned) digModeTg());
+				}
+				else
+				{
+					snprintf(buf, len, "TG se\xE7 (#)");
+				}
+				break;
+			}
+			// fall through
 		case DIGMODE_NXDN:
 			if (digModeTg() != 0u)
 			{
@@ -2024,22 +2227,28 @@ void p25ModeService(void)
 			{
 				p25mReapply();
 			}
+			trkService();
 
 			p25vService();
 			while (capTake(p25t.samples, &sampleIdx))
 			{
 				p25t.idxLast = sampleIdx;
+				if (trkSkipHalf())
+				{
+					continue;
+				}
 				air_softmodem_rx(&p25t.sm, p25t.samples, CAP_HALF, (p25t.idxBase + sampleIdx) * P25T_SAMPLE_US);
 				if (p25mDstar && p25t.d.resync)
 				{
 					p25t.d.resync = false;
 					air_softmodem_rx_reset(&p25t.sm);
 				}
+				trkService();
 				p25vService();
 			}
 
-			// The green LED while P25 units are being framed
-			LedWrite(LED_GREEN, ((p25mDstar ? dstar_rx_in_call(&p25t.d.rx) : (air_framer_locked(&p25t.fr) && p25t.fr.confirmed)) ? 1 : 0));
+			// The green LED while P25 units are being framed (trunking: while a call is heard, the control channel never stops)
+			LedWrite(LED_GREEN, (trkOn() ? p25ModeInCall() : (p25mDstar ? dstar_rx_in_call(&p25t.d.rx) : (air_framer_locked(&p25t.fr) && p25t.fr.confirmed)) ? 1 : 0));
 		}
 	}
 	__atomic_thread_fence(__ATOMIC_SEQ_CST);
@@ -2298,6 +2507,21 @@ void p25ModeUiTick(void)
 			lastHeardListUpdate(lc, true);
 			p25mLhSrc = src;
 			p25mLhTg = tgOrPc;
+		}
+	}
+
+	if (trkOn())
+	{
+		uint16_t encTg;
+		uint8_t shown = (uint8_t)(1u + (p25TrunkHasControl(&p25t.trk) ? 1u : 0u) + (p25TrunkEncNote(&p25t.trk, ticksGetMillis(), &encTg) ? 2u : 0u));
+
+		if (shown != p25t.trkShown)
+		{
+			p25t.trkShown = shown;
+			if (inCall == false)
+			{
+				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+			}
 		}
 	}
 
@@ -2624,6 +2848,7 @@ static void p25mDrop(void)
 	SPI0WritePageRegByte(0x04, 0x81, p25ov.cap.saved81);   // the RAM half interrupt off again
 	SPI0WritePageRegByte(0x04, 0x83, 0xFF);
 	LedWrite(LED_GREEN, 0);
+	trkHome();
 	p25mOn = false;
 	interruptsEnableC6000Interrupts();
 }
@@ -2662,6 +2887,11 @@ static void p25mReapply(void)
 	p25ov.cap.saved81 = s81;
 	p25t.idxBase += p25t.idxLast + P25T_COPY_HZ;
 	p25t.idxLast = 0;
+	if (p25mP25)
+	{
+		p25t.trkHz = 0;                           // a new channel, its own frequency: the trunk starts over from there
+		p25t.trkWant = P25_TRUNK_MODES;
+	}
 	interruptsEnableC6000Interrupts();
 }
 
@@ -3765,6 +3995,10 @@ static const char *ptxRefusal(void)
 	{
 		return "Bant d\x93\x96\x93";
 	}
+	if (p25mP25 && (digModesP25Trunk() != P25_TRUNK_OFF))
+	{
+		return "Trunk: dinleme";              // never on a trunked system
+	}
 	switch (digModeKind())
 	{
 		case DIGMODE_DSTAR:
@@ -3801,6 +4035,7 @@ static bool p25TxRun(void)
 		soundSetMelody(MELODY_ERROR_BEEP);
 		while (pttDown())
 		{
+			p25LinkTick();
 			vTaskDelay((10 / portTICK_PERIOD_MS));
 		}
 		return false;
@@ -3942,9 +4177,11 @@ static bool p25TxRun(void)
 			nswFeed();
 			ptx.micTail = ptx.micHead;
 			ending = ptx.fifoDone;
+			p25LinkFeed();
 			vTaskDelay(1);                // no screen redraw: a slow one could hold a retune past its gap
 			continue;
 		}
+		p25LinkTick();
 		if ((ending == false) && ((pttDown() == false) || ((ticksGetMillis() - startMs) >= PTX_MAX_MS)))
 		{
 			if (p25mM17)
@@ -4146,6 +4383,7 @@ static bool p25TxRun(void)
 
 	while (pttDown())
 	{
+		p25LinkTick();
 		vTaskDelay((10 / portTICK_PERIOD_MS));
 	}
 	return true;
@@ -4173,6 +4411,12 @@ static void capDraw(void)
 
 bool p25CaptureRun(void)
 {
+#if defined(LINK_EDITION)
+	if (linkActive)
+	{
+		return false; // the USB port is the link's
+	}
+#endif
 	if (p25tActive || trxTransmissionEnabled || trxIsTransmitting || (trxGetMode() != RADIO_MODE_DIGITAL) ||
 			(modeArenaAcquire(MODE_ARENA_DIGITAL) == false))
 	{
@@ -4198,6 +4442,7 @@ bool p25CaptureRun(void)
 	uint32_t startMs = ticksGetMillis();
 	while (anyKeyDown() && ((ticksGetMillis() - startMs) < 3000u))
 	{
+		p25LinkFeed();
 		vTaskDelay((10 / portTICK_PERIOD_MS));
 	}
 
@@ -4209,6 +4454,7 @@ bool p25CaptureRun(void)
 	startMs = ticksGetMillis();
 	while (((ticksGetMillis() - startMs) < P25T_RUN_MAX_MS) && (anyKeyDown() == false))
 	{
+		p25LinkFeed();
 		while (p25ov.cap.tail != p25ov.cap.head)
 		{
 			__atomic_thread_fence(__ATOMIC_ACQUIRE);
@@ -4269,6 +4515,7 @@ bool p25CaptureRun(void)
 	startMs = ticksGetMillis();
 	while (anyKeyDown() && ((ticksGetMillis() - startMs) < 3000u))
 	{
+		p25LinkFeed();
 		vTaskDelay((10 / portTICK_PERIOD_MS));
 	}
 	return true;

@@ -328,6 +328,20 @@ const stringsTable_t englishLanguage =
 .fiveToneContacts		= "5T Contacts", // MaxLen 16
 .p25Test				= "P25 Test", // MaxLen 16
 .digitalModes			= "Digital Modes", // MaxLen 16
+.abListen				= "A/B Listening", // MaxLen 16
+.grpChannel = "Channels/Zones",
+.grpTools = "Tools",
+.grpAprs = "APRS",
+.grpGps = "GPS & Clock",
+.grpSound = "Sound",
+.grpDisplay = "Display",
+.grpRadio = "Radio",
+.grpSystem = "System",
+.logBook = "APRS/Calls/Morse",
+.toolFiveTone = "5-Tone Call",
+.toolDmrFinder = "DMR Finder",
+.toolMorse = "Morse",
+.toolFoxHunt = "Fox Hunt",
 };
 /********************************************************************
  *

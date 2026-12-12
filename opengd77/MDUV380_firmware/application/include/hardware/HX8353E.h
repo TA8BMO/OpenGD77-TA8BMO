@@ -256,6 +256,7 @@ displayPixel_t *displayGetScreenBuffer(void);
 void displayRestorePrimaryScreenBuffer(void);
 displayPixel_t *displayGetPrimaryScreenBuffer(void);
 void displayOverrideScreenBuffer(displayPixel_t *buffer);
+uint16_t displayPixelToNative(displayPixel_t pixel);                  // and back
 displayPixel_t displayPixelFromNative(uint16_t nativeColour);         // a native colour as a pixel of the buffer
 void displayCopyNativeBytes(uint8_t *dest, uint32_t byteOffset, uint32_t length); // the screen as the 16 bit buffer's bytes
 void displayKeepPixels(const displayPixel_t *pixels, uint32_t count);  // a saved copy whose colours must stay

@@ -64,6 +64,8 @@
 #include <math.h>
 #include "functions/aprsDecode.h"
 #include "functions/modeArena.h"
+#include "functions/link.h"
+#include "functions/aprs.h"
 #include "functions/fiveToneDecode.h"
 #include "functions/ticks.h"
 #include "functions/sound.h"
@@ -71,6 +73,8 @@
 #include "user_interface/uiGlobals.h"
 #include "functions/codeplug.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiUtilities.h"
+#include "user_interface/menuSystem.h"
 
 #define AX25_FLAG          0x7E
 #define AX25_MIN_FRAME     18    // 2 addresses + control + PID + FCS
@@ -1080,12 +1084,16 @@ static void aprsCopyText(char *out, const uint8_t *in, int inLen, int outMax)
 // the radio name and the SSID from the APRS configuration, so both are compared:
 // a message to the bare callsign is accepted as well, since that is what a
 // station replying by hand will usually type.
-static void aprsExamineMessage(aprsEntry_t *entry)
+//
+// The addressee goes back to the caller: only the station named in full, SSID
+// included, may acknowledge a message.
+static void aprsExamineMessage(aprsEntry_t *entry, char addressee[APRS_CALL_LEN])
 {
 	char myCall[APRS_CALL_LEN + 1];
-	char addressee[12];
 	int n = 0;
 	int textAt;
+
+	addressee[0] = 0;
 
 	if ((entry->info[0] != ':') || (entry->info[10] != ':'))
 	{
@@ -1146,7 +1154,8 @@ static void aprsExamineMessage(aprsEntry_t *entry)
 		{
 			int k = 0;
 
-			for (int j = (i + 1); (entry->info[j] != 0) && (k < (int)(sizeof(entry->msgId) - 1)); j++)
+			// A carriage return after it arrives here as a space, and is not part of it.
+			for (int j = (i + 1); (entry->info[j] > ' ') && (k < (int)(sizeof(entry->msgId) - 1)); j++)
 			{
 				entry->msgId[k++] = entry->info[j];
 			}
@@ -1155,6 +1164,97 @@ static void aprsExamineMessage(aprsEntry_t *entry)
 			break;
 		}
 	}
+}
+
+// An acknowledgement ("ack12") or a refusal ("rej12") rather than something to
+// read? Returns the identifier it quotes, or NULL. At most five letters and
+// digits follow, then nothing, so "acknowledged" is still an ordinary message.
+static const char *aprsAckIdentifier(const aprsEntry_t *entry)
+{
+	const char *text = (entry->info + entry->textAt);
+	int n = 3;
+
+	if ((entry->forMe == 0) || (entry->msgId[0] != 0) || ((strncmp(text, "ack", 3) != 0) && (strncmp(text, "rej", 3) != 0)))
+	{
+		return NULL;
+	}
+
+	while (((text[n] >= '0') && (text[n] <= '9')) || ((text[n] >= 'A') && (text[n] <= 'Z')) || ((text[n] >= 'a') && (text[n] <= 'z')))
+	{
+		n++;
+	}
+
+	if ((n == 3) || (n > 8))
+	{
+		return NULL;
+	}
+
+	// A '}' after it starts what newer software adds; that is not of interest.
+	for (int i = n; (text[i] != 0) && (text[i] != '}'); i++)
+	{
+		if (text[i] != ' ')
+		{
+			return NULL;
+		}
+	}
+
+	return (text + 3);
+}
+
+// A packet from the internet reaches the air wrapped in one of the iGate's own:
+// "}FROM>DEST,TCPIP,IGATE*:the packet". Answers from the WhatsApp and e-mail
+// gateways always come this way. Finds the real sender, the destination (as an
+// address field carries it, because a Mic-E position is partly in there) and
+// where the real information field starts. Returns that offset, or 0 if the
+// packet is not wrapped or makes no sense.
+static int aprsUnwrapThirdParty(const uint8_t *info, int infoLen, char from[APRS_CALL_LEN + 1], uint8_t dest[6])
+{
+	int fromLen = 0;
+	int i = 1;
+
+	if ((infoLen < 2) || (info[0] != '}'))
+	{
+		return 0;
+	}
+
+	while ((i < infoLen) && (info[i] != '>'))
+	{
+		if ((info[i] <= ' ') || (info[i] > '~') || (fromLen >= (APRS_CALL_LEN - 1)))
+		{
+			return 0;
+		}
+		i++;
+		fromLen++;
+	}
+
+	if ((fromLen == 0) || (i >= infoLen))
+	{
+		return 0;
+	}
+
+	i++; // past the '>'
+	for (int d = 0; d < 6; d++)
+	{
+		bool ended = ((i >= infoLen) || (info[i] == ',') || (info[i] == '-') || (info[i] == ':'));
+
+		dest[d] = (uint8_t) ((ended ? ' ' : info[i]) << 1);
+		i += (ended ? 0 : 1);
+	}
+
+	while ((i < infoLen) && (info[i] != ':'))
+	{
+		i++;
+	}
+
+	if ((i + 1) >= infoLen)
+	{
+		return 0;
+	}
+
+	memcpy(from, (info + 1), (size_t) fromLen);
+	from[fromLen] = 0;
+
+	return (i + 1);
 }
 
 // Mic-E, which most Kenwood and Yaesu handhelds send, splits the position: the
@@ -1261,6 +1361,13 @@ static void aprsPublish(const uint8_t *frame, int len)
 	int micELen;
 	int infoStart;
 	int infoLen;
+	const uint8_t *info;
+	const uint8_t *dest = frame; // the address field the destination is in
+	uint8_t innerDest[6];
+	char addressee[APRS_CALL_LEN];
+	const char *ackId;
+	bool thirdParty = false;
+	bool repeated = false; // the very same message is in the log already
 	aprsEntry_t entry;
 
 	// Addresses run until one has bit 0 of its SSID byte set.
@@ -1289,7 +1396,20 @@ static void aprsPublish(const uint8_t *frame, int len)
 		infoLen = 0;
 	}
 
-	micELen = aprsMicEToPosition(frame, (frame + infoStart), infoLen, micE, sizeof(micE));
+	info = (frame + infoStart);
+	{
+		int innerAt = aprsUnwrapThirdParty(info, infoLen, from, innerDest);
+
+		if (innerAt > 0)
+		{
+			thirdParty = true;
+			info += innerAt;
+			infoLen -= innerAt;
+			dest = innerDest;
+		}
+	}
+
+	micELen = aprsMicEToPosition(dest, info, infoLen, micE, sizeof(micE));
 	if (infoLen > APRS_INFO_LEN)
 	{
 		infoLen = APRS_INFO_LEN;
@@ -1312,6 +1432,11 @@ static void aprsPublish(const uint8_t *frame, int len)
 		}
 	}
 
+	if (thirdParty && (entry.via[0] == 0))
+	{
+		aprsCallsign(frame + 7, entry.via); // the iGate that put it on the air
+	}
+
 	// aprsCopyText terminates the string itself; the decoded length is shorter
 	// than the input whenever a multi-byte sequence was folded down.
 	if (micELen > 0)
@@ -1320,10 +1445,23 @@ static void aprsPublish(const uint8_t *frame, int len)
 	}
 	else
 	{
-		aprsCopyText(entry.info, (frame + infoStart), infoLen, APRS_INFO_LEN);
+		aprsCopyText(entry.info, info, infoLen, APRS_INFO_LEN);
 	}
 
-	aprsExamineMessage(&entry);
+	aprsExamineMessage(&entry, addressee);
+
+	// An acknowledgement is for the sender's bookkeeping, not for reading. One
+	// that matches nothing sent from here is only kept when it may be a person
+	// writing a word that starts the same way; a number is another copy of an
+	// acknowledgement that was dealt with already.
+	ackId = aprsAckIdentifier(&entry);
+	if (ackId != NULL)
+	{
+		if (aprsMessageAcknowledged(entry.from, ackId, (ackId[-3] == 'r')) || ((ackId[0] >= '0') && (ackId[0] <= '9')))
+		{
+			return;
+		}
+	}
 
 	// One entry per station, so a station beaconing every minute cannot push
 	// everyone else out: hearing it again replaces its older entry, and the new
@@ -1340,6 +1478,7 @@ static void aprsPublish(const uint8_t *frame, int len)
 		{
 			memmove(&aprsLog[i], &aprsLog[i + 1], ((size_t) ((aprsLogCount - 1) - i) * sizeof(aprsEntry_t)));
 			aprsLogCount--;
+			repeated = (repeated || ((entry.forMe != 0) && same));
 		}
 	}
 
@@ -1352,6 +1491,22 @@ static void aprsPublish(const uint8_t *frame, int len)
 
 	aprsLog[aprsLogCount] = entry;
 	aprsLogCount++;
+
+	if (entry.forMe != 0)
+	{
+		// Every copy is answered, as a repeated one means the answer was missed.
+		aprsMessageReceived(entry.from, addressee, entry.msgId);
+
+		if (repeated == false)
+		{
+			char note[20];
+
+			snprintf(note, sizeof(note), "%s %s", LANG5("Mesaj", "Msg", "Msj de", "\xD1\xEE\xEE\xE1\xF9.", "Nachr."), entry.from);
+			displayLightTrigger(false);
+			uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, APRS_MESSAGE_NOTE_MS, note, true);
+			soundSetMelody(MELODY_PRIVATE_CALL);
+		}
+	}
 }
 
 void aprsDecodeTick(bool hasSignal)
@@ -1362,10 +1517,10 @@ void aprsDecodeTick(bool hasSignal)
 	{
 		int len = aprsPendingLen;
 
+		soundSetMelody(MELODY_ACK_BEEP); // before: a message to this station has a sound of its own
 		aprsPublish(aprsPending, len);
 		aprsPendingLen = 0;
 
-		soundSetMelody(MELODY_ACK_BEEP);
 		uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 	}
 }
@@ -1792,6 +1947,9 @@ void aprsDecodeRunBenchmark(void)
 
 			for (int p = 0; p < BT_PACKETS; p++)
 			{
+#if defined(LINK_EDITION)
+				linkWatchdogFeed(); // the test holds the main loop
+#endif
 				if (btRunOnePacket())
 				{
 					ok++;

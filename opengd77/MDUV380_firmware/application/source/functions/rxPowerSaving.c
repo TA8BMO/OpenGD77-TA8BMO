@@ -26,6 +26,7 @@
  *
  */
 
+#include "user_interface/uiAbMode.h"
 #include "functions/rxPowerSaving.h"
 #include "functions/trx.h"
 #include "functions/ticks.h"
@@ -33,11 +34,12 @@
 #include "usb/usb_com.h"
 #include "functions/voiceRecorder.h"
 #include "functions/p25RxTest.h"
+#include "functions/aprs.h"
 
 
 #define LOW_SPEED_CLOCK_ECO_THRESHOLD 2
 
-// The APRS calling frequency, in the codeplug's units of 10Hz.
+// Eco mode and the APRS frequencies (aprsChannelIsPackets() knows which they are).
 //
 // Eco mode saves power by switching the receiver off for most of each cycle,
 // which is fine for voice - a caller holds the button long enough to be caught -
@@ -50,7 +52,6 @@
 // the radio is tuned here. Everywhere else it behaves exactly as before, so
 // battery life is untouched on normal channels. This covers the VFO as well,
 // since currentChannelData points at the VFO's own channel in that mode.
-#define APRS_CALLING_FREQUENCY  14480000 // 144.800MHz
 static ecoPhase_t rxPowerSavingState = ECOPHASE_POWERSAVE_INACTIVE;
 static ticksTimer_t ecoPhaseTimer = { 0, 0 };
 volatile static int powerSavingLevel = 1;
@@ -131,13 +132,16 @@ void rxPowerSavingTick(uiEvent_t *ev, bool hasSignal)
 	{
 		if (USB_DeviceIsResetting() || isCompressingAMBE || hasSignal || trxTransmissionEnabled || trxIsTransmitting ||
 				(menuSystemGetCurrentMenuNumber() == UI_TX_SCREEN) || (menuSystemGetCurrentMenuNumber() == UI_CPS) ||
+				(menuSystemGetCurrentMenuNumber() == UI_CLOSE_CALL) ||
 				(uiDataGlobal.Scan.active && uiDataGlobal.Scan.scanType == SCAN_TYPE_NORMAL_STEP) || ev->hasEvent ||
 				// A recording being played back goes out through the C6000, which eco
 				// powers down: after its wait long recordings broke up into noise and
 				// beeps until a key press (ev->hasEvent) woke everything up again.
 				voiceRecorderIsPlaying() ||
 				// The P25 mode's receiver must stay on: eco powers the C6000 down, and DMR's wake-up is not P25's
-				p25ModeIsOn())
+				p25ModeIsOn() ||
+				uiAbIsRunning() || // A/B listening changes frequency all the time
+				aprsMessageIsWaiting()) // the answer is a packet, and would land while the receiver is off
 		{
 			if (rxPowerSavingState != ECOPHASE_POWERSAVE_INACTIVE)
 			{
@@ -162,7 +166,7 @@ void rxPowerSavingTick(uiEvent_t *ev, bool hasSignal)
 		{
 			if (ticksTimerHasExpired(&ecoPhaseTimer) &&
 					((powerSavingLevel > 0) && (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_NO_ECO) == 0)) &&
-					((currentChannelData == NULL) || (currentChannelData->rxFreq != APRS_CALLING_FREQUENCY)) &&
+					(aprsChannelIsPackets() == false) &&
 					(melody_play == NULL) && (voicePromptsIsPlaying() == false)
 #if defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
 					&& (voxIsEnabled() == false)

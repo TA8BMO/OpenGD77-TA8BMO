@@ -33,6 +33,7 @@
 #include <malloc.h>
 #include <stdio.h>
 
+#include "user_interface/uiAbMode.h"
 #include "interfaces/adc.h"
 #include "interfaces/batteryRAM.h"
 #include "hardware/SPI_Flash.h"
@@ -58,6 +59,7 @@
 #include "functions/morseDecode.h"
 #include "functions/aprsDecode.h"
 #include "functions/p25RxTest.h"
+#include "functions/link.h"
 
 #if defined(USING_EXTERNAL_DEBUGGER)
 #include "SeggerRTT/RTT/SEGGER_RTT.h"
@@ -199,7 +201,7 @@ static void keyBeepHandler(uiEvent_t *ev, bool ptttoggleddown)
 static bool rxBeepsMustPlayMelody(uint8_t rxBitOption)
 {
 	return ((nonVolatileSettings.beepOptions & rxBitOption) && (settingsUsbMode != USB_MODE_HOTSPOT) &&
-			((uiDataGlobal.Scan.active == false) || (uiDataGlobal.Scan.active && (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED))) &&
+			((uiDataGlobal.Scan.active == false) || (uiDataGlobal.Scan.active && (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED))) && (uiAbIsSearching() == false) &&
 			(nonVolatileSettings.audioPromptMode != AUDIO_PROMPT_MODE_SILENT) && (voicePromptsIsPlaying() == false));
 }
 
@@ -213,8 +215,8 @@ static bool rxBeepsHandler(void)
 	if (uiDataGlobal.rxBeepState & RX_BEEP_CARRIER_HAS_STARTED_EXEC)
 	{
 		// Don't clear the RF start beep when scanning, it has to be played, so wait the scan has paused.
-		if ((uiDataGlobal.Scan.active &&
-				((uiDataGlobal.Scan.state == SCAN_STATE_SCANNING) || (uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED))) == false)
+		if (((uiDataGlobal.Scan.active &&
+				((uiDataGlobal.Scan.state == SCAN_STATE_SCANNING) || (uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED))) || uiAbIsSearching()) == false)
 		{
 			uiDataGlobal.rxBeepState &= ~RX_BEEP_CARRIER_HAS_STARTED_EXEC;
 		}
@@ -738,6 +740,13 @@ void applicationMainTask(void)
 			buttons &= ~BUTTON_PTT;
 		}
 
+		// A/B listening: the receiver goes back to the selected side before any key,
+		// button or PTT is acted upon.
+		if (keyOrButtonChanged || (button_event == EVENT_BUTTON_CHANGE))
+		{
+			uiAbKeyEvent(&keys, buttons, ((button_event == EVENT_BUTTON_CHANGE) && ((buttons & BUTTON_PTT) != 0)));
+		}
+
 		if (headerRowIsDirty == true)
 		{
 			int currentMenu = menuSystemGetCurrentMenuNumber();
@@ -967,6 +976,14 @@ void applicationMainTask(void)
 		toneFinderTick(); // 0 on the channel or VFO screen: the station's CTCSS/DCS
 		morseDecodeTick(hasSignal);
 		aprsDecodeTick(hasSignal);
+#if defined(LINK_EDITION)
+		linkTick(hasSignal); // the USB remote link
+#endif
+
+		if ((keyOrButtonChanged == false) && (button_event != EVENT_BUTTON_CHANGE))
+		{
+			uiAbTick(hasSignal); // A/B listening: which side to listen to next
+		}
 
 		if (!trxTransmissionEnabled && (updateLastHeard == true))
 		{
@@ -997,6 +1014,7 @@ void applicationMainTask(void)
 					{
 						if ((receivedSrcId & 0xFFFFFF) >= 1000000)
 						{
+							uiAbSelectCurrent(); // the call is answered on the side it came in on
 							menuSystemPushNewMenu(UI_PRIVATE_CALL);
 						}
 					}
@@ -1031,7 +1049,7 @@ void applicationMainTask(void)
 						(currentMenu != UI_POWER_OFF) &&
 						(currentMenu != UI_SPLASH_SCREEN) &&
 						(currentMenu != UI_TX_SCREEN)&&
-						(currentMenu < MENU_GAMES) && // no TX from the screens after MENU_GAMES (see menuSystem.h)
+						(MENU_TX_BLOCKED(currentMenu) == false) && // no TX from the screens after MENU_GAMES (see menuSystem.h)
 						(currentMenu != UI_MORSE) && // PTT is the straight key there, not TX
 						(currentMenu != MENU_CALIBRATION))
 				{

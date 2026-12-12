@@ -119,6 +119,7 @@ extern volatile bool trxIsTransmittingDMR;
 extern volatile uint32_t trxDMRstartTime;
 
 bool trxCarrierDetected(RadioDevice_t deviceId);
+bool trxFrequencyIsBusy(void); // reads the receiver now; takes no notice of the channel's squelch
 bool trxCheckDigitalSquelch(RadioDevice_t deviceId);
 bool trxCheckAnalogSquelch(void);
 void trxResetSquelchesState(RadioDevice_t deviceId);
@@ -127,6 +128,7 @@ bool trxGetBandwidthIs25kHz(void);
 uint32_t trxGetFrequency(void);
 void trxSetModeAndBandwidth(int mode, bool bandwidthIs25kHz);
 void trxSetFrequency(uint32_t fRx, uint32_t fTx, int dmrMode);
+void trxSetRxFrequencyFast(uint32_t fRx); // receive-only retune for the near signal finder (see trx.c)
 void trxSetRX(void);
 void trxSetTX(void);
 void trxRxAndTxOff(bool critical);

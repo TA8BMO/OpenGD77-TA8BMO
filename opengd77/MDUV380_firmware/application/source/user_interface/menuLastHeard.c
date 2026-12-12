@@ -30,6 +30,7 @@
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 
 
 #if defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MDUV380) || defined(PLATFORM_MD2017)
@@ -215,6 +216,11 @@ void menuLastHeardUpdateScreen(bool showTitleOrHeader, bool displayDetails, bool
 	}
 
 	displayThemeResetToDefault();
+
+	if (showTitleOrHeader && uiUtilityNewScreen()) // over the classic list, which speaks as well
+	{
+		umHeardList(((uiDataGlobal.lastHeardCount > 0) ? selectedItem : NULL), menuDataGlobal.currentItemIndex, uiDataGlobal.lastHeardCount, displayDetails);
+	}
 
 	displayRender();
 	uiDataGlobal.displayQSOState = QSO_DISPLAY_IDLE;

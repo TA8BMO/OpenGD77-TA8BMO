@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry, core/p25), MIT licence:
-// LICENSE.RadioFoundry next to this file. Include paths changed; trunking left out (CONFIG_P25_TRUNK 0); .bw written as 0 (RADIO_BW_12K5).
+// LICENSE.RadioFoundry next to this file. Include paths changed; .bw written as 0 (RADIO_BW_12K5).
 // P25 receive (p25.h): the framer's table for the mode and its hooks. The head hook reads the NID behind a frame
 // sync: it tells a P25 unit from a chance match of the sync, drops other systems' units (the NAC), and gives the
 // unit's length. Clause numbers are TIA-102.BAAA-A's.
@@ -9,7 +9,7 @@
 #include "functions/rfP25.h"
 
 #if CONFIG_P25_TRUNK
-#include "p25_tsbk.h"
+#include "functions/rfP25Tsbk.h"
 #endif
 
 #define COAST_UNITS	2	// LDUs in a row placed by the call's order when their NID can't be read
@@ -17,6 +17,11 @@
 static bool is_ldu(uint8_t duid)
 {
 	return duid == P25_DUID_LDU1 || duid == P25_DUID_LDU2;
+}
+
+static bool is_terminator(uint8_t duid)
+{
+	return duid == P25_DUID_TDU || duid == P25_DUID_TDULC;
 }
 
 #if CONFIG_P25_TRUNK
@@ -63,6 +68,10 @@ static uint16_t rx_head(const air_frame_t *f, void *ctx)
 	if (f->nsyms > P25_HEAD_SYMS && rx->trunk && is_blocks(rx->cur_duid))
 		return blocks_head(f, rx->cur_duid);
 #endif
+	// A terminator ends the transmission: what comes next brings a sync of its own. Counted on from one, a carrier
+	// held after it reads as a NID of all zeros (a header of NAC 0)
+	if ((f->flags & AIR_FRAME_NO_SYNC) && is_terminator(rx->last_duid))
+		return 0;
 	errs = p25_nid_get(f->hard, &nac, &duid);
 #if CONFIG_P25_TRUNK
 	if (errs >= 0 && rx->trunk && is_blocks(duid)) {

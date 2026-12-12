@@ -203,6 +203,9 @@ bool dmrIDLookup(uint32_t targetId, dmrIdDataStruct_t *foundRecord);
 bool contactIDLookup(uint32_t id, uint32_t calltype, char *buffer);
 void uiUtilityRenderQSOData(void);
 void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning);
+int uiUtilityGpsState(void);
+bool uiUtilityGpsStateChanged(void);
+void uiUtilityDrawGpsIcon(int16_t cx, int16_t cy);
 void uiUtilityRedrawHeaderOnly(bool isVFODualWatchScanning, bool isVFOSweepScanning);
 bool uiUtilityNewScreen(void); // the colour channel screen (TA8BMO), unless the classic one is chosen
 uint16_t uiUtilityScreenColour(uint32_t onDark, uint32_t onLight);

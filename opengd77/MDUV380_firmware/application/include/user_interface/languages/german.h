@@ -327,7 +327,21 @@ const stringsTable_t germanLanguage =
 .channelZone			= "Funk-Setup", // MaxLen 16
 .fiveToneContacts		= "5T Kontakte",
 .p25Test				= "P25 Test",
-.digitalModes			= "Digitalmodi"
+.digitalModes			= "Digitalmodi",
+.abListen				= "A/B Empfang",
+.grpChannel = "Kan\xE4le/Zonen",
+.grpTools = "Werkzeuge",
+.grpAprs = "APRS",
+.grpGps = "GPS & Uhr",
+.grpSound = "Ton",
+.grpDisplay = "Anzeige",
+.grpRadio = "Funkger\xE4t",
+.grpSystem = "System",
+.logBook = "APRS/Rufe/Morse",
+.toolFiveTone = "5-Ton-Ruf",
+.toolDmrFinder = "DMR-Finder",
+.toolMorse = "Morse",
+.toolFoxHunt = "Fuchsjagd",
 };
 /********************************************************************
  *

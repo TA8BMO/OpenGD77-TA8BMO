@@ -29,6 +29,7 @@
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiLocalisation.h"
 #include "user_interface/uiUtilities.h"
+#include "user_interface/uiModern.h"
 
 static void updateScreen(bool isFirstRun);
 static void handleEvent(uiEvent_t *ev);
@@ -74,11 +75,21 @@ menuStatus_t menuDisplayMenuList(uiEvent_t *ev, bool isFirstRun)
 	}
 	else
 	{
+		static uint32_t keypadTime = 0;
+
 		menuDisplayListExitCode = MENU_STATUS_SUCCESS;
 
 		if (ev->hasEvent)
 		{
 			handleEvent(ev);
+		}
+		else if (umKeypadOn(menuDataGlobal.data[menuSystemGetCurrentMenuNumber()]) && ((ev->time - keypadTime) > 1000))
+		{
+			// The live keypad: what the tiles show changes, without saying it again
+			keypadTime = ev->time;
+			displayClearBuf();
+			umMenuList(currentLanguage->menu, menuDataGlobal.data[menuSystemGetCurrentMenuNumber()], menuDataGlobal.currentItemIndex);
+			displayRender();
 		}
 	}
 	return menuDisplayListExitCode;
@@ -100,6 +111,33 @@ static void updateScreen(bool isFirstRun)
 		case MENU_OPTIONS:
 			mName = currentLanguage->options;
 			break;
+		default:
+			if (MENU_IS_GROUP(menuSystemGetCurrentMenuNumber()))
+			{
+				mName = menuSystemGroupTitle(menuSystemGetCurrentMenuNumber());
+			}
+			break;
+	}
+
+	if (uiUtilityNewScreen())
+	{
+		const menuItemsList_t *list = menuDataGlobal.data[menuSystemGetCurrentMenuNumber()];
+
+		umMenuList(mName, list, menuDataGlobal.currentItemIndex);
+
+		if ((menuDataGlobal.currentItemIndex >= 0) && (menuDataGlobal.currentItemIndex < list->numItems))
+		{
+			if (!isFirstRun)
+			{
+				voicePromptsInit();
+			}
+
+			voicePromptsAppendLanguageString((const char *) (currentLanguage->LANGUAGE_NAME + (list->items[menuDataGlobal.currentItemIndex].stringOffset * LANGUAGE_TEXTS_LENGTH)));
+			promptsPlayNotAfterTx();
+		}
+
+		displayRender();
+		return;
 	}
 
 	menuDisplayTitle(mName);
@@ -140,6 +178,42 @@ static void updateScreen(bool isFirstRun)
 	displayRender();
 }
 
+// The tools that work on one mode only: opened from the Tools group they say so
+// instead, as the keys that open them on the channel screen do nothing there
+static bool menuToolCanOpen(int menu)
+{
+	const char *only = NULL;
+
+	switch (menu)
+	{
+		case UI_SELECTIVE_CALL_5TONE:
+		case UI_MORSE:
+		case UI_FOX_HUNT:
+			if (trxGetMode() != RADIO_MODE_ANALOG)
+			{
+				only = LANG5("Yaln\x93zca FM", "FM only", "Solo FM", "\xD2\xEE\xEB\xFC\xEA\xEE FM", "Nur FM");
+			}
+			break;
+
+		case UI_DMR_FINDER:
+			if ((trxGetMode() != RADIO_MODE_DIGITAL) || (settingsUsbMode == USB_MODE_HOTSPOT))
+			{
+				only = LANG5("Yaln\x93zca DMR", "DMR only", "Solo DMR", "\xD2\xEE\xEB\xFC\xEA\xEE DMR", "Nur DMR");
+			}
+			break;
+
+		default:
+			break;
+	}
+
+	if (only != NULL)
+	{
+		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1500, only, true);
+		return false;
+	}
+	return true;
+}
+
 static void handleEvent(uiEvent_t *ev)
 {
 	if (ev->events & BUTTON_EVENT)
@@ -164,6 +238,46 @@ static void handleEvent(uiEvent_t *ev)
 		return;
 	}
 
+	const menuItemsList_t *keypadList = menuDataGlobal.data[menuSystemGetCurrentMenuNumber()];
+
+	if (umKeypadOn(keypadList))
+	{
+		// The live keypad: a key opens its tile; * and # held lock the keys and the PTT
+		if (KEYCHECK_PRESS(ev->keys, KEY_DOWN) || KEYCHECK_PRESS(ev->keys, KEY_UP))
+		{
+			menuDataGlobal.currentItemIndex = umKeypadStep(keypadList, menuDataGlobal.currentItemIndex, (KEYCHECK_PRESS(ev->keys, KEY_DOWN) ? 1 : -1));
+			updateScreen(false);
+			menuDisplayListExitCode |= MENU_STATUS_LIST_TYPE;
+			return;
+		}
+		if (KEYCHECK_LONGDOWN(ev->keys, KEY_STAR))
+		{
+			keypadLocked = true;
+			menuSystemPopAllAndDisplayRootMenu();
+			menuSystemPushNewMenu(UI_LOCK_SCREEN);
+			return;
+		}
+		if (KEYCHECK_LONGDOWN(ev->keys, KEY_HASH))
+		{
+			PTTLocked = !PTTLocked;
+			menuSystemPopAllAndDisplayRootMenu();
+			menuSystemPushNewMenu(UI_LOCK_SCREEN);
+			return;
+		}
+		if ((BUTTONCHECK_DOWN(ev, BUTTON_SK2) == false) &&
+				(KEYCHECK_SHORTUP_NUMBER(ev->keys) || KEYCHECK_SHORTUP(ev->keys, KEY_STAR) || KEYCHECK_SHORTUP(ev->keys, KEY_HASH)))
+		{
+			int index = umKeypadKeyIndex(keypadList, (char) ev->keys.key);
+
+			if (index >= 0)
+			{
+				menuDataGlobal.currentItemIndex = index;
+				menuSystemPushNewMenu(menuDataGlobal.currentMenuList[index].menuNum);
+			}
+			return;
+		}
+	}
+
 	if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
 	{
 		menuSystemMenuIncrement(&menuDataGlobal.currentItemIndex, menuDataGlobal.numItems);
@@ -178,7 +292,8 @@ static void handleEvent(uiEvent_t *ev)
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 	{
-		if (menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum != -1)
+		if ((menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum != -1) &&
+				menuToolCanOpen(menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum))
 		{
 			menuSystemPushNewMenu(menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum);
 		}
@@ -205,7 +320,9 @@ static void handleEvent(uiEvent_t *ev)
 	}
 	else if (KEYCHECK_SHORTUP_NUMBER(ev->keys) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2)))
 	{
-		if (menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum != -1)
+		// A QuickKey holds menus 0 to 31 only: not the groups, nor the screens after them
+		if ((menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum != -1) &&
+				(menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum < 32))
 		{
 			saveQuickkeyMenuIndex(ev->keys.key, menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum, 0, 0);
 		}

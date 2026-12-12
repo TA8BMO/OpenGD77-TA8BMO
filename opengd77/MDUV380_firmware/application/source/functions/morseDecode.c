@@ -50,6 +50,7 @@
 // is just Morse off the air, not something more code would cure.
 // ---------------------------------------------------------------------------
 #include <math.h>
+#include "user_interface/uiAbMode.h"
 #include "functions/morseDecode.h"
 #include "functions/fiveToneDecode.h"
 #include "functions/dtmfDecode.h"
@@ -562,9 +563,9 @@ void morseDecodeTick(bool hasSignal)
 
 	if (currentChannelData != NULL)
 	{
-		if (currentChannelData->rxFreq != cwWatchedFreq)
+		if (uiAbWatchedRxFreq() != cwWatchedFreq)
 		{
-			cwWatchedFreq = currentChannelData->rxFreq;
+			cwWatchedFreq = uiAbWatchedRxFreq();
 
 			// Whatever was part-decoded belongs to where we just left.
 			cwLiveLen = 0;

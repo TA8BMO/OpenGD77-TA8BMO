@@ -28,6 +28,7 @@
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "user_interface/uiUtilities.h"
 #include "functions/aprs.h"
 #include "functions/codeplug.h"
@@ -60,7 +61,7 @@
 // request has a marker of its own, so noise can never look like one.
 // ---------------------------------------------------------------------------
 
-#define CZ_STATE_MAGIC    0x435A5334U // "CZS4" - changed whenever czState_t changes
+#define CZ_STATE_MAGIC    0x435A5335U // "CZS5" - changed whenever czState_t changes
 #define CZ_DELETE_MAGIC   0x44454C31U // "DEL1"
 #define CZ_NAME_MAX       16
 #define CZ_TEXT_MAX       23          // longest text typed: an APRS comment (24 bytes with its NUL)
@@ -111,6 +112,7 @@ enum // rows of the APRS config form
 	CZA_PATH2,
 	CZA_SYMBOL,
 	CZA_COMMENT,
+	CZA_FREQ,     // where the beacon goes out, if not on the channel
 	CZA_POSITION,
 	CZA_SAVE,
 	CZA_DELETE,   // only for a config that already exists
@@ -182,6 +184,7 @@ typedef struct
 	uint8_t  dirty;          // the codeplug changed: the channel screen must re-read it
 	uint8_t  aprsIndex;      // APRS config being edited, 1..8, 0 = a new one
 	uint8_t  textTarget;     // what CZ_MODE_TEXT is editing (CZT_...)
+	char     freqDigits[CZ_FREQ_DIGITS]; // for both the channel and the APRS form
 	union
 	{
 		struct // the new channel form
@@ -192,7 +195,6 @@ typedef struct
 			uint16_t txTone;
 			int16_t  zoneSel;        // zone number the new channel goes into; All Channels' number means no zone
 			uint8_t  wide;           // 25 kHz rather than 12.5 kHz
-			char     freqDigits[CZ_FREQ_DIGITS];
 		};
 		codeplugAPRS_Config_t aprs; // APRS settings: the config being edited, written on save
 	};
@@ -480,6 +482,18 @@ static void czDrawPin(void)
 	bool isNew = ((cz.mode == CZ_MODE_PW_NEW) || (cz.mode == CZ_MODE_PW_AGAIN));
 	int i;
 
+	if (uiUtilityNewScreen())
+	{
+		typed[0] = 0;
+		if (cz.pinLen > 0)
+		{
+			snprintf(typed, sizeof(typed), "%0*ld", cz.pinLen, (long) cz.pinTyped);
+		}
+		umMenuPin(((cz.mode == CZ_MODE_PW_NEW) ? 1 : ((cz.mode == CZ_MODE_PW_AGAIN) ? 2 : 0)), typed, cz.pinLen, CZ_PIN_MAX);
+		displayRender();
+		return;
+	}
+
 	if (isNew && (cz.pinLen > 0))
 	{
 		snprintf(typed, sizeof(typed), "%0*ld", cz.pinLen, (long) cz.pinTyped);
@@ -550,6 +564,13 @@ static void czDrawButton(int16_t x, const char *text, bool selected)
 // The yes/no question, for a channel or a 5T contact. Starts on "no".
 static void czDrawConfirmBox(const char *title, const char *name, const char *line1, const char *line2, const char *note)
 {
+	if (uiUtilityNewScreen())
+	{
+		umConfirm(title, name, line1, line2, note, (cz.confirmYes != 0));
+		displayRender();
+		return;
+	}
+
 	displayClearBuf();
 	menuDisplayTitle(title);
 	displayPrintCentered(24, name, FONT_SIZE_3);
@@ -1086,6 +1107,17 @@ static void czDrawAprsEdit(void)
 				czFieldToString(cz.aprs.comment, CZ_TEXT_MAX, text);
 				czFormatText(row, sizeof(row), label, text, false);
 				break;
+			case CZA_FREQ:
+				label = "TX:";
+				if ((codeplugAPRSGetTxFrequency(&cz.aprs) == 0U) && (cz.freqLen == 0))
+				{
+					snprintf(row, sizeof(row), "%s%s", label, CZ("Kanal", "Channel", "Canal", "\xCA\xE0\xED\xE0\xEB", "Kanal"));
+				}
+				else
+				{
+					czFormatFreq(row, sizeof(row), label, codeplugAPRSGetTxFrequency(&cz.aprs), ((cz.freqLen > 0) && (menuDataGlobal.currentItemIndex == CZA_FREQ)));
+				}
+				break;
 			case CZA_POSITION:
 				label = CZ("Konum:", "Pos:", "Pos:", "\xCF\xEE\xE7:", "Pos:");
 				if ((cz.aprs.flags & CZ_APRS_FLAG_FIXED_POSITION) != 0)
@@ -1547,7 +1579,7 @@ static bool czSaveFtContact(void)
 // Takes the typed digits as a frequency. Fewer than eight are padded with
 // zeros, so 145 and green gives 145.00000. A frequency the radio cannot use is
 // refused and left on screen to be corrected.
-static bool czCommitFreq(void)
+static bool czTypedFreq(uint32_t *out)
 {
 	uint32_t freq = 0;
 
@@ -1559,6 +1591,19 @@ static bool czCommitFreq(void)
 	if (trxGetBandFromFrequency(freq) == FREQUENCY_OUT_OF_BAND)
 	{
 		czNotify("Bant d\x93\x96\x93", "Out of band", "Fuera de banda", "\xC2\xED\xE5 \xE4\xE8\xE0\xEF\xE0\xE7\xEE\xED\xE0", "Ausser Band");
+		return false;
+	}
+
+	*out = freq;
+	return true;
+}
+
+static bool czCommitFreq(void)
+{
+	uint32_t freq;
+
+	if (czTypedFreq(&freq) == false)
+	{
 		return false;
 	}
 
@@ -2615,14 +2660,36 @@ static menuStatus_t czHandleAprsList(uiEvent_t *ev, bool down, bool up)
 	return MENU_STATUS_SUCCESS;
 }
 
+static bool czCommitAprsFreq(void)
+{
+	uint32_t freq;
+
+	if (czTypedFreq(&freq) == false)
+	{
+		return false;
+	}
+
+	codeplugAPRSSetTxFrequency(&cz.aprs, freq);
+	cz.freqLen = 0;
+	menuDataGlobal.currentItemIndex++;
+	return true;
+}
+
 static bool czSaveAprs(void)
 {
+	codeplugAPRS_Config_t before;
 	int index = ((cz.aprsIndex != 0) ? cz.aprsIndex : (codeplugAPRSConfigGetCount() + 1));
 
 	if (index > CZ_APRS_MAX)
 	{
 		czNotify("Liste dolu", "List full", "Lista llena", "\xD1\xEF\xE8\xF1\xEE\xEA \xEF\xEE\xEB\xEE\xED", "Liste voll");
 		return false;
+	}
+
+	if (codeplugAPRSGetDataForIndex(index, &before) &&
+			((codeplugAPRSGetTxFrequency(&before) != 0U) != (codeplugAPRSGetTxFrequency(&cz.aprs) != 0U)))
+	{
+		cz.dirty = 1; // whether the channels using it keep their tones has changed, so the one on screen is read again
 	}
 
 	if (codeplugAPRSSetDataForIndex(index, &cz.aprs) == false)
@@ -2640,6 +2707,13 @@ static menuStatus_t czHandleAprsEdit(uiEvent_t *ev, bool down, bool up, bool rig
 {
 	int field = menuDataGlobal.currentItemIndex;
 
+	if (KEYCHECK_SHORTUP(ev->keys, KEY_RED) && (cz.freqLen > 0))
+	{
+		cz.freqLen--;
+		czRedraw(0);
+		return MENU_STATUS_SUCCESS;
+	}
+
 	if ((KEYCHECK_LONGDOWN(ev->keys, KEY_RED) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_RED) == false)) ||
 			KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 	{
@@ -2648,9 +2722,32 @@ static menuStatus_t czHandleAprsEdit(uiEvent_t *ev, bool down, bool up, bool rig
 		return MENU_STATUS_SUCCESS;
 	}
 
+	if (down || up)
+	{
+		cz.freqLen = 0; // drops a half-typed frequency
+	}
+
 	if (czListMove(czAprsEditRows(), down, up))
 	{
 		return MENU_STATUS_LIST_TYPE;
+	}
+
+	if ((field == CZA_FREQ) && KEYCHECK_SHORTUP_NUMBER(ev->keys))
+	{
+		menuStatus_t status = MENU_STATUS_SUCCESS;
+
+		if (cz.freqLen < CZ_FREQ_DIGITS)
+		{
+			cz.freqDigits[cz.freqLen++] = (char) ev->keys.key;
+
+			if ((cz.freqLen == CZ_FREQ_DIGITS) && (czCommitAprsFreq() == false))
+			{
+				status = MENU_STATUS_ERROR;
+			}
+		}
+
+		czRedraw(0);
+		return status;
 	}
 
 	if (right || left)
@@ -2666,6 +2763,11 @@ static menuStatus_t czHandleAprsEdit(uiEvent_t *ev, bool down, bool up, bool rig
 			s = ((s < 0) ? 0 : ((s + (right ? 1 : (CZ_SYMBOL_COUNT - 1))) % CZ_SYMBOL_COUNT));
 			cz.aprs.iconTable = ((czSymbols[s].table == '/') ? 0 : 1);
 			cz.aprs.iconIndex = (uint8_t) (czSymbols[s].symbol - '!');
+		}
+		else if (field == CZA_FREQ)
+		{
+			cz.freqLen = 0;
+			codeplugAPRSSetTxFrequency(&cz.aprs, 0U); // back to the channel's own
 		}
 		else if (field == CZA_POSITION)
 		{
@@ -2710,6 +2812,16 @@ static menuStatus_t czHandleAprsEdit(uiEvent_t *ev, bool down, bool up, bool rig
 				break;
 			case CZA_COMMENT:
 				czStartText(CZT_COMMENT);
+				break;
+			case CZA_FREQ:
+				if (cz.freqLen == 0)
+				{
+					menuDataGlobal.currentItemIndex++;
+				}
+				else if (czCommitAprsFreq() == false)
+				{
+					status = MENU_STATUS_ERROR;
+				}
 				break;
 			case CZA_POSITION:
 				// Green takes where the radio is now as the fixed position.

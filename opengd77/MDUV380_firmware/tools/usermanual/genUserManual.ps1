@@ -25,6 +25,72 @@ $ErrorActionPreference = 'Stop'
 $Width   = 25   # characters per line: 6px font, leaving room for the scroll bar
 $NameMax = 16   # list entries and titles share a 17-byte buffer
 
+# The text is packed with byte pairs: every byte value a language does not use
+# stands for two others, which may be such codes themselves. It comes to about
+# 60% of its size, and a line still unpacks on its own, so the viewer needs one
+# line of RAM and no more. C# because PowerShell takes minutes over it.
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+public class UmPack
+{
+	public byte[][] Lines;
+	public byte[] Pairs = new byte[512]; // [code * 2]: 0 = an ordinary character
+
+	public UmPack(byte[][] src)
+	{
+		bool[] used = new bool[256];
+		Lines = new byte[src.Length][];
+		for (int i = 0; i < src.Length; i++)
+		{
+			Lines[i] = (byte[]) src[i].Clone();
+			foreach (byte b in src[i]) used[b] = true;
+		}
+		for (int code = 1; code < 256; code++)
+		{
+			if (used[code]) continue;
+			int[] count = new int[65536];
+			foreach (byte[] l in Lines)
+				for (int i = 0; (i + 1) < l.Length; i++) count[(l[i] << 8) | l[i + 1]]++;
+			int best = 0;
+			for (int i = 1; i < 65536; i++) if (count[i] > count[best]) best = i;
+			if (count[best] < 4) break;
+			byte a = (byte) (best >> 8), z = (byte) best;
+			Pairs[code * 2] = a;
+			Pairs[(code * 2) + 1] = z;
+			for (int n = 0; n < Lines.Length; n++)
+			{
+				List<byte> o = new List<byte>();
+				byte[] l = Lines[n];
+				for (int i = 0; i < l.Length; i++)
+				{
+					if (((i + 1) < l.Length) && (l[i] == a) && (l[i + 1] == z)) { o.Add((byte) code); i++; }
+					else o.Add(l[i]);
+				}
+				Lines[n] = o.ToArray();
+			}
+		}
+		for (int n = 0; n < src.Length; n++) // the same steps as umLine() in menuUserManual.c
+		{
+			List<byte> o = new List<byte>();
+			Stack<byte> st = new Stack<byte>();
+			foreach (byte b in Lines[n])
+			{
+				st.Push(b);
+				while (st.Count > 0)
+				{
+					byte c = st.Pop();
+					if (Pairs[c * 2] != 0) { st.Push(Pairs[(c * 2) + 1]); st.Push(Pairs[c * 2]); }
+					else o.Add(c);
+				}
+			}
+			if (o.Count != src[n].Length) throw new Exception("pack: line " + n);
+			for (int i = 0; i < o.Count; i++) if (o[i] != src[n][i]) throw new Exception("pack: line " + n);
+		}
+	}
+}
+'@
+
 function ConvertTo-CLiteral([string]$s)
 {
 	$sb = New-Object System.Text.StringBuilder
@@ -102,6 +168,37 @@ function ConvertTo-CLiteral([string]$s)
 	}
 
 	return ('"' + $sb.ToString() + '"')
+}
+
+# The bytes the radio sees for a line: the C literal above, read back.
+function ConvertTo-FontBytes([string]$s)
+{
+	$lit = (ConvertTo-CLiteral $s)
+	$lit = $lit.Substring(1, $lit.Length - 2).Replace('""', '')
+	$out = New-Object System.Collections.Generic.List[byte]
+	for ($i = 0; $i -lt $lit.Length; $i++)
+	{
+		if ($lit[$i] -eq '\')
+		{
+			if ($lit[$i + 1] -ceq 'x') { $out.Add([Convert]::ToByte($lit.Substring($i + 2, 2), 16)); $i += 3 }
+			else                       { $out.Add([byte]$lit[$i + 1]); $i++ }
+		}
+		else { $out.Add([byte]$lit[$i]) }
+	}
+	return ,$out.ToArray()
+}
+
+# A byte table as C, 24 to a row.
+function Add-Bytes([System.Text.StringBuilder]$sb, [byte[]]$bytes)
+{
+	[void]$sb.AppendLine('{')
+	for ($i = 0; $i -lt $bytes.Length; $i += 24)
+	{
+		$row = $bytes[$i..([Math]::Min($i + 23, $bytes.Length - 1))]
+		[void]$sb.AppendLine(('	{0},' -f (($row | ForEach-Object { '0x{0:X2}' -f $_ }) -join ',')))
+	}
+	[void]$sb.AppendLine('};')
+	[void]$sb.AppendLine('')
 }
 
 function Get-Wrapped([string]$text, [string]$p1, [string]$p2)
@@ -223,36 +320,36 @@ function Add-Language([System.Text.StringBuilder]$sb, $topics, [string]$sfx)
 	[void]$sb.AppendLine(('#define UM_TOPIC_COUNT_{0} {1}' -f $sfx, $topics.Count))
 	[void]$sb.AppendLine('')
 
-	# All the lines of a language as one block of NUL-terminated strings, with a
-	# table of where each starts. One array rather than a string per line, so
-	# that the text itself - not just a table of pointers to it - can be placed
-	# in .hiconst, the flash after the codec (see STM32F405VGTX_FLASH.ld).
-	# Every character, Turkish ones included, is one byte in the font's codepage,
-	# so a line's length in the firmware is its length here.
-	[void]$sb.AppendLine(('static const char umText{0}[] __attribute__((section(".hiconst"))) =' -f $sfx))
-
+	# All the lines of a language as one packed block (see UmPack above), each
+	# ending in a NUL, with a table of where each starts. In .hiconst, the flash
+	# after the codec (see STM32F405VGTX_FLASH.ld). The text is readable in the
+	# .txt files; here it is bytes.
+	$raw = New-Object System.Collections.Generic.List[byte[]]
 	$first = 0
-	$offset = 0
-	$offsets = New-Object System.Collections.Generic.List[int]
 	$index = New-Object System.Collections.Generic.List[string]
 	foreach ($tp in $topics)
 	{
-		[void]$sb.AppendLine(('	// {0}' -f ($tp.Name -replace '[^\x20-\x7E]', '_')))
-		foreach ($l in $tp.Lines)
-		{
-			$lit = ConvertTo-CLiteral $l
-			[void]$sb.AppendLine(('	{0}' -f ($lit.Substring(0, $lit.Length - 1) + '\0"')))
-			$offsets.Add($offset)
-			$offset += ($l.Length + 1)
-		}
+		foreach ($l in $tp.Lines) { $raw.Add((ConvertTo-FontBytes $l)) }
 		$index.Add(('	{{ {0}, {1}, {2} }},' -f (ConvertTo-CLiteral $tp.Name), $first, $tp.Lines.Count))
 		$first += $tp.Lines.Count
 	}
 
-	if ($offset -gt 65535) { throw ("{0} metni 64 KB'i asiyor, offset tablosu uint16_t" -f $sfx) }
+	$pack = [UmPack]::new($raw.ToArray())
+	$bytes = New-Object System.Collections.Generic.List[byte]
+	$offsets = New-Object System.Collections.Generic.List[int]
+	foreach ($l in $pack.Lines)
+	{
+		$offsets.Add($bytes.Count)
+		$bytes.AddRange($l)
+		$bytes.Add(0)
+	}
 
-	[void]$sb.AppendLine('	;')
-	[void]$sb.AppendLine('')
+	if ($bytes.Count -gt 65535) { throw ("{0} metni 64 KB'i asiyor, offset tablosu uint16_t" -f $sfx) }
+
+	[void]$sb.AppendLine(('static const uint8_t umText{0}[] __attribute__((section(".hiconst"))) =' -f $sfx))
+	Add-Bytes $sb $bytes.ToArray()
+	[void]$sb.AppendLine(('static const uint8_t umPair{0}[512] __attribute__((section(".hiconst"))) =' -f $sfx))
+	Add-Bytes $sb $pack.Pairs
 	[void]$sb.AppendLine(('static const uint16_t umOffs{0}[UM_LINE_COUNT_{0}] __attribute__((section(".hiconst"))) =' -f $sfx))
 	[void]$sb.AppendLine('{')
 	for ($i = 0; $i -lt $offsets.Count; $i += 12)
@@ -268,7 +365,7 @@ function Add-Language([System.Text.StringBuilder]$sb, $topics, [string]$sfx)
 	[void]$sb.AppendLine('};')
 	[void]$sb.AppendLine('')
 
-	"{0}: {1} konu, {2} satir" -f $sfx, $topics.Count, $lineCount
+	"{0}: {1} konu, {2} satir, {3} bayt" -f $sfx, $topics.Count, $lineCount, $bytes.Count
 }
 
 $langs = @(

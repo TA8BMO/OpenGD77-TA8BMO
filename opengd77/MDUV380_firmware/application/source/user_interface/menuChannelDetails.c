@@ -27,6 +27,7 @@
  *
  */
 
+#include "user_interface/uiAbMode.h"
 #include "user_interface/uiGlobals.h"
 #include "functions/trx.h"
 #include "user_interface/menuSystem.h"
@@ -358,7 +359,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						}
 						break;
 					case CH_DETAILS_RXCSS:
-						if ((tmpChannel.chMode == RADIO_MODE_ANALOG) && (tmpChannel.aprsConfigIndex == 0))
+						if ((tmpChannel.chMode == RADIO_MODE_ANALOG) && (codeplugAPRSChannelIsBeaconOnly(&tmpChannel) == false))
 						{
 							if (RxCSSType == CSS_TYPE_CTCSS)
 							{
@@ -379,7 +380,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						}
 						break;
 					case CH_DETAILS_TXCSS:
-						if ((tmpChannel.chMode == RADIO_MODE_ANALOG) && (tmpChannel.aprsConfigIndex == 0))
+						if ((tmpChannel.chMode == RADIO_MODE_ANALOG) && (codeplugAPRSChannelIsBeaconOnly(&tmpChannel) == false))
 						{
 							if  (TxCSSType == CSS_TYPE_CTCSS)
 							{
@@ -511,7 +512,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						rightSideConst = ((codeplugChannelGetFlag(&tmpChannel, CHANNEL_FLAG_ALL_SKIP) != 0) ? currentLanguage->yes : currentLanguage->no);
 						break;
 					case CH_DETAILS_VOX:
-						if (tmpChannel.chMode == RADIO_MODE_DIGITAL || tmpChannel.aprsConfigIndex == 0)
+						if (tmpChannel.chMode == RADIO_MODE_DIGITAL || (codeplugAPRSChannelIsBeaconOnly(&tmpChannel) == false))
 						{
 							rightSideConst = ((codeplugChannelGetFlag(&tmpChannel, CHANNEL_FLAG_VOX) != 0) ? currentLanguage->on : currentLanguage->off);
 						}
@@ -598,32 +599,27 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						break;
 					case CH_DETAILS_APRS_CONFIG:
 						leftSide = currentLanguage->APRS;
-						if (tmpChannel.chMode == RADIO_MODE_DIGITAL)
+						// A DMR channel can have one too: its beacons go out in FM, on
+						// the config's own frequency. One without a frequency sends none.
+						if (tmpChannel.aprsConfigIndex == 0)
 						{
-							rightSideConst = currentLanguage->n_a;
+							rightSideConst = currentLanguage->none;
 						}
 						else
 						{
-							if (tmpChannel.aprsConfigIndex == 0)
+							char nameBuf[9];
+							codeplugAPRS_Config_t aprsConfig;
+
+							if (codeplugAPRSGetDataForIndex(tmpChannel.aprsConfigIndex, &aprsConfig))
 							{
-								rightSideConst = currentLanguage->none;
+								codeplugUtilConvertBufToString((char *)&aprsConfig.name, nameBuf, sizeof(aprsConfig.name));
 							}
 							else
 							{
-								char nameBuf[9];
-								codeplugAPRS_Config_t aprsConfig;
-
-								if (codeplugAPRSGetDataForIndex(tmpChannel.aprsConfigIndex, &aprsConfig))
-								{
-									codeplugUtilConvertBufToString((char *)&aprsConfig.name, nameBuf, sizeof(aprsConfig.name));
-								}
-								else
-								{
-									snprintf(nameBuf, sizeof(nameBuf), "%s", "INVALID");
-								}
-
-								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", nameBuf);
+								snprintf(nameBuf, sizeof(nameBuf), "%s", "INVALID");
 							}
+
+							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", nameBuf);
 						}
 						break;
 					case CH_DETAILS_DMR_FORCE_DMO:
@@ -1399,12 +1395,9 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 				case CH_DETAILS_APRS_CONFIG:
-					if (tmpChannel.chMode == RADIO_MODE_ANALOG)
+					if (tmpChannel.aprsConfigIndex < codeplugAPRSConfigGetCount())
 					{
-						if (tmpChannel.aprsConfigIndex < codeplugAPRSConfigGetCount())
-						{
-							tmpChannel.aprsConfigIndex++;
-						}
+						tmpChannel.aprsConfigIndex++;
 					}
 					break;
 				case CH_DETAILS_DMR_FORCE_DMO:
@@ -1661,12 +1654,9 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 				case CH_DETAILS_APRS_CONFIG:
-					if (tmpChannel.chMode == RADIO_MODE_ANALOG)
+					if (tmpChannel.aprsConfigIndex > 0)
 					{
-						if (tmpChannel.aprsConfigIndex > 0)
-						{
-							tmpChannel.aprsConfigIndex--;
-						}
+						tmpChannel.aprsConfigIndex--;
 					}
 					break;
 				case CH_DETAILS_DMR_FORCE_DMO:
@@ -1888,6 +1878,7 @@ static void saveChanges(uiEvent_t *ev)
 		codeplugUtilConvertStringToBuf(channelName, (char *)&tmpChannel.name, 16);
 	}
 	memcpy(currentChannelData, &tmpChannel, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE); // Leave channel's NOT_IN_CODEPLUG_flag out of the copy
+	uiAbVfoStore(); // when it is the VFO as side B
 
 	// uiDataGlobal.currentSelectedChannelNumber is -1 when in VFO mode
 	// But the VFO is stored in the nonVolatile settings, and not saved back to the codeplug

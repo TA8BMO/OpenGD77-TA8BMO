@@ -5,4 +5,5 @@
 #include <stdbool.h>
 static inline bool languageIsRussian(void) { return false; }
 static inline bool languageIsTurkish(void) { return true; }
+#define LANG5(tr, en, es, ru, de) (tr)
 #endif

@@ -26,6 +26,7 @@
  *
  */
 
+#include "user_interface/uiAbMode.h"
 #include "main.h"
 #include "usb_device.h"
 #include "interfaces/batteryAndPowerManagement.h"
@@ -41,6 +42,9 @@
 #include "hardware/radioHardwareInterface.h"
 #include "interfaces/gps.h"
 #include "interfaces/settingsStorage.h"
+#if defined(LINK_EDITION)
+#include "functions/link.h"
+#endif
 
 //#define DEBUG_HARDWARE_SCREEN 1
 
@@ -287,6 +291,7 @@ void powerDown(bool doNotSavePowerOffState)
 	}
 
 	uiChannelModeSaveSquelch();
+	uiAbSave();
 	settingsSaveSettings(true);
 	codeplugSaveLastUsedChannelInZone();
 
@@ -417,6 +422,9 @@ void die(bool usbMonitoring, bool maintainRTC, bool forceSuspend, bool safeBoot)
 
 		while(true)
 		{
+#if defined(LINK_EDITION)
+			linkWatchdogFeed(); // switched off but still on USB: no restart
+#endif
 			tick_com_request();
 			vTaskDelay((0 / portTICK_PERIOD_MS));
 
@@ -552,6 +560,9 @@ void die(bool usbMonitoring, bool maintainRTC, bool forceSuspend, bool safeBoot)
 
 		while(true)
 		{
+#if defined(LINK_EDITION)
+			linkWatchdogFeed(); // suspended: no restart
+#endif
 			batteryUpdate();
 
 #if !defined(PLATFORM_GD77S)
@@ -775,6 +786,7 @@ void powerOffFinalStage(bool maintainRTC, bool forceSuspend)
 
 	m = ticksGetMillis();
 	uiChannelModeSaveSquelch();
+	uiAbSave();
 	settingsSaveSettings(true);
 
 	// Give it a bit of time before pulling the plug as DM-1801 EEPROM looks slower

@@ -28,6 +28,7 @@
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "user_interface/uiUtilities.h"
 #include "utils.h"
 #include "interfaces/pit.h"
@@ -734,8 +735,13 @@ static void updateScreen(uiEvent_t *ev, bool forceRedraw)
 					}
 				}
 
+				if (uiUtilityNewScreen())
+				{
+					umInfoGraph(hist, (int) histLen, (graphStyle == GRAPH_FILL));
+				}
+
 				// Min/Max dot lines
-				for (uint8_t i = 0; i < CHART_WIDTH + 2; i++)
+				for (uint8_t i = 0; (uiUtilityNewScreen() == false) && (i < CHART_WIDTH + 2); i++)
 				{
 					displaySetPixel(chartX + i, ((chartY + chartHeight) - minVH), (i % 2) ? false : true);
 					displaySetPixel(chartX + i, ((chartY + chartHeight) - maxVH), (i % 2) ? false : true);
@@ -755,90 +761,6 @@ static void updateScreen(uiEvent_t *ev, bool forceRedraw)
 			}
 		}
 		break;
-
-		case RADIO_INFOS_UP_TIME:
-		{
-			displayClearBuf();
-			menuDisplayTitle(currentLanguage->uptime);
-			uint32_t timeInSeconds = 0;//   (ev->time + uiDataGlobal.timeClockPITOffset) / 1000;
-
-			hours = timeInSeconds / (60 * 60);
-			minutes = (timeInSeconds % (60 * 60)) / 60;
-
-			snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%u %s", hours, currentLanguage->hours);
-			displayPrintCentered((DISPLAY_SIZE_Y / 2) - 8, buffer, FONT_SIZE_3);
-
-			snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%u %s", minutes, currentLanguage->minutes);
-			displayPrintCentered(((DISPLAY_SIZE_Y * 3) / 4) - 8, buffer, FONT_SIZE_3);
-
-			if (voicePromptsIsPlaying() == false)
-			{
-				updateVoicePrompts(false, false);
-			}
-
-			renderArrowOnly = false;
-
-			displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
-			// Up/Down blinking arrow
-			displayFillTriangle(63 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 1), 59 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), 67 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), blink);
-			displayFillTriangle(63 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 5), 59 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), 67 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), blink);
-		}
-		break;
-
-		case RADIO_INFOS_MEMORY:
-			{
-				// TA8BMO, RAM plan stage 0: what is left. Heap: FreeRTOS's, now and the least it has been. ISR/gap: the
-				// part of the gap above .bss that the interrupts' stack never reached. Then each task's stack: the
-				// least it has had left. Fault: the last stack overflow (the radio restarted) or failed allocation
-				// since power on
-				TaskStatus_t tasks[8];
-				UBaseType_t numTasks = uxTaskGetSystemState(tasks, (sizeof(tasks) / sizeof(tasks[0])), NULL);
-				char line[24];// 6 pixel characters: wider than SCREEN_LINE_BUFFER_SIZE
-				char faultName[MEM_GUARD_NAME_LEN];
-				uint32_t faultCount;
-				memGuardFaultKind_t fault = memGuardGetFault(faultName, &faultCount);
-				int16_t y = 17;
-
-				displayClearBuf();
-				menuDisplayTitle("RAM");
-
-				snprintf(line, sizeof(line), "Heap %5u min %5u", (unsigned)xPortGetFreeHeapSize(), (unsigned)xPortGetMinimumEverFreeHeapSize());
-				displayPrintAt(DISPLAY_H_OFFSET, y, line, FONT_SIZE_1);
-				y += 9;
-
-				snprintf(line, sizeof(line), "ISR/gap      %5u", (unsigned)memGuardGapFreeBytes());
-				displayPrintAt(DISPLAY_H_OFFSET, y, line, FONT_SIZE_1);
-				y += 9;
-
-				// Stage 3: who has the mode arena now, and how often P25/YSF and the recorder were refused it
-				snprintf(line, sizeof(line), "Arena %-4s  ref %4u", modeArenaOwnerName(), (unsigned)modeArenaRefusals());
-				displayPrintAt(DISPLAY_H_OFFSET, y, line, FONT_SIZE_1);
-				y += 9;
-
-				for (UBaseType_t i = 0; (i < numTasks) && (y <= (DISPLAY_SIZE_Y - 26)); i++)
-				{
-					snprintf(line, sizeof(line), "%-12.12s %5u", tasks[i].pcTaskName, (unsigned)(tasks[i].usStackHighWaterMark * sizeof(StackType_t)));
-					displayPrintAt(DISPLAY_H_OFFSET, y, line, FONT_SIZE_1);
-					y += 9;
-				}
-
-				if (fault == MEM_GUARD_FAULT_NONE)
-				{
-					snprintf(line, sizeof(line), "Fault: none");
-				}
-				else
-				{
-					snprintf(line, sizeof(line), "%s x%u %.10s", ((fault == MEM_GUARD_FAULT_STACK) ? "STACK" : "HEAP"), (unsigned)faultCount, faultName);
-				}
-				displayPrintAt(DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 17), line, FONT_SIZE_1);
-
-				renderArrowOnly = false;
-
-				displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
-				// Up blinking arrow (the last page)
-				displayFillTriangle(63 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 5), 59 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), 67 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), blink);
-			}
-			break;
 
 		case RADIO_INFOS_TIME_ALARM:
 			{
@@ -883,6 +805,12 @@ static void updateScreen(uiEvent_t *ev, bool forceRedraw)
 			break;
 	}
 
+	if (uiUtilityNewScreen()) // over the classic page, which speaks as well
+	{
+		umInfoPage(displayMode, ((keypadInputDigitsLength > 0) ? buffer : NULL), pureBatteryLevel, blink);
+		renderArrowOnly = false;
+	}
+
 	blink = !blink;
 	displayThemeResetToDefault();
 
@@ -901,6 +829,10 @@ static void handleEvent(uiEvent_t *ev)
 		else if (QUICKKEY_TYPE(ev->function) == QUICKKEY_MENU)
 		{
 			displayMode = QUICKKEY_ENTRYID(ev->function);
+			if (displayMode >= NUM_RADIO_INFOS_MENU_ITEMS)
+			{
+				displayMode = RADIO_INFOS_BATTERY_LEVEL; // the uptime and RAM pages are gone
+			}
 
 			updateScreen(ev, true);
 			updateVoicePrompts(true, false);
@@ -1118,9 +1050,9 @@ static void handleEvent(uiEvent_t *ev)
 				}
 				else if (displayMode == (NUM_RADIO_INFOS_MENU_ITEMS - 1))
 				{
-					displayMode = RADIO_INFOS_MEMORY;// TA8BMO: the RAM page, past the battery graph
-					updateScreen(ev, true);
-					updateVoicePrompts(true, false);
+					// Past the battery graph: the firmware information, which lives here now
+					menuSystemPushNewMenu(MENU_FIRMWARE_INFO);
+					return;
 				}
 				break;
 
@@ -1149,13 +1081,7 @@ static void handleEvent(uiEvent_t *ev)
 					return;
 				}
 
-				if (displayMode == RADIO_INFOS_MEMORY)
-				{
-					displayMode = (NUM_RADIO_INFOS_MENU_ITEMS - 1);
-					updateScreen(ev, true);
-					updateVoicePrompts(true, false);
-				}
-				else if (displayMode > RADIO_INFOS_BATTERY_LEVEL)
+				if (displayMode > RADIO_INFOS_BATTERY_LEVEL)
 				{
 					displayMode--;
 					updateScreen(ev, true);
@@ -1555,15 +1481,6 @@ static void updateVoicePrompts(bool spellIt, bool firstRun)
 				voicePromptsAppendLanguageString(currentLanguage->date);
 				snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%04u %02u %02u", (timeAndDate.tm_year + 1900),(timeAndDate.tm_mon + 1),timeAndDate.tm_mday);
 				voicePromptsAppendString(buffer);
-			break;
-			case RADIO_INFOS_UP_TIME:
-				voicePromptsAppendLanguageString(currentLanguage->uptime);
-				snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%u", hours);
-				voicePromptsAppendString(buffer);
-				voicePromptsAppendLanguageString(currentLanguage->hours);
-				snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%u", minutes);
-				voicePromptsAppendString(buffer);
-				voicePromptsAppendLanguageString(currentLanguage->minutes);
 			break;
 		}
 
