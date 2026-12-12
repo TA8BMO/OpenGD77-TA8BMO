@@ -558,6 +558,7 @@ menuStatus_t menuSoundOptions(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuCredits(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuChannelDetails(uiEvent_t *event, bool isFirstRun);
 void menuChannelDetailsApplyMode(void); // the digital mode chosen in Channel Details, once the channel is loaded
+void menuChannelDetailsRememberMode(void); // the mode now on, for the next power-on
 menuStatus_t menuHotspotMode(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuLockScreen(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuContactList(uiEvent_t *event, bool isFirstRun);

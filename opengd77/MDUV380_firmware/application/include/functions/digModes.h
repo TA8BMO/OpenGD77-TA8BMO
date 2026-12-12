@@ -65,7 +65,7 @@ typedef struct
 	uint8_t nxdnRan;                   // 0 .. DIGM_RAN_MAX, or DIGM_RAN_AUTO
 	uint8_t ysfDgid;                   // 0 .. DIGM_DGID_MAX
 	uint8_t p25Trunk;                  // p25TrunkMode_t (p25Trunk.h); 0, off, in a record from before it
-	uint8_t spare;                     // 0
+	uint8_t bootMode;                  // the digital mode chosen last (2 P25 ... 6 D-STAR), started again at power-on; 0: none (was spare, 0)
 	uint16_t crc;                      // of everything before it
 	digDstar_t ds;
 } digModes_t;
@@ -75,7 +75,9 @@ void digModesDefaults(void);               // with the settings' reset; saved by
 bool digModesSave(void);                   // into the flash, when something changed since
 const digModes_t *digModesGet(void);
 void digModesPut(const digModes_t *from);  // a copy taken before (a menu left without saving)
-void digModesSetP25Tg(uint32_t tg);        // past DIGM_TG_MAX: not taken
+void digModesSetP25Tg(uint32_t tg);
+uint8_t digModesBootMode(void);            // 0, or 2 P25 ... 6 D-STAR (menuChannelDetails.c's numbers)
+void digModesSetBootMode(uint32_t m);      // anything else: 0        // past DIGM_TG_MAX: not taken
 void digModesSetNxdnTg(uint32_t tg);
 void digModesSetP25Nac(uint32_t nac);      // past DIGM_NAC_MAX: automatic
 uint8_t digModesP25Trunk(void);            // p25TrunkMode_t

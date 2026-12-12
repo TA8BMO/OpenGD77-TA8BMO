@@ -35,6 +35,7 @@
 #include "user_interface/uiLocalisation.h"
 #include "functions/toneFinder.h"
 #include "functions/p25RxTest.h"
+#include "functions/digModes.h"
 #include "user_interface/uiModern.h"
 
 // Mode (TA8BMO): all the modes SK2+* steps through, not only FM and DMR.
@@ -87,12 +88,33 @@ UM_CODE __attribute__((noinline)) static void detailsModeStep(int inc)
 	tmpChannel.chMode = ((m == DETAILS_MODE_FM) ? RADIO_MODE_ANALOG : RADIO_MODE_DIGITAL);
 }
 
+UM_CODE __attribute__((noinline)) void menuChannelDetailsRememberMode(void)
+{
+	digModesSetBootMode((uint32_t) detailsModeRunning()); // FM, DMR: 0
+}
+
 UM_CODE __attribute__((noinline)) void menuChannelDetailsApplyMode(void)
 {
+	static bool booted = false;
+	bool atBoot = false;
 	int m = detailsModePending;
 	bool on = false;
 
 	detailsModePending = -1;
+	if (booted == false)
+	{
+		// The first channel / VFO screen after power-on: the digital mode chosen last
+		booted = true;
+		if (m < 0)
+		{
+			m = digModesBootMode();
+			atBoot = true;
+		}
+	}
+	if ((m >= 0) && (m < DETAILS_MODE_P25) && (atBoot == false))
+	{
+		digModesSetBootMode(0); // FM or DMR chosen in Channel Details
+	}
 	if ((m < DETAILS_MODE_P25) || (trxGetMode() != RADIO_MODE_DIGITAL))
 	{
 		return;
@@ -108,8 +130,12 @@ UM_CODE __attribute__((noinline)) void menuChannelDetailsApplyMode(void)
 	if (on)
 	{
 		lastHeardClearLastID();
+		if (atBoot == false)
+		{
+			digModesSetBootMode((uint32_t) m);
+		}
 	}
-	else
+	else if (atBoot == false)
 	{
 		soundSetMelody(MELODY_ERROR_BEEP); // stays on DMR
 	}

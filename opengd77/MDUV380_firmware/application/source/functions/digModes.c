@@ -168,6 +168,18 @@ static void digmSet8(uint8_t *field, uint8_t v)
 	}
 }
 
+// The mode chosen last, for the next power-on (TA8BMO). In the byte that was
+// spare: a record written before keeps 0 there, and older firmware ignores it.
+__attribute__((section(".hiconst.dmb"), noinline)) uint8_t digModesBootMode(void)
+{
+	return (((dm.bootMode >= 2u) && (dm.bootMode <= 6u)) ? dm.bootMode : 0u);
+}
+
+__attribute__((section(".hiconst.dmb"), noinline)) void digModesSetBootMode(uint32_t m)
+{
+	digmSet8(&dm.bootMode, (uint8_t) (((m >= 2u) && (m <= 6u)) ? m : 0u));
+}
+
 void digModesSetP25Tg(uint32_t tg)
 {
 	if (tg <= DIGM_TG_MAX)

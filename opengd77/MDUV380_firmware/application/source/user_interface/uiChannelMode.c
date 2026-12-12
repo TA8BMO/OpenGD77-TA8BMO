@@ -2896,6 +2896,7 @@ static void handleEvent(uiEvent_t *ev)
 					}
 				}
 				uiAbVfoStore();
+				menuChannelDetailsRememberMode();
 
 				announceItem(PROMPT_SEQUENCE_MODE, PROMPT_THRESHOLD_1);
 				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
