@@ -221,6 +221,7 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 			uiChannelModeLoadChannelData(false, false);
 		}
 		uiAbAfterScreenStart();
+		menuChannelDetailsApplyMode();
 
 		if ((uiDataGlobal.displayQSOState == QSO_DISPLAY_CALLER_DATA) && (trxGetMode() == RADIO_MODE_ANALOG))
 		{

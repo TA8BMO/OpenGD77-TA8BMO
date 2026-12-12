@@ -34,6 +34,86 @@
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
 #include "functions/toneFinder.h"
+#include "functions/p25RxTest.h"
+#include "user_interface/uiModern.h"
+
+// Mode (TA8BMO): all the modes SK2+* steps through, not only FM and DMR.
+// The channel itself keeps FM or DMR; P25 ... D-STAR run on a DMR channel and
+// are started, as SK2+* does, once the channel screen has loaded it.
+enum { DETAILS_MODE_FM = 0, DETAILS_MODE_DMR, DETAILS_MODE_P25, DETAILS_MODE_C4FM, DETAILS_MODE_NXDN, DETAILS_MODE_M17, DETAILS_MODE_DSTAR, DETAILS_MODE_NUM };
+static const char * const DETAILS_MODE_NAMES[DETAILS_MODE_NUM] __attribute__((section(".hiconst.cdm"))) = { "FM", "DMR", "P25", "C4FM", "NXDN", "M17", "D-STAR" };
+static int detailsMode = DETAILS_MODE_FM;
+static int detailsModePending = -1;
+static struct_codeplugChannel_t tmpChannel; // defined further down
+
+UM_CODE __attribute__((noinline)) static int detailsModeRunning(void)
+{
+	if (p25ModeIsOn() == false)
+	{
+		return ((currentChannelData->chMode == RADIO_MODE_ANALOG) ? DETAILS_MODE_FM : DETAILS_MODE_DMR);
+	}
+	if (c4fmModeIsOn())
+	{
+		return DETAILS_MODE_C4FM;
+	}
+	if (nxdnModeIsOn())
+	{
+		return DETAILS_MODE_NXDN;
+	}
+	if (m17ModeIsOn())
+	{
+		return DETAILS_MODE_M17;
+	}
+	if (dstarModeIsOn())
+	{
+		return DETAILS_MODE_DSTAR;
+	}
+	return DETAILS_MODE_P25;
+}
+
+UM_CODE __attribute__((noinline)) static void detailsModeStep(int inc)
+{
+	int m = detailsMode + inc;
+
+	if ((m < 0) || (m >= DETAILS_MODE_NUM))
+	{
+		return;
+	}
+	if ((detailsMode == DETAILS_MODE_FM) && (m != DETAILS_MODE_FM))
+	{
+		codeplugChannelSetFlag(&tmpChannel, CHANNEL_FLAG_BW_25K, 0);// clear 25kHz bit, as for DMR
+	}
+	detailsMode = m;
+	tmpChannel.chMode = ((m == DETAILS_MODE_FM) ? RADIO_MODE_ANALOG : RADIO_MODE_DIGITAL);
+}
+
+UM_CODE __attribute__((noinline)) void menuChannelDetailsApplyMode(void)
+{
+	int m = detailsModePending;
+	bool on = false;
+
+	detailsModePending = -1;
+	if ((m < DETAILS_MODE_P25) || (trxGetMode() != RADIO_MODE_DIGITAL))
+	{
+		return;
+	}
+	switch (m)
+	{
+		case DETAILS_MODE_P25:   on = p25ModeStart();   break;
+		case DETAILS_MODE_C4FM:  on = c4fmModeStart();  break;
+		case DETAILS_MODE_NXDN:  on = nxdnModeStart();  break;
+		case DETAILS_MODE_M17:   on = m17ModeStart();   break;
+		default:                 on = dstarModeStart(); break;
+	}
+	if (on)
+	{
+		lastHeardClearLastID();
+	}
+	else
+	{
+		soundSetMelody(MELODY_ERROR_BEEP); // stays on DMR
+	}
+}
 
 static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate);
 static void updateCursor(bool moved);
@@ -138,6 +218,7 @@ menuStatus_t menuChannelDetails(uiEvent_t *ev, bool isFirstRun)
 		if (memcmp(tmpChannel.name, CHANNEL_UNSET, 5) == 0) // Check if the channel was already loaded (TX Screen was triggered within this menu)
 		{
 			memcpy(&tmpChannel, currentChannelData, CHANNEL_DATA_STRUCT_SIZE);
+			detailsMode = detailsModeRunning();
 		}
 
 		freqEnterReset();
@@ -273,7 +354,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 					break;
 					case CH_DETAILS_MODE:
 						leftSide = currentLanguage->mode;
-						strcpy(rightSideVar, (tmpChannel.chMode == RADIO_MODE_ANALOG) ? "FM" : "DMR");
+						strcpy(rightSideVar, DETAILS_MODE_NAMES[detailsMode]);
 						break;
 					break;
 					case CH_DETAILS_DMRID:
@@ -1215,10 +1296,7 @@ static void handleEvent(uiEvent_t *ev)
 					applyShiftOffset(true);
 					break;
 				case CH_DETAILS_MODE:
-					if (tmpChannel.chMode == RADIO_MODE_DIGITAL)
-					{
-						tmpChannel.chMode = RADIO_MODE_ANALOG;
-					}
+					detailsModeStep(1);
 					break;
 				case CH_DETAILS_DMR_CC:
 					if (tmpChannel.chMode == RADIO_MODE_DIGITAL)
@@ -1457,11 +1535,7 @@ static void handleEvent(uiEvent_t *ev)
 					applyShiftOffset(false);
 					break;
 				case CH_DETAILS_MODE:
-					if (tmpChannel.chMode == RADIO_MODE_ANALOG)
-					{
-						tmpChannel.chMode = RADIO_MODE_DIGITAL;
-						codeplugChannelSetFlag(&tmpChannel, CHANNEL_FLAG_BW_25K, 0);// clear 25kHz bit
-					}
+					detailsModeStep(-1);
 					break;
 				case CH_DETAILS_DMR_CC:
 					if (tmpChannel.chMode == RADIO_MODE_DIGITAL)
@@ -1877,6 +1951,11 @@ static void saveChanges(uiEvent_t *ev)
 	{
 		codeplugUtilConvertStringToBuf(channelName, (char *)&tmpChannel.name, 16);
 	}
+	// A digital mode (P25 ... D-STAR) hands the C6000 back before the channel
+	// changes; the one chosen here starts once the channel screen has loaded it
+	p25ModeStop();
+	detailsModePending = detailsMode;
+
 	memcpy(currentChannelData, &tmpChannel, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE); // Leave channel's NOT_IN_CODEPLUG_flag out of the copy
 	uiAbVfoStore(); // when it is the VFO as side B
 

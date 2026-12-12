@@ -64,6 +64,7 @@
 // It was my squelch, left at 90%. Check that before you blame the recorder :)
 // ---------------------------------------------------------------------------
 #include <string.h>
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include "main.h"
@@ -86,6 +87,8 @@
 #include "user_interface/uiUtilities.h"
 #if defined(LINK_EDITION)
 #include "functions/link.h"
+
+static void vrCleanReset(void); // the audio cleaning before AMBE, further down
 #endif
 
 #define VR_SECTOR_SIZE        4096U
@@ -739,6 +742,7 @@ static void vrStartRecording(void)
 	}
 
 	codecInitInternalBuffers(); // a fresh encoder for each recording
+	vrCleanReset();
 
 	vrRecording = true; // the interrupt starts handing blocks over from here
 }
@@ -809,6 +813,99 @@ void voiceRecorderYieldArena(void)
 	}
 }
 
+// ---------------------------------------------------------------------------
+// Cleaning the audio before AMBE (TA8BMO). The encoder is made for a clean
+// microphone; FM audio brought the sub-audio tone, the hiss and whatever level
+// the station had, and the recordings came out robotic. So: a 4th order
+// high-pass at 340 Hz (88.5 Hz CTCSS -47 dB, 254 Hz -11 dB), a 2nd order
+// low-pass at 3 kHz, then a slow level control that brings speech to one
+// level without pumping up the noise between words. All in the flash after
+// the codec, as the space below it is full.
+// ---------------------------------------------------------------------------
+#define VR_HI __attribute__((section(".hiconst.vr"), noinline))
+#define VR_CLEAN_STAGES   3
+#define VR_AGC_TARGET     3000.0f // RMS the encoder gets speech at
+#define VR_AGC_NOISE      100.0f  // below this RMS a block is a pause: the gain is left as it is
+#define VR_AGC_MAX        6.0f
+#define VR_AGC_MIN        0.25f
+#define VR_AGC_PEAK       30000.0f
+
+static const float VR_CLEAN_COEF[VR_CLEAN_STAGES][5] __attribute__((section(".hiconst.vrc"))) =
+{
+	// b0, b1, b2, a1, a2 (fs 8 kHz)
+	{ 0.789750f, -1.579499f, 0.789750f, -1.551003f, 0.607995f }, // high-pass 340 Hz, Q 0.54
+	{ 0.892188f, -1.784376f, 0.892188f, -1.752185f, 0.816568f }, // high-pass 340 Hz, Q 1.31
+	{ 0.569034f,  1.138068f, 0.569034f,  0.942806f, 0.333329f }  // low-pass 3 kHz, Q 0.71
+};
+static float vrCleanZ[VR_CLEAN_STAGES][2];
+static float vrAgcGain = 1.0f;
+
+VR_HI static void vrCleanReset(void)
+{
+	memset(vrCleanZ, 0, sizeof(vrCleanZ));
+	vrAgcGain = 1.0f;
+}
+
+// One 20ms block, 160 samples, in place
+VR_HI static void vrCleanBlock(int16_t *pcm)
+{
+	const int n = WAV_BUFFER_SIZE; // the 160 samples voiceRecorderAudioBlock() put there (80 from each half)
+	float sum = 0.0f;
+	float peak = 0.0f;
+
+	for (int i = 0; i < n; i++)
+	{
+		float x = (float) pcm[i];
+
+		for (int st = 0; st < VR_CLEAN_STAGES; st++)
+		{
+			const float *c = VR_CLEAN_COEF[st];
+			float y = (c[0] * x) + vrCleanZ[st][0];
+
+			vrCleanZ[st][0] = (c[1] * x) - (c[3] * y) + vrCleanZ[st][1];
+			vrCleanZ[st][1] = (c[2] * x) - (c[4] * y);
+			x = y;
+		}
+		x = ((x > 32000.0f) ? 32000.0f : ((x < -32000.0f) ? -32000.0f : x));
+		pcm[i] = (int16_t) x; // filtered; the level is set in the second pass
+		sum += (x * x);
+		if (x > peak)
+		{
+			peak = x;
+		}
+		else if (-x > peak)
+		{
+			peak = -x;
+		}
+	}
+
+	float rms = sqrtf(sum / (float) n);
+
+	if (rms > VR_AGC_NOISE)
+	{
+		float want = VR_AGC_TARGET / rms;
+
+		want = ((want > VR_AGC_MAX) ? VR_AGC_MAX : ((want < VR_AGC_MIN) ? VR_AGC_MIN : want));
+		// Down quickly (a loud station), up slowly (no pumping)
+		vrAgcGain += ((want - vrAgcGain) * ((want < vrAgcGain) ? 0.5f : 0.05f));
+	}
+
+	float g = vrAgcGain;
+
+	if ((peak * g) > VR_AGC_PEAK)
+	{
+		g = (VR_AGC_PEAK / peak); // this block only: never clipped
+	}
+
+	for (int i = 0; i < n; i++)
+	{
+		float y = (float) pcm[i] * g;
+
+		y = ((y > 32000.0f) ? 32000.0f : ((y < -32000.0f) ? -32000.0f : y));
+		pcm[i] = (int16_t) y;
+	}
+}
+
 static void vrRecordTick(void)
 {
 	// One frame a pass - about 11ms - so the main loop, which also runs the
@@ -819,6 +916,7 @@ static void vrRecordTick(void)
 	{
 		if (vrPendCount < VR_PEND_FRAMES)
 		{
+			vrCleanBlock(vrPcm[vrPcmRd % VR_PCM_FRAMES]);
 			codecEncodeBlockFromPCM(vrPendSlot(vrPendCount), (const uint8_t *) vrPcm[vrPcmRd % VR_PCM_FRAMES]);
 			vrPendCount++;
 			vrRecFrames++;
