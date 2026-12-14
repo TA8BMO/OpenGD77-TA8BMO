@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Flash the firmware from the browser
+    url: https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html
+    about: Step-by-step loader, Windows driver tool and the "state null" / blue screen answers.
+  - name: Phone app (Link) setup
+    url: https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html
+    about: Android app, iPhone, Tailscale and the outdoor antenna note.

@@ -1,0 +1,73 @@
+name: Bug report
+description: Something does not work as it should. You can write in English or Turkish (Türkçe de yazabilirsiniz).
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. The more exact it is, the faster it can be fixed.
+        **Never transmit with the programming cable connected** while you reproduce a problem.
+  - type: dropdown
+    id: model
+    attributes:
+      label: Radio
+      options:
+        - MD-UV390 Plus 10W
+        - MD-UV390 / MD-UV380 5W
+        - Other (write it below)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Firmware version and menu language
+      description: Shown on the firmware info screen, or in the name of the file you flashed.
+      placeholder: v2.0, EN
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is the problem?
+      multiple: true
+      options:
+        - DMR
+        - FM
+        - P25
+        - YSF
+        - NXDN
+        - M17
+        - D-STAR
+        - APRS / GPS
+        - A/B dual watch
+        - Menus / screens
+        - Link (phone app / PC bridge)
+        - Web loader (flashing)
+        - Web CPS
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+      placeholder: |
+        1. On a P25 channel, pressed ...
+        2. Expected ...
+        3. Instead ...
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Frequency, talkgroup, repeater, photos
+      description: Anything that helps to reproduce it. A photo of the screen helps a lot. Please do not post passwords or your Link / Tailscale address.
+  - type: dropdown
+    id: always
+    attributes:
+      label: Does it happen every time?
+      options:
+        - Every time
+        - Sometimes
+        - Only once so far

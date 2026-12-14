@@ -1,0 +1,23 @@
+name: Feature idea
+description: An idea for the firmware, the web loader, the Web CPS or Link. English or Turkish (Türkçe de olur).
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Describe it from the radio user's side, what you would press and what you would see.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would you use it for?
+  - type: dropdown
+    id: model
+    attributes:
+      label: Radio
+      options:
+        - MD-UV390 Plus 10W
+        - MD-UV390 / MD-UV380 5W
+        - Both / not radio specific
