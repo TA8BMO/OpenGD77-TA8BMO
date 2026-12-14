@@ -128,11 +128,11 @@ public class MainActivity extends Activity {
         in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         in.setText(currentUrl());
         AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle("Link adresi")
-                .setMessage(failed ? "Sayfa açılamadı. Bilgisayarda BASLAT.cmd açık mı? Adresi kontrol edin." : "TA8BMO Link sayfasının adresi (https)")
+                .setTitle("Link address")
+                .setMessage(failed ? "Cannot open the page. Is START.cmd running on the PC? Check the address." : "Address of the TA8BMO Link page (https)")
                 .setView(in)
                 .setCancelable(false)
-                .setPositiveButton("Aç", (d, w) -> {
+                .setPositiveButton("Open", (d, w) -> {
                     String u = in.getText().toString().trim();
                     if (!u.startsWith("https://")) {
                         u = "https://" + u.replaceFirst("^[a-zA-Z]+://", "");
@@ -141,7 +141,7 @@ public class MainActivity extends Activity {
                     web.loadUrl(u);
                 });
         if (failed) {
-            b.setNegativeButton("Tekrar dene", (d, w) -> web.loadUrl(currentUrl()));
+            b.setNegativeButton("Try again", (d, w) -> web.loadUrl(currentUrl()));
         }
         dialog = b.show();
     }
@@ -177,7 +177,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         new AlertDialog.Builder(this)
-                .setItems(new String[] { "Sayfayı yenile", "Adresi değiştir", "Çık" }, (d, which) -> {
+                .setItems(new String[] { "Reload page", "Change address", "Exit" }, (d, which) -> {
                     if (which == 0) {
                         web.reload();
                     } else if (which == 1) {

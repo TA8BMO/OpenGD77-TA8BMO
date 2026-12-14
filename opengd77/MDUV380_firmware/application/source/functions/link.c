@@ -809,7 +809,7 @@ static void lkClose(void)
 	lkRotary = 0;
 	lkScreenSending = false;
 	lkScreenRequest = false;
-	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, "USB link kapandi", false);
+	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, "USB link off", false);
 }
 
 static void lkWatchdogStart(void)
@@ -880,7 +880,7 @@ void linkTick(bool hasSignal)
 
 	if (linkActive && !wasActive)
 	{
-		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, "USB link bagli", false);
+		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, "USB link on", false);
 	}
 	wasActive = linkActive;
 

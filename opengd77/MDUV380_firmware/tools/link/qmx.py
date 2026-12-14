@@ -260,7 +260,7 @@ class Qmx:
     def _open_audio(self):
         ins, outs = self._find_devices()
         if ins is None:
-            raise RuntimeError('QMX ses karti bulunamadi / QMX sound card not found')
+            raise RuntimeError('QMX sound card not found')
 
         self.lastIq = time.monotonic()
 
@@ -354,9 +354,9 @@ class Qmx:
                     self._cat(s, 'Q91;', False)
                     self._open_audio()
                     self.connected = True
-                    self.log('QMX baglandi / QMX connected: %s (IQ modu acildi)' % port)
+                    self.log('QMX connected: %s (IQ mode on)' % port)
                 except Exception as e:
-                    self.log('QMX acilamadi / cannot open QMX: %s (baska bir program portu kullaniyor olabilir)' % e)
+                    self.log('Cannot open QMX: %s (another program may be using the port)' % e)
                     self._close(s)
                     s = None
                     time.sleep(5)
@@ -364,7 +364,7 @@ class Qmx:
             try:
                 self._cat_step(s)
             except Exception as e:
-                self.log('QMX baglantisi koptu / QMX disconnected: %s' % e)
+                self.log('QMX disconnected: %s' % e)
                 self._close(s)
                 s = None
                 time.sleep(2)
@@ -379,24 +379,24 @@ class Qmx:
     def _cat_step(self, s):
         now = time.monotonic()
         if (not self.txOn) and ((now - self.lastIq) > 3.0):
-            raise RuntimeError('IQ sesi gelmiyor / no IQ audio for 3 s')  # the sound card went away: start again
+            raise RuntimeError('no IQ audio for 3 s')  # the sound card went away: start again
         # PTT: only while the page keeps asking, never past the hard limit
         want = self.pttWanted and ((now - self.pttLast) < PTT_HOLD_S) and (self.mode in TX_MODES)
         if self.txOn and ((now - self.txStart) > MAX_TX_S):
             want = False
             self.pttWanted = False
-            self.log('QMX: 3 dakika siniri, yayin kesildi / 3 minute limit, transmission cut')
+            self.log('QMX: 3 minute limit, transmission cut')
         if self.pttWanted and ((now - self.pttLast) < PTT_HOLD_S) and (self.mode not in TX_MODES):
             if not self.refusedLogged:
                 self.refusedLogged = True
-                self.log('QMX: yayin yapilmadi, mod %s (yalnizca LSB/USB/DIGI) / no TX in this mode' % MODES.get(self.mode, self.mode))
+                self.log('QMX: no TX in mode %s (LSB/USB/DIGI only)' % MODES.get(self.mode, self.mode))
         else:
             self.refusedLogged = False
         if want and not self.txOn:
             self.iqMuteUntil = float('inf')  # from before Q90; until just after Q91 at the end
             sr = self._cat(s, 'SR;')
             if sr.startswith('SR1'):
-                self.log('QMX: SWR korumasi devrede, QMX yayin yapmaz (menuden ya da SR0; ile sifirla) / SWR protection is on')
+                self.log('QMX: SWR protection is on, the QMX will not transmit (reset it in the menu or with SR0;)')
             self._cat(s, 'Q90;', False)      # normal audio path for SSB transmit
             self._cat(s, 'SS0;', False)      # SSB from the USB sound card
             self._start_tx_audio()
@@ -405,11 +405,11 @@ class Qmx:
             self.txOn = True
             self.txStart = now
             self.txCheckAt = now + 1.0
-            self.log('QMX: yayin basladi / TX on (%s, %d Hz, ses cikisi %s)' % (
-                MODES.get(self.mode, self.mode), self.freq, 'var' if self.outStream is not None else 'YOK'))
+            self.log('QMX: TX on (%s, %d Hz, audio out %s)' % (
+                MODES.get(self.mode, self.mode), self.freq, 'yes' if self.outStream is not None else 'NONE'))
         elif not want and self.txOn:
             self._release(s)
-            self.log('QMX: yayin bitti / TX off')
+            self.log('QMX: TX off')
 
         try:
             while True:
@@ -443,7 +443,7 @@ class Qmx:
                 if self.txOn and self.txCheckAt and now >= self.txCheckAt:
                     self.txCheckAt = 0.0
                     if not tx:
-                        self.log('QMX: TX; gonderildi ama QMX yayina gecmedi (bant disi, SWR korumasi ya da QMX menude olabilir) / QMX did not key')
+                        self.log('QMX: TX; sent, but the QMX did not key (out of band, SWR protection, or the QMX is in its menu)')
                 sm = self._cat(s, 'SM;')
                 try:
                     smv = int(sm[2:-1])

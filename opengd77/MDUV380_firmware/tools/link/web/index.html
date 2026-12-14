@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -76,15 +76,15 @@ input[type=range]{width:100%}
 <body>
 <section id="login" class="panel">
   <h1>TA8BMO Link</h1>
-  <div>Telsize bağlanmak için şifreyi gir.</div>
-  <input id="pw" type="password" placeholder="Şifre" autocomplete="current-password">
-  <button id="go">Bağlan</button>
+  <div>Enter the password to connect to the radio.</div>
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+  <button id="go">Connect</button>
   <div id="err"></div>
-  <div class="hint">Mikrofon yalnızca HTTPS sayfasında (ya da aynı bilgisayarda localhost'ta) çalışır. Uzaktan kullanım için köprüyü Tailscale ile aç.</div>
+  <div class="hint">The microphone only works on an HTTPS page (or on localhost on the same PC). For use from away, open the bridge over Tailscale.</div>
 </section>
 
 <main id="app" class="hidden">
-  <h1>TA8BMO Link <span id="conn">bağlanıyor</span></h1>
+  <h1>TA8BMO Link <span id="conn">connecting</span></h1>
 
   <div class="tabs"><button id="tabMd" class="sel">MD-UV390</button><button id="tabQmx">QMX+ HF</button></div>
 
@@ -92,10 +92,10 @@ input[type=range]{width:100%}
   <div id="vQmx" class="hidden">
     <div class="panel">
       <div class="qtop"><div id="qFreq">-.---.---</div><div><span id="qMode">--</span><span id="qTx" class="txb">TX</span></div></div>
-      <div class="status" style="margin-top:4px"><span id="qSm" style="font-size:12px;color:var(--dim)">QMX bekleniyor</span><div class="meter"><div id="qMeter"></div></div>
-        <button id="wfToggle" style="height:30px;border:none;border-radius:8px;background:var(--key2);color:var(--text);font-size:12px;font-weight:600;padding:0 10px">Şelale: açık</button></div>
+      <div class="status" style="margin-top:4px"><span id="qSm" style="font-size:12px;color:var(--dim)">waiting for QMX</span><div class="meter"><div id="qMeter"></div></div>
+        <button id="wfToggle" style="height:30px;border:none;border-radius:8px;background:var(--key2);color:var(--text);font-size:12px;font-weight:600;padding:0 10px">Waterfall: on</button></div>
       <div id="wfWrap"><canvas id="spec" width="1024" height="90"></canvas><canvas id="wf" width="1024" height="240"></canvas></div>
-      <div class="hint">Şelaleye dokun: o frekansa gider. Kırmızı çizgi telsizin frekansı, gölge dinlenen bant. Şelale 48 kHz genişliğinde; QMX'in yapısı gereği telsiz frekansı sağ kenara 12 kHz uzaklıkta durur.</div>
+      <div class="hint">Tap the waterfall to tune there. The red line is the radio's frequency, the shade is the band you hear. The waterfall is 48 kHz wide; because of how the QMX works, the radio's frequency sits 12 kHz from the right edge.</div>
     </div>
     <div class="panel">
       <div class="grid3">
@@ -109,8 +109,8 @@ input[type=range]{width:100%}
         <button data-band="18.130">17</button><button data-band="21.300">15</button><button data-band="24.950">12</button>
         <button data-band="28.500">10</button><button data-band="50.150">6</button><button data-band="" disabled></button>
       </div>
-      <div class="freqrow"><input id="qIn" inputmode="decimal" placeholder="7.100"><button id="qGo">Frekans</button></div>
-      <div class="hint">Konuşma yalnızca LSB / USB'de: BAS-KONUŞ'a basınca QMX telefondaki mikrofonla SSB yayın yapar (yayın sırasında şelale durur).</div>
+      <div class="freqrow"><input id="qIn" inputmode="decimal" placeholder="7.100"><button id="qGo">Frequency</button></div>
+      <div class="hint">Talking works in LSB / USB only: press PUSH TO TALK and the QMX transmits SSB with the phone microphone (the waterfall stops while transmitting).</div>
     </div>
   </div>
 
@@ -118,10 +118,10 @@ input[type=range]{width:100%}
   <div class="radio">
     <!-- top of the radio: the orange button and the channel knob -->
     <div class="top">
-      <button class="orange" data-mod="4">Turuncu</button>
-      <button data-rot="-1">◀ Kanal</button>
+      <button class="orange" data-mod="4">Orange</button>
+      <button data-rot="-1">◀ Channel</button>
       <div class="knob"></div>
-      <button data-rot="1">Kanal ▶</button>
+      <button data-rot="1">Channel ▶</button>
     </div>
     <div class="grill"><span></span><span></span></div>
     <div class="bezel">
@@ -133,10 +133,10 @@ input[type=range]{width:100%}
     </div>
     <!-- the keypad, laid out as on the radio -->
     <div class="pad">
-      <button data-key="13" aria-label="Yeşil"><svg viewBox="0 0 40 22"><path d="M6 3h8v9h20v7H6z" fill="#35d06a"/></svg></button>
-      <button data-key="9" aria-label="Yukarı"><svg viewBox="0 0 40 22"><path d="M8 17l12-11 12 11" stroke="#f2f2f2" stroke-width="3" fill="none"/></svg></button>
-      <button data-key="10" aria-label="Aşağı"><svg viewBox="0 0 40 22"><path d="M8 6l12 11 12-11" stroke="#f2f2f2" stroke-width="3" fill="none"/></svg></button>
-      <button data-key="27" aria-label="Kırmızı"><svg viewBox="0 0 40 22"><path d="M5 4h7v5h6V4h17v13H5z" fill="#e8322e"/></svg></button>
+      <button data-key="13" aria-label="Green"><svg viewBox="0 0 40 22"><path d="M6 3h8v9h20v7H6z" fill="#35d06a"/></svg></button>
+      <button data-key="9" aria-label="Up"><svg viewBox="0 0 40 22"><path d="M8 17l12-11 12 11" stroke="#f2f2f2" stroke-width="3" fill="none"/></svg></button>
+      <button data-key="10" aria-label="Down"><svg viewBox="0 0 40 22"><path d="M8 6l12 11 12-11" stroke="#f2f2f2" stroke-width="3" fill="none"/></svg></button>
+      <button data-key="27" aria-label="Red"><svg viewBox="0 0 40 22"><path d="M5 4h7v5h6V4h17v13H5z" fill="#e8322e"/></svg></button>
       <button data-key="49">1<small>,.?</small></button>
       <button data-key="50">2<small>ABC</small></button>
       <button data-key="51">3<small>DEF</small></button>
@@ -155,32 +155,32 @@ input[type=range]{width:100%}
   </div>
 
   <!-- the side of the radio: PTT (for whichever radio is selected) and the MD-UV390's two side keys -->
-  <div class="panel"><button id="ptt" disabled>BAS-KONUŞ</button>
+  <div class="panel"><button id="ptt" disabled>PUSH TO TALK</button>
     <div class="hint" id="micNote"></div>
     <div id="mdSide">
     <div class="side" style="margin:10px 0 0">
-      <button data-mod="1">SK1 (üst yan)</button>
-      <button data-mod="2">SK2 (alt yan)</button>
+      <button data-mod="1">SK1 (upper side)</button>
+      <button data-mod="2">SK2 (lower side)</button>
     </div>
-    <div class="hint">Tuşa basılı tuttuğun süre telsize aynen gider (uzun basma çalışır). SK1, SK2 ya da Turuncu ile birlikte basmak için önce onu seç (mavi çerçeve), sonra tuşa bas; tek başına basmak için uzun bas. "Kanal" düğmeleri kanal düğmesini çevirir.</div>
+    <div class="hint">The radio gets a key for as long as you hold it (long presses work). To press a key together with SK1, SK2 or Orange, select that one first (blue frame), then press the key; long-press it to press it alone. The "Channel" buttons turn the channel knob.</div>
     </div>
   </div>
 
   <div class="panel" id="mdFreq">
-    <div class="freqrow"><input id="freqIn" inputmode="decimal" placeholder="145.500"><button id="freqGo">Frekans</button></div>
-    <div class="hint">Frekans girişi VFO ekranında çalışır (alma frekansı; aradaki kayma korunur).</div>
+    <div class="freqrow"><input id="freqIn" inputmode="decimal" placeholder="145.500"><button id="freqGo">Frequency</button></div>
+    <div class="hint">Frequency entry works on the VFO screen (receive frequency; the offset is kept).</div>
   </div>
 
   <div class="panel sliders">
-    <span>Hoparlör</span><input id="vol" type="range" min="0" max="300" value="120">
-    <span>Mikrofon</span><input id="mic" type="range" min="0" max="300" value="100">
+    <span>Speaker</span><input id="vol" type="range" min="0" max="300" value="120">
+    <span>Microphone</span><input id="mic" type="range" min="0" max="300" value="100">
   </div>
 
   <!-- test: which physical keys (volume, headset) does this phone hand to the page? Nothing is sent to the radio. -->
   <div class="panel">
-    <div style="display:flex;justify-content:space-between;align-items:center"><b>Tuş testi</b><button id="keyTestClear">Temizle</button></div>
-    <div class="hint">Telefonun ses tuşlarına (kısa ve basılı tutarak) ve varsa kulaklık düğmesine basın. Sayfa tuşu görürse aşağıya yazar. Telsize hiçbir şey gönderilmez.</div>
-    <div id="keyTest" style="font:12px monospace;white-space:pre-wrap;min-height:3em;max-height:12em;overflow:auto;margin-top:6px">(henüz tuş yok)</div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>Key test</b><button id="keyTestClear">Clear</button></div>
+    <div class="hint">Press the phone's volume keys (short and held) and the headset button if there is one. If the page sees the key, it is listed below. Nothing is sent to the radio.</div>
+    <div id="keyTest" style="font:12px monospace;white-space:pre-wrap;min-height:3em;max-height:12em;overflow:auto;margin-top:6px">(no keys yet)</div>
   </div>
 </main>
 
@@ -248,7 +248,7 @@ function playAudio(d) {
 const WORKLET = "class Cap extends AudioWorkletProcessor{process(i){if(i[0]&&i[0][0])this.port.postMessage(i[0][0].slice(0));return true}}registerProcessor('cap',Cap);";
 async function setupMic() {
   if (!navigator.mediaDevices || !window.isSecureContext) {
-    $('micNote').textContent = 'Mikrofon kapalı: sayfa HTTPS değil. Dinleme ve kontrol çalışır; konuşmak için HTTPS (Tailscale) gerekir.';
+    $('micNote').textContent = 'Microphone off: the page is not HTTPS. Listening and control work; talking needs HTTPS (Tailscale).';
     return;
   }
   try {
@@ -278,7 +278,7 @@ async function setupMic() {
     const sink = audioCtx.createGain(); sink.gain.value = 0; node.connect(sink); sink.connect(audioCtx.destination);
     $('micNote').textContent = '';
   } catch (e) {
-    $('micNote').textContent = 'Mikrofon açılamadı: ' + e.message;
+    $('micNote').textContent = 'Cannot open the microphone: ' + e.message;
   }
 }
 
@@ -329,14 +329,14 @@ function connect() {
     if (typeof e.data === 'string') {
       const m = JSON.parse(e.data);
       if (m.auth === false) {
-        $('err').textContent = m.locked ? ('Çok fazla yanlış deneme: girişler ' + m.locked + ' dakika kapalı.') : 'Şifre yanlış.';
+        $('err').textContent = m.locked ? ('Too many wrong passwords: logins are closed for ' + m.locked + ' minutes.') : 'Wrong password.';
         showLogin(); return;
       }
       if (m.auth === true) { listenOnly = (m.role === 'listen'); applyRole(); showApp(); setConn(m.radio ? 'ok' : 'wait'); sendJ({ sel: curRadio, spec: wfOn }); }
-      if (m.qmx === false) $('tabQmx').textContent = 'QMX+ (kapalı)';
+      if (m.qmx === false) $('tabQmx').textContent = 'QMX+ (off)';
       if (m.qst) qStatus(m.qst);
       if (m.radio === true) setConn('ok');
-      if (m.radio === false) setConn('wait');  // the bridge lost the MD-UV390: no stale "bağlı"
+      if (m.radio === false) setConn('wait');  // the bridge lost the MD-UV390: no stale "connected"
       if (m.st) status(m.st);
       return;
     }
@@ -364,7 +364,7 @@ function setConn(s) {
 function renderConn() {
   const c = $('conn'), ok = (curRadio === 'qmx') ? qmxOk : mdOk;
   c.className = !wsOk ? 'bad' : (ok ? 'ok' : '');
-  c.textContent = !wsOk ? 'bağlantı yok' : (ok ? 'bağlı' : (curRadio === 'qmx' ? 'QMX bekleniyor' : 'telsiz bekleniyor'));
+  c.textContent = !wsOk ? 'no connection' : (ok ? 'connected' : (curRadio === 'qmx' ? 'waiting for QMX' : 'waiting for radio'));
   const voiceMode = (curRadio !== 'qmx') || ['LSB', 'USB', 'DIGI', 'DIGIR'].includes(qMode);
   if (!pttDown) $('ptt').disabled = listenOnly || !wsOk || !ok || !voiceMode;
 }
@@ -374,12 +374,12 @@ function renderConn() {
 let listenOnly = false;
 function applyRole() {
   document.querySelectorAll('.pad button, .top button, .side button, #freqGo, #vQmx button, #qGo').forEach((b) => { b.disabled = listenOnly; b.style.opacity = listenOnly ? '0.45' : ''; });
-  $('ptt').textContent = listenOnly ? 'YALNIZCA DİNLEME' : 'BAS-KONUŞ';
+  $('ptt').textContent = listenOnly ? 'LISTEN ONLY' : 'PUSH TO TALK';
 }
 
 function status(st) {
   $('freq').textContent = (st.rx / 1e6).toFixed(5) + ' MHz';
-  $('name').textContent = (st.vfo ? 'VFO' : (st.name || 'Kanal')) + (st.dmr ? ' · DMR' : ' · FM') + ' · Pil %' + st.bat;
+  $('name').textContent = (st.vfo ? 'VFO' : (st.name || 'Channel')) + (st.dmr ? ' · DMR' : ' · FM') + ' · Battery ' + st.bat + '%';
   $('txBadge').style.display = st.tx ? 'block' : 'none';
   $('rssi').textContent = st.rssi + ' dBm';
   const pct = Math.max(0, Math.min(100, (st.rssi + 130) * 100 / 80));
@@ -392,7 +392,7 @@ function pttPress(e) {
   if (e) e.preventDefault();
   if (pttDown || $('ptt').disabled) return;
   pttDown = true;
-  $('ptt').classList.add('on'); $('ptt').textContent = 'GÖNDERİYOR';
+  $('ptt').classList.add('on'); $('ptt').textContent = 'TRANSMITTING';
   sendJ({ ptt: true, r: curRadio });
   pttTimer = setInterval(() => sendJ({ ptt: true, r: curRadio }), 250);
 }
@@ -402,7 +402,7 @@ function pttRelease(e) {
   pttDown = false;
   clearInterval(pttTimer);
   sendJ({ ptt: false });
-  $('ptt').classList.remove('on'); $('ptt').textContent = 'BAS-KONUŞ';
+  $('ptt').classList.remove('on'); $('ptt').textContent = 'PUSH TO TALK';
   renderConn();
 }
 // The TA8BMO Link Android app calls this from the phone's volume-down key (held = PTT).
@@ -415,20 +415,20 @@ document.addEventListener('keyup', (e) => { if (e.code === 'Space') pttRelease(e
 // ---------- key test: log every key and media-button event the browser gives the page
 let keyTestLines = [];
 function keyTestLog(s) {
-  const t = new Date().toLocaleTimeString('tr-TR');
+  const t = new Date().toLocaleTimeString('en-GB');
   keyTestLines.unshift(t + '  ' + s);
   keyTestLines = keyTestLines.slice(0, 40);
   $('keyTest').textContent = keyTestLines.join('\n');
 }
 ['keydown', 'keyup'].forEach((ev) => window.addEventListener(ev, (e) => {
-  keyTestLog(ev + '  key=' + e.key + '  code=' + e.code + '  keyCode=' + e.keyCode + (e.repeat ? '  (tekrar)' : ''));
+  keyTestLog(ev + '  key=' + e.key + '  code=' + e.code + '  keyCode=' + e.keyCode + (e.repeat ? '  (repeat)' : ''));
 }, true));
 if ('mediaSession' in navigator) {
   ['play', 'pause', 'stop', 'nexttrack', 'previoustrack'].forEach((a) => {
-    try { navigator.mediaSession.setActionHandler(a, () => keyTestLog('medya düğmesi: ' + a)); } catch (err) {}
+    try { navigator.mediaSession.setActionHandler(a, () => keyTestLog('media button: ' + a)); } catch (err) {}
   });
 }
-$('keyTestClear').addEventListener('click', () => { keyTestLines = []; $('keyTest').textContent = '(henüz tuş yok)'; });
+$('keyTestClear').addEventListener('click', () => { keyTestLines = []; $('keyTest').textContent = '(no keys yet)'; });
 
 window.addEventListener('blur', () => pttRelease());
 document.addEventListener('visibilitychange', () => { if (document.hidden) pttRelease(); });
@@ -533,11 +533,11 @@ function qStatus(st) {
     $('qFreq').textContent = fmtHz(st.f);
     $('qMode').textContent = st.m;
     $('qTx').style.display = st.tx ? 'inline' : 'none';
-    $('qSm').textContent = st.tx ? 'yayında' : ('S-metre ' + st.sm + ' dB');
+    $('qSm').textContent = st.tx ? 'transmitting' : ('S-meter ' + st.sm + ' dB');
     $('qMeter').style.width = Math.max(0, Math.min(100, st.sm)) + '%';
     document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('sel', b.dataset.mode === st.m));
   } else {
-    $('qSm').textContent = 'QMX bekleniyor (USB kablosu, ya da portu başka program kullanıyor)';
+    $('qSm').textContent = 'waiting for QMX (USB cable, or another program is using the port)';
   }
   renderConn();
 }
@@ -557,7 +557,7 @@ let wfOn = true;
 function setWaterfall(on) {
   wfOn = on;
   $('wfWrap').classList.toggle('hidden', !on);
-  $('wfToggle').textContent = on ? 'Şelale: açık' : 'Şelale: kapalı';
+  $('wfToggle').textContent = on ? 'Waterfall: on' : 'Waterfall: off';
   sendJ({ spec: on });
   try { localStorage.setItem('linkWf', on ? '1' : '0'); } catch (e) {}
 }

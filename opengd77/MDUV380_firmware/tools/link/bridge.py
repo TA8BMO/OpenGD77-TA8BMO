@@ -57,7 +57,7 @@ try:
     import serial.tools.list_ports
     from aiohttp import web, WSMsgType
 except ImportError:
-    print('Gerekli paketler eksik / missing packages:  pip install pyserial aiohttp')
+    print('Missing packages:  pip install pyserial aiohttp')
     sys.exit(2)
 
 try:
@@ -143,7 +143,7 @@ def start_log():
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), LOG_NAME)
     try:
         if os.path.getsize(path) > LOG_MAX_BYTES:
-            os.replace(path, path[:-4] + '_eski.txt')
+            os.replace(path, path[:-4] + '_old.txt')
     except OSError:
         pass
     try:
@@ -166,9 +166,9 @@ def keep_pc_awake():
         import ctypes
         ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
         if ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED):
-            print('Bilgisayar bridge calistikca uykuya gecmeyecek / the PC stays awake while the bridge runs')
+            print('The PC stays awake while the bridge runs')
     except Exception as e:
-        print('Uyku engellenemedi / cannot keep the PC awake:', e)
+        print('Cannot keep the PC awake:', e)
 
 
 def frame(ftype, payload=b''):
@@ -272,7 +272,7 @@ class Radio:
         self.ser = None
         self.connected = False
         self.helloOk = False
-        print('Telsiz baglantisi koptu / radio disconnected:', reason)
+        print('Radio disconnected:', reason)
 
     def run_writer(self):
         stallSince = None
@@ -298,11 +298,11 @@ class Radio:
                         stallSince = now
                     elif (now - stallSince) >= WRITE_STALL_RESET_S:
                         stallSince = None
-                        self.resetWanted = ('telsiz %d sn veri almadi, bu surede telsizden %d bayt geldi / radio took no data for %d s, sent %d bytes'
-                                            % (WRITE_STALL_RESET_S, self.rxBytes, WRITE_STALL_RESET_S, self.rxBytes))
+                        self.resetWanted = ('the radio took no data for %d s; %d bytes came from it meanwhile'
+                                            % (WRITE_STALL_RESET_S, self.rxBytes))
                 except (serial.SerialException, OSError, AttributeError, TypeError) as e:
                     stallSince = None
-                    self.resetWanted = 'yazma hatasi / write error: %s' % e
+                    self.resetWanted = 'write error: %s' % e
 
     def run(self):
         threading.Thread(target=self.run_writer, daemon=True).start()
@@ -317,7 +317,7 @@ class Radio:
                 try:
                     s = serial.serial_for_url(port, 115200, timeout=0.05, write_timeout=WRITE_TIMEOUT_S) # COM5, /dev/ttyACM0, or socket://host:port for testing
                 except (serial.SerialException, OSError) as e:
-                    print('Port acilamadi / cannot open', port, '-', e, '(CPS acik mi? / is the CPS open?)')
+                    print('Cannot open', port, '-', e, '(is the CPS open?)')
                     time.sleep(2)
                     continue
                 while True:  # frames queued for the previous connection are stale
@@ -331,7 +331,7 @@ class Radio:
                 self.rxBytes = 0
                 self.connected = True
                 parser = self.parser = FrameParser()
-                print('Telsiz portu acildi / radio port open:', port)
+                print('Radio port open:', port)
             if self.resetWanted:
                 with self.lock:
                     self._close(s, self.resetWanted)
@@ -341,7 +341,7 @@ class Radio:
                 data = s.read(4096)
             except (serial.SerialException, OSError, AttributeError, TypeError) as e:
                 with self.lock:
-                    self._close(s, 'okuma hatasi / read error: %s' % e)
+                    self._close(s, 'read error: %s' % e)
                 time.sleep(1)
                 continue
             self.rxBytes += len(data)
@@ -351,7 +351,7 @@ class Radio:
                     self.helloOk = True
                 self.loop.call_soon_threadsafe(self.on_frame, ftype, payload)
         with self.lock:
-            self._close(self.ser, 'kapatiliyor / shutting down')
+            self._close(self.ser, 'shutting down')
 
 
 class Bridge:
@@ -397,16 +397,16 @@ class Bridge:
         elif ftype == R_HELLO:
             self.helloInfo = {'version': payload[0] if payload else 0, 'plus10w': (len(payload) > 1 and payload[1] == 1)}
             self.helloAt = time.monotonic()
-            print('Telsiz link modunda / radio in link mode:', self.helloInfo)
+            print('Radio in link mode:', self.helloInfo)
             if len(payload) >= 11:
                 # Link edition with a watchdog: why the radio last restarted (once, after the restart)
                 reason = payload[2]
                 pc = int.from_bytes(payload[3:7], 'little')
                 lr = int.from_bytes(payload[7:11], 'little')
                 if reason == 1:
-                    print('!! Telsiz bir hata (HardFault) yuzunden yeniden basladi / radio restarted after a fault: PC=0x%08X LR=0x%08X' % (pc, lr))
+                    print('!! The radio restarted after a fault (HardFault): PC=0x%08X LR=0x%08X' % (pc, lr))
                 elif reason == 2:
-                    print('!! Telsiz donmustu, watchdog yeniden baslatti / radio hung, the watchdog restarted it')
+                    print('!! The radio hung and the watchdog restarted it')
             self.broadcast_json({'radio': True})
 
     def on_status(self, p):
@@ -422,9 +422,9 @@ class Bridge:
         prev = self.lastStatus
         if (prev is None) or (prev['tx'] != st['tx']):
             # Transmit on/off, with what matters when the radio goes away during a transmission.
-            print('Telsiz %s / radio %s: pil %%%d, menu %d, %s, uzaktan PTT %s, TX tamponu %d bayt'
-                  % ('YAYINDA' if st['tx'] else 'dinlemede', 'TX' if st['tx'] else 'RX', st['bat'], st['menu'],
-                     'DMR' if st['dmr'] else 'FM', 'evet' if st['rptt'] else 'hayir', st['buf']))
+            print('Radio %s: battery %d%%, menu %d, %s, remote PTT %s, TX buffer %d bytes'
+                  % ('TX' if st['tx'] else 'RX', st['bat'], st['menu'],
+                     'DMR' if st['dmr'] else 'FM', 'yes' if st['rptt'] else 'no', st['buf']))
         self.lastStatus = st
         self.lastStatusAt = time.monotonic()
         self.broadcast_json({'st': st})
@@ -438,7 +438,7 @@ class Bridge:
             self.screenNext = 0
         if (sid != self.screenId) or (start != self.screenNext):
             if self.screenId != -1:  # the first part out of place in this screen: note what came instead
-                self.scrGap = 'ekran %d: %d. pikselden parca beklenirken ekran %d / %d. piksel geldi' % (self.screenId, self.screenNext, sid, start)
+                self.scrGap = 'screen %d: waiting for the part at pixel %d, got screen %d at pixel %d' % (self.screenId, self.screenNext, sid, start)
             self.screenId = -1  # a part went missing: wait for the next screen
             self.scrBad += 1
             return
@@ -509,7 +509,7 @@ class Bridge:
                     self.qmx.ptt(False)
             else:
                 self.radio.write(frame(H_PTT, [0]))
-                print('PTT birakildi (MD-UV390) / PTT released')
+                print('PTT released (MD-UV390)')
             self.broadcast_json({'owner': False})
 
     # ---- login: two passwords (full control, listen only) and a lockout against guessing
@@ -536,7 +536,7 @@ class Bridge:
             if len(fails) >= limit:
                 self.lockUntil[key] = now + lock_s
                 self.loginFails[key] = []
-                print('GIRIS KILITLENDI / login locked: %s for %d min' % ('everyone' if key == '*' else key, lock_s // 60))
+                print('LOGIN LOCKED: %s for %d min' % ('everyone' if key == '*' else key, lock_s // 60))
 
     def check_password(self, pw):
         if hmac.compare_digest(pw.encode(), self.args.password.encode()):
@@ -567,14 +567,14 @@ class Bridge:
                         role = self.check_password(str(m.get('auth', '')))
                         if role is None:
                             self.note_failure(addr, now)
-                            print('Yanlis sifre / wrong password from', addr)
+                            print('Wrong password from', addr)
                             await asyncio.sleep(2)  # slow down guessing
                             await ws.send_str(json.dumps({'auth': False}))
                             break
                         authed = True
                         self.roles[ws] = role
                         self.clients.add(ws)
-                        print('Giris / login: %s (%s)' % (addr, 'tam kontrol' if role == 'admin' else 'yalnizca dinleme'))
+                        print('Login: %s (%s)' % (addr, 'full control' if role == 'admin' else 'listen only'))
                         await ws.send_str(json.dumps({'auth': True, 'role': role, 'radio': self.radio.connected and self.radio.helloOk}))
                         if self.lastScreen:
                             await ws.send_bytes(self.lastScreen)
@@ -595,9 +595,9 @@ class Bridge:
                         try:
                             self.on_client_json(ws, m) # PTT, keys, knob, frequency: full control only
                         except Exception as e:  # a malformed command must not drop the connection
-                            print('Gecersiz komut yok sayildi / bad command ignored:', type(e).__name__, e)
+                            print('Bad command ignored:', type(e).__name__, e)
                     elif ('q' in m) or m.get('ptt'):
-                        print('Yalnizca dinleme girisi: komut yok sayildi / listen-only login, command ignored (%s)' % addr)
+                        print('Listen-only login, command ignored (%s)' % addr)
                 elif msg.type == WSMsgType.BINARY and authed:
                     # Audio to transmit: only from whoever holds PTT.
                     if ws is self.pttOwner:
@@ -629,7 +629,7 @@ class Bridge:
                         self.broadcast_json({'owner': True})
                         if self.pttRadio == 'md':
                             st = self.lastStatus or {}
-                            print('Telefondan PTT basildi (MD-UV390) / PTT from the page: pil %%%s, %s'
+                            print('PTT from the page (MD-UV390): battery %s%%, %s'
                                   % (st.get('bat'), 'DMR' if st.get('dmr') else 'FM'))
                     self.pttOwner = ws
                     self.pttLastSeen = time.monotonic()
@@ -641,10 +641,10 @@ class Bridge:
                 self.release_ptt()
         if isinstance(m.get('q'), dict):
             if not self.qmx:
-                print('QMX destegi kapali, komut yok sayildi / QMX support off')
+                print('QMX support is off, command ignored')
                 return
             q = m['q']
-            print('Telefondan QMX komutu / QMX command from the page:', q)
+            print('QMX command from the page:', q)
             try:
                 if 'hz' in q:
                     self.qmx.set_freq(int(q['hz']))
@@ -682,7 +682,7 @@ class Bridge:
                 raise
             except Exception:
                 import traceback
-                print('Zamanlayici hatasi, devam ediliyor / ticker error, carrying on:')
+                print('Ticker error, carrying on:')
                 traceback.print_exc()
                 await asyncio.sleep(0.5)
 
@@ -699,16 +699,14 @@ class Bridge:
                     r.helloOk = False
                     st = self.lastStatus or {}
                     pr = getattr(r, 'parser', None)
-                    print('Telsizden %.1f sn veri gelmedi, link yeniden kuruluyor / nothing from the radio for %.1f s, saying HELLO again'
-                          % (silent, silent))
-                    print('   son durum / last status: %s, pil %%%s, menu %s, uzaktan PTT %s, PTT sahibi %s; bozuk cerceve %s, atlanan bayt %s'
-                          % ('YAYINDA' if st.get('tx') else 'dinlemede', st.get('bat'), st.get('menu'),
-                             'evet' if st.get('rptt') else 'hayir', 'var' if self.pttOwner is not None else 'yok',
+                    print('Nothing from the radio for %.1f s, saying HELLO again' % silent)
+                    print('   last status: %s, battery %s%%, menu %s, remote PTT %s, PTT owner %s; bad frames %s, skipped bytes %s'
+                          % ('TX' if st.get('tx') else 'RX', st.get('bat'), st.get('menu'),
+                             'yes' if st.get('rptt') else 'no', 'yes' if self.pttOwner is not None else 'no',
                              pr.badSum if pr else '-', pr.skipped if pr else '-'))
                 elif (silent > RADIO_SILENT_RESET_S) and not r.resetWanted:
                     r.lastFrameAt = now
-                    r.resetWanted = ('telsiz %d sn hic cevap vermedi, port yeniden aciliyor / no answer for %d s, reopening the port'
-                                     % (RADIO_SILENT_RESET_S, RADIO_SILENT_RESET_S))
+                    r.resetWanted = ('no answer from the radio for %d s, reopening the port' % RADIO_SILENT_RESET_S)
             radioOk = r.connected and r.helloOk
             if (radioOk != radioOkSent) or ((now - lastBeat) >= HEARTBEAT_S):
                 # The pages learn at once when the radio goes, and hear something every few seconds
@@ -743,10 +741,10 @@ class Bridge:
                     and ((now - self.scrLastWarn) > 30)):
                 self.scrLastWarn = now
                 pr = getattr(r, 'parser', None)
-                print('Ekran gelmiyor / no screen from the radio: %d parca geldi, %d eksik/sirasiz, %d tam ekran (son %s); '
-                      'bozuk toplamli cerceve %d, atlanan bayt %d; ilk kayip: %s'
+                print('No screen from the radio: %d parts, %d missing/out of order, %d full screens (last %s); '
+                      'bad checksum frames %d, skipped bytes %d; first loss: %s'
                       % (self.scrParts, self.scrBad, self.scrDone,
-                         ('%d sn once' % (now - self.scrLastDone)) if self.scrLastDone else 'hic',
+                         ('%d s ago' % (now - self.scrLastDone)) if self.scrLastDone else 'never',
                          pr.badSum if pr else -1, pr.skipped if pr else -1, self.scrGap))
             await asyncio.sleep(0.05)
 
@@ -758,28 +756,27 @@ def main():
     logFile = start_log()
     # If Python itself crashes, write where (all threads) before dying: into the log, where it can be read later.
     faulthandler.enable(file=logFile if logFile else sys.__stderr__)
-    print('---- TA8BMO Link bridge basliyor / starting (Python %s) ----' % sys.version.split()[0])
+    print('---- TA8BMO Link bridge starting (Python %s) ----' % sys.version.split()[0])
     ap = argparse.ArgumentParser(description='TA8BMO Link bridge')
-    ap.add_argument('--port', help='seri port (COM5 gibi); bos ise otomatik bulunur / serial port, auto if omitted')
+    ap.add_argument('--port', help='serial port (like COM5); found automatically if omitted')
     ap.add_argument('--http-port', type=int, default=8080)
     ap.add_argument('--bind', default='0.0.0.0')
-    ap.add_argument('--password', default=os.environ.get('LINK_PASSWORD', ''), help='tam kontrol sifresi (PTT, tuslar) / full control password (or LINK_PASSWORD)')
-    ap.add_argument('--listen-password', default=os.environ.get('LINK_LISTEN_PASSWORD', ''), help='yalnizca dinleme sifresi (istege bagli) / listen-only password (or LINK_LISTEN_PASSWORD)')
-    ap.add_argument('--screen-interval', type=float, default=0.4, help='ekran yenileme (s) / screen refresh (s)')
-    ap.add_argument('--qmx-port', help='QMX CAT portu (COM7 gibi); bos ise otomatik / QMX CAT port, auto if omitted')
-    ap.add_argument('--no-qmx', action='store_true', help='QMX destegini kapat / no QMX support')
+    ap.add_argument('--password', default=os.environ.get('LINK_PASSWORD', ''), help='full control password: PTT, keys (or LINK_PASSWORD)')
+    ap.add_argument('--listen-password', default=os.environ.get('LINK_LISTEN_PASSWORD', ''), help='listen-only password, optional (or LINK_LISTEN_PASSWORD)')
+    ap.add_argument('--screen-interval', type=float, default=0.4, help='screen refresh (s)')
+    ap.add_argument('--qmx-port', help='QMX CAT port (like COM7); automatic if omitted')
+    ap.add_argument('--no-qmx', action='store_true', help='no QMX support')
     args = ap.parse_args()
 
     # The page can be on the open internet: no password, or a short one, is not allowed.
-    for name, pw in (('Tam kontrol sifresi', args.password), ('Dinleme sifresi', args.listen_password)):
-        if (pw or name.startswith('Tam')) and len(pw) < MIN_PASSWORD_LEN:
-            print('%s en az %d karakter olmali, gelen: %d karakter. / Password must be at least %d characters, got %d.'
-                  % (name, MIN_PASSWORD_LEN, len(pw), MIN_PASSWORD_LEN, len(pw)))
+    for name, pw in (('Full control password', args.password), ('Listen-only password', args.listen_password)):
+        if (pw or name.startswith('Full')) and len(pw) < MIN_PASSWORD_LEN:
+            print('%s must be at least %d characters, got %d.' % (name, MIN_PASSWORD_LEN, len(pw)))
             if any(ord(c) > 127 for c in pw) or (pw.strip() != pw):
-                print('Sifrede Turkce harf ya da bosluk var: pencere bunlari bozabilir. Yalnizca a-z, A-Z, 0-9 kullanin.')
-            sys.exit(2)  # 2 = wrong settings: BASLAT.cmd stops instead of restarting (any other exit restarts)
+                print('The password has non-English letters or spaces: the window can garble them. Use only a-z, A-Z and 0-9.')
+            sys.exit(2)  # 2 = wrong settings: START.cmd stops instead of restarting (any other exit restarts)
     if args.listen_password and args.listen_password == args.password:
-        print('Iki sifre ayni olamaz. / The two passwords must differ.')
+        print('The two passwords must differ.')
         sys.exit(2)
 
     keep_pc_awake()
@@ -793,7 +790,7 @@ def main():
     threading.Thread(target=radio.run, daemon=True).start()
     if not args.no_qmx:
         if qmxmod is None:
-            print('QMX destegi kapali / QMX support off (pip install numpy sounddevice):', QMX_MISSING)
+            print('QMX support off (pip install numpy sounddevice):', QMX_MISSING)
         else:
             bridge.qmx = qmxmod.Qmx(bridge.on_qmx_status, bridge.on_qmx_spectrum, bridge.on_qmx_audio, port=args.qmx_port,
                                     log=lambda *a: print(*a, flush=True))
@@ -828,7 +825,7 @@ def main():
 
     if hasattr(signal, 'SIGBREAK'):
         signal.signal(signal.SIGBREAK, on_console_close)
-    print('Sayfa / page: http://%s:%d' % ('localhost' if args.bind == '0.0.0.0' else args.bind, args.http_port))
+    print('Page: http://%s:%d' % ('localhost' if args.bind == '0.0.0.0' else args.bind, args.http_port))
     web.run_app(app, host=args.bind, port=args.http_port, loop=loop, print=None)
 
 

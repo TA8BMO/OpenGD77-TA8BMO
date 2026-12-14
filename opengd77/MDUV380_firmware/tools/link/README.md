@@ -1,96 +1,138 @@
 # TA8BMO Link
 
-Uzaktan telsiz: telsiz evde bilgisayara USB ile bağlı, sen telefondan dinler, konuşur, kanal değiştirir, frekans girer ve telsizin kendi ekranını görürsün.
+Use your radio from your phone: the radio stays at home, plugged into a PC by USB, and
+from the phone you listen, talk, change channels, enter frequencies and see the radio's
+own screen.
 
 ```
-Telsiz (Link firmware) ──USB── PC (bridge.py) ──internet/Tailscale── Telefon (tarayıcı)
+Radio (All Mode v2.0) ──USB── PC (bridge.py) ──Tailscale / home Wi-Fi── Phone (browser or app)
 ```
 
-## Neler var
-- **RX sesi:** squelch açıkken alınan ses telefona gelir (FM; DMR'de hoparlöre giden ses).
-- **TX sesi:** telefonun mikrofonu telsizden gönderilir. Ses, telsizin bip pininden (PC8) PWM ile HR-C6000'in mikrofon girişlerine verilir. Gerçek mikrofon bu sırada kapalıdır.
-- **PTT:** büyük düğme (masaüstünde boşluk tuşu).
-- **Tuşlar:** Yeşil, Kırmızı, ▲▼, 0-9, *, #, SK1, SK2, Turuncu ve kanal düğmesi. Basılı tuttuğun süre aynen gider, yani uzun basma da çalışır.
-- **Frekans girişi** (VFO ekranında).
-- **Telsizin ekranı** canlı olarak gösterilir.
+Link is part of All Mode v2.0; no separate firmware is needed. The full step-by-step
+setup, Tailscale included, is on the phone page:
+https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html
 
-## Güvenlik
-- Telsiz, PC'den en az saniyede bir "PTT" duymazsa yayını kendisi keser. İnternet ya da USB koparsa telsiz yayında kalmaz.
-- Köprü de, telefondan 0,8 saniye PTT gelmezse bırakır.
-- Bir yayın en fazla 3 dakika sürer (telsizin kendi TOT ayarı da geçerli). Tekrar göndermek için PTT'yi bırakıp yeniden basmak gerekir.
-- Sayfa şifreyle korunur. **Şifresiz internete açma.**
-- TX gücü, kalibrasyon ve PA ayarları değişmedi; PTT telsizin normal gönderme ekranından geçer.
+## Use an outdoor antenna
 
-## Kurulum
-1. Telsize `OpenMDUV380_TA8BMO_LINK_...bin` yükle (10W Plus ya da 5W, kendi modelin).
-2. PC'ye Python 3 kur, sonra:
-   ```
-   pip install pyserial aiohttp
-   ```
-3. Telsizi programlama kablosuyla PC'ye tak. CPS'i kapat (port boş olmalı).
-4. Köprüyü başlat:
-   ```
-   python bridge.py --password GIZLI_SIFRE
-   ```
-   Telsiz ekranında "USB link bagli" yazar.
-5. Aynı evde: telefondan `http://PC-ADI:8080` aç. Windows güvenlik duvarı sorarsa izin ver.
+**Use Link with an outdoor (roof) antenna, away from the PC.** You transmit with the
+programming cable plugged in. With the antenna on the radio, or anywhere near the PC, RF
+gets into the PC and the USB cable while you transmit and drops the USB connection
+(Windows "USB device not recognised", Code 10 or Code 43). Then the link stops until the
+radio is found again.
 
-### Dışarıdan erişim ve mikrofon (HTTPS)
-Tarayıcılar mikrofonu yalnızca HTTPS sayfalarında açar. En kolay yol [Tailscale](https://tailscale.com) (ücretsiz):
-1. PC'ye ve telefona Tailscale kur, aynı hesapla giriş yap.
-2. PC'de: `tailscale serve --bg 8080`
-3. Çıkan `https://pc-adi.xxxx.ts.net` adresini telefonda aç.
+Also helpful: a ferrite on the USB cable, a USB port on the back of the PC, and the
+radio's lowest power for the first tests.
 
-Bu yolla modemde port açmaya gerek kalmaz ve adres yalnızca senin cihazlarından görülür.
+## What it does
+- **RX audio:** what the radio plays reaches the phone (FM, and the DMR audio that goes to the speaker).
+- **TX audio:** the phone's microphone is sent from the radio. The audio goes from the radio's
+  beep pin (PC8) as PWM into the HR-C6000 microphone inputs; the real microphone is off meanwhile.
+- **PTT:** the big button (the space bar on a computer), or volume down in the Android app.
+- **Keys:** Green, Red, ▲▼, 0-9, *, #, SK1, SK2, Orange and the channel knob. A key is held
+  for as long as you hold it, so long presses work.
+- **Frequency entry** (on the VFO screen).
+- **The radio's screen**, live.
 
-## Ayarlar
-- **Mikrofon** kaydırıcısı: TX ses seviyesi. İlk denemede düşük güçte, başka bir telsizle dinleyerek ayarla.
-- **Hoparlör** kaydırıcısı: telefondaki ses seviyesi.
-- `--screen-interval 0.4`: ekran yenileme aralığı (saniye). Mobil veride 1.0 yapabilirsin.
-- `--port COM5`: port otomatik bulunmazsa elle ver.
+## Safety
+- If the radio does not hear PTT from the PC at least once a second, it stops transmitting
+  by itself. If the internet or the USB drops, the radio does not stay on the air.
+- The bridge also releases PTT if the phone sends none for 0.8 s.
+- A transmission lasts at most 3 minutes (the radio's own TOT applies as well). Release and
+  press PTT again to go on.
+- The page is protected by a password. **Never open it to the internet without one.**
+- TX power, calibration and PA settings are unchanged; PTT goes through the radio's normal
+  transmit screen.
+- Remote transmitting is for licensed amateurs only, following their country's rules for
+  remote operation.
+
+## Setup (short)
+1. Flash All Mode v2.0 to the radio.
+2. Install Python 3 on the PC (tick "Add Python to PATH").
+3. Plug the radio into the PC with the programming cable. Close the CPS: only one program
+   can use the radio's port.
+4. Double-click **START.cmd**. It installs the packages and asks for two passwords:
+   full control (at least 10 characters) and an optional listen-only password.
+   The radio's screen shows "USB link on".
+5. Open the page from the phone:
+   - **With Tailscale (recommended):** run `tailscale serve --bg 8080` on the PC once and
+     open the `https://pc-name.xxxx.ts.net` address. Talking needs this https address.
+   - **At home without Tailscale (listening only):** `http://<the PC's IPv4 address>:8080`
+     (see `ipconfig`). Allow Python through the Windows firewall for private networks.
+
+Without START.cmd: `pip install pyserial aiohttp` and `python bridge.py --password YOUR_PASSWORD`.
+
+## Settings
+- **Microphone** slider: TX audio level. Set it on low power while listening on another radio.
+- **Speaker** slider: the volume on the phone.
+- `--screen-interval 0.4`: screen refresh in seconds. 1.0 is fine on mobile data.
+- `--port COM5`: if the port is not found by itself.
 
 ## QMX+ HF (QRP Labs QMX / QMX+)
-QMX USB ile bağlıysa köprü onu kendisi bulur (CAT portu + USB ses kartı); sayfanın üstündeki **QMX+ HF** sekmesinden kullanılır. Gerekli paketler: `pip install numpy sounddevice` (BASLAT.cmd kurar).
-- **Şelale:** QMX IQ moduna alınır (CAT `Q91;`), 48 kHz genişliğinde spektrum ve şelale görünür. Bir sinyale dokun: telsiz o frekansa gider. Kırmızı çizgi telsizin frekansı, mavi gölge dinlenen bant. QMX'in 12 kHz ara frekanslı yapısı yüzünden telsiz frekansı şelalenin ortasında değil, sağ kenara 12 kHz uzaklıktadır (ölçüldü: IQ merkezi = telsiz frekansı − 12 kHz, LSB ve USB'de aynı).
-- **Dinleme:** USB / LSB / CW / AM demodülasyonu köprüde yapılır, ses telefona gelir.
-- **Konuşma (SSB):** yalnızca LSB / USB'de. BAS-KONUŞ'a (veya uygulamada ses kısma tuşuna) basınca köprü IQ modunu kapatır, SSB ses kaynağını USB yapar (`SS0;`), mikrofon sesini QMX'in ses kartına verir ve `TX;` gönderir. Bırakınca `RX;`, ses kaynağı ve IQ modu eski hâline döner. Yayın sırasında şelale durur. PTT 0,8 s yenilenmezse yayın biter; en fazla 3 dakika.
-- Köprü kapanınca (pencereyi kapatmak dahil) QMX alışa alınır ve IQ modu eski hâline getirilir; WSJT-X gibi programlar normal çalışır. WSJT-X açıkken CAT portunu o kullandığı için köprü QMX'e bağlanamaz.
-- İlk yayını yapay yükle (dummy load) ya da düşük güçte, başka bir alıcıdan dinleyerek dene; ses seviyesi sayfadaki **Mikrofon** kaydırıcısıyla ayarlanır.
-- QMX menüsünde SSB ses kaynağını **Auto** yaparsan köprü her yayında kaynağı değiştirmek zorunda kalmaz.
-- `--qmx-port COM7`: port otomatik bulunmazsa; `--no-qmx`: QMX desteğini kapat.
+If a QMX is connected by USB, the bridge finds it (CAT port and USB sound card); use it from
+the **QMX+ HF** tab at the top of the page. It needs `pip install numpy sounddevice`
+(START.cmd installs them).
+- **Waterfall:** the QMX is put in IQ mode (CAT `Q91;`) and a 48 kHz wide spectrum and
+  waterfall are shown. Tap a signal to tune there. The red line is the radio's frequency,
+  the blue shade the band you hear. Because of the QMX's 12 kHz IF, the radio's frequency
+  sits 12 kHz from the right edge, not in the middle (measured: IQ centre = radio
+  frequency − 12 kHz, the same in LSB and USB).
+- **Listening:** USB / LSB / CW / AM are demodulated in the bridge and sent to the phone.
+- **Talking (SSB):** LSB / USB only. On PUSH TO TALK (or volume down in the app) the bridge
+  turns IQ mode off, sets the SSB audio source to USB (`SS0;`), sends the microphone audio
+  to the QMX sound card and sends `TX;`. On release: `RX;`, and the audio source and IQ mode
+  go back. The waterfall stops while transmitting. TX ends if PTT is not refreshed for
+  0.8 s; at most 3 minutes.
+- When the bridge closes (closing its window too), the QMX is put back to receive and IQ
+  mode is restored, so programs like WSJT-X work normally. While WSJT-X has the CAT port,
+  the bridge cannot reach the QMX.
+- Make the first transmission into a dummy load or on low power, listening on another
+  receiver; set the level with the **Microphone** slider.
+- With the SSB audio source set to **Auto** in the QMX menu, the bridge does not have to
+  change it for each transmission.
+- `--qmx-port COM7` if the port is not found; `--no-qmx` turns QMX support off.
 
-## Android uygulaması (ses tuşu ile PTT)
-Telefonun tarayıcısı ses tuşlarını sayfaya vermez. `TA8BMO-Link.apk` aynı sayfayı bir uygulama içinde açar ve **ses kısma tuşunu PTT yapar**: basılı tuttuğun sürece yayın, bırakınca alış. Ses kısılmaz. Ekrandaki BAS-KONUŞ da çalışmaya devam eder.
-- Kurulum: APK'yı telefona at, aç; "bilinmeyen kaynaklardan yükleme" iznini bir kez ver.
-- İlk açılışta Link adresini (https) sorar. Geri tuşu menüsünden adres değiştirilir veya sayfa yenilenir.
-- Mikrofon iznini ilk BAS-KONUŞ girişinde ister. Uygulama arka plana geçerse PTT bırakılır. Uygulama açıkken ekran kapanmaz.
-- Derleme: `android/build.sh` (Gradle yok; JDK 17 ve Android SDK platform 34 + build-tools 34.0.0 gerekir). İmza anahtarı repo dışında tutulur; güncellemeler aynı anahtarla imzalanmalıdır.
+## Android app (PTT on the volume key)
+A phone's browser does not hand the volume keys to the page. `TA8BMO-Link.apk` opens the
+same page in an app and **makes volume down the PTT**: transmit while held, receive when
+released. The volume does not change. The on-screen PUSH TO TALK keeps working.
+- Install: copy the APK to the phone and open it; allow "install from unknown sources" once.
+- On first start it asks for the Link address (https). Use the back key menu to change the
+  address or reload the page.
+- It asks for the microphone on the first PUSH TO TALK. If the app goes to the background,
+  PTT is released. The screen stays on while the app is open.
+- Build: `android/build.sh` (no Gradle; needs JDK 17 and the Android SDK platform 34 and
+  build-tools 34.0.0). The signing key is kept outside the repository; updates must be
+  signed with the same key.
 
-## Notlar
-- Kablo takılıyken yayın yapılıyor. 10W'ta RF'in USB'ye geri dönmesine karşı kabloya ferrit tak; ilk denemeleri düşük güçte yap.
-- FM TX yolu ton testinde temiz çıktı. DMR'de uzaktan konuşma aynı girişten geçtiği için çalışmalı, ama henüz denenmedi.
-- Link firmware'i yalnızca Türkçe'dir. Dahili kılavuz ve diğer diller yer açmak için çıkarıldı. CPS ile kodplug okuma/yazma aynen çalışır (köprü kapalıyken).
+## Stability
+- The PC does not go to sleep while the bridge runs (the screen may turn off). Sleep would
+  cut the USB, Tailscale and the bridge at once. A laptop still sleeps when its lid is closed.
+- If nothing comes from the radio for 2.5 s, the bridge says HELLO again. After 15 s with
+  no answer it closes and reopens the port. The phone shows "waiting for radio".
+- The bridge sends the page a message at least every 2 s. If the page hears nothing for
+  7 s (network change, dead connection), it reconnects by itself.
+- Everything is also written, with the time, to `link_log.txt` next to bridge.py (it becomes
+  `link_log_old.txt` at 5 MB). If Python crashes, where it crashed is written there too.
+  Do not share this file publicly: it lists the addresses that logged in.
+- START.cmd restarts the bridge after every exit, except wrong settings (exit code 2:
+  short password and so on).
+- If the USB drops while the radio transmits (Windows "USB device not recognised",
+  Code 10/43), the cause is RF: see "Use an outdoor antenna" above.
 
-## Kararlılık
-- Bridge çalıştığı sürece bilgisayar uykuya geçmez (ekran kapanabilir). Uyku USB'yi, Tailscale'i ve bridge'i birden keser.
-- Telsizden 2,5 sn veri gelmezse bridge linki yeniden kurar (HELLO). 15 sn hiç cevap yoksa portu kapatıp yeniden açar. Telefona "telsiz bekleniyor" gider.
-- Bridge sayfaya en az 2 sn'de bir mesaj yollar. Sayfa 7 sn bir şey duymazsa (ağ değişti, bağlantı ölü) kendiliğinden yeniden bağlanır.
-- Her şey, saatiyle, bridge.py'nin yanındaki `link_log.txt` dosyasına da yazılır (5 MB'ta `link_log_eski.txt` olur). Python çökerse nerede çöktüğü de buraya yazılır.
-- BASLAT.cmd, yanlış ayar (çıkış kodu 2: kısa şifre vb.) dışında her kapanışta bridge'i yeniden başlatır.
-- Telsiz yayındayken USB kopuyorsa (Windows "USB aygıtı tanınmadı", Kod 10/43) sebep RF'tir: kabloya ferrit, anteni bilgisayardan uzaklaştırmak, arka USB portu.
+## Protocol (for developers)
+Frame: `0xA5, type, length, data…, sum` (sum = type + length + data bytes, 8 bit). The first
+frame must be HELLO (0x10); before it, the port belongs to the CPS. Details are in the
+comment at the top of `application/source/functions/link.c`.
 
-## Protokol (geliştiriciler için)
-Çerçeve: `0xA5, tür, uzunluk, veri…, toplam` (toplam = tür + uzunluk + veri baytları, 8 bit). İlk çerçeve HELLO (0x10) olmalıdır; ondan önce port CPS içindir. Ayrıntılar `application/source/functions/link.c` başındaki açıklamada.
-
-| Yön | Tür | Veri |
+| Direction | Type | Data |
 |---|---|---|
-| PC→telsiz | 0x01 ses | µ-law, 8 kHz |
-| | 0x02 PTT | [1/0], basılıyken en az saniyede bir |
-| | 0x03 tuş | [kod][SK1=1, SK2=2, Turuncu=4][süre/10 ms] |
-| | 0x04 düğme | [işaretli adım] |
-| | 0x05 frekans | u32 LE, 10 Hz birimi |
-| | 0x06 ekran iste · 0x07 ping · 0x08 bitir · 0x10 HELLO | |
-| Telsiz→PC | 0x81 ses | µ-law, 8 kHz |
-| | 0x82 durum | bayraklar, RSSI, RX/TX frekansı, pil, tampon, kanal adı, menü |
-| | 0x83 ekran | [no][başlangıç pikseli u16][bayrak] + [adet, renk yüksek bayt, renk düşük bayt]… |
-| | 0x90 HELLO | [sürüm][1 = 10W Plus] |
+| PC→radio | 0x01 audio | µ-law, 8 kHz |
+| | 0x02 PTT | [1/0], at least once a second while held |
+| | 0x03 key | [code][SK1=1, SK2=2, Orange=4][time/10 ms] |
+| | 0x04 knob | [signed step] |
+| | 0x05 frequency | u32 LE, 10 Hz units |
+| | 0x06 screen request · 0x07 ping · 0x08 end · 0x10 HELLO | |
+| Radio→PC | 0x81 audio | µ-law, 8 kHz |
+| | 0x82 status | flags, RSSI, RX/TX frequency, battery, buffer, channel name, menu |
+| | 0x83 screen | [no][start pixel u16][flags] + [count, colour high byte, colour low byte]… |
+| | 0x90 HELLO | [version][1 = 10W Plus] |
