@@ -3,6 +3,7 @@
 const TEXT = {
   tr: {
     title: 'Web Firmware Yükleyici',
+    pageLead: 'Sürümü ve modeli seçin, telsizi bağlayın, tek tuşla yükleyin. DMR ses dosyası hazır gelir.',
     noWebUsb: 'Bu tarayıcı WebUSB desteklemiyor. Lütfen bilgisayarda Google Chrome veya Microsoft Edge kullanın.',
     versionTitle: 'Firmware sürümü',
     versionLoading: 'Sürümler yükleniyor…',
@@ -36,6 +37,11 @@ const TEXT = {
     dryRunHint: 'Deneme modu telsize dokunmaz; telsize gidecek şifreli imajı dosya olarak indirir. Resmi yükleyicinin çıktısıyla karşılaştırmak için kullanın.',
     needVersion: 'Önce bir sürüm seçin.',
     needModel: 'Önce telsiz modelini seçin.',
+    needLang: 'Önce telsizin menü dilini seçin.',
+    langTitle: 'Telsizin menü dili',
+    langHint: 'Telsizin menüleri ve dahili kılavuzu bu dilde olur. Dili sonra değiştirmek için firmware\'i diğer dille yeniden yüklersiniz; kodplug\'ınız (kanallar, kişiler) silinmez.',
+    editionAllMode: 'All Mode',
+    editionClassic: 'Klasik',
     needConfirm: 'Modeli kontrol ettiğinizi onaylayın.',
     downloading: 'Firmware indiriliyor…',
     building: 'İmaj hazırlanıyor…',
@@ -57,11 +63,12 @@ const TEXT = {
     err_notTytBootloader: 'Bağlanan aygıt TYT yükleme modunda değil ({detail}). Yükleme yapılmadı.',
     err_dfuFailed: 'Telsiz komutu reddetti: {detail}. Telsizi kapatıp yeniden yükleme moduna alın ve tekrar deneyin.',
     err_unknown: 'Beklenmeyen hata: {detail}',
-    supportText: 'Yazılım ücretsiz ve hep ücretsiz kalacak. İşinize yaradıysa bir çay ısmarlayabilirsiniz; bağış bir hediyedir, karşılığında lisans, destek ya da garanti verilmez.',
-    footer: 'OpenGD77 – TA8BMO Special Edition · <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO">GitHub</a> · Kendi sorumluluğunuzda kullanın.'
+    supportText: 'Yazılım ücretsiz ve hep ücretsiz kalacak. İşinize yaradıysa bir kahve ısmarlayabilirsiniz; bağış bir hediyedir, karşılığında lisans, destek ya da garanti verilmez.',
+    footer: 'TA8BMO All Mode (OpenGD77 tabanlı) · <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO">GitHub</a> · Kendi sorumluluğunuzda kullanın.'
   },
   en: {
     title: 'Web Firmware Loader',
+    pageLead: 'Pick the version and model, connect the radio, flash with one button. The DMR audio file is already included.',
     noWebUsb: 'This browser does not support WebUSB. Please use Google Chrome or Microsoft Edge on a computer.',
     versionTitle: 'Firmware version',
     versionLoading: 'Loading versions…',
@@ -95,6 +102,11 @@ const TEXT = {
     dryRunHint: 'Dry run does not touch the radio; it downloads the encrypted image that would be sent to it. Use it to compare with the official loader\'s output.',
     needVersion: 'Choose a version first.',
     needModel: 'Choose the radio model first.',
+    needLang: 'Choose the radio menu language first.',
+    langTitle: 'Radio menu language',
+    langHint: 'The radio\'s menus and built-in manual will be in this language. To change it later, flash the firmware again in the other language; your codeplug (channels, contacts) is kept.',
+    editionAllMode: 'All Mode',
+    editionClassic: 'Classic',
     needConfirm: 'Confirm that you checked the model.',
     downloading: 'Downloading firmware…',
     building: 'Preparing image…',
@@ -116,14 +128,14 @@ const TEXT = {
     err_notTytBootloader: 'The connected device is not in TYT loader mode ({detail}). Nothing was flashed.',
     err_dfuFailed: 'The radio rejected a command: {detail}. Turn it off, put it back in loader mode and try again.',
     err_unknown: 'Unexpected error: {detail}',
-    supportText: 'The firmware is free and always will be. If it has been useful, you can buy me a tea; a donation is a gift and buys no license, support or warranty.',
-    footer: 'OpenGD77 – TA8BMO Special Edition · <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO">GitHub</a> · Use at your own risk.'
+    supportText: 'The firmware is free and always will be. If it has been useful, you can buy me a coffee; a donation is a gift and buys no license, support or warranty.',
+    footer: 'TA8BMO All Mode (based on OpenGD77) · <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO">GitHub</a> · Use at your own risk.'
   }
 };
 
 const $ = id => document.getElementById(id);
 const DONOR_PATH = 'donor/MD9600-CSV-2571V5-V26.45.bin';
-const state = { lang: 'tr', releases: [], donor: null, dfu: null, connectMsg: null };
+const state = { lang: 'tr', releases: [], donor: null, dfu: null, connectMsg: null, radioLang: null };
 
 function t(key, vars = {}) {
   const s = TEXT[state.lang][key] ?? TEXT.tr[key] ?? key;
@@ -136,6 +148,7 @@ function setLang(lang) {
   try { localStorage.setItem('flasherLang', lang); } catch (e) { /* not stored */ }
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  if (state.releases.length) renderVersions();
   document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   document.title = lang === 'tr' ? 'TA8BMO Firmware Yükleyici' : 'TA8BMO Firmware Loader';
   // Old messages were written in the other language.
@@ -183,11 +196,48 @@ function renderVersions() {
   state.releases.forEach((rel, i) => {
     const opt = document.createElement('option');
     opt.value = rel.tag;
-    opt.textContent = i === 0 ? `${rel.tag} (${t('versionLatest')})` : rel.tag;
+    const edition = parseInt(rel.tag.replace(/^v/, ''), 10) >= 2 ? t('editionAllMode') : t('editionClassic');
+    opt.textContent = `${rel.tag} · ${edition}` + (i === 0 ? ` (${t('versionLatest')})` : '');
     sel.appendChild(opt);
   });
   if (prev && state.releases.some(r => r.tag === prev)) sel.value = prev;
   renderVersionInfo();
+  renderLangs();
+}
+
+// v2.0 on: one file per model and menu language ("10W:TR"); the older releases have
+// one file per model, with every language in it.
+const RADIO_LANGS = [['TR', 'Türkçe'], ['EN', 'English'], ['ES', 'Español'], ['RU', 'Русский'], ['DE', 'Deutsch']];
+const releaseLangs = rel => (rel && rel.languages) || [];
+const selectedRadioLang = () => document.querySelector('input[name="radioLang"]:checked')?.value;
+
+function renderLangs() {
+  const langs = releaseLangs(selectedRelease());
+  const box = $('langs');
+  const prev = selectedRadioLang() || state.radioLang;
+  $('langPick').hidden = langs.length === 0;
+  box.textContent = '';
+  RADIO_LANGS.filter(([code]) => langs.includes(code)).forEach(([code, name]) => {
+    const label = document.createElement('label');
+    label.className = 'model';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'radioLang';
+    input.value = code;
+    const strong = document.createElement('strong');
+    strong.textContent = name;
+    const span = document.createElement('span');
+    span.appendChild(strong);
+    label.append(input, span);
+    box.appendChild(label);
+  });
+  const want = (prev && langs.includes(prev)) ? prev : (state.lang === 'en' ? 'EN' : 'TR');
+  const pick = box.querySelector(`input[value="${want}"]`);
+  if (pick) pick.checked = true;
+}
+
+function assetFor(rel, model) {
+  return releaseLangs(rel).length ? rel.assets[`${model}:${selectedRadioLang()}`] : rel.assets[model];
 }
 
 function renderVersionInfo() {
@@ -241,6 +291,7 @@ function progress(text, fraction) {
 function missingStep(forFlash) {
   if (!selectedRelease()) return 'needVersion';
   if (!selectedModel()) return 'needModel';
+  if (releaseLangs(selectedRelease()).length && !selectedRadioLang()) return 'needLang';
   if (forFlash && !state.dfu) return 'needConnect';
   if (forFlash && !$('confirmModel').checked) return 'needConfirm';
   return null;
@@ -304,7 +355,7 @@ function onUsbDisconnect(e) {
 async function prepareImage() {
   const rel = selectedRelease();
   const model = selectedModel();
-  const asset = rel.assets[model];
+  const asset = assetFor(rel, model);
 
   progress(t('downloading'), 0);
   let fw;
@@ -330,7 +381,8 @@ async function runDryRun() {
   setBusy(true);
   try {
     const { image, rel, model } = await prepareImage();
-    const name = `TA8BMO_${rel.tag}_MD-UV390_${model}_dfu_image.bin`;
+    const lang = releaseLangs(rel).length ? `_${selectedRadioLang()}` : '';
+    const name = `TA8BMO_${rel.tag}_MD-UV390_${model}${lang}_dfu_image.bin`;
     const url = URL.createObjectURL(new Blob([image], { type: 'application/octet-stream' }));
     const a = document.createElement('a');
     a.href = url;
@@ -383,7 +435,7 @@ function setBusy(busy) {
   $('connectBtn').disabled = busy || !('usb' in navigator);
   $('dryRunBtn').disabled = busy;
   $('version').disabled = busy;
-  document.querySelectorAll('input[name="model"], #confirmModel').forEach(el => { el.disabled = busy; });
+  document.querySelectorAll('input[name="model"], input[name="radioLang"], #confirmModel').forEach(el => { el.disabled = busy; });
 }
 
 // ---- Start ----
@@ -394,13 +446,15 @@ function init() {
   if (!TEXT[lang]) lang = 'tr';
 
   document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
-  $('version').addEventListener('change', renderVersionInfo);
+  $('version').addEventListener('change', () => { renderVersionInfo(); renderLangs(); });
   $('connectBtn').addEventListener('click', runConnect);
   $('flashBtn').addEventListener('click', runFlash);
   if ('usb' in navigator) navigator.usb.addEventListener('disconnect', onUsbDisconnect);
   $('dryRunBtn').addEventListener('click', runDryRun);
   // Switching model means the model has to be confirmed again.
   document.querySelectorAll('input[name="model"]').forEach(r => r.addEventListener('change', () => { $('confirmModel').checked = false; }));
+  // Remember the menu language, so it survives a look at an older version.
+  $('langs').addEventListener('change', () => { state.radioLang = selectedRadioLang(); });
 
   $('noWebUsb').hidden = 'usb' in navigator;
   $('winHelp').open = /Windows/.test(navigator.userAgent);

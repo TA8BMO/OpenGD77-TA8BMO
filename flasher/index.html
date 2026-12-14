@@ -3,92 +3,187 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TA8BMO Firmware Yükleyici</title>
-<meta name="description" content="OpenGD77 TA8BMO Special Edition firmware'ini MD-UV390 telsize tarayıcıdan yükleyin.">
-<link rel="stylesheet" href="style.css">
+<title>TA8BMO All Mode – MD-UV390 Plus firmware</title>
+<meta name="description" content="TYT MD-UV390 Plus 10W ve MD-UV390 / MD-UV380 (5W) için OpenGD77 tabanlı TA8BMO All Mode: DMR, FM, APRS, P25, NXDN, YSF, M17, D-STAR. Tarayıcıdan yükleme, Web CPS, telefondan Link.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="TA8BMO All Mode – MD-UV390 Plus firmware">
+<meta property="og:description" content="DMR, FM, APRS, P25, NXDN, YSF, M17 and D-STAR on the TYT MD-UV390 Plus. Flash it from your browser.">
+<meta property="og:url" content="https://ta8bmo.github.io/OpenGD77-TA8BMO/">
+<meta property="og:image" content="https://ta8bmo.github.io/OpenGD77-TA8BMO/img/ab_vfo.png">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
+<a class="announce" id="announce" href="https://github.com/TA8BMO/OpenGD77-TA8BMO/releases" target="_blank" rel="noopener" hidden></a>
+
 <header class="top">
-  <div class="wrap top-row">
-    <div>
-      <p class="eyebrow">OpenGD77 – TA8BMO Special Edition</p>
-      <h1 data-i18n="title">Web Firmware Yükleyici</h1>
-    </div>
-    <div class="lang" role="group" aria-label="Dil / Language">
-      <button type="button" data-lang="tr">TR</button>
-      <button type="button" data-lang="en">EN</button>
-    </div>
+  <div class="wide top-row">
+    <a class="brand" href="./" aria-label="TA8BMO">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="#3ee6a8" stroke-width="2.2" stroke-linecap="round"><path d="M15 26V12"/><circle cx="15" cy="10" r="2.2" fill="#3ee6a8" stroke="none"/><path d="M9.5 15.5a7.5 7.5 0 0 1 0-11" stroke="#8b7cff"/><path d="M20.5 4.5a7.5 7.5 0 0 1 0 11" stroke="#8b7cff"/><path d="M6 19a12 12 0 0 1 0-18"/><path d="M24 1a12 12 0 0 1 0 18"/></svg>
+      <span class="brand-name">TA8BMO</span>
+    </a>
+    <nav class="nav" aria-label="Site">
+      <a href="#ozellikler" data-nav="navFeatures"></a>
+      <a href="#surumler" data-nav="navEditions"></a>
+      <a href="yukleyici.html" data-nav="navLoader"></a>
+      <a href="cps.html" data-nav="navCps"></a>
+      <a href="telefon.html" data-nav="navPhone"></a>
+      <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO#readme" target="_blank" rel="noopener" data-nav="navGuide"></a>
+      <div class="lang" role="group" aria-label="Dil / Language">
+        <button type="button" data-lang="tr">TR</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+    </nav>
   </div>
 </header>
 
-<main class="wrap">
-  <p class="banner error" id="noWebUsb" hidden data-i18n="noWebUsb"></p>
-
-  <section class="card">
-    <h2><span class="num">1</span><span id="versionLabel" data-i18n="versionTitle"></span></h2>
-    <select id="version" aria-labelledby="versionLabel"></select>
-    <p class="hint" id="versionInfo"></p>
+<main>
+  <section class="wide hero">
+    <div class="hero-text">
+      <span class="pill" data-i18n="pill"></span>
+      <h1 data-i18n-html="heroTitle"></h1>
+      <p class="lead" data-i18n="lead"></p>
+      <ul class="dots">
+        <li data-i18n="dot1"></li>
+        <li data-i18n="dot2"></li>
+        <li data-i18n="dot3"></li>
+      </ul>
+      <div class="cta">
+        <a class="btn btn-mint" href="yukleyici.html" data-i18n="ctaFlash"></a>
+        <a class="btn btn-ghost" href="cps.html">Web CPS</a>
+        <a class="btn btn-link" href="#ozellikler" data-i18n="ctaFeatures"></a>
+      </div>
+    </div>
+    <div class="radio-art" aria-hidden="true">
+      <div class="radio">
+        <div class="ant1"></div><div class="ant2"></div>
+        <div class="body">
+          <div class="grill"></div>
+          <div class="screen real">
+            <img class="on" src="img/ab_vfo.png" width="480" height="384" alt="">
+            <img src="img/menu_dial.png" width="480" height="384" alt="" loading="lazy">
+            <img src="img/menu_scale.png" width="480" height="384" alt="" loading="lazy">
+            <img src="img/menu_keypad.png" width="480" height="384" alt="" loading="lazy">
+          </div>
+          <div class="keys"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+      </div>
+    </div>
   </section>
 
-  <section class="card">
-    <h2><span class="num">2</span><span data-i18n="modelTitle"></span></h2>
-    <div class="models">
-      <label class="model"><input type="radio" name="model" value="10W"><span><strong>MD-UV390 Plus 10W</strong><small data-i18n="model10WHint"></small></span></label>
-      <label class="model"><input type="radio" name="model" value="5W"><span><strong>MD-UV390 5W</strong><small data-i18n="model5WHint"></small></span></label>
+  <section class="wide section" id="surumler">
+    <h2 data-i18n="edTitle"></h2>
+    <p class="sub-lead" data-i18n="edLead"></p>
+    <div class="editions">
+      <div class="edition recommended">
+        <div class="edition-head"><h3>All Mode v2.0</h3><span class="badge" data-i18n="amTag"></span></div>
+        <p data-i18n="amText"></p>
+        <a class="btn btn-mint btn-sm" href="yukleyici.html" data-i18n="amBtn"></a>
+      </div>
+      <div class="edition">
+        <div class="edition-head"><h3 data-i18n="clName"></h3><span class="muted-tag" data-i18n="clTag"></span></div>
+        <p data-i18n="clText"></p>
+        <a class="btn btn-ghost btn-sm" href="yukleyici.html" data-i18n="clBtn"></a>
+      </div>
     </div>
-    <p class="banner warn" data-i18n="modelWarning"></p>
+    <div class="compare-wrap">
+      <table class="compare">
+        <thead><tr><th scope="col" data-i18n="cmpFeature"></th><th scope="col" class="c se">All Mode v2.0</th><th scope="col" class="c cl" data-i18n="clName"></th></tr></thead>
+        <tbody>
+          <tr><th scope="row" data-i18n="cmp1"></th><td class="c se">✓</td><td class="c cl">✓</td></tr>
+          <tr><th scope="row" data-i18n="cmp2"></th><td class="c se">✓</td><td class="c cl">✓</td></tr>
+          <tr><th scope="row" data-i18n="cmp3"></th><td class="c se">✓</td><td class="c cl">✓</td></tr>
+          <tr><th scope="row" data-i18n="cmp4"></th><td class="c se">✓</td><td class="c no">–</td></tr>
+          <tr><th scope="row" data-i18n="cmp5"></th><td class="c se">✓</td><td class="c no">–</td></tr>
+          <tr><th scope="row" data-i18n="cmp6"></th><td class="c se">✓</td><td class="c no">–</td></tr>
+          <tr><th scope="row" data-i18n="cmp7"></th><td class="c se small" data-i18n="cmp7a"></td><td class="c cl small" data-i18n="cmp7c"></td></tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 
-  <section class="card">
-    <h2><span class="num">3</span><span data-i18n="dfuTitle"></span></h2>
-    <ol class="steps">
-      <li data-i18n="dfuStep1"></li>
-      <li data-i18n="dfuStep2"></li>
-      <li data-i18n="dfuStep3"></li>
-      <li data-i18n="dfuStep4"></li>
-      <li data-i18n="dfuStep5"></li>
-    </ol>
-    <div class="actions connect">
-      <button type="button" class="primary" id="connectBtn" data-i18n="connectBtn"></button>
+  <section class="wide section" id="ekranlar">
+    <h2 data-i18n="shotTitle"></h2>
+    <p class="sub-lead" data-i18n="shotLead"></p>
+    <div class="shots">
+      <figure class="shot"><img src="img/ab_vfo.png" width="480" height="384" loading="lazy" alt="A/B"><figcaption data-i18n="shot1"></figcaption></figure>
+      <figure class="shot"><img src="img/menu_dial.png" width="480" height="384" loading="lazy" alt="Menu: Dial"><figcaption data-i18n="shot2"></figcaption></figure>
+      <figure class="shot"><img src="img/menu_scale.png" width="480" height="384" loading="lazy" alt="Menu: Scale"><figcaption data-i18n="shot3"></figcaption></figure>
+      <figure class="shot"><img src="img/menu_keypad.png" width="480" height="384" loading="lazy" alt="Menu: Keypad"><figcaption data-i18n="shot4"></figcaption></figure>
+      <figure class="shot"><img src="img/settings.png" width="480" height="384" loading="lazy" alt="Display options"><figcaption data-i18n="shot5"></figcaption></figure>
     </div>
-    <p id="connectStatus" class="banner" hidden aria-live="polite"></p>
-    <p class="banner warn" data-i18n="txWarning"></p>
-    <details id="winHelp">
-      <summary data-i18n="winTitle"></summary>
-      <p class="hint" data-i18n-html="winBody"></p>
-    </details>
   </section>
 
-  <section class="card">
-    <h2><span class="num">4</span><span data-i18n="flashTitle"></span></h2>
-    <label class="confirm"><input type="checkbox" id="confirmModel"> <span data-i18n="confirmModel"></span></label>
-    <div class="actions">
-      <button type="button" class="primary" id="flashBtn" data-i18n="flashBtn"></button>
-      <button type="button" class="secondary" id="dryRunBtn" data-i18n="dryRunBtn"></button>
+  <section class="wide section" id="ozellikler">
+    <h2 data-i18n="featTitle"></h2>
+    <div class="grid-feat">
+      <div class="feat"><span class="n">01</span><h3 data-i18n="ft1"></h3><p data-i18n="fp1"></p></div>
+      <div class="feat"><span class="n">02</span><h3 data-i18n="ft2"></h3><p data-i18n="fp2"></p></div>
+      <div class="feat"><span class="n">03</span><h3 data-i18n="ft3"></h3><p data-i18n="fp3"></p></div>
+      <div class="feat"><span class="n">04</span><h3 data-i18n="ft4"></h3><p data-i18n="fp4"></p></div>
+      <div class="feat"><span class="n">05</span><h3 data-i18n="ft5"></h3><p data-i18n="fp5"></p></div>
+      <div class="feat"><span class="n">06</span><h3 data-i18n="ft6"></h3><p data-i18n="fp6"></p></div>
+      <div class="feat"><span class="n">07</span><h3>Web CPS</h3><p data-i18n="fp7"></p></div>
+      <div class="feat"><span class="n">08</span><h3 data-i18n="ft8"></h3><p data-i18n="fp8"></p></div>
     </div>
-    <p class="hint" data-i18n="dryRunHint"></p>
-    <p class="hint" data-i18n="donorIncluded"></p>
-    <div class="progress" id="progressWrap" hidden>
-      <div class="bar"><div id="progressBar"></div></div>
-      <p id="progressText" class="status" aria-live="polite"></p>
-    </div>
-    <p id="result" class="banner" hidden aria-live="polite"></p>
   </section>
 
-  <section class="card support">
-    <p data-i18n="supportText"></p>
-    <a class="coffee" href="https://buymeacoffee.com/ta8bmo" target="_blank" rel="noopener">☕ buymeacoffee.com/ta8bmo</a>
+  <section class="wide section">
+    <div class="callout">
+      <div>
+        <h2 data-i18n="phTitle"></h2>
+        <p data-i18n="phText"></p>
+      </div>
+      <a class="btn btn-violet btn-sm" href="telefon.html" data-i18n="phBtn"></a>
+    </div>
+  </section>
+
+  <section class="wide section">
+    <h2 data-i18n="stepsTitle"></h2>
+    <div class="steps3">
+      <div class="step3"><span class="big">1</span><h3 data-i18n="st1"></h3><p data-i18n="sp1"></p></div>
+      <div class="step3"><span class="big">2</span><h3 data-i18n="st2"></h3><p data-i18n="sp2"></p></div>
+      <div class="step3"><span class="big">3</span><h3 data-i18n="st3"></h3><p data-i18n="sp3"></p></div>
+    </div>
+  </section>
+
+  <section class="wide section">
+    <h2 data-i18n="radiosTitle"></h2>
+    <div class="radios">
+      <div class="radio-card"><div><h3>TYT MD-UV390 Plus 10W</h3><span class="ok" data-i18n="supported"></span></div><p>136–174 / 400–480 MHz</p></div>
+      <div class="radio-card"><div><h3>TYT MD-UV390 / MD-UV380 5W</h3><span class="ok" data-i18n="supported"></span></div><p>136–174 / 400–480 MHz</p></div>
+    </div>
+    <p class="danger-note" data-i18n="modelWarn"></p>
+  </section>
+
+  <section class="wide section">
+    <div class="callout star">
+      <div>
+        <h2 data-i18n="starTitle"></h2>
+        <p data-i18n="starText"></p>
+      </div>
+      <a class="btn btn-mint btn-sm" href="https://github.com/TA8BMO/OpenGD77-TA8BMO" target="_blank" rel="noopener" data-i18n="starBtn"></a>
+    </div>
   </section>
 </main>
 
-<footer class="wrap foot">
-  <p data-i18n-html="footer"></p>
-  <p class="legal">Copyright (C) 2019-2024 OpenGD77 firmware developers. Bootloader key tables and DFU sequence from the OpenGD77 STM32 firmware loader (F1RMB, VK3KYY), itself built on pydfu (OpenMV, MIT) and md380tools (Travis Goodspeed). Use for commercial purposes is strictly forbidden. THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT ANY WARRANTY.</p>
+<footer class="site-foot">
+  <div class="wide">
+    <div class="foot-row">
+      <p data-i18n="supportText"></p>
+      <div class="foot-links">
+        <a class="gh" href="https://github.com/TA8BMO/OpenGD77-TA8BMO" target="_blank" rel="noopener">GitHub</a>
+        <a class="coffee" href="https://buymeacoffee.com/ta8bmo" target="_blank" rel="noopener">☕ Buy me a coffee</a>
+      </div>
+    </div>
+    <p class="legal">Copyright (C) 2019-2024 OpenGD77 firmware developers. Use for commercial purposes is strictly forbidden. THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT ANY WARRANTY. · <a href="THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener">Third-party licenses</a></p>
+  </div>
 </footer>
 
-<script src="ciphers.js"></script>
-<script src="image.js"></script>
-<script src="dfu.js"></script>
-<script src="app.js"></script>
+<script src="nav.js"></script>
+<script src="landing.js?v=2"></script>
 </body>
 </html>

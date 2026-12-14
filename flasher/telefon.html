@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TA8BMO Link – Telefon uygulaması</title>
+<meta name="description" content="TA8BMO Link: telsizi bilgisayar üzerinden telefondan dinleyin ve kullanın. Android uygulaması, iPhone için web, Tailscale ile evin dışından bağlantı.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css?v=8">
+</head>
+<body>
+
+<header class="top">
+  <div class="wide top-row">
+    <a class="brand" href="./" aria-label="TA8BMO">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="#3ee6a8" stroke-width="2.2" stroke-linecap="round"><path d="M15 26V12"/><circle cx="15" cy="10" r="2.2" fill="#3ee6a8" stroke="none"/><path d="M9.5 15.5a7.5 7.5 0 0 1 0-11" stroke="#8b7cff"/><path d="M20.5 4.5a7.5 7.5 0 0 1 0 11" stroke="#8b7cff"/><path d="M6 19a12 12 0 0 1 0-18"/><path d="M24 1a12 12 0 0 1 0 18"/></svg>
+      <span class="brand-name">TA8BMO</span>
+    </a>
+    <nav class="nav" aria-label="Site">
+      <a href="./" data-nav="navHome"></a>
+      <a href="yukleyici.html" data-nav="navLoader"></a>
+      <a href="cps.html" data-nav="navCps"></a>
+      <a href="telefon.html" aria-current="page" data-nav="navPhone"></a>
+      <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO#readme" target="_blank" rel="noopener" data-nav="navGuide"></a>
+      <div class="lang" role="group" aria-label="Dil / Language">
+        <button type="button" data-lang="tr">TR</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main class="phone-page">
+  <section class="wide page-head">
+    <p class="eyebrow">TA8BMO Link</p>
+    <h1 data-i18n="title"></h1>
+    <p data-i18n="lead"></p>
+  </section>
+
+  <section class="wide section">
+    <p class="flow" data-i18n="flow"></p>
+    <p class="banner warn" data-i18n="legal"></p>
+  </section>
+
+  <section class="wide section">
+    <h2 data-i18n="needTitle"></h2>
+    <ul class="note-list">
+      <li data-i18n="need1"></li>
+      <li data-i18n="need2"></li>
+      <li data-i18n="need3"></li>
+      <li data-i18n="need4"></li>
+      <li data-i18n="need5"></li>
+    </ul>
+  </section>
+
+  <section class="wide section">
+    <h2 data-i18n="pcTitle"></h2>
+    <div class="phone-card">
+      <ol>
+        <li data-i18n-html="pc1"></li>
+        <li data-i18n-html="pc2"></li>
+        <li data-i18n="pc3"></li>
+        <li data-i18n-html="pc4"></li>
+        <li data-i18n-html="pc5"></li>
+        <li data-i18n-html="pc6"></li>
+      </ol>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest" target="_blank" rel="noopener" data-i18n="pcBtn"></a>
+    </div>
+  </section>
+
+  <section class="wide section">
+    <h2 data-i18n="tsTitle"></h2>
+    <p class="sub-lead" data-i18n="tsLead"></p>
+    <div class="phone-card">
+      <ol>
+        <li data-i18n-html="ts1"></li>
+        <li><span data-i18n-html="ts2"></span><pre class="cmd">tailscale serve --bg 8080</pre></li>
+        <li data-i18n="ts3"></li>
+        <li><span data-i18n-html="ts4"></span><pre class="cmd">tailscale serve status</pre></li>
+        <li data-i18n-html="ts5"></li>
+        <li><span data-i18n="ts6"></span><pre class="cmd">tailscale serve reset</pre></li>
+      </ol>
+      <p class="banner warn" data-i18n="tsWarn"></p>
+    </div>
+  </section>
+
+  <section class="wide section">
+    <h2 data-i18n="phoneTitle"></h2>
+    <div class="phone-grid">
+      <div class="phone-card">
+        <h3>Android</h3>
+        <ol>
+          <li data-i18n-html="and1"></li>
+          <li data-i18n="and2"></li>
+          <li data-i18n="and3"></li>
+          <li data-i18n="and4"></li>
+        </ol>
+        <a class="btn btn-mint btn-sm" href="https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest" target="_blank" rel="noopener" data-i18n="andBtn"></a>
+      </div>
+      <div class="phone-card">
+        <h3>iPhone / iPad</h3>
+        <ol>
+          <li data-i18n="ios1"></li>
+          <li data-i18n="ios2"></li>
+          <li data-i18n="ios3"></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="wide section">
+    <div class="phone-grid">
+      <div class="phone-card">
+        <h3 data-i18n="homeTitle"></h3>
+        <ol>
+          <li data-i18n-html="home1"></li>
+          <li data-i18n-html="home2"></li>
+          <li data-i18n-html="home3"></li>
+          <li data-i18n="home4"></li>
+        </ol>
+      </div>
+      <div class="phone-card">
+        <h3 data-i18n="funnelTitle"></h3>
+        <p data-i18n="funnel1"></p>
+        <p><span data-i18n="funnel2"></span></p><pre class="cmd">tailscale funnel --bg 8080</pre>
+        <p data-i18n-html="funnel3"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wide section">
+    <h2 data-i18n="safeTitle"></h2>
+    <ul class="note-list">
+      <li data-i18n="safe1"></li>
+      <li data-i18n="safe2"></li>
+      <li data-i18n="safe3"></li>
+      <li data-i18n="safe4"></li>
+      <li data-i18n="safe5"></li>
+    </ul>
+  </section>
+
+  <section class="wide section faq">
+    <h2 data-i18n="faqTitle"></h2>
+    <details><summary data-i18n="q1"></summary><p data-i18n="a1"></p></details>
+    <details><summary data-i18n="q2"></summary><p data-i18n="a2"></p></details>
+    <details><summary data-i18n="q3"></summary><p data-i18n="a3"></p></details>
+    <details><summary data-i18n="q4"></summary><p data-i18n="a4"></p></details>
+    <details><summary data-i18n="q5"></summary><p data-i18n="a5"></p></details>
+    <details><summary data-i18n="q6"></summary><p data-i18n="a6"></p></details>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wide">
+    <div class="foot-row">
+      <p data-i18n="supportText"></p>
+      <div class="foot-links">
+        <a class="gh" href="https://github.com/TA8BMO/OpenGD77-TA8BMO" target="_blank" rel="noopener">GitHub</a>
+        <a class="coffee" href="https://buymeacoffee.com/ta8bmo" target="_blank" rel="noopener">☕ Buy me a coffee</a>
+      </div>
+    </div>
+    <p class="legal">Copyright (C) 2019-2024 OpenGD77 firmware developers. Use for commercial purposes is strictly forbidden. THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT ANY WARRANTY. · <a href="THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener">Third-party licenses</a></p>
+  </div>
+</footer>
+
+<script src="nav.js"></script>
+<script src="phone.js?v=2"></script>
+</body>
+</html>

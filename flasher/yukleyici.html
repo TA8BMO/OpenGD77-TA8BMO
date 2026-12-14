@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TA8BMO Firmware Yükleyici</title>
+<meta name="description" content="OpenGD77 tabanlı TA8BMO All Mode firmware'ini MD-UV390 telsize tarayıcıdan yükleyin.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css?v=8">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="./" aria-label="TA8BMO">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="#3ee6a8" stroke-width="2.2" stroke-linecap="round"><path d="M15 26V12"/><circle cx="15" cy="10" r="2.2" fill="#3ee6a8" stroke="none"/><path d="M9.5 15.5a7.5 7.5 0 0 1 0-11" stroke="#8b7cff"/><path d="M20.5 4.5a7.5 7.5 0 0 1 0 11" stroke="#8b7cff"/><path d="M6 19a12 12 0 0 1 0-18"/><path d="M24 1a12 12 0 0 1 0 18"/></svg>
+      <span class="brand-name">TA8BMO</span>
+      <span class="brand-tag">Firmware</span>
+    </a>
+    <nav class="nav" aria-label="Site">
+      <a href="./" data-nav="navHome"></a>
+      <a href="yukleyici.html" aria-current="page" data-nav="navLoader"></a>
+      <a href="cps.html" data-nav="navCps"></a>
+      <a href="telefon.html" data-nav="navPhone"></a>
+      <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO#readme" target="_blank" rel="noopener" data-nav="navGuide"></a>
+      <div class="lang" role="group" aria-label="Dil / Language">
+        <button type="button" data-lang="tr">TR</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+    </nav>
+  </div>
+  <div class="wrap page-head">
+    <h1 data-i18n="title">Web Firmware Yükleyici</h1>
+    <p data-i18n="pageLead"></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="banner error" id="noWebUsb" hidden data-i18n="noWebUsb"></p>
+
+  <section class="card">
+    <h2><span class="num">1</span><span id="versionLabel" data-i18n="versionTitle"></span></h2>
+    <select id="version" aria-labelledby="versionLabel"></select>
+    <p class="hint" id="versionInfo"></p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">2</span><span data-i18n="modelTitle"></span></h2>
+    <div class="models">
+      <label class="model"><input type="radio" name="model" value="10W"><span><strong>MD-UV390 Plus 10W</strong><small data-i18n="model10WHint"></small></span></label>
+      <label class="model"><input type="radio" name="model" value="5W"><span><strong>MD-UV390 / MD-UV380 5W</strong><small data-i18n="model5WHint"></small></span></label>
+    </div>
+    <p class="banner warn" data-i18n="modelWarning"></p>
+    <div id="langPick" hidden>
+      <h3 class="sub" data-i18n="langTitle"></h3>
+      <div class="models langs" id="langs"></div>
+      <p class="hint" data-i18n="langHint"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">3</span><span data-i18n="dfuTitle"></span></h2>
+    <ol class="steps">
+      <li data-i18n="dfuStep1"></li>
+      <li data-i18n="dfuStep2"></li>
+      <li data-i18n="dfuStep3"></li>
+      <li data-i18n="dfuStep4"></li>
+      <li data-i18n="dfuStep5"></li>
+    </ol>
+    <div class="actions connect">
+      <button type="button" class="primary" id="connectBtn" data-i18n="connectBtn"></button>
+    </div>
+    <p id="connectStatus" class="banner" hidden aria-live="polite"></p>
+    <p class="banner warn" data-i18n="txWarning"></p>
+    <details id="winHelp">
+      <summary data-i18n="winTitle"></summary>
+      <p class="hint" data-i18n-html="winBody"></p>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">4</span><span data-i18n="flashTitle"></span></h2>
+    <label class="confirm"><input type="checkbox" id="confirmModel"> <span data-i18n="confirmModel"></span></label>
+    <div class="actions">
+      <button type="button" class="primary" id="flashBtn" data-i18n="flashBtn"></button>
+      <button type="button" class="secondary" id="dryRunBtn" data-i18n="dryRunBtn"></button>
+    </div>
+    <p class="hint" data-i18n="dryRunHint"></p>
+    <p class="hint" data-i18n="donorIncluded"></p>
+    <div class="progress" id="progressWrap" hidden>
+      <div class="bar"><div id="progressBar"></div></div>
+      <p id="progressText" class="status" aria-live="polite"></p>
+    </div>
+    <p id="result" class="banner" hidden aria-live="polite"></p>
+  </section>
+
+  <section class="card support">
+    <p data-i18n="supportText"></p>
+    <a class="coffee" href="https://buymeacoffee.com/ta8bmo" target="_blank" rel="noopener">☕ buymeacoffee.com/ta8bmo</a>
+  </section>
+</main>
+
+<footer class="site-foot">
+<div class="wrap">
+  <p data-i18n-html="footer"></p>
+  <p class="legal">Copyright (C) 2019-2024 OpenGD77 firmware developers. Bootloader key tables and DFU sequence from the OpenGD77 STM32 firmware loader (F1RMB, VK3KYY), itself built on pydfu (OpenMV, MIT) and md380tools (Travis Goodspeed). Use for commercial purposes is strictly forbidden. THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT ANY WARRANTY. · <a href="THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener">Third-party licenses</a></p>
+</div>
+</footer>
+
+<script src="nav.js"></script>
+<script src="ciphers.js"></script>
+<script src="image.js"></script>
+<script src="dfu.js"></script>
+<script src="app.js?v=2"></script>
+</body>
+</html>

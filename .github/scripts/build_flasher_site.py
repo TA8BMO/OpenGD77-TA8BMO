@@ -15,8 +15,10 @@ import shutil
 import sys
 import urllib.request
 
-ASSET_RE = re.compile(r"^OpenMDUV380_TA8BMO_(v[0-9.]+)_MD-UV390_(PLUS_10W|5W)\.bin$")
+# v2.0 on: one file per model and menu language (..._PLUS_10W_TR.bin); before, one per model.
+ASSET_RE = re.compile(r"^OpenMDUV380_TA8BMO_(v[0-9.]+)_MD-UV390_(PLUS_10W|5W)(?:_(TR|EN|ES|RU|DE))?\.bin$")
 MODEL_KEYS = {"PLUS_10W": "10W", "5W": "5W"}
+LANG_ORDER = ["TR", "EN", "ES", "RU", "DE"]
 
 
 def fetch(url, accept="application/vnd.github+json"):
@@ -31,7 +33,7 @@ def fetch(url, accept="application/vnd.github+json"):
 def main(flasher_dir, out_dir):
     repo = os.environ.get("GITHUB_REPOSITORY", "TA8BMO/OpenGD77-TA8BMO")
     shutil.rmtree(out_dir, ignore_errors=True)
-    shutil.copytree(flasher_dir, out_dir, ignore=shutil.ignore_patterns("test"))
+    shutil.copytree(flasher_dir, out_dir, ignore=shutil.ignore_patterns("test", "serve_cps.py", "__pycache__"))
     os.makedirs(os.path.join(out_dir, "firmware"), exist_ok=True)
 
     releases = json.loads(fetch("https://api.github.com/repos/%s/releases?per_page=100" % repo))
@@ -49,15 +51,20 @@ def main(flasher_dir, out_dir):
             os.makedirs(os.path.join(out_dir, os.path.dirname(rel_path)), exist_ok=True)
             with open(os.path.join(out_dir, rel_path), "wb") as f:
                 f.write(data)
-            assets[MODEL_KEYS[m.group(2)]] = {
+            model = MODEL_KEYS[m.group(2)]
+            assets[model if not m.group(3) else "%s:%s" % (model, m.group(3))] = {
                 "path": rel_path,
                 "name": asset["name"],
                 "size": len(data),
                 "sha256": hashlib.sha256(data).hexdigest(),
             }
-        if len(assets) == len(MODEL_KEYS):
-            listed.append({"tag": rel["tag_name"], "published": rel["published_at"],
-                           "url": rel["html_url"], "assets": assets})
+        # A language counts only when both models have it.
+        langs = [l for l in LANG_ORDER if all(("%s:%s" % (m, l)) in assets for m in MODEL_KEYS.values())]
+        entry = {"tag": rel["tag_name"], "published": rel["published_at"], "url": rel["html_url"], "assets": assets}
+        if langs:
+            entry["languages"] = langs
+        if langs or all(m in assets for m in MODEL_KEYS.values()):
+            listed.append(entry)
             print("%s: %s" % (rel["tag_name"], ", ".join(sorted(assets))))
         else:
             print("%s: skipped, missing firmware files" % rel["tag_name"])
