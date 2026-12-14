@@ -29,7 +29,7 @@ import android.widget.EditText;
 import java.util.Arrays;
 
 public class MainActivity extends Activity {
-    private static final String DEFAULT_URL = "https://desktop-fo79cg7.taila7cbbf.ts.net/";
+    private static final String DEFAULT_URL = "https://"; // empty: each user types their own Link address
     private static final int REQ_MIC = 1;
 
     private WebView web;

@@ -78,6 +78,12 @@
 #define AB_CHECK_FM_MS     300
 #define AB_CHECK_TONE_MS   600
 #define AB_CHECK_DMR_MS    900
+// A DMR call caught in the middle (always, when taking turns) needs, after the
+// retune: the colour code found again (8 frames), the late entry and the
+// timeslot agreed (5 frames), then the voice. About 1-1.5s, more than
+// AB_CHECK_DMR_MS. So once DMR frames are seen on the side it is waited for
+// this long; a carrier that is not DMR still goes after AB_CHECK_DMR_MS.
+#define AB_CHECK_DMR_SYNC_MS 3000
 #define AB_CHECK_LOST_MS   120
 #define AB_END_FM_MS       300
 #define AB_END_DMR_MS      700
@@ -123,8 +129,11 @@ typedef struct
 	int16_t  number;        // channel number, 1..1024; 0: none
 	bool     valid;
 	uint32_t skipUntil;     // passed over until then; 0: not
-	uint8_t  skipReason;    // 0: none, 1: tone, 2: nothing to hear
+	uint8_t  skipReason;    // 0: none, 1: tone, 2: nothing to hear, 3: a DMR call of another talkgroup, 4: DMR without a call
 	char     heardAt[6];    // "14:30", empty when nothing was heard
+	char     lastCall[11];  // the last digital caller heard on this side, kept until another one
+	char     lastAt[6];     // and when, "14:30"; empty without a clock
+	uint32_t lastFreq;      // on this frequency: shown only while the side is still on it
 } abSide_t;
 
 typedef struct
@@ -164,6 +173,7 @@ typedef struct
 	bool     wasTx;
 	bool     needDraw;
 	bool     haveCaller;    // the DMR caller on screen belongs to the side being heard
+	bool     dmrSeen;       // DMR frames came in since the last retune
 } ab_t;
 
 __attribute__((section(".ccmnoload"))) static ab_t ab; // CCM, not cleared at start: abInit() does it
@@ -227,6 +237,19 @@ static bool abDigitalOn(void)
 	return p25ModeIsOn();
 }
 
+static uint8_t abProgrammedMode(uint8_t side)
+{
+	return ab.vfo ? 0 : codeplugChannelDigitalMode(abChannel(side));
+}
+
+static void abLeaveManualDigital(void)
+{
+	if (abDigitalOn() && (abProgrammedMode(ab.sel) == 0))
+	{
+		p25ModeStop();
+	}
+}
+
 static bool abDigital(abDigital_t *d)
 {
 	if (p25ModeIsOn() == false)
@@ -267,12 +290,31 @@ static bool abDigitalOn(void)
 	return false;
 }
 
+static uint8_t abProgrammedMode(uint8_t side)
+{
+	(void) side;
+	return 0;
+}
+
+static void abLeaveManualDigital(void)
+{
+}
+
 static bool abDigital(abDigital_t *d)
 {
 	(void) d;
 	return false;
 }
 #endif
+
+// The fast FM/DMR hop does not load an All Mode decoder. Keep the receiver
+// on the selected side of a mixed pair, with manual A/B selection still available.
+static bool abNeedsSelectedReceiver(void)
+{
+	uint8_t other = 1 - ab.sel;
+	return abDigitalOn() || (abProgrammedMode(ab.sel) != 0) ||
+			(ab.side[other].valid && (abProgrammedMode(other) != 0));
+}
 
 static bool abAudio(void)
 {
@@ -302,6 +344,10 @@ static void abState(uint8_t state)
 			}
 		}
 		ab.state = state;
+		if (state == AB_CHECK)
+		{
+			ab.dmrSeen = false; // only what comes in during this check
+		}
 	}
 	ab.t = ticksGetMillis();
 }
@@ -358,7 +404,7 @@ static bool abSame(void)
 
 static bool abMayRun(void)
 {
-	return ((abDigitalOn() == false) && ab.side[1 - ab.sel].valid && (abChannel(ab.sel)->rxFreq != 0) && abAtRoot() && (abRangeScan() == false) &&
+	return ((abNeedsSelectedReceiver() == false) && ab.side[1 - ab.sel].valid && (abChannel(ab.sel)->rxFreq != 0) && abAtRoot() && (abRangeScan() == false) &&
 			((ab.vfo == false) || uiVFOModeNewScreenActive()) && abMenuAllows(menuSystemGetCurrentMenuNumber()) &&
 			(uiDataGlobal.Scan.active == false) && (uiDataGlobal.Scan.toneActive == false) &&
 			(monitorModeData.isEnabled == false) && (uiDataGlobal.displayChannelSettings == false) &&
@@ -738,6 +784,14 @@ static void abCapture(void)
 	{
 		s->zone = nonVolatileSettings.currentZone;
 		s->number = (int16_t) uiDataGlobal.currentSelectedChannelNumber;
+#if __has_include("functions/p25RxTest.h")
+		// SK2+* changes the running decoder only. Keep that choice with this
+		// side in RAM, without writing a temporary override to the codeplug.
+		if ((ab.cur == ab.sel) && abDigitalOn() && (codeplugChannelDigitalMode(&s->ch) == 0))
+		{
+			digModeChannelEncode(&s->ch, (uint8_t)digModeKind() + 1u);
+		}
+#endif
 		s->valid = (currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone > 0);
 		abLabel(s->label, sizeof(s->label), &currentZone, codeplugGetLastUsedChannelInCurrentZone());
 
@@ -857,7 +911,6 @@ static void abSelectVfo(uint8_t side, bool announce)
 
 static void abSelect(uint8_t side, bool announce)
 {
-	bool onIt = (ab.cur == side);
 	bool found;
 
 	if (side == ab.sel)
@@ -871,9 +924,11 @@ static void abSelect(uint8_t side, bool announce)
 		return;
 	}
 
+	bool onIt = (ab.cur == side) && (abNeedsSelectedReceiver() == false);
 	uiChannelModeSaveSquelch(); // belongs to the channel being left
 	menuPrivateCallClear();
 	abCapture();
+	abLeaveManualDigital();
 	uiDataGlobal.reverseRepeaterChannel = false;
 	uiDataGlobal.talkaround = false;
 	ab.side[side].skipUntil = 0;
@@ -928,6 +983,8 @@ static void abTune(uint8_t side)
 	abLiveRestore(&ab.side[side].live);
 
 	HRC6000ClearActiveDMRID();
+	HRC6000DmrSeenReset();
+	ab.dmrSeen = false;
 	trxSetFrequency(rxFreq, txFreq, (((ch->chMode == RADIO_MODE_DIGITAL) && (reverse || codeplugChannelGetFlag(ch, CHANNEL_FLAG_FORCE_DMO))) ? DMR_MODE_DMO : DMR_MODE_AUTO));
 	trxSetModeAndBandwidth(ch->chMode, (codeplugChannelGetFlag(ch, CHANNEL_FLAG_BW_25K) != 0));
 
@@ -1149,7 +1206,7 @@ const struct_codeplugChannel_t *uiAbSelectedChannel(void)
 
 void uiAbToggle(void)
 {
-	if (abDigitalOn() || (ab.side[1 - ab.sel].valid == false))
+	if (abTransmitting() || (ab.vfo && abDigitalOn()) || (ab.side[1 - ab.sel].valid == false))
 	{
 		soundSetMelody(MELODY_ERROR_BEEP);
 		return;
@@ -1420,9 +1477,15 @@ void uiAbTick(bool hasSignal)
 			{
 				bool fm = (currentChannelData->chMode == RADIO_MODE_ANALOG);
 				bool tone = (fm && (currentChannelData->rxTone != CODEPLUG_CSS_TONE_NONE));
-				uint32_t limit = (fm ? (tone ? AB_CHECK_TONE_MS : AB_CHECK_FM_MS) : AB_CHECK_DMR_MS);
+				uint32_t limit;
 
-				if (hasSignal || abCarrier(now))
+				if ((fm == false) && HRC6000DmrSeen())
+				{
+					ab.dmrSeen = true;
+				}
+				limit = (fm ? (tone ? AB_CHECK_TONE_MS : AB_CHECK_FM_MS) : (ab.dmrSeen ? AB_CHECK_DMR_SYNC_MS : AB_CHECK_DMR_MS));
+
+				if (hasSignal || ((fm == false) && HRC6000DmrSeen()) || abCarrier(now))
 				{
 					ab.lastAudio = now; // here: when there was a signal at all
 				}
@@ -1437,7 +1500,9 @@ void uiAbTick(bool hasSignal)
 				}
 				else if ((now - ab.t) > limit)
 				{
-					uint8_t reason = (tone ? 1 : 2);
+					// 3: a DMR call was decoded, but its talkgroup is not let through
+					// 4: DMR frames came in, but no call could be read from them
+					uint8_t reason = (tone ? 1 : (fm ? 2 : ((HRC6000GetReceivedTgOrPcId() != 0) ? 3 : (ab.dmrSeen ? 4 : 2))));
 
 					if (s->skipReason != reason)
 					{
@@ -1728,6 +1793,48 @@ static bool abToneText(uint8_t side, char *buf, size_t len)
 
 static void abInfoText(uint8_t side, char *buf, size_t len);
 
+static uint32_t abFrequency(uint8_t side, bool tx);
+
+// The caller being heard stays on its side after the call: the callsign (up to
+// the first space) and the time, while the side is still on that frequency.
+static void abNoteCaller(uint8_t side, const char *who)
+{
+	abSide_t *s = &ab.side[side];
+	int i;
+
+	for (i = 0; (who[i] != 0) && (who[i] != ' ') && (i < (int) (sizeof(s->lastCall) - 1)); i++)
+	{
+		s->lastCall[i] = who[i];
+	}
+	s->lastCall[i] = 0;
+	if (uiChannelModeClockText(s->lastAt, sizeof(s->lastAt)) == false)
+	{
+		s->lastAt[0] = 0;
+	}
+	s->lastFreq = abFrequency(side, false);
+}
+
+static bool abLastCall(uint8_t side)
+{
+	const abSide_t *s = &ab.side[side];
+
+	return ((s->lastCall[0] != 0) && (s->lastFreq == abFrequency(side, false)));
+}
+
+// "Son: TA1ABC" on the left, the time on the right
+static void abDrawLastCall(uint8_t side, int16_t y)
+{
+	char buf[SCREEN_LINE_BUFFER_SIZE];
+	const abSide_t *s = &ab.side[side];
+
+	snprintf(buf, sizeof(buf), "%s %s", LANG5("Son:", "Last:", "\xDAlt:", "\xCF\xEE\xF1\xEB:", "Zul:"), s->lastCall);
+	abText(AB_TEXT_X, y, buf, FONT_SIZE_1, AB_GREEN);
+	if (s->lastAt[0] != 0)
+	{
+		abTextRight(y, s->lastAt, AB_GREY);
+	}
+}
+
 static bool abCaller(uint8_t side, char *who, size_t whoLen, char *group, size_t groupLen)
 {
 	abDigital_t d;
@@ -1782,6 +1889,7 @@ static bool abCaller(uint8_t side, char *who, size_t whoLen, char *group, size_t
 	{
 		snprintf(who, whoLen, "%u", (unsigned) LinkHead->id);
 	}
+	abNoteCaller(side, who);
 
 	if (abDigitalOn())
 	{
@@ -1807,10 +1915,16 @@ static void abInfoText(uint8_t side, char *buf, size_t len)
 {
 	struct_codeplugChannel_t *ch = abChannel(side);
 	abDigital_t d;
+	uint8_t mode = abProgrammedMode(side);
 
 	if ((side == ab.sel) && abDigital(&d))
 	{
 		snprintf(buf, len, "%s%s%s", d.name, ((d.code[0] != 0) ? " " : ""), d.code);
+	}
+	else if (mode != 0)
+	{
+		static const char *const modes[] = { "P25", "YSF", "NXDN", "M17", "DSTAR" };
+		snprintf(buf, len, "%s", modes[mode - 2]);
 	}
 	else if (ch->chMode == RADIO_MODE_DIGITAL)
 	{
@@ -1869,18 +1983,16 @@ static bool abNotice(uint8_t side, char *buf, size_t len, uint32_t *colour)
 	abDigital_t d;
 
 	*colour = 0xD2C3FFU;
-	if (abDigital(&d))
+	if ((side == ab.sel) && abDigital(&d))
 	{
-		if (side == ab.sel)
-		{
-			snprintf(buf, len, "%s", d.target);
-			*colour = 0x7FE3FFU;
-		}
-		else
-		{
-			snprintf(buf, len, "%s", LANG5("Bu modda dinlenmez", "Not in this mode", "No en este modo", "\xCD\xE5 \xE2 \xFD\xF2\xEE\xEC \xF0\xE5\xE6\xE8\xEC\xE5", "Nicht in dem Modus"));
-			*colour = 0x7C879BU;
-		}
+		snprintf(buf, len, "%s", d.target);
+		*colour = 0x7FE3FFU;
+		return true;
+	}
+	if ((side != ab.sel) && abNeedsSelectedReceiver())
+	{
+		snprintf(buf, len, "%s", LANG5("Bu modda dinlenmez", "Not in this mode", "No en este modo", "\xCD\xE5 \xE2 \xFD\xF2\xEE\xEC \xF0\xE5\xE6\xE8\xEC\xE5", "Nicht in dem Modus"));
+		*colour = 0x7C879BU;
 		return true;
 	}
 	return (abFinderText(side, buf, len) || abToneText(side, buf, len));
@@ -1888,6 +2000,14 @@ static bool abNotice(uint8_t side, char *buf, size_t len, uint32_t *colour)
 
 static const char *abSkipText(uint8_t side)
 {
+	if (ab.side[side].skipReason == 3)
+	{
+		return LANG5("Ba\x96ka TG", "Other TG", "Otro TG", "\xC4\xF0\xF3\xE3\xE0\xFF TG", "Andere TG");
+	}
+	if (ab.side[side].skipReason == 4)
+	{
+		return LANG5("DMR sessiz", "DMR silent", "DMR sin voz", "DMR \xF2\xE8\xF5\xEE", "DMR stumm");
+	}
 	return ((ab.side[side].skipReason == 1) ?
 			LANG5("Ton uymuyor", "Wrong tone", "Otro tono", "\xC4\xF0\xF3\xE3\xEE\xE9 \xF2\xEE\xED", "Falscher Ton") :
 			LANG5("Bo\x96 sinyal", "No audio", "Sin audio", "\xCD\xE5\xF2 \xE7\xE2\xF3\xEA\xE0", "Kein Ton"));
@@ -1967,6 +2087,12 @@ AB_HI_CODE static bool abStatusLine(uint8_t side, int role, int16_t y)
 	if (s->skipReason != 0)
 	{
 		abText(AB_TEXT_X, y, abSkipText(side), FONT_SIZE_1, AB_AMBER);
+		return false;
+	}
+
+	if (abLastCall(side))
+	{
+		abDrawLastCall(side, y);
 		return false;
 	}
 
@@ -2206,6 +2332,12 @@ AB_HI_CODE static void abVfoStatus(uint8_t side, int role, int16_t y, bool big)
 	if (s->skipReason != 0)
 	{
 		abText(AB_TEXT_X, y, abSkipText(side), FONT_SIZE_1, AB_AMBER);
+		return;
+	}
+
+	if (abLastCall(side))
+	{
+		abDrawLastCall(side, y);
 		return;
 	}
 
@@ -2540,7 +2672,10 @@ AB_HI_CODE static void abBoxText(uint8_t side, int role, abBox_t *b)
 
 	if (ch->chMode == RADIO_MODE_DIGITAL)
 	{
-		abGroupText(side, b->key, sizeof(b->key));
+		if (abProgrammedMode(side) == 0)
+		{
+			abGroupText(side, b->key, sizeof(b->key));
+		}
 		snprintf(b->l3, sizeof(b->l3), "%s", info);
 		b->l3C = (off ? AB_DIM : AB_VIOLET);
 		snprintf(b->l3R, sizeof(b->l3R), "%s", kHz);
@@ -2651,7 +2786,7 @@ static void abDrawSmall(uint8_t side, int16_t y)
 	abFrequencyText(abFrequency(side, false), buf, sizeof(buf));
 	abText(AB_TEXT_X, (y + 18), buf, FONT_SIZE_1, (off ? 0x6FA3B5U : AB_CYAN));
 
-	if (abDigitalOn() && (side != ab.sel))
+	if ((side != ab.sel) && abNeedsSelectedReceiver() && (abProgrammedMode(side) == 0))
 	{
 		abTextRight((y + 18), LANG5("Dinlenmez", "Not heard", "No se oye", "\xCD\xE5 \xF1\xEB\xFB\xF8\xED\xEE", "Stumm"), AB_DIM);
 	}
@@ -2664,6 +2799,10 @@ static void abDrawSmall(uint8_t side, int16_t y)
 	{
 		abTextRight((y + 18), abSkipText(side), AB_AMBER); // at most 12 characters
 	}
+	else if (abLastCall(side))
+	{
+		abTextRight((y + 18), s->lastCall, AB_GREEN);
+	}
 	else if (s->heardAt[0] != 0)
 	{
 		abTextRight((y + 18), s->heardAt, AB_AMBER);
@@ -2674,6 +2813,51 @@ static void abDrawSmall(uint8_t side, int16_t y)
 		buf[12] = 0;
 		abTextRight((y + 18), buf, (off ? AB_DIM : AB_GREY));
 	}
+}
+
+// The big box while someone is talking: the callsign as large as it fits, the
+// group with the signal beside it, the name with the frequency, and how long
+// with the colour code and slot under the frequency.
+AB_HI_CODE static void abDrawBigCall(int role, int16_t y, const abBox_t *b)
+{
+	char buf[22];
+	const char *second = ((b->last[0] != 0) ? b->last : b->l3R); // the distance when known, else the ID
+	int16_t right = 157;
+	int16_t x = AB_TEXT_X;
+	int len = (int) strlen(b->title);
+
+	if ((len * 16) <= (157 - AB_TEXT_X))
+	{
+		abText(AB_TEXT_X, (y + 2), b->title, FONT_SIZE_4, b->titleC);
+	}
+	else
+	{
+		abCopy(buf, sizeof(buf), b->title, ((157 - AB_TEXT_X) / 8));
+		abText(AB_TEXT_X, (y + 10), buf, FONT_SIZE_3, b->titleC);
+	}
+
+	if (role == AB_ROLE_RX)
+	{
+		right = abBadge((y + 35));
+	}
+	abCopy(buf, sizeof(buf), b->key, ((right - 3 - AB_TEXT_X) / 8));
+	abText(AB_TEXT_X, (y + 37), buf, FONT_SIZE_2, b->keyC);
+
+	abPair((y + 48), b->l3, b->l3C, b->l4R, b->l4RC);
+
+	if (b->keyR[0] != 0)
+	{
+		abText(x, (y + 59), b->keyR, FONT_SIZE_1, AB_WHITE);
+		x = (int16_t) (x + (((int) strlen(b->keyR) + 1) * 6));
+	}
+	if (second[0] != 0)
+	{
+		int room = ((AB_RIGHT_X - ((int) strlen(b->l4) * 6) - 6 - x) / 6);
+
+		abCopy(buf, sizeof(buf), second, room);
+		abText(x, (y + 59), buf, FONT_SIZE_1, ((b->last[0] != 0) ? b->lastC : AB_GREY));
+	}
+	abTextRight((y + 59), b->l4, b->l4C);
 }
 
 // The big box, 72 high.
@@ -2700,6 +2884,11 @@ static void abDrawBig(uint8_t side, int16_t y)
 	}
 
 	abBoxText(side, role, &b);
+	if (b.rxLine)
+	{
+		abDrawBigCall(role, y, &b);
+		return;
+	}
 	abBoxTop(&b, role, y, FONT_SIZE_3, (y + 20));
 	abPair((y + 38), b.l3, b.l3C, b.l3R, b.l3RC);
 	abPair((y + 48), b.l4, b.l4C, b.l4R, b.l4RC);
@@ -2799,6 +2988,7 @@ AB_HI_CODE void uiAbDrawHeader(void)
 	uint8_t power = ((ch->libreDMR_Power != 0) ? (ch->libreDMR_Power - 1) : nonVolatileSettings.txPowerLevel);
 	int battery = getBatteryPercentage();
 	int16_t w = (int16_t) ((CLAMP(battery, 0, 100) * 13) / 100);
+	int16_t leftEnd = 50; // the first column after the mode and CW
 
 	abFill(0, 0, DISPLAY_SIZE_X, 14, (tx ? 0x5A1414U : (rx ? 0x0E4424U : 0x14233FU)));
 
@@ -2831,36 +3021,91 @@ AB_HI_CODE void uiAbDrawHeader(void)
 
 	{
 		abDigital_t d;
+		const char *mode;
+		int16_t x = 50;
+		uint32_t colour;
 
-		if (abDigital(&d))
+		uint8_t saved = abProgrammedMode(side);
+		if (saved && !abDigitalOn())
 		{
-			abText(((strlen(d.name) > 4) ? 46 : 50), 2, d.name, FONT_SIZE_1, 0x4FB8FFU);
+			static const char *const unavailable[] = { "P25!", "YSF!", "NXDN!", "M17!", "DSTAR!" };
+			mode = unavailable[saved - 2];
+			colour = AB_RED;
+		}
+		else if (abDigital(&d))
+		{
+			mode = d.name;
+			colour = 0x4FB8FFU;
 		}
 		else
 		{
-			abText(50, 2, ((ch->chMode == RADIO_MODE_DIGITAL) ? "DMR" : "FM"), FONT_SIZE_1, ((ch->chMode == RADIO_MODE_DIGITAL) ? 0x4FB8FFU : AB_GREEN));
+			mode = ((ch->chMode == RADIO_MODE_DIGITAL) ? "DMR" : "FM");
+			colour = ((ch->chMode == RADIO_MODE_DIGITAL) ? 0x4FB8FFU : AB_GREEN);
 		}
+		if (strlen(mode) > 4)
+		{
+			x = 46;
+		}
+		abText(x, 2, mode, FONT_SIZE_1, colour);
+		leftEnd = (int16_t) (x + ((int) strlen(mode) * 6));
 	}
 	uiUtilityDrawGpsIcon(41, 6);
 	if ((ch->chMode == RADIO_MODE_ANALOG) && morseDecodeHasTextForCurrentChannel())
 	{
-		abText(64, 2, "CW", FONT_SIZE_1, 0xFF8080U);
+		abText((leftEnd + 2), 2, "CW", FONT_SIZE_1, 0xFF8080U);
+		leftEnd = (int16_t) (leftEnd + 14);
 	}
-	if (voiceRecorderGetEnabled() && (voiceRecorderGetStatus() == VOICE_RECORDER_STATUS_OK))
-	{
-		// The recorder: a red dot, hollow while it waits.
-		abRound(101, 2, 8, 8, AB_RED);
-		if (voiceRecorderIsRecording() == false)
-		{
-			abRound(103, 4, 4, 4, (tx ? 0x5A1414U : (rx ? 0x0E4424U : 0x14233FU)));
-		}
-	}
-	snprintf(buf, sizeof(buf), "%s%s", getPowerLevel(power), getPowerLevelUnit(power));
-	abText(78, 2, buf, FONT_SIZE_1, AB_ORANGE);
 
-	// Battery: the figure and a small symbol.
-	snprintf(buf, sizeof(buf), "%d%%", battery);
-	abText((int16_t) (136 - ((int) strlen(buf) * 6)), 2, buf, FONT_SIZE_1, AB_GREY);
+	// The power, then the recorder's dot after it, then the battery figure.
+	// When "750mW" and "100%" leave no room for the dot, the power moves to the
+	// left, then the battery figure drops its % sign, then the dot gets smaller.
+	{
+		char bat[8];
+		int16_t px = 78;
+		int16_t bx;
+		int16_t dx;
+		int16_t pw;
+		int16_t dot = 8;
+		bool rec = (voiceRecorderGetEnabled() && (voiceRecorderGetStatus() == VOICE_RECORDER_STATUS_OK));
+
+		snprintf(buf, sizeof(buf), "%s%s", getPowerLevel(power), getPowerLevelUnit(power));
+		snprintf(bat, sizeof(bat), "%d%%", battery);
+		pw = (int16_t) ((int) strlen(buf) * 6);
+		bx = (int16_t) (136 - ((int) strlen(bat) * 6));
+
+		if (rec)
+		{
+			int16_t over = (int16_t) ((px + pw + 2 + dot + 2) - bx);
+
+			if (over > 0)
+			{
+				px = (int16_t) (px - over);
+			}
+			if (px < (leftEnd + 2))
+			{
+				bat[strlen(bat) - 1] = 0;
+				bx = (int16_t) (bx + 6);
+				px = (int16_t) MIN((px + 6), 78);
+			}
+			if (px < (leftEnd + 2))
+			{
+				dot = 6;
+				px = (int16_t) (px + 2);
+			}
+			dx = (int16_t) (px + pw + 2);
+
+			// The recorder: a red dot, hollow while it waits.
+			abRound(dx, (int16_t) (2 + ((8 - dot) / 2)), dot, dot, AB_RED);
+			if (voiceRecorderIsRecording() == false)
+			{
+				abRound((int16_t) (dx + 2), (int16_t) (4 + ((8 - dot) / 2)), (int16_t) (dot - 4), (int16_t) (dot - 4), (tx ? 0x5A1414U : (rx ? 0x0E4424U : 0x14233FU)));
+			}
+		}
+		abText(px, 2, buf, FONT_SIZE_1, AB_ORANGE);
+
+		// Battery: the figure and a small symbol.
+		abText(bx, 2, bat, FONT_SIZE_1, AB_GREY);
+	}
 	abFill(139, 2, 17, 8, AB_GREY);
 	abFill(156, 4, 2, 4, AB_GREY);
 	abFill(140, 3, 15, 6, 0x0B1320U);

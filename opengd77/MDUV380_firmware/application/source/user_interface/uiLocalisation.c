@@ -28,14 +28,29 @@
 #include "main.h"
 #include "user_interface/uiLocalisation.h"
 
-#if defined(LANGUAGE_BUILD_TURKISH_ONLY)
+#if defined(LANGUAGE_BUILD_SINGLE)
+#if (LANGUAGE_BUILD_ONLY == 1)
 #include "user_interface/languages/turkish.h" // the only language in this build
+#define LANGUAGE_ONLY_TABLE turkishLanguage
+#elif (LANGUAGE_BUILD_ONLY == 2)
+#include "user_interface/languages/spanish.h"
+#define LANGUAGE_ONLY_TABLE spanishLanguage
+#elif (LANGUAGE_BUILD_ONLY == 3)
+#include "user_interface/languages/russian.h"
+#define LANGUAGE_ONLY_TABLE russianLanguage
+#elif (LANGUAGE_BUILD_ONLY == 4)
+#include "user_interface/languages/german.h"
+#define LANGUAGE_ONLY_TABLE germanLanguage
+#else
+#include "user_interface/languages/english.h"
+#define LANGUAGE_ONLY_TABLE englishLanguage
+#endif
 #include "functions/settings.h"
 #include "hardware/HX8353E.h"
 
 const stringsTable_t languages[] __attribute__((section(".hiconst"))) =
 {
-		turkishLanguage
+		LANGUAGE_ONLY_TABLE
 };
 const stringsTable_t *currentLanguage;
 
@@ -46,26 +61,26 @@ uint8_t languagesGetCount(void)
 
 int languageGetSavedIndex(void)
 {
-	return LANGUAGE_INDEX_TURKISH;
+	return 0;
 }
 
 void languageSetIndex(int index)
 {
 	(void) index;
-	// Leave the option bits saying Turkish, so going back to the five-language
-	// build keeps the radio in Turkish.
-	settingsSetOptionBit(BIT_SECONDARY_LANGUAGE, true);
-	settingsSetOptionBit(BIT_LANGUAGE_SPANISH, false);
-	settingsSetOptionBit(BIT_LANGUAGE_RUSSIAN, false);
-	settingsSetOptionBit(BIT_LANGUAGE_GERMAN, false);
-	languageApply(LANGUAGE_INDEX_TURKISH);
+	// Leave the option bits saying this build's language, so going back to the
+	// five-language build keeps the radio in it.
+	settingsSetOptionBit(BIT_SECONDARY_LANGUAGE, (LANGUAGE_BUILD_ONLY == 1));
+	settingsSetOptionBit(BIT_LANGUAGE_SPANISH, (LANGUAGE_BUILD_ONLY == 2));
+	settingsSetOptionBit(BIT_LANGUAGE_RUSSIAN, (LANGUAGE_BUILD_ONLY == 3));
+	settingsSetOptionBit(BIT_LANGUAGE_GERMAN, (LANGUAGE_BUILD_ONLY == 4));
+	languageApply(0);
 }
 
 void languageApply(int index)
 {
 	(void) index;
-	currentLanguage = &languages[LANGUAGE_INDEX_TURKISH];
-	displaySetCyrillic(false);
+	currentLanguage = &languages[0];
+	displaySetCyrillic(LANGUAGE_BUILD_ONLY == 3); // Russian text is Windows-1251
 }
 #else
 #include "user_interface/languages/english.h"
@@ -194,7 +209,7 @@ bool languageIsGerman(void)
 	return (currentLanguage == &languages[LANGUAGE_INDEX_GERMAN]);
 }
 #endif
-#endif // LANGUAGE_BUILD_TURKISH_ONLY
+#endif // LANGUAGE_BUILD_SINGLE
 
 char currentLanguageGetSymbol(LanguageSymbol_t s)
 {

@@ -71,6 +71,7 @@ if (-not $SkipHost)
 
     $tests = [ordered]@{
         'test_arena' = @("$Sim\host\test_arena.c", "$Sim\host\sim_common.c", "$src\modeArena.c")
+        'test_gps'   = @("$Sim\host\test_gps.c", "$Sim\host\sim_common.c")
         'test_aprs'  = @("$Sim\host\test_aprs.c", "$Sim\host\sim_common.c", "$src\aprsDecode.c", "$src\modeArena.c")
         'test_p25'   = @("$Sim\host\test_p25.c", "$Sim\host\sim_common.c", "$Sim\host\sim_c4fm.c") + $objs
         'test_trunk' = @("$Sim\host\test_trunk.c", "$Sim\host\sim_common.c", "$Sim\host\sim_c4fm.c", "$src\p25Trunk.c") + $objs

@@ -74,6 +74,7 @@ void digModesLoad(void);                   // at start-up, with the settings
 void digModesDefaults(void);               // with the settings' reset; saved by the digModesSave() after it
 bool digModesSave(void);                   // into the flash, when something changed since
 const digModes_t *digModesGet(void);
+void digModesUseChannel(const digModes_t *channel);
 void digModesPut(const digModes_t *from);  // a copy taken before (a menu left without saving)
 void digModesSetP25Tg(uint32_t tg);
 uint8_t digModesBootMode(void);            // 0, or 2 P25 ... 6 D-STAR (menuChannelDetails.c's numbers)

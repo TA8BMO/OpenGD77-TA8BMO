@@ -837,12 +837,17 @@ UM_CODE static void umInfoRow(int y, const char *label, const char *value, uint3
 UM_CODE void umFirmwareBuild(const char *built, const char *version, bool genuineCpu, int signature, int revision, int package, int flashSize)
 {
 	char buf[28];
+	char ver[24];
 
 	umHead(UM_T("Yaz\223l\223m Bilgisi", "Firmware"), "1/4");
 	umRound(8, 17, 28, 28, UM_CYAN);
 	umIcon(UM_ICON_CHIP, 14, 23, 1, UM_INK);
 	umText(44, 16, "OpenGD77", FONT_SIZE_3, UM_WHITE);
+	#if defined(PLATFORM_VARIANT_UV380_PLUS_10W)
 	umText(44, 34, "MD-UV390 Plus 10W", FONT_SIZE_1, UM_CYAN);
+#else
+	umText(44, 34, "MD-UV390", FONT_SIZE_1, UM_CYAN);
+#endif
 	// The date alone: the time made the row run over its label
 	snprintf(buf, sizeof(buf), "%s", built);
 	if (strchr(buf, ' ') != NULL)
@@ -850,7 +855,8 @@ UM_CODE void umFirmwareBuild(const char *built, const char *version, bool genuin
 		*strchr(buf, ' ') = 0;
 	}
 	umInfoRow(49, UM_T("Derleme", "Built"), buf, UM_AMBER);
-	umInfoRow(62, UM_T("S\374r\374m", "Version"), version, UM_TEXT);
+	snprintf(ver, sizeof(ver), TA8BMO_RELEASE " %s", version);
+	umInfoRow(62, UM_T("S\374r\374m", "Version"), ver, UM_TEXT);
 	snprintf(buf, sizeof(buf), "%s %04X", (genuineCpu ? "STM" : "TYT"), signature);
 	umInfoRow(75, UM_T("\224\226lemci", "CPU"), buf, UM_TEXT);
 	snprintf(buf, sizeof(buf), "%04X / %04X", revision, package);
@@ -869,7 +875,7 @@ UM_CODE void umFirmwareCredits(int page, const char * const *team, int teamSize)
 		umBox(8, 17, 144, 40, UM_AMBER, umMix(UM_AMBER, UM_BG, 2));
 		umCentre(80, 21, UM_T("Geli\226tiren", "Developed by"), FONT_SIZE_1, UM_GREY);
 		umCentre(80, 34, "TA8BMO", FONT_SIZE_3, UM_AMBER);
-		umCentre(80, 61, "All Mode + Link", FONT_SIZE_3, UM_WHITE);
+		umCentre(80, 61, "All Mode " TA8BMO_RELEASE, FONT_SIZE_3, UM_WHITE);
 	}
 	else
 	{

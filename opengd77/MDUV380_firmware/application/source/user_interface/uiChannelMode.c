@@ -285,6 +285,24 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 		uiChannelModeHeartBeatActivityForGD77S(ev);
 #endif
 
+		// A decoder can be busy during a channel change. Recover after the
+		// receiver is available, only on the selected memory channel.
+		static uint32_t lastModeAttempt;
+		if ((ev->events == NO_EVENT) && !uiDataGlobal.Scan.active && !trxTransmissionEnabled &&
+				!trxIsTransmitting && !p25ModeIsOn() && (currentChannelData == &channelScreenChannelData) &&
+				(uiDataGlobal.currentSelectedChannelNumber > 0) && (trxGetMode() == RADIO_MODE_DIGITAL) &&
+				((ticksGetMillis() - lastModeAttempt) >= 750u) && codeplugChannelDigitalMode(currentChannelData))
+		{
+			lastModeAttempt = ticksGetMillis();
+			digModeChannelPrepare(currentChannelData, uiDataGlobal.currentSelectedChannelNumber);
+			digModeChannelStart();
+			if (p25ModeIsOn())
+			{
+				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+				uiChannelModeUpdateScreen(0);
+			}
+		}
+
 		if ((sqlSaveChannel > 0) && ((ticksGetMillis() - sqlSaveMs) > SQL_SAVE_DELAY_MS))
 		{
 			uiChannelModeSaveSquelch();
@@ -545,8 +563,14 @@ static void scanApplyNextChannel(void)
 	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 	uiChannelModeUpdateScreen(0);
 
-	// In DIGITAL Slow mode, we need at least 120ms to see the HR-C6000 to start the TS ISR.
-	if (trxGetMode() == RADIO_MODE_DIGITAL)
+	// The All Mode decoders need time to recognise a frame after retuning.
+	if (codeplugChannelDigitalMode(currentChannelData) != 0)
+	{
+		uiDataGlobal.Scan.dwellTime = (uiDataGlobal.Scan.stepTimeMilliseconds < SCAN_SHORT_PAUSE_TIME) ?
+			SCAN_SHORT_PAUSE_TIME : uiDataGlobal.Scan.stepTimeMilliseconds;
+	}
+	// In DMR Slow mode, we need at least 120ms to see the HR-C6000 start the TS ISR.
+	else if (trxGetMode() == RADIO_MODE_DIGITAL)
 	{
 		int dwellTime;
 		if(uiDataGlobal.Scan.stepTimeMilliseconds > 150)				// if >150ms use DMR Slow mode
@@ -650,6 +674,7 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 		}
 	}
 
+	digModeChannelPrepare(currentChannelData, uiDataGlobal.currentSelectedChannelNumber);
 	HRC6000ClearActiveDMRID();
 
 #if defined(PLATFORM_MD9600)
@@ -769,6 +794,7 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 		}
 	}
 
+	digModeChannelStart();
 	int nextMenu = menuSystemGetPreviouslyPushedMenuNumber(false); // used to determine if this screen has just been loaded after Tx ended (in loadChannelData()))
 #if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 	if (((uiDataGlobal.VoicePrompts.inhibitInitial == false) || loadVoicePromptAnnouncement) &&
@@ -2582,11 +2608,16 @@ static void handleEvent(uiEvent_t *ev)
 			uiChannelModeOrVFOModeThemeDaytimeChange(false, true);
 			return;
 		}
-		else if (KEYCHECK_LONGDOWN(ev->keys, KEY_RED) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_RED) == false) && uiAbEnabled() && (p25ModeIsOn() == false))
+		else if (KEYCHECK_LONGDOWN(ev->keys, KEY_RED) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_RED) == false) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0))
 		{
-			// With A/B on, a short Red swaps the sides, so the VFO is on a long one.
+			// TA8BMO: always the same - a short Red is A/B, a long one the VFO
+			// screen (it used to depend on whether A/B was on)
 			directChannelNumber = 0;
-			uiAbGoSelected();
+			if (p25ModeIsOn() == false)
+			{
+				uiAbGoSelected();
+			}
+			keyboardReset();
 			menuSystemSetCurrentMenu(UI_VFO_MODE);
 			return;
 		}
@@ -2616,7 +2647,7 @@ static void handleEvent(uiEvent_t *ev)
 				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 				uiChannelModeUpdateScreen(0);
 			}
-			else if (uiAbEnabled() && (p25ModeIsOn() == false)) // a digital mode: A/B stands aside, Red is the VFO as ever
+			else if (uiAbEnabled()) // Short Red selects the other A/B side in every channel mode.
 			{
 				if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0)
 				{
@@ -2844,6 +2875,22 @@ static void handleEvent(uiEvent_t *ev)
 		{
 			if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))  // Toggle Channel Mode
 			{
+				if (uiDataGlobal.currentSelectedChannelNumber > 0)
+				{
+					uint8_t mode = codeplugChannelDigitalMode(currentChannelData);
+					if (mode == 0 && currentChannelData->chMode == RADIO_MODE_DIGITAL)
+					{
+						mode = p25ModeIsOn() ? (uint8_t)digModeKind() + 1u : 1u;
+					}
+					digModeChannelSetMode(currentChannelData, (mode + 1u) % 7u);
+					uiDataGlobal.VoicePrompts.inhibitInitial = true;
+					uiChannelModeLoadChannelData(true, false);
+					uiDataGlobal.VoicePrompts.inhibitInitial = false;
+					announceItem(PROMPT_SEQUENCE_MODE, PROMPT_THRESHOLD_1);
+					uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+					uiChannelModeUpdateScreen(0);
+					return;
+				}
 				if (trxGetMode() == RADIO_MODE_ANALOG)
 				{
 					currentChannelData->chMode = RADIO_MODE_DIGITAL;
@@ -4026,8 +4073,17 @@ static void scanning(void)
 	// After initial settling time
 	if((uiDataGlobal.Scan.state == SCAN_STATE_SCANNING) && (uiDataGlobal.Scan.timer.timeout > SCAN_SKIP_CHANNEL_INTERVAL) && (uiDataGlobal.Scan.timer.timeout < (uiDataGlobal.Scan.dwellTime - SCAN_FREQ_CHANGE_SETTLING_INTERVAL)))
 	{
-		//Signal detect for DMR channels
-		if (trxGetMode() == RADIO_MODE_DIGITAL)
+		if (codeplugChannelDigitalMode(currentChannelData) != 0)
+		{
+			if (p25ModeInCall())
+			{
+				uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED;
+				uiDataGlobal.Scan.timer.timeout = SCAN_SHORT_PAUSE_TIME;
+				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+			}
+		}
+		// Signal detect for DMR channels
+		else if (trxGetMode() == RADIO_MODE_DIGITAL)
 		{
 			if(uiDataGlobal.Scan.stepTimeMilliseconds > 150)  // if >150ms use DMR Slow mode
 			{                                                 // DMR Scan Slow mode for signal detect

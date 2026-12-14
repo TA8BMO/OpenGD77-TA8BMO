@@ -295,6 +295,7 @@ static void cpsHandleReadCommand(void)
 				radioInfo.features = (settingsIsOptionBitSet(BIT_INVERSE_VIDEO) ? 1 : 0);
 				radioInfo.features |= (((dmrIDDatabaseMemoryLocation2 == VOICE_PROMPTS_FLASH_HEADER_ADDRESS) ? 1 : 0) << 1);
 				radioInfo.features |= ((voicePromptDataIsLoaded ? 1 : 0) << 2);
+				radioInfo.features |= 0x8000u; // TA8BMO: per-channel All Mode entries in the codeplug.
 
 				length = sizeof(radioInfo);
 				memcpy((uint8_t *)&usbComSendBuf[3], &radioInfo, length);

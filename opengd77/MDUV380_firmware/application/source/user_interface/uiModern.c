@@ -168,16 +168,12 @@ UM_CODE void umCentreFit(int cx, int y, int width, const char *s, uint32_t c)
 
 UM_CODE static char umUpperChar(unsigned char c)
 {
-#if defined(LANGUAGE_BUILD_TURKISH_ONLY)
-	const bool turkish = true;
-#else
-	const bool turkish = languageIsTurkish();
+	const bool turkish = languageIsTurkish(); // constants in a one-language build
 
 	if (languageIsRussian())
 	{
 		return (char) ((((c >= 'a') && (c <= 'z')) || (c >= 0xE0U)) ? (c - 0x20U) : c);
 	}
-#endif
 
 	if (c == 0x93U) // dotless i
 	{
@@ -418,13 +414,16 @@ typedef struct
 	uint32_t colour;
 	uint8_t  icon;
 	char     text[23]; // what is in there
-#if ! defined(LANGUAGE_BUILD_TURKISH_ONLY)
+#if ! defined(LANGUAGE_BUILD_SINGLE)
 	char     textEN[23];
 #endif
 } umEntry_t;
 
-#if defined(LANGUAGE_BUILD_TURKISH_ONLY)
+#if defined(LANGUAGE_BUILD_SINGLE) && (LANGUAGE_BUILD_ONLY == 1)
 #define UM_E(tr, en) tr
+#define UM_ENTRY_TEXT(e) ((e)->text)
+#elif defined(LANGUAGE_BUILD_SINGLE)
+#define UM_E(tr, en) en // the other languages read the English one, as in the five-language build
 #define UM_ENTRY_TEXT(e) ((e)->text)
 #else
 #define UM_E(tr, en) tr, en

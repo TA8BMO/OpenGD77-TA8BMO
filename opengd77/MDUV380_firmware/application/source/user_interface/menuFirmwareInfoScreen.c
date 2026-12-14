@@ -548,7 +548,7 @@ static void displayCredits(bool playVP, uint32_t pageNumber)
 		displayPrintCentered(16, "Developed by", FONT_SIZE_2);
 		displayPrintCentered(30, "TA8BMO", FONT_SIZE_3);
 #if defined(LINK_EDITION)
-		displayPrintCentered(50, "All Mode + Link", FONT_SIZE_2);
+		displayPrintCentered(50, "All Mode " TA8BMO_RELEASE, FONT_SIZE_2);
 #else
 		displayPrintCentered(50, "Special Edition", FONT_SIZE_2);
 #endif

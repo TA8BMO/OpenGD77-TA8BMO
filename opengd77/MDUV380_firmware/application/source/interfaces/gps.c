@@ -29,6 +29,9 @@
 #include "user_interface/uiGlobals.h"
 #include "user_interface/uiUtilities.h"
 #include "interfaces/gps.h"
+#if defined(HAS_GPS)
+#include "interfaces/gpsLineQueue.h"
+#endif
 #include "user_interface/uiLocalisation.h"
 #include "usb/usb_com.h"
 #if defined(PLATFORM_MD9600)
@@ -37,7 +40,6 @@
 
 #if defined(HAS_GPS)
 
-#define GPS_RX_BUFFERS_MAX                  3U
 
 #if defined(LOG_GPS_DATA)
 #define LOG_RAM_BUF_SIZE                 4096U
@@ -69,20 +71,6 @@ static uint32_t gpsLogMemOffset = 0U;
 static bool gpsIsLogging = false;
 #endif // LOG_GPS_DATA
 
-typedef struct
-{
-	uint8_t data[GPS_LINE_LENGTH];
-	uint8_t length;
-} gpsReceiveBuffer_t;
-
-typedef struct
-{
-	gpsReceiveBuffer_t rxBuffers[GPS_RX_BUFFERS_MAX];
-	uint8_t linesCount;
-	uint8_t bufferIndex;
-	uint8_t charPosition;
-} gpsReceiveData_t;
-
 gpsData_t gpsData =
 {
 		.Status = (GPS_STATUS_FIX_UPDATED | GPS_STATUS_FIXTYPE_UPDATED),
@@ -100,14 +88,9 @@ gpsData_t gpsData =
 };
 
 
-#if defined(CPU_MK22FN512VLL12)
-static volatile gpsReceiveData_t gpsRxData;
-#else
-static gpsReceiveData_t gpsRxData;
-#endif
+// Written by the UART DMA / IRQ, read by gpsTick(): see interfaces/gpsLineQueue.h
+static volatile gpsLineQueue_t gpsRxData;
 
-
-static uint8_t gpsBufferIndexProcessing = 0U;
 #if defined(STM32F405xx)
 static uint8_t gpsDMABuf[GPS_DMA_BUFFER_SIZE]; // double buffer (two halves) for GPS UART DMA receive
 #endif
@@ -165,8 +148,7 @@ static void gpsLogNMEAData(const char *nmea, uint8_t length);
 
 void gpsInit(void)
 {
-	memset((gpsReceiveData_t *)&gpsRxData, 0, sizeof(gpsReceiveData_t));
-	gpsBufferIndexProcessing = 0U;
+	gpsLineQueueReset(&gpsRxData);
 
 #if defined(LOG_GPS_DATA)
 
@@ -339,22 +321,7 @@ static
 #endif
 void gpsProcessChar(uint8_t rxchar)
 {
-	if ((rxchar != '\r') && (gpsRxData.charPosition < GPS_LINE_LENGTH))
-	{
-		if (rxchar >= '!') // Ignore '\n'
-		{
-			gpsRxData.rxBuffers[gpsRxData.bufferIndex].data[gpsRxData.charPosition++] = rxchar;
-		}
-	}
-	else
-	{
-		gpsRxData.rxBuffers[gpsRxData.bufferIndex].data[gpsRxData.charPosition] = 0;
-		gpsRxData.rxBuffers[gpsRxData.bufferIndex].length = gpsRxData.charPosition;
-		gpsRxData.linesCount++;
-		gpsRxData.bufferIndex = (gpsRxData.bufferIndex + 1) % GPS_RX_BUFFERS_MAX;
-		gpsRxData.rxBuffers[gpsRxData.bufferIndex].length = 0U;
-		gpsRxData.charPosition = 0U;
-	}
+	gpsLineQueuePutChar(&gpsRxData, rxchar);
 }
 
 void gpsDataInputStartStop(bool enable)
@@ -394,8 +361,7 @@ void gpsDataInputStartStop(bool enable)
 	gpsIrqIsEnabled = enable;
 #endif // STM32F405xx
 
-	memset((gpsReceiveData_t *)&gpsRxData, 0, sizeof(gpsReceiveData_t));
-	gpsBufferIndexProcessing = 0U;
+	gpsLineQueueReset(&gpsRxData);
 }
 
 void gpsOn(void)
@@ -758,12 +724,8 @@ void gpsTick(void)
 		gpsDataInputStartStop(true);
 	}
 
-	if (gpsRxData.linesCount > 0U)
+	if (gpsLineQueueGet(&gpsRxData, gpsLine, &lineLength))
 	{
-		lineLength = gpsRxData.rxBuffers[gpsBufferIndexProcessing].length;
-		memcpy(gpsLine, (uint8_t *)&gpsRxData.rxBuffers[gpsBufferIndexProcessing].data[0], (lineLength + 1));
-		gpsRxData.linesCount--;
-		gpsBufferIndexProcessing = (gpsBufferIndexProcessing + 1) % GPS_RX_BUFFERS_MAX;
 
 		if (nonVolatileSettings.gps == GPS_NOT_DETECTED)
 		{

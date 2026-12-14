@@ -1691,17 +1691,39 @@ bool dstarModeIsOn(void)
 // M17's own settings, in bits no setting uses. The CAN: the battery calibration byte's top four bits, which nothing
 // reads (7 on every radio, so kept as CAN ^ 7: 0 until it is set). The destination: the options' bits 8, 22 and 23
 // (other platforms' options, never set on this radio)
+static struct
+{
+	uint8_t mode;
+	uint16_t value;
+	uint16_t extra;
+	uint8_t option;
+	uint8_t aux;
+	int number;
+	uint8_t m17Can;
+	uint8_t m17Destination;
+	int8_t nxdnCorrection;
+} channelDigital;
+
 #define M17_DST_COUNT        5u
 #define M17_DST_CHANNEL      4u        // the channel's name: a reflector and its module ("M17-XXX A"), as it is named
 static const char *const m17DstNames[M17_DST_COUNT] = { "@ALL", "ECHO", "UNLINK", "INFO", "Kanal ad\x93" };
 
 uint8_t m17Can(void)
 {
+	if (channelDigital.mode == 5u)
+	{
+		return channelDigital.m17Can;
+	}
 	return (uint8_t)(((nonVolatileSettings.batteryCalibration >> 4) ^ 7u) & 0x0Fu);
 }
 
 void m17CanSet(uint8_t can)
 {
+	if (channelDigital.mode == 5u)
+	{
+		channelDigital.m17Can = can & 15u;
+		return;
+	}
 	settingsSet(nonVolatileSettings.batteryCalibration,
 			(uint8_t)((nonVolatileSettings.batteryCalibration & 0x0Fu) | ((((uint32_t) can ^ 7u) & 0x0Fu) << 4)));
 }
@@ -1713,6 +1735,10 @@ uint8_t m17ModeCan(void)
 
 uint8_t m17DstIndex(void)
 {
+	if (channelDigital.mode == 5u)
+	{
+		return channelDigital.m17Destination;
+	}
 	uint32_t o = nonVolatileSettings.bitfieldOptions;
 	uint32_t i = ((o >> 8) & 1u) | (((o >> 22) & 3u) << 1);
 
@@ -1726,6 +1752,11 @@ void m17DstIndexSet(uint8_t i)
 	if (i >= M17_DST_COUNT)
 	{
 		i = 0;
+	}
+	if (channelDigital.mode == 5u)
+	{
+		channelDigital.m17Destination = i;
+		return;
 	}
 	settingsSet(nonVolatileSettings.bitfieldOptions, (uint32_t)(o | (((uint32_t) i & 1u) << 8) | ((((uint32_t) i >> 1) & 3u) << 22)));
 }
@@ -1822,6 +1853,10 @@ static bool nxdnSweepArmed;
 
 int8_t nxdnTxFreqUnits(void)
 {
+	if (channelDigital.mode == 4u)
+	{
+		return channelDigital.nxdnCorrection;
+	}
 	uint32_t v = (((uint32_t) nonVolatileSettings.aprsBeaconingSettingsPart2 >> 12) & 0x0Fu) |
 			(((nonVolatileSettings.bitfieldOptions >> 30) & 0x03u) << 4);
 
@@ -1839,6 +1874,11 @@ void nxdnTxFreqSetUnits(int8_t u)
 	else if (u < -NXDN_FRQ_MAX)
 	{
 		u = -NXDN_FRQ_MAX;
+	}
+	if (channelDigital.mode == 4u)
+	{
+		channelDigital.nxdnCorrection = u;
+		return;
 	}
 	v = (uint32_t)((int32_t) u) & 0x3Fu;
 	settingsSet(nonVolatileSettings.aprsBeaconingSettingsPart2,
@@ -1877,7 +1917,7 @@ static uint32_t ptxTxFreq(int32_t u)
 // NXDN ID. Until then the DMR ID's low 16 bits (a DMR ID under 65536 is itself)
 uint16_t nxdnOwnId(void)
 {
-	uint16_t v = (uint16_t) nonVolatileSettings.UNUSED_2;
+	uint16_t v = (channelDigital.mode == 4u) ? channelDigital.extra : (uint16_t)nonVolatileSettings.UNUSED_2;
 
 	return ((v != 0u) ? v : (uint16_t)(trxDMRID & 0xFFFFu));
 }
@@ -2170,6 +2210,166 @@ bool m17ModeStart(void)
 bool dstarModeStart(void)
 {
 	return digModeStart(DIG_DSTAR);
+}
+
+// Store the same extension as Web CPS. Only a real channel can own it.
+// The original RX-only setting lives in bit 6 while the legacy bit stays set.
+__attribute__((section(".hiconst.channelMode"), noinline))
+void digModeChannelEncode(struct_codeplugChannel_t *ch, uint8_t mode)
+{
+	if ((ch->NOT_IN_CODEPLUG_flag & 1u) || mode < 2 || mode > 6)
+	{
+		return;
+	}
+	const digModes_t *s = digModesGet();
+	uint16_t value = 0, extra = 0;
+	uint8_t option = 0, aux = 0;
+	switch (mode)
+	{
+		case 2:
+			value = s->p25Tg;
+			extra = s->p25Nac;
+			option = s->p25Trunk;
+			break;
+		case 3: value = s->ysfDgid; break;
+		case 4:
+			value = s->nxdnTg;
+			extra = (uint16_t)nonVolatileSettings.UNUSED_2;
+			option = s->nxdnRan;
+			aux = (uint8_t)(nxdnTxFreqUnits() + 31) & 63u;
+			break;
+		case 5: value = m17Can(); option = m17DstIndex(); break;
+		case 6:
+			value = s->ds.reflNum;
+			extra = s->ds.reflModule | (s->ds.module << 5) | (s->ds.reflType << 8);
+			option = dstarModeIsOn() ? dstarDstIndex() : 0;
+			break;
+	}
+	bool rxOnly = codeplugChannelDigitalMode(ch) ? (ch->_UNUSED_1 & 0x40u) : (ch->flag4 & CODEPLUG_CHANNEL_FLAG4_RX_ONLY);
+	ch->chMode = RADIO_MODE_DIGITAL;
+	ch->_UNUSED_1 = 0x80u | (rxOnly ? 0x40u : 0u) | aux;
+	ch->_UNUSED_2 = (ch->_UNUSED_2 & 3u) | 0xA0u | (mode << 2);
+	ch->LibreDMR_flag1 &= ~CODEPLUG_CHANNEL_LIBREDMR_FLAG1_OPTIONAL_DMRID;
+	ch->flag4 |= CODEPLUG_CHANNEL_FLAG4_RX_ONLY;
+	ch->rxSignaling = extra;
+	ch->artsInterval = extra >> 8;
+	ch->encrypt = option;
+	ch->VFOoffsetFreq = value;
+}
+
+// Mode numbers match Channel Details and Web CPS.
+__attribute__((section(".hiconst.channelMode"), noinline))
+void digModeChannelSetMode(struct_codeplugChannel_t *ch, uint8_t mode)
+{
+	uint8_t saved = codeplugChannelDigitalMode(ch);
+	if (mode >= 2)
+	{
+		if (mode != saved)
+		{
+			if (ch->chMode == RADIO_MODE_ANALOG)
+			{
+				codeplugChannelSetFlag(ch, CHANNEL_FLAG_BW_25K, 0);
+			}
+			digModeChannelEncode(ch, mode);
+		}
+	}
+	else
+	{
+		codeplugChannelClearDigitalMode(ch);
+		ch->chMode = (mode == 0) ? RADIO_MODE_ANALOG : RADIO_MODE_DIGITAL;
+	}
+}
+
+// The byte layout is shared with Web CPS model.js. Settings in the radio's
+// global All Mode record remain available when leaving a programmed channel.
+__attribute__((section(".hiconst.channelMode"), noinline))
+void digModeChannelPrepare(const struct_codeplugChannel_t *channel, int channelNumber)
+{
+	uint8_t mode = (channel == NULL || channelNumber <= 0) ? 0 : codeplugChannelDigitalMode(channel);
+	if ((mode == 0) && (channelDigital.mode == 0))
+	{
+		return;
+	}
+
+	uint16_t value = (mode != 0) ? channel->VFOoffsetFreq : 0;
+	uint16_t extra = (mode != 0) ? (channel->rxSignaling | ((uint16_t)channel->artsInterval << 8)) : 0;
+	uint8_t option = (mode != 0) ? channel->encrypt : 0;
+	uint8_t aux = (mode != 0) ? (channel->_UNUSED_1 & 0x3Fu) : 0;
+	if ((mode == channelDigital.mode) && (channelNumber == channelDigital.number) &&
+		(value == channelDigital.value) && (extra == channelDigital.extra) &&
+		(option == channelDigital.option) && (aux == channelDigital.aux))
+	{
+		return;
+	}
+
+	p25ModeStop();
+	digModesUseChannel(NULL);
+	channelDigital.mode = mode;
+	channelDigital.number = channelNumber;
+	channelDigital.value = value;
+	channelDigital.extra = extra;
+	channelDigital.option = option;
+	channelDigital.aux = aux;
+	if (mode == 0)
+	{
+		return;
+	}
+
+	digModes_t settings = *digModesGet();
+	switch (mode)
+	{
+		case 2:
+			settings.p25Tg = value;
+			settings.p25Nac = (extra <= DIGM_NAC_MAX) ? extra : DIGM_NAC_AUTO;
+			settings.p25Trunk = (option < P25_TRUNK_MODES) ? option : P25_TRUNK_OFF;
+			break;
+		case 3:
+			settings.ysfDgid = (value <= DIGM_DGID_MAX) ? value : 0;
+			break;
+		case 4:
+			settings.nxdnTg = value;
+			settings.nxdnRan = (option <= DIGM_RAN_MAX) ? option : DIGM_RAN_AUTO;
+			channelDigital.nxdnCorrection = (aux <= 62u) ? ((int)aux - 31) : 0;
+			break;
+		case 5:
+			channelDigital.m17Can = value & 15u;
+			channelDigital.m17Destination = (option < M17_DST_COUNT) ? option : 0;
+			break;
+		case 6:
+			settings.ds.reflNum = (value <= DIGM_DST_NUM_MAX) ? value : 0;
+			settings.ds.reflType = (extra >> 8) & 3u;
+			settings.ds.reflModule = (extra & 31u) < 26u ? (extra & 31u) : 0;
+			settings.ds.module = ((extra >> 5) & 7u) < DIGM_DST_MODULES ? ((extra >> 5) & 7u) : 0;
+			break;
+	}
+	digModesUseChannel(&settings);
+}
+
+__attribute__((section(".hiconst.channelMode"), noinline))
+void digModeChannelStart(void)
+{
+	if (channelDigital.mode == 0 || trxGetMode() != RADIO_MODE_DIGITAL)
+	{
+		return;
+	}
+	if (digModeKind() == (digModeKind_t)(channelDigital.mode - 1u))
+	{
+		return;
+	}
+	p25ModeStop();
+	switch (channelDigital.mode)
+	{
+		case 2: p25ModeStart(); break;
+		case 3: c4fmModeStart(); break;
+		case 4: nxdnModeStart(); break;
+		case 5: m17ModeStart(); break;
+		case 6:
+			if (dstarModeStart())
+			{
+				dstarDstIndexSet(channelDigital.option);
+			}
+			break;
+	}
 }
 
 // Back to DMR receive (the caller goes on to FM)

@@ -3109,7 +3109,9 @@ static menuStatus_t czHandleText(uiEvent_t *ev)
 	return MENU_STATUS_SUCCESS;
 }
 
-menuStatus_t menuChannelZone(uiEvent_t *ev, bool isFirstRun)
+// In the flash after the codec (.hiconst): the flash before it is full, and the
+// one-language builds other than Turkish need about 1KB more there.
+__attribute__((section(".hiconst.ui"))) menuStatus_t menuChannelZone(uiEvent_t *ev, bool isFirstRun)
 {
 	if (isFirstRun)
 	{

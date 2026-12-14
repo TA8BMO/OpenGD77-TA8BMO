@@ -249,6 +249,7 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 		}
 #endif
 
+		digModeChannelPrepare(NULL, 0); // Leaving a programmed channel restores the global All Mode settings.
 		radioSetTRxDevice(RADIO_DEVICE_PRIMARY);
 		trxSetFrequency(currentChannelData->rxFreq, currentChannelData->txFreq, (((currentChannelData->chMode == RADIO_MODE_DIGITAL) && codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_FORCE_DMO)) ? DMR_MODE_DMO : DMR_MODE_AUTO));
 
@@ -2003,15 +2004,19 @@ static void handleEvent(uiEvent_t *ev)
 					uiChannelModeOrVFOModeThemeDaytimeChange(false, false);
 					return;
 				}
-				else if (uiAbKeysActive())
+				else
 				{
-					// Both VFOs are listened to: short Red swaps them, and the channel
-					// screen is here.
-					uiAbGoSelected();
+					// TA8BMO: a long Red is always the channel screen, a short one A/B
+					// (or VFO A <-> B): it used to swap over when the A/B screen was
+					// not up (a scan, dual watch, a digital mode)
+					if (p25ModeIsOn() == false)
+					{
+						uiAbGoSelected();
+					}
+					keyboardReset();
 					leaveForChannelScreen();
 					return;
 				}
-				else
 #endif
 				{
 					settingsSet(nonVolatileSettings.currentVFONumber, (1 - nonVolatileSettings.currentVFONumber));// Switch to other VFO
@@ -2063,7 +2068,15 @@ static void handleEvent(uiEvent_t *ev)
 					uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 					return;
 				}
-				leaveForChannelScreen();
+				if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0)
+				{
+					// No A/B screen: VFO A <-> B, as a long Red did before
+					settingsSet(nonVolatileSettings.currentVFONumber, (1 - nonVolatileSettings.currentVFONumber));
+					currentChannelData = &settingsVFOChannel[nonVolatileSettings.currentVFONumber];
+					uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+					menuVFOExitStatus = ((nonVolatileSettings.currentVFONumber == 1) ? MENU_STATUS_FORCE_FIRST : MENU_STATUS_SUCCESS);
+					menuSystemPopAllAndDisplayRootMenu(); // Force to set all TX/RX settings.
+				}
 #endif
 				return;
 			}

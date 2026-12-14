@@ -33,6 +33,16 @@ Ekran görüntüleri `out\ui_*.png`, ses dosyaları `out\*.wav` olarak kaydedili
 
 ## Gerekenler
 
+### Tarayıcıdan firmware'i deneme
+
+Proje kökündeki `Sanal-Telsiz.cmd` dosyası Node.js ile yerel paneli başlatır ve tarayıcıyı açar. Renode ve 10 W Plus ELF yolları aşağıdaki tabloda verilmiştir. Panelin adresi `http://127.0.0.1:8776/`. Node.js dışında bir npm paketi gerekmez.
+
+**Firmware’i dene** düğmesi her oturum için ayrı bir sanal telsiz açar. İlk açılış bu bilgisayarda yaklaşık iki dakika sürebilir. Ön panel ve büyütülmüş görünüm aynı LCD'yi ve tuş takımını kullanır. Yeşil tuş seçer, kırmızı geri döner. Klavyede yukarı/aşağı ön panel oklarını, sol/sağ kadranı çalıştırır. Uzun basma için tuşu basılı tutabilir veya **Uzun bas** seçeneğini kullanabilirsin. **Birlikte bas** seçildikten sonra SK1 veya SK2'ye ve ardından ikinci tuşa basılır.
+
+Sayfayı yenilemek aynı sekmedeki telsize geri döner. Oturumu bitirmek veya 20 dakika bağlantısız kalmak o oturumun ayarlarını siler. Yeni oturum iki örnek kanallı başlangıç kodplug'uyla açılır. Simülatörün donanım sınırları aşağıda listelenmiştir.
+
+Web sunucusu yalnızca loopback adresini dinler. Paylaşılan kurulumda aynı origin altında HTML, `/radio.js` ve `/api/radio` yollarının Node servisine yönlendirilmesi ve genel alan adının `SIM_WEB_HOST` ile tanımlanması gerekir. `SIM_WEB_PORT` yerel portu değiştirir. Statik GitHub Pages barındırması tek başına Renode sürecini çalıştırmaz.
+
 | Araç | Varsayılan yer | Değiştirmek için |
 |---|---|---|
 | gcc (w64devkit) | `%USERPROFILE%\sim_tools\w64devkit\bin\gcc.exe` | `$env:SIM_GCC` |

@@ -225,6 +225,11 @@ typedef struct
 	int	NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10;// -1 = no distance available
 } struct_codeplugChannel_t;
 
+// TA8BMO per-channel All Mode extension. The on-disk digital mode and channel
+// record size stay unchanged. Mode numbers match Channel Details and Web CPS.
+uint8_t codeplugChannelDigitalMode(const struct_codeplugChannel_t *channel);
+void codeplugChannelClearDigitalMode(struct_codeplugChannel_t *channel);
+
 typedef enum
 {
 	TA_TX_OFF = 0,

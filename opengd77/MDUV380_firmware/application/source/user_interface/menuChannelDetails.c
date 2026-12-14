@@ -39,12 +39,12 @@
 #include "user_interface/uiModern.h"
 
 // Mode (TA8BMO): all the modes SK2+* steps through, not only FM and DMR.
-// The channel itself keeps FM or DMR; P25 ... D-STAR run on a DMR channel and
-// are started, as SK2+* does, once the channel screen has loaded it.
+// Channel memory and Web CPS share the same mode tag. VFO uses the running mode.
 enum { DETAILS_MODE_FM = 0, DETAILS_MODE_DMR, DETAILS_MODE_P25, DETAILS_MODE_C4FM, DETAILS_MODE_NXDN, DETAILS_MODE_M17, DETAILS_MODE_DSTAR, DETAILS_MODE_NUM };
-static const char * const DETAILS_MODE_NAMES[DETAILS_MODE_NUM] __attribute__((section(".hiconst.cdm"))) = { "FM", "DMR", "P25", "C4FM", "NXDN", "M17", "D-STAR" };
+static const char * const DETAILS_MODE_NAMES[DETAILS_MODE_NUM] __attribute__((section(".hiconst.cdm"))) = { "FM", "DMR", "P25", "YSF", "NXDN", "M17", "D-STAR" };
 static int detailsMode = DETAILS_MODE_FM;
 static int detailsModePending = -1;
+static int detailsModeAtEntry;
 static struct_codeplugChannel_t tmpChannel; // defined further down
 
 UM_CODE __attribute__((noinline)) static int detailsModeRunning(void)
@@ -90,7 +90,10 @@ UM_CODE __attribute__((noinline)) static void detailsModeStep(int inc)
 
 UM_CODE __attribute__((noinline)) void menuChannelDetailsRememberMode(void)
 {
-	digModesSetBootMode((uint32_t) detailsModeRunning()); // FM, DMR: 0
+	if (codeplugChannelDigitalMode(currentChannelData) == 0)
+	{
+		digModesSetBootMode((uint32_t) detailsModeRunning()); // FM, DMR: 0
+	}
 }
 
 UM_CODE __attribute__((noinline)) void menuChannelDetailsApplyMode(void)
@@ -101,6 +104,11 @@ UM_CODE __attribute__((noinline)) void menuChannelDetailsApplyMode(void)
 	bool on = false;
 
 	detailsModePending = -1;
+	if (codeplugChannelDigitalMode(currentChannelData) != 0)
+	{
+		booted = true; // The channel loader has already started the saved mode.
+		return;
+	}
 	if (booted == false)
 	{
 		// The first channel / VFO screen after power-on: the digital mode chosen last
@@ -146,7 +154,7 @@ static void updateCursor(bool moved);
 static void handleEvent(uiEvent_t *ev);
 static void cssDecrementFromEvent(uiEvent_t *ev, uint16_t *tone, uint8_t *index, CodeplugCSSTypes_t *type);
 static void cssIncrementFromEvent(uiEvent_t *ev, uint16_t *tone, uint8_t *index, CodeplugCSSTypes_t *type);
-static void saveChanges(uiEvent_t *ev);
+static bool saveChanges(uiEvent_t *ev);
 static void resetChannelData(void);
 static void applyShiftOffset(bool increase);
 static void exitCallback(void *data);
@@ -244,7 +252,9 @@ menuStatus_t menuChannelDetails(uiEvent_t *ev, bool isFirstRun)
 		if (memcmp(tmpChannel.name, CHANNEL_UNSET, 5) == 0) // Check if the channel was already loaded (TX Screen was triggered within this menu)
 		{
 			memcpy(&tmpChannel, currentChannelData, CHANNEL_DATA_STRUCT_SIZE);
-			detailsMode = detailsModeRunning();
+			uint8_t savedMode = codeplugChannelDigitalMode(currentChannelData);
+			detailsMode = (savedMode != 0) ? savedMode : detailsModeRunning();
+			detailsModeAtEntry = detailsMode;
 		}
 
 		freqEnterReset();
@@ -385,7 +395,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 					break;
 					case CH_DETAILS_DMRID:
 						leftSide = currentLanguage->dmr_id;
-						if (tmpChannel.chMode == RADIO_MODE_ANALOG)
+						if (detailsMode != DETAILS_MODE_DMR || codeplugChannelDigitalMode(&tmpChannel))
 						{
 							rightSideConst = currentLanguage->n_a;
 						}
@@ -1012,7 +1022,8 @@ static void handleEvent(uiEvent_t *ev)
 		}
 	}
 
-	if ((menuDataGlobal.currentItemIndex == CH_DETAILS_RXFREQ) || (menuDataGlobal.currentItemIndex == CH_DETAILS_TXFREQ) || (menuDataGlobal.currentItemIndex == CH_DETAILS_DMRID))
+	if ((menuDataGlobal.currentItemIndex == CH_DETAILS_RXFREQ) || (menuDataGlobal.currentItemIndex == CH_DETAILS_TXFREQ) ||
+			((menuDataGlobal.currentItemIndex == CH_DETAILS_DMRID) && (detailsMode == DETAILS_MODE_DMR) && !codeplugChannelDigitalMode(&tmpChannel)))
 	{
 		if (uiDataGlobal.FreqEnter.index != 0)
 		{
@@ -1263,9 +1274,14 @@ static void handleEvent(uiEvent_t *ev)
 			}
 			else
 			{
-				saveChanges(ev);
-
-				menuSystemPopAllAndDisplayRootMenu();
+				if (saveChanges(ev))
+				{
+					menuSystemPopAllAndDisplayRootMenu();
+				}
+				else
+				{
+					menuChannelDetailsExitCode |= MENU_STATUS_ERROR;
+				}
 			}
 			return;
 		}
@@ -1971,27 +1987,40 @@ static void toneProbeRight(void)
 	}
 }
 
-static void saveChanges(uiEvent_t *ev)
+static bool saveChanges(uiEvent_t *ev)
 {
 	if (uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL)
 	{
 		codeplugUtilConvertStringToBuf(channelName, (char *)&tmpChannel.name, 16);
 	}
-	// A digital mode (P25 ... D-STAR) hands the C6000 back before the channel
-	// changes; the one chosen here starts once the channel screen has loaded it
+	int channelNumber = uiDataGlobal.currentSelectedChannelNumber;
+	if (channelNumber > 0)
+	{
+		digModeChannelSetMode(&tmpChannel, detailsMode);
+		if ((ev->events & FUNCTION_EVENT) == 0 && BUTTONCHECK_DOWN(ev, BUTTON_SK2))
+		{
+			if (!codeplugChannelSaveDataForIndex(channelNumber, &tmpChannel))
+			{
+				return false;
+			}
+		}
+		else if ((ev->events & FUNCTION_EVENT) == 0 && detailsMode != detailsModeAtEntry)
+		{
+			// Green commits a mode change. Keep the other stored channel settings.
+			struct_codeplugChannel_t stored;
+			codeplugChannelGetDataForIndex(channelNumber, &stored);
+			digModeChannelSetMode(&stored, detailsMode);
+			if (!codeplugChannelSaveDataForIndex(channelNumber, &stored))
+			{
+				return false;
+			}
+		}
+	}
+
 	p25ModeStop();
 	detailsModePending = detailsMode;
-
-	memcpy(currentChannelData, &tmpChannel, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE); // Leave channel's NOT_IN_CODEPLUG_flag out of the copy
-	uiAbVfoStore(); // when it is the VFO as side B
-
-	// uiDataGlobal.currentSelectedChannelNumber is -1 when in VFO mode
-	// But the VFO is stored in the nonVolatile settings, and not saved back to the codeplug
-	// Also don't store this back to the codeplug unless the Function key (Blue / SK2 ) is pressed at the same time.
-	if (!(ev->events & FUNCTION_EVENT) && ((uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL) && BUTTONCHECK_DOWN(ev, BUTTON_SK2)))
-	{
-		codeplugChannelSaveDataForIndex(uiDataGlobal.currentSelectedChannelNumber, currentChannelData);
-	}
+	memcpy(currentChannelData, &tmpChannel, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE); // Keep runtime-only fields.
+	uiAbVfoStore();
 
 	if ((uiDataGlobal.currentSelectedChannelNumber == CH_DETAILS_VFO_CHANNEL) || (currentChannelData->libreDMR_Power == 0))
 	{
@@ -2006,6 +2035,7 @@ static void saveChanges(uiEvent_t *ev)
 	settingsSaveIfNeeded(true);
 	aprsBeaconingInvalidateFixedPosition(); // Because of possible APRS config changes.
 	aprsBeaconingResetTimers(); // Maybe edited the APRS config
+	return true;
 }
 
 static void resetChannelData(void)

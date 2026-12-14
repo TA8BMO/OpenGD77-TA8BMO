@@ -61,19 +61,28 @@ char currentLanguageGetSymbol(LanguageSymbol_t s);
 // Russian. The index is kept in option bits (BIT_SECONDARY_LANGUAGE,
 // BIT_LANGUAGE_SPANISH, BIT_LANGUAGE_RUSSIAN) rather than a settings field, so
 // the settings layout does not change.
-// Turkish-only build: the flash is full, and the other four languages (their menu
-// tables, their user manuals and every inline English/Spanish/Russian/German text)
-// are about 150KB of it. With this defined there is one language, Turkish, and the
-// languageIs*() tests are constants, so the compiler drops the unused texts.
-// Remove the define to get the five-language build back.
-#define LANGUAGE_BUILD_TURKISH_ONLY
+// One-language build: the flash is full, and four of the five languages (their menu
+// tables, their user manuals and every inline text in them) are about 150KB of it.
+// With this defined there is one language, and the languageIs*() tests are
+// constants, so the compiler drops the unused texts. LANGUAGE_BUILD_ONLY picks it:
+// 0 English, 1 Turkish, 2 Spanish, 3 Russian, 4 German. The release script writes
+// it into user_interface/languageBuild.h, one build per language; with no such
+// file the build is Turkish. Remove LANGUAGE_BUILD_SINGLE to get the five-language
+// build back.
+#define LANGUAGE_BUILD_SINGLE
+#if __has_include("user_interface/languageBuild.h")
+#include "user_interface/languageBuild.h"
+#endif
+#if ! defined(LANGUAGE_BUILD_ONLY)
+#define LANGUAGE_BUILD_ONLY 1
+#endif
 
-#if defined(LANGUAGE_BUILD_TURKISH_ONLY)
-#define LANGUAGE_INDEX_ENGLISH 0 // the fallback index; it is Turkish in this build
-#define LANGUAGE_INDEX_TURKISH 0
-#define LANGUAGE_INDEX_SPANISH (-1) // not built in: matches no index
-#define LANGUAGE_INDEX_RUSSIAN (-1)
-#define LANGUAGE_INDEX_GERMAN  (-1)
+#if defined(LANGUAGE_BUILD_SINGLE)
+#define LANGUAGE_INDEX_ENGLISH 0 // the fallback index; the one language in this build
+#define LANGUAGE_INDEX_TURKISH ((LANGUAGE_BUILD_ONLY == 1) ? 0 : (-1)) // -1: not built in, matches no index
+#define LANGUAGE_INDEX_SPANISH ((LANGUAGE_BUILD_ONLY == 2) ? 0 : (-1))
+#define LANGUAGE_INDEX_RUSSIAN ((LANGUAGE_BUILD_ONLY == 3) ? 0 : (-1))
+#define LANGUAGE_INDEX_GERMAN  ((LANGUAGE_BUILD_ONLY == 4) ? 0 : (-1))
 #else
 #define LANGUAGE_INDEX_ENGLISH 0
 #define LANGUAGE_INDEX_TURKISH 1
@@ -85,11 +94,11 @@ char currentLanguageGetSymbol(LanguageSymbol_t s);
 int languageGetSavedIndex(void);          // what the option bits say, clamped to what exists
 void languageApply(int index);            // currentLanguage and the display's Cyrillic mode, nothing saved
 void languageSetIndex(int index);         // languageApply() plus the option bits; the caller saves
-#if defined(LANGUAGE_BUILD_TURKISH_ONLY)
-static inline bool languageIsTurkish(void) { return true; }
-static inline bool languageIsSpanish(void) { return false; }
-static inline bool languageIsRussian(void) { return false; }
-static inline bool languageIsGerman(void)  { return false; }
+#if defined(LANGUAGE_BUILD_SINGLE)
+static inline bool languageIsTurkish(void) { return (LANGUAGE_BUILD_ONLY == 1); }
+static inline bool languageIsSpanish(void) { return (LANGUAGE_BUILD_ONLY == 2); }
+static inline bool languageIsRussian(void) { return (LANGUAGE_BUILD_ONLY == 3); }
+static inline bool languageIsGerman(void)  { return (LANGUAGE_BUILD_ONLY == 4); }
 #else
 bool languageIsTurkish(void);
 bool languageIsSpanish(void);
@@ -101,10 +110,20 @@ bool languageIsGerman(void);
 // German. Russian text is Windows-1251 (see HX8353E_charset_cyrillic.h); the rest
 // are Latin-1. Where a shorter macro leaves a language out, it falls back to the
 // English text.
-#if defined(LANGUAGE_BUILD_TURKISH_ONLY)
+#if defined(LANGUAGE_BUILD_SINGLE)
 // sizeof only marks the other texts as used, so their arrays raise no "unused"
 // warnings; nothing is evaluated and nothing of them reaches the binary.
+#if (LANGUAGE_BUILD_ONLY == 1)
 #define LANG5(tr, en, es, ru, de) ((void) sizeof(en), (void) sizeof(es), (void) sizeof(ru), (void) sizeof(de), (tr))
+#elif (LANGUAGE_BUILD_ONLY == 2)
+#define LANG5(tr, en, es, ru, de) ((void) sizeof(tr), (void) sizeof(en), (void) sizeof(ru), (void) sizeof(de), (es))
+#elif (LANGUAGE_BUILD_ONLY == 3)
+#define LANG5(tr, en, es, ru, de) ((void) sizeof(tr), (void) sizeof(en), (void) sizeof(es), (void) sizeof(de), (ru))
+#elif (LANGUAGE_BUILD_ONLY == 4)
+#define LANG5(tr, en, es, ru, de) ((void) sizeof(tr), (void) sizeof(en), (void) sizeof(es), (void) sizeof(ru), (de))
+#else
+#define LANG5(tr, en, es, ru, de) ((void) sizeof(tr), (void) sizeof(es), (void) sizeof(ru), (void) sizeof(de), (en))
+#endif
 #else
 #define LANG5(tr, en, es, ru, de) (languageIsTurkish() ? (tr) : (languageIsSpanish() ? (es) : (languageIsRussian() ? (ru) : (languageIsGerman() ? (de) : (en)))))
 #endif

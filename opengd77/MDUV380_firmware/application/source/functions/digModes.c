@@ -40,6 +40,8 @@ extern bool spiFlashInitHasFailed;   // applicationMain.c
 // In CCM, not cleared at start-up: digModesLoad() runs before anything reads it
 __attribute__((section(".ccmnoload"))) static digModes_t dm;
 __attribute__((section(".ccmnoload"))) static bool dmDirty;
+__attribute__((section(".ccmnoload"))) static digModes_t channelSettings;
+static bool usingChannelSettings;
 
 _Static_assert((offsetof(digModes_t, ds) == 16u) && (sizeof(digDstar_t) == 12u) && (sizeof(digModes_t) == 28u), "digModes_t: not the size the flash has");
 
@@ -138,11 +140,26 @@ bool digModesSave(void)
 
 const digModes_t *digModesGet(void)
 {
-	return &dm;
+	return usingChannelSettings ? &channelSettings : &dm;
+}
+
+__attribute__((section(".hiconst.channelMode"), noinline))
+void digModesUseChannel(const digModes_t *channel)
+{
+	if (channel != NULL)
+	{
+		channelSettings = *channel;
+	}
+	usingChannelSettings = (channel != NULL);
 }
 
 void digModesPut(const digModes_t *from)
 {
+	if (usingChannelSettings)
+	{
+		channelSettings = *from;
+		return;
+	}
 	if ((memcmp(&dm, from, offsetof(digModes_t, crc)) != 0) || (memcmp(&dm.ds, &from->ds, offsetof(digDstar_t, crc)) != 0))
 	{
 		dm = *from;
@@ -155,7 +172,7 @@ static void digmSet16(uint16_t *field, uint16_t v)
 	if (*field != v)
 	{
 		*field = v;
-		dmDirty = true;
+		dmDirty |= !usingChannelSettings;
 	}
 }
 
@@ -164,8 +181,14 @@ static void digmSet8(uint8_t *field, uint8_t v)
 	if (*field != v)
 	{
 		*field = v;
-		dmDirty = true;
+		dmDirty |= !usingChannelSettings;
 	}
+}
+
+__attribute__((section(".hiconst.channelMode"), noinline))
+static digModes_t *digmEdit(void)
+{
+	return usingChannelSettings ? &channelSettings : &dm;
 }
 
 // The mode chosen last, for the next power-on (TA8BMO). In the byte that was
@@ -177,14 +200,19 @@ __attribute__((section(".hiconst.dmb"), noinline)) uint8_t digModesBootMode(void
 
 __attribute__((section(".hiconst.dmb"), noinline)) void digModesSetBootMode(uint32_t m)
 {
-	digmSet8(&dm.bootMode, (uint8_t) (((m >= 2u) && (m <= 6u)) ? m : 0u));
+	uint8_t mode = ((m >= 2u) && (m <= 6u)) ? (uint8_t)m : 0;
+	if (dm.bootMode != mode)
+	{
+		dm.bootMode = mode;
+		dmDirty = true;
+	}
 }
 
 void digModesSetP25Tg(uint32_t tg)
 {
 	if (tg <= DIGM_TG_MAX)
 	{
-		digmSet16(&dm.p25Tg, (uint16_t) tg);
+		digmSet16(&digmEdit()->p25Tg, (uint16_t) tg);
 	}
 }
 
@@ -192,38 +220,39 @@ void digModesSetNxdnTg(uint32_t tg)
 {
 	if (tg <= DIGM_TG_MAX)
 	{
-		digmSet16(&dm.nxdnTg, (uint16_t) tg);
+		digmSet16(&digmEdit()->nxdnTg, (uint16_t) tg);
 	}
 }
 
 void digModesSetP25Nac(uint32_t nac)
 {
-	digmSet16(&dm.p25Nac, (uint16_t)((nac <= DIGM_NAC_MAX) ? nac : DIGM_NAC_AUTO));
+	digmSet16(&digmEdit()->p25Nac, (uint16_t)((nac <= DIGM_NAC_MAX) ? nac : DIGM_NAC_AUTO));
 }
 
 uint8_t digModesP25Trunk(void)
 {
-	return ((dm.p25Trunk < P25_TRUNK_MODES) ? dm.p25Trunk : P25_TRUNK_OFF);
+	uint8_t mode = digModesGet()->p25Trunk;
+	return (mode < P25_TRUNK_MODES) ? mode : P25_TRUNK_OFF;
 }
 
 void digModesSetP25Trunk(uint32_t mode)
 {
 	if (mode < P25_TRUNK_MODES)
 	{
-		digmSet8(&dm.p25Trunk, (uint8_t) mode);
+		digmSet8(&digmEdit()->p25Trunk, (uint8_t) mode);
 	}
 }
 
 void digModesSetNxdnRan(uint32_t ran)
 {
-	digmSet8(&dm.nxdnRan, (uint8_t)((ran <= DIGM_RAN_MAX) ? ran : DIGM_RAN_AUTO));
+	digmSet8(&digmEdit()->nxdnRan, (uint8_t)((ran <= DIGM_RAN_MAX) ? ran : DIGM_RAN_AUTO));
 }
 
 void digModesSetYsfDgid(uint32_t dgid)
 {
 	if (dgid <= DIGM_DGID_MAX)
 	{
-		digmSet8(&dm.ysfDgid, (uint8_t) dgid);
+		digmSet8(&digmEdit()->ysfDgid, (uint8_t) dgid);
 	}
 }
 
@@ -231,7 +260,7 @@ void digModesSetDstarModule(uint32_t v)
 {
 	if (v < DIGM_DST_MODULES)
 	{
-		digmSet8(&dm.ds.module, (uint8_t) v);
+		digmSet8(&digmEdit()->ds.module, (uint8_t) v);
 	}
 }
 
@@ -239,7 +268,7 @@ void digModesSetDstarReflType(uint32_t v)
 {
 	if (v < DIGM_DST_TYPES)
 	{
-		digmSet8(&dm.ds.reflType, (uint8_t) v);
+		digmSet8(&digmEdit()->ds.reflType, (uint8_t) v);
 	}
 }
 
@@ -247,7 +276,7 @@ void digModesSetDstarReflNum(uint32_t v)
 {
 	if (v <= DIGM_DST_NUM_MAX)
 	{
-		digmSet16(&dm.ds.reflNum, (uint16_t) v);
+		digmSet16(&digmEdit()->ds.reflNum, (uint16_t) v);
 	}
 }
 
@@ -255,6 +284,6 @@ void digModesSetDstarReflModule(uint32_t v)
 {
 	if (v < 26u)
 	{
-		digmSet8(&dm.ds.reflModule, (uint8_t) v);
+		digmSet8(&digmEdit()->ds.reflModule, (uint8_t) v);
 	}
 }

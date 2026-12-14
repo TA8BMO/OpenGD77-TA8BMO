@@ -632,7 +632,7 @@ const uint8_t font_6x8_bold[] = {
 #if defined(PLATFORM_GD77) || defined(PLATFORM_DM1801) || defined(PLATFORM_DM1801A) || defined(PLATFORM_RD5R)
 __attribute__((section(".upper_text")))
 #endif
-const uint8_t font_8x8[] = {
+const uint8_t font_8x8[] __attribute__((section(".hiconst"))) = {
    0x00, 0x00, // Ignored.
    33        , // first char ASCII code.
    255       , // last char ASCII code.

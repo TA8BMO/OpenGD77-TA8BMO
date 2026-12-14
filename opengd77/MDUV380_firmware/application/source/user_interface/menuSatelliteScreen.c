@@ -102,7 +102,9 @@ static bool hasRecalculated;
 static bool hasSelectedSatellite = false;
 satelliteFreq_t currentSatelliteFreqIndex = SATELLITE_VOICE_FREQ;
 
-menuStatus_t menuSatelliteScreen(uiEvent_t *ev, bool isFirstRun)
+// In the flash after the codec (.hiconst): the flash before it is full, and the
+// one-language builds other than Turkish need about 1KB more there.
+__attribute__((section(".hiconst.ui"))) menuStatus_t menuSatelliteScreen(uiEvent_t *ev, bool isFirstRun)
 {
 	if (isFirstRun)
 	{

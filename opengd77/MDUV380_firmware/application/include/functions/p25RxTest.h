@@ -30,6 +30,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "functions/codeplug.h"
 
 // All Mode: the P25 Phase 1 mode, after DMR in the mode cycle (FM -> DMR -> P25 -> FM).
 // The radio keeps DMR's screens and set-up; the P25 receiver runs in the HR-C6000
@@ -76,6 +77,10 @@ void digModeTargetText(char *buf, size_t len);      // as the screens show it
 bool digModeSetTarget(uint32_t tgOrPc, bool privateCall);
 bool digModeCallIsOther(uint32_t tgOrPc);           // a call on this one is not on the mode's target
 void digModeStepTarget(bool up);                    // the left and right keys
+void digModeChannelPrepare(const struct_codeplugChannel_t *channel, int channelNumber);
+void digModeChannelStart(void);
+void digModeChannelSetMode(struct_codeplugChannel_t *ch, uint8_t mode);
+void digModeChannelEncode(struct_codeplugChannel_t *ch, uint8_t mode);
 void p25ModeStop(void);           // back to DMR receive
 bool p25ModeIsOn(void);           // P25, C4FM, NXDN, M17 or D-STAR: the DMR engine stands aside
 bool p25ModeInCall(void);         // a P25 call is being heard

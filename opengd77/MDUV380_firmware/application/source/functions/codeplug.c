@@ -36,6 +36,7 @@
 #include "usb/usb_com.h"
 #include "user_interface/uiLocalisation.h"
 #include "user_interface/uiGlobals.h"
+#include "functions/p25RxTest.h"
 #include "interfaces/settingsStorage.h"
 
 
@@ -989,8 +990,49 @@ struct
 //
 // Returns 0, 1 or the value (e.g. CODEPLUG_CHANNEL_FLAG3_STE), right shifted
 //
+__attribute__((section(".hiconst.channelMode"), noinline))
+uint8_t codeplugChannelDigitalMode(const struct_codeplugChannel_t *channel)
+{
+	uint8_t mode = (channel->_UNUSED_2 >> 2) & 7u;
+	return ((channel->chMode == RADIO_MODE_DIGITAL) && ((channel->NOT_IN_CODEPLUG_flag & 1u) == 0) &&
+		((channel->_UNUSED_2 & 0xE0u) == 0xA0u) && ((channel->_UNUSED_1 & 0x80u) != 0) &&
+		(mode >= 2u) && (mode <= 6u)) ? mode : 0u;
+}
+
+__attribute__((section(".hiconst.channelMode"), noinline))
+void codeplugChannelClearDigitalMode(struct_codeplugChannel_t *channel)
+{
+	if ((channel->_UNUSED_1 & 0x80u) == 0 || (channel->_UNUSED_2 & 0xE0u) != 0xA0u)
+	{
+		return;
+	}
+	channel->flag4 = (channel->flag4 & ~CODEPLUG_CHANNEL_FLAG4_RX_ONLY) |
+		((channel->_UNUSED_1 & 0x40u) ? CODEPLUG_CHANNEL_FLAG4_RX_ONLY : 0);
+	channel->_UNUSED_2 &= 3u;
+	channel->_UNUSED_1 = 0;
+	channel->rxSignaling = channel->artsInterval = channel->encrypt = 0;
+	channel->VFOoffsetFreq = 0;
+}
+
+__attribute__((section(".hiconst.channelMode"), noinline))
+static uint8_t channelDigitalRxOnly(const struct_codeplugChannel_t *channel, uint8_t mode)
+{
+	// Older firmware sees the physical RX-only bit. With All Mode support,
+	// allow TX only after the saved decoder has taken control of this channel.
+	return ((channel->_UNUSED_1 & 0x40u) != 0) ||
+		((channel == currentChannelData) && (digModeKind() != (digModeKind_t)(mode - 1u)));
+}
+
 uint8_t codeplugChannelGetFlag(struct_codeplugChannel_t *channelBuf, ChannelFlag_t flag)
 {
+	if (flag == CHANNEL_FLAG_RX_ONLY)
+	{
+		uint8_t mode = codeplugChannelDigitalMode(channelBuf);
+		if (mode != 0)
+		{
+			return channelDigitalRxOnly(channelBuf, mode);
+		}
+	}
 	return ((*flagAccessor[flag].getter(channelBuf) & flagAccessor[flag].mask) >> flagAccessor[flag].shift);
 }
 
@@ -999,6 +1041,13 @@ uint8_t codeplugChannelGetFlag(struct_codeplugChannel_t *channelBuf, ChannelFlag
 //
 uint8_t codeplugChannelSetFlag(struct_codeplugChannel_t *channelBuf, ChannelFlag_t flag, uint8_t value)
 {
+	if ((flag == CHANNEL_FLAG_RX_ONLY) && (codeplugChannelDigitalMode(channelBuf) != 0))
+	{
+		channelBuf->_UNUSED_1 = (channelBuf->_UNUSED_1 & ~0x40u) | (value ? 0x40u : 0);
+		channelBuf->flag4 |= CODEPLUG_CHANNEL_FLAG4_RX_ONLY;
+		return value;
+	}
+
 	uint8_t *data = flagAccessor[flag].getter(channelBuf);
 
 	*data &= ~flagAccessor[flag].mask;

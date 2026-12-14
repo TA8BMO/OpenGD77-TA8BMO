@@ -17,6 +17,8 @@ C_SRCS += \
 ../application/source/user_interface/menuUserManual.c \
 ../application/source/user_interface/menuChannelZone.c \
 ../application/source/user_interface/uiAbMode.c \
+../application/source/user_interface/uiModern.c \
+../application/source/user_interface/uiModernScreens.c \
 ../application/source/user_interface/menuGeneralOptions.c \
 ../application/source/user_interface/menuLanguage.c \
 ../application/source/user_interface/menuLastHeard.c \
@@ -58,6 +60,8 @@ OBJS += \
 ./application/source/user_interface/menuUserManual.o \
 ./application/source/user_interface/menuChannelZone.o \
 ./application/source/user_interface/uiAbMode.o \
+./application/source/user_interface/uiModern.o \
+./application/source/user_interface/uiModernScreens.o \
 ./application/source/user_interface/menuGeneralOptions.o \
 ./application/source/user_interface/menuLanguage.o \
 ./application/source/user_interface/menuLastHeard.o \
@@ -99,6 +103,8 @@ C_DEPS += \
 ./application/source/user_interface/menuUserManual.d \
 ./application/source/user_interface/menuChannelZone.d \
 ./application/source/user_interface/uiAbMode.d \
+./application/source/user_interface/uiModern.d \
+./application/source/user_interface/uiModernScreens.d \
 ./application/source/user_interface/menuGeneralOptions.d \
 ./application/source/user_interface/menuLanguage.d \
 ./application/source/user_interface/menuLastHeard.d \

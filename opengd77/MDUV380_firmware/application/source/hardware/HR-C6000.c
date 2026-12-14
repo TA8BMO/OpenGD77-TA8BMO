@@ -1264,6 +1264,8 @@ static inline void hrc6000SysAbnormalExitInt(void)
 	}
 }
 
+static inline void hrc6000NoteDmrSeen(uint8_t cc); // TA8BMO A/B, see HRC6000DmrSeen()
+
 static inline void hrc6000SysPhysicalLayerInt(void)
 {
 }
@@ -1291,6 +1293,10 @@ void hrc6000SysInterruptHandler(void)
 	if (reg52Result)
 	{
 		hrc.rxColorCode = (reg0x52 >> 4) & 0x0F;
+		if (hrc.transmissionEnabled == false)
+		{
+			hrc6000NoteDmrSeen(hrc.rxColorCode);
+		}
 	}
 
 	if (hrc.transmissionEnabled == false)
@@ -2809,6 +2815,44 @@ bool HRC6000IRQHandlerIsRunning(void)
 bool HRC6000HasGotSync(void)
 {
 	return (hrc.timeCode != -1);
+}
+
+// TA8BMO A/B: DMR frames seen since the last retune. Every system interrupt
+// reads the received colour code (reg 0x52); a few in a row with the same one,
+// each within 200ms of the last, is a DMR station on the air - noise gives a
+// random code. Bookkeeping only: nothing here changes how a call is received.
+static volatile uint32_t dmrSeenTime = 0;
+static volatile uint8_t dmrSeenCC = 0xFF;
+static volatile uint8_t dmrSeenCount = 0;
+
+static inline void hrc6000NoteDmrSeen(uint8_t cc)
+{
+	uint32_t m = ticksGetMillis();
+
+	if ((cc == dmrSeenCC) && ((m - dmrSeenTime) < 200U))
+	{
+		if (dmrSeenCount < 255U)
+		{
+			dmrSeenCount++;
+		}
+	}
+	else
+	{
+		dmrSeenCount = 1;
+	}
+	dmrSeenCC = cc;
+	dmrSeenTime = m;
+}
+
+void HRC6000DmrSeenReset(void)
+{
+	dmrSeenCount = 0;
+	dmrSeenCC = 0xFF;
+}
+
+bool HRC6000DmrSeen(void)
+{
+	return ((dmrSeenCount >= 3U) && ((ticksGetMillis() - dmrSeenTime) < 300U));
 }
 
 void HRC6000SetMicGainFM(uint8_t gain)
