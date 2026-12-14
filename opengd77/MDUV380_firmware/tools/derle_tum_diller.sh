@@ -13,7 +13,9 @@ H=application/include/user_interface/languageBuild.h
 L=application/include/user_interface/uiLocalisation.h
 mkdir -p "$OUT"
 fail=0
-for pair in 0:EN 1:TR 2:ES 3:RU 4:DE; do
+# Which source these files come from: the commit, and whether files were changed since (dirty).
+{ echo "version $VER"; echo "commit $(git rev-parse HEAD)"; git diff --quiet HEAD -- . && echo "tree clean" || echo "tree DIRTY (uncommitted changes)"; echo "built $(date '+%Y-%m-%d %H:%M')"; } > "$OUT/BUILD_INFO.txt"
+for pair in ${ONLY_LANGS:-0:EN 1:TR 2:ES 3:RU 4:DE}; do
   n=${pair%%:*}; code=${pair##*:}
   printf '// Written by tools/derle_tum_diller.sh: the menu language of this build.\n#define LANGUAGE_BUILD_ONLY %s\n' "$n" > "$H"
   touch "$L"
@@ -25,11 +27,14 @@ for pair in 0:EN 1:TR 2:ES 3:RU 4:DE; do
     if [ $rc -ne 0 ] || grep -v '^arm-none-eabi-gcc' "$OUT/build_${model}_${code}.log" | grep -q -E "error:|\*\*\*|will not fit"; then
       echo "$model $code: HATA (log: build_${model}_${code}.log)"; fail=1
     else
-      cp $d/OpenMDUV380.bin "$OUT/OpenMDUV380_TA8BMO_${VER}_MD-UV390_${model}_${code}.bin"
+      if ! cp $d/OpenMDUV380.bin "$OUT/OpenMDUV380_TA8BMO_${VER}_MD-UV390_${model}_${code}.bin"; then
+        echo "$model $code: HATA (kopyalanamadi)"; fail=1; continue
+      fi
       echo "$model $code: tamam, kodun alt sonu 0x$et (sınır 0x0807537c), $(stat -c %s $d/OpenMDUV380.bin) bayt"
       rm -f "$OUT/build_${model}_${code}.log"
     fi
   done
 done
 rm -f "$H"; touch "$L"
+(cd "$OUT" && sha256sum *.bin > SHA256SUMS_firmware.txt)
 exit $fail

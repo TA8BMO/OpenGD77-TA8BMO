@@ -127,6 +127,20 @@ bool languageIsGerman(void);
 #else
 #define LANG5(tr, en, es, ru, de) (languageIsTurkish() ? (tr) : (languageIsSpanish() ? (es) : (languageIsRussian() ? (ru) : (languageIsGerman() ? (de) : (en)))))
 #endif
+// LANG5C: the same choice as a constant expression, for static tables (LANG5's sizeof list is not one).
+#if defined(LANGUAGE_BUILD_SINGLE) && (LANGUAGE_BUILD_ONLY == 1)
+#define LANG5C(tr, en, es, ru, de) tr
+#elif defined(LANGUAGE_BUILD_SINGLE) && (LANGUAGE_BUILD_ONLY == 2)
+#define LANG5C(tr, en, es, ru, de) es
+#elif defined(LANGUAGE_BUILD_SINGLE) && (LANGUAGE_BUILD_ONLY == 3)
+#define LANG5C(tr, en, es, ru, de) ru
+#elif defined(LANGUAGE_BUILD_SINGLE) && (LANGUAGE_BUILD_ONLY == 4)
+#define LANG5C(tr, en, es, ru, de) de
+#elif defined(LANGUAGE_BUILD_SINGLE)
+#define LANG5C(tr, en, es, ru, de) en
+#else
+#define LANG5C(tr, en, es, ru, de) tr
+#endif
 #define LANG4(tr, en, es, ru) LANG5((tr), (en), (es), (ru), (en))
 #define LANG3(tr, en, es) LANG5((tr), (en), (es), (en), (en))
 
