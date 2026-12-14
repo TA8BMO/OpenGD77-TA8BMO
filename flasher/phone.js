@@ -4,7 +4,7 @@
 const PHONE_TEXT = {
   tr: {
     title: 'Telefon uygulaması',
-    lead: 'Telsiz evde bilgisayara USB ile bağlı kalır. Siz telefondan dinler, telsizin ekranını görür, tuşlarına basar ve konuşursunuz. Link, All Mode v2.0\'ın içindedir; ayrı bir firmware gerekmez.',
+    lead: 'Telsiz evde bilgisayara USB ile bağlı kalır. Siz telefondan dinler, telsizin ekranını görür, tuşlarına basar ve konuşursunuz. Link, All Mode v2.0\'ın içindedir; ayrı bir firmware gerekmez. Link sayfası ve Android uygulaması İngilizcedir.',
     flow: 'Telsiz ──USB── Bilgisayar (köprü) ──Tailscale / ev Wi-Fi\'ı── Telefon',
     legal: 'Uzaktan yayını yalnızca lisanslı amatörler, kendi ülkelerinin uzaktan işletim kurallarına uyarak yapmalıdır. İlk denemeleri telsizin en düşük gücünde yapın.',
     needTitle: 'Gerekenler',
@@ -17,9 +17,9 @@ const PHONE_TEXT = {
     pc1: 'Sürümler sayfasından <b>TA8BMO-Link-PC.zip</b> dosyasını indirip bir klasöre açın.',
     pc2: 'Python 3\'ü <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a>\'dan kurun. Kurulumun ilk ekranında <b>"Add Python to PATH"</b> kutusunu işaretleyin.',
     pc3: 'Telsizi kabloyla bilgisayara takın. CPS açıksa kapatın; telsizi aynı anda yalnızca bir program kullanabilir.',
-    pc4: '<b>BASLAT.cmd</b>\'yi çift tıklayın. Gerekli paketleri kendisi kurar ve iki şifre sorar: tam kontrol (en az 10 karakter; yayın, tuşlar, frekans) ve isteğe bağlı yalnız dinleme şifresi (ses ve ekran, yayın yapamaz).',
+    pc4: '<b>START.cmd</b> dosyasını çift tıklayın. Gerekli paketleri kendisi kurar ve iki şifre sorar: tam kontrol (en az 10 karakter; yayın, tuşlar, frekans) ve isteğe bağlı yalnız dinleme şifresi (ses ve ekran, yayın yapamaz).',
     pc5: 'Windows güvenlik duvarı Python için izin sorarsa <b>"Özel ağlar"</b> kutusunu işaretleyip izin verin.',
-    pc6: 'Telsizin ekranında "USB link bagli" yazar. Köprü penceresi açık kaldığı sürece köprü çalışır. Pencerede yazan <b>http://localhost:8080</b> adresi yalnızca bu bilgisayar içindir; telefonda açılmaz.',
+    pc6: 'Telsizin ekranında "USB link on" yazar. Köprü penceresi açık kaldığı sürece köprü çalışır. Pencerede yazan <b>http://localhost:8080</b> adresi yalnızca bu bilgisayar içindir; telefonda açılmaz.',
     pcBtn: 'Sürümler sayfası',
     tsTitle: '2. Tailscale ile güvenli adres (önerilen)',
     tsLead: 'Tarayıcılar ve Android uygulaması mikrofonu yalnızca https:// adreslerde açar. Tailscale size ücretsiz bir https adresi verir: hem evde hem dışarıda çalışır, modemde port açmanız gerekmez ve adres yalnızca sizin cihazlarınızdan açılır.',
@@ -32,13 +32,13 @@ const PHONE_TEXT = {
     tsWarn: 'Bilgisayarınızın adı bu adresin içinde yer alır. Tailscale\'in belgelerine göre HTTPS açılınca bu ad herkese açık sertifika kayıtlarına yazılır. Bilgisayarın adında adınız soyadınız gibi kişisel bir bilgi varsa, önce Tailscale yönetim panelinden (Machines) makinenin adını değiştirin.',
     phoneTitle: '3. Telefondan bağlanın',
     and1: 'Sürümler sayfasından <b>TA8BMO-Link.apk</b> dosyasını telefona indirip açın. "Bilinmeyen kaynaklardan yükleme" iznini bir kez verin.',
-    and2: 'İlk açılışta Tailscale adresinizi yazın (https://….ts.net). Uygulama yalnızca https adresle çalışır, bu yüzden Android uygulaması için Tailscale gerekir. Adresi sonradan geri tuşu menüsündeki "Adresi değiştir" ile değiştirebilirsiniz.',
-    and3: 'Ses kısma tuşu PTT\'dir: basılı tuttuğunuz sürece yayın, bırakınca alış. Ekrandaki BAS-KONUŞ düğmesi de çalışır.',
+    and2: 'İlk açılışta Tailscale adresinizi yazın (https://….ts.net). Uygulama yalnızca https adresle çalışır, bu yüzden Android uygulaması için Tailscale gerekir. Adresi sonradan geri tuşu menüsündeki "Change address" ile değiştirebilirsiniz.',
+    and3: 'Ses kısma tuşu PTT\'dir: basılı tuttuğunuz sürece yayın, bırakınca alış. Ekrandaki PUSH TO TALK düğmesi de çalışır.',
     and4: 'Mikrofon izni ilk yayında istenir. Uygulama arka plana geçerse PTT bırakılır; uygulama açıkken ekran kapanmaz.',
     andBtn: 'Android uygulamasını indir',
     ios1: 'Ayrı bir uygulama yok: Tailscale adresinizi Safari\'de açın.',
     ios2: 'Paylaş düğmesi → "Ana Ekrana Ekle". Sayfa artık uygulama gibi açılır.',
-    ios3: 'PTT ekrandaki BAS-KONUŞ düğmesidir. iOS, ses tuşlarını web sayfalarına vermez.',
+    ios3: 'PTT ekrandaki PUSH TO TALK düğmesidir. iOS, ses tuşlarını web sayfalarına vermez.',
     homeTitle: 'Tailscale\'siz: evde yalnızca dinlemek',
     home1: 'Telefon bilgisayarla aynı Wi-Fi\'daysa Tailscale olmadan da bağlanabilirsiniz; ama bu yolla <b>konuşamazsınız</b> (mikrofon https ister) ve Android uygulaması çalışmaz. Telefonun tarayıcısı kullanılır.',
     home2: 'Bilgisayarda komut penceresine <b>ipconfig</b> yazın; Wi-Fi ya da Ethernet bölümündeki <b>IPv4 Adresi</b> satırını not alın (örneğin 192.168.1.102).',
@@ -51,7 +51,8 @@ const PHONE_TEXT = {
     safeTitle: 'Güvenlik',
     safe1: 'Telsiz, bilgisayardan saniyede en az bir kez PTT sinyali almazsa yayını kendisi keser. İnternet ya da USB koparsa telsiz yayında kalmaz.',
     safe2: 'Bir yayın en fazla 3 dakika sürer; telsizin kendi TOT ayarı da geçerlidir.',
-    safe3: 'Kablo takılıyken yayın yapılır. Yayında RF, USB\'yi kilitleyebilir (Windows "Kod 43" ya da "Kod 10"): kabloya ferrit takın, anteni bilgisayardan uzak tutun, arka USB portunu kullanın.',
+    safe3: 'Kablo takılıyken yayın yapılır. Anten bilgisayara yakınsa yayında RF, USB bağlantısını koparır (Windows "Kod 43" ya da "Kod 10"). Çatıdaki bir dış anten kullanın; ayrıca kabloya ferrit takın ve arka USB portunu kullanın.',
+    antWarn: 'Link\'i çatıdaki bir dış antenle kullanın. Telsizin üstündeki anten ya da bilgisayarın yakınındaki bir anten, yayın sırasında RF ile bilgisayarı ve USB kablosunu etkiler ve USB bağlantısı kopar; Link, telsiz yeniden bulunana kadar durur.',
     safe4: 'Köprü çalışırken bilgisayar uykuya geçmez; ama dizüstünde kapak kapanırsa uyur ve bağlantı kopar.',
     safe5: 'TX gücü, kalibrasyon ve PA ayarları değişmedi; yayın telsizin normal gönderme ekranından geçer.',
     faqTitle: 'Sık sorulanlar',
@@ -61,7 +62,7 @@ const PHONE_TEXT = {
     a2: 'Telefon bilgisayarla aynı Wi-Fi\'da mı? Adresi ipconfig\'teki IPv4 adresiyle mi yazdınız? Güvenlik duvarı sorduğunda "Özel ağlar"a izin verdiniz mi? Ev ağınız Windows\'ta "Ortak" olarak ayarlıysa "Özel" yapın.',
     q3: 'Mikrofon çalışmıyor',
     a3: 'Mikrofon yalnızca https:// adreste çalışır. http:// adresle dinlenir ama konuşulamaz; Tailscale adresini kullanın.',
-    q4: 'BASLAT.cmd "Python bulunamadı" diyor ya da Microsoft Store açılıyor',
+    q4: 'START.cmd "Python bulunamadı" diyor ya da Microsoft Store açılıyor',
     a4: 'Python kurulu değil ya da kurulumda "Add Python to PATH" işaretlenmedi. Python\'u python.org\'dan yeniden kurun ve o kutuyu işaretleyin. Komut penceresinde python --version yazınca bir sürüm görünmeli.',
     q5: 'Telsiz bulunamadı',
     a5: 'CPS ya da başka bir program telsizi kullanıyor olabilir; kapatıp köprüyü yeniden başlatın. Telsizde All Mode v2.0 yüklü olmalı.',
@@ -71,7 +72,7 @@ const PHONE_TEXT = {
   },
   en: {
     title: 'Phone app',
-    lead: 'The radio stays at home, plugged into a PC by USB. From your phone you listen, see the radio\'s screen, press its keys and talk. Link is part of All Mode v2.0; no separate firmware is needed. The Link page itself is in Turkish for now.',
+    lead: 'The radio stays at home, plugged into a PC by USB. From your phone you listen, see the radio\'s screen, press its keys and talk. Link is part of All Mode v2.0; no separate firmware is needed.',
     flow: 'Radio ──USB── PC (bridge) ──Tailscale / home Wi-Fi── Phone',
     legal: 'Remote transmitting is for licensed amateurs only, following their country\'s remote operation rules. Make the first tests on the radio\'s lowest power.',
     needTitle: 'What you need',
@@ -84,9 +85,9 @@ const PHONE_TEXT = {
     pc1: 'Download <b>TA8BMO-Link-PC.zip</b> from the Releases page and unzip it into a folder.',
     pc2: 'Install Python 3 from <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a>. On the installer\'s first screen tick <b>"Add Python to PATH"</b>.',
     pc3: 'Plug the radio into the PC with the cable. Close the CPS if it is open; only one program can use the radio at a time.',
-    pc4: 'Double-click <b>BASLAT.cmd</b>. It installs what it needs and asks for two passwords: full control (at least 10 characters; transmit, keys, frequency) and an optional listen-only password (audio and screen, cannot transmit).',
+    pc4: 'Double-click <b>START.cmd</b>. It installs what it needs and asks for two passwords: full control (at least 10 characters; transmit, keys, frequency) and an optional listen-only password (audio and screen, cannot transmit).',
     pc5: 'If the Windows firewall asks about Python, tick <b>"Private networks"</b> and allow it.',
-    pc6: 'The radio\'s screen shows "USB link bagli". The bridge runs while its window stays open. The <b>http://localhost:8080</b> address shown in the window is for this PC only; it does not open on the phone.',
+    pc6: 'The radio\'s screen shows "USB link on". The bridge runs while its window stays open. The <b>http://localhost:8080</b> address shown in the window is for this PC only; it does not open on the phone.',
     pcBtn: 'Releases page',
     tsTitle: '2. A secure address with Tailscale (recommended)',
     tsLead: 'Browsers and the Android app only allow the microphone on https:// addresses. Tailscale gives you a free https address: it works at home and away, needs no port forwarding on your router, and only opens from your own devices.',
@@ -99,13 +100,13 @@ const PHONE_TEXT = {
     tsWarn: 'Your PC\'s name is part of this address. Tailscale\'s documentation says that with HTTPS on, the name is written to public certificate logs. If the PC\'s name holds personal details such as your full name, first rename the machine in the Tailscale admin console (Machines).',
     phoneTitle: '3. Connect from the phone',
     and1: 'Download <b>TA8BMO-Link.apk</b> from the Releases page on the phone and open it. Allow "install from unknown sources" once.',
-    and2: 'On first start, enter your Tailscale address (https://….ts.net). The app only works with https addresses, so the Android app needs Tailscale. Change the address later with "Adresi değiştir" (change address) in the back button menu.',
-    and3: 'Volume down is PTT: transmit while held, receive when released. The on-screen BAS-KONUŞ (push-to-talk) button works too.',
+    and2: 'On first start, enter your Tailscale address (https://….ts.net). The app only works with https addresses, so the Android app needs Tailscale. Change the address later with "Change address" in the back button menu.',
+    and3: 'Volume down is PTT: transmit while held, receive when released. The on-screen PUSH TO TALK button works too.',
     and4: 'The microphone permission is asked on the first transmission. If the app goes to the background, PTT is released; the screen stays on while the app is open.',
     andBtn: 'Download the Android app',
     ios1: 'There is no separate app: open your Tailscale address in Safari.',
     ios2: 'Share button → "Add to Home Screen". The page then opens like an app.',
-    ios3: 'PTT is the on-screen BAS-KONUŞ (push-to-talk) button. iOS does not give the volume keys to web pages.',
+    ios3: 'PTT is the on-screen PUSH TO TALK button. iOS does not give the volume keys to web pages.',
     homeTitle: 'Without Tailscale: listening at home only',
     home1: 'If the phone is on the same Wi-Fi as the PC you can connect without Tailscale, but this way you <b>cannot talk</b> (the microphone needs https) and the Android app does not work. Use the phone\'s browser.',
     home2: 'On the PC type <b>ipconfig</b> in a command window and note the <b>IPv4 Address</b> line under Wi-Fi or Ethernet (for example 192.168.1.102).',
@@ -118,7 +119,8 @@ const PHONE_TEXT = {
     safeTitle: 'Safety',
     safe1: 'If the radio does not hear PTT from the PC at least once a second, it stops transmitting by itself. If the internet or the USB drops, the radio does not stay on the air.',
     safe2: 'A transmission lasts at most 3 minutes; the radio\'s own TOT applies as well.',
-    safe3: 'You transmit with the cable plugged in. RF can lock up the USB (Windows "Code 43" or "Code 10"): put a ferrite on the cable, keep the antenna away from the PC, use a rear USB port.',
+    safe3: 'You transmit with the cable plugged in. With the antenna near the PC, RF drops the USB connection while transmitting (Windows "Code 43" or "Code 10"). Use an outdoor roof antenna; a ferrite on the cable and a rear USB port help too.',
+    antWarn: 'Use Link with an outdoor (roof) antenna. An antenna on the radio, or anywhere near the PC, puts RF into the PC and the USB cable while you transmit and the USB connection drops; Link then stops until the radio is found again.',
     safe4: 'The PC does not go to sleep while the bridge runs; a laptop still sleeps when its lid is closed, and the link drops.',
     safe5: 'TX power, calibration and PA settings are unchanged; transmissions go through the radio\'s normal transmit screen.',
     faqTitle: 'Questions',
@@ -128,7 +130,7 @@ const PHONE_TEXT = {
     a2: 'Is the phone on the same Wi-Fi as the PC? Did you use the IPv4 address from ipconfig? Did you allow "Private networks" at the firewall prompt? If Windows has your home network set to "Public", set it to "Private".',
     q3: 'The microphone does not work',
     a3: 'The microphone only works on an https:// address. With http:// you can listen but not talk; use the Tailscale address.',
-    q4: 'BASLAT.cmd says "Python was not found" or the Microsoft Store opens',
+    q4: 'START.cmd says "Python was not found" or the Microsoft Store opens',
     a4: 'Python is not installed, or "Add Python to PATH" was not ticked. Reinstall Python from python.org with that box ticked. Typing python --version in a command window should show a version.',
     q5: 'The radio is not found',
     a5: 'The CPS or another program may be using the radio; close it and restart the bridge. The radio must have All Mode v2.0.',
@@ -139,7 +141,7 @@ const PHONE_TEXT = {
 };
 
 function phoneSetLang(lang) {
-  const t = PHONE_TEXT[lang] ? PHONE_TEXT[lang] : PHONE_TEXT.tr;
+  const t = PHONE_TEXT[lang] ? PHONE_TEXT[lang] : PHONE_TEXT.en;
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i18n]').forEach((e) => { e.textContent = t[e.dataset.i18n] || ''; });
   document.querySelectorAll('[data-i18n-html]').forEach((e) => { e.innerHTML = t[e.dataset.i18nHtml] || ''; });
@@ -147,7 +149,7 @@ function phoneSetLang(lang) {
   try { localStorage.setItem('flasherLang', lang); } catch (e) { /* not stored */ }
 }
 
-let phoneLang = 'tr';
-try { phoneLang = localStorage.getItem('flasherLang') || 'tr'; } catch (e) { /* default */ }
+let phoneLang = 'en';
+try { phoneLang = localStorage.getItem('flasherLang') || 'en'; } catch (e) { /* default */ }
 document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => phoneSetLang(b.dataset.lang)));
 phoneSetLang(phoneLang);

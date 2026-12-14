@@ -146,7 +146,7 @@ public static class TytDriver
         return p;
     }
 
-    // The node is called "WinUsb Device" in English and translated elsewhere ("WinUsb Aygıtı").
+    // The node is called "WinUsb Device" in English and translated on other Windows languages.
     static bool IsWinUsb(SP_DRVINFO_DATA drv) { return drv.Description.StartsWith("WinUsb", StringComparison.OrdinalIgnoreCase); }
 
     // Windows' own Microsoft-signed WinUSB driver from %SystemRoot%\INF\winusb.inf,
@@ -261,34 +261,32 @@ public static class TytDriver
 }
 '@
 
-function Say($tr, $en) { Write-Host $tr; Write-Host "  ($en)" -ForegroundColor DarkGray }
-
 function Explain($err) {
     $msg = "$($err.Exception.InnerException.Message) $($err.Exception.Message)"
     switch -Wildcard ($msg) {
-        '*notFound*' { Say 'Telsiz bulunamadı. Telsizi kapatın, kabloyu takın, PTT ile üst yan tuşu basılı tutarak açın ve tekrar deneyin.' 'Radio not found. Put it in loader mode (PTT + top side key while turning on) and try again.'; return }
-        '*multiple*' { Say 'Birden fazla telsiz bulundu. Yalnızca bir telsiz takılı olsun.' 'More than one radio found. Connect only one.'; return }
-        '*noWinUsb*' { Say 'Windows''un WinUSB sürücüsü bulunamadı.' 'Windows'' WinUSB driver was not found.'; return }
-        '*noSt*'     { Say 'Eski ST sürücüsü bu bilgisayarda yok; resmi masaüstü yükleyicisini yeniden kurun.' 'The old ST driver is not on this PC; reinstall the official desktop loader.'; return }
+        '*notFound*' { Write-Host 'Radio not found. Turn the radio off, plug in the cable, then hold PTT and the top side key while turning it on, and try again.'; return }
+        '*multiple*' { Write-Host 'More than one radio found. Connect only one radio.'; return }
+        '*noWinUsb*' { Write-Host 'Windows'' WinUSB driver was not found.'; return }
+        '*noSt*'     { Write-Host 'The old ST driver is not on this PC; reinstall the official desktop loader.'; return }
     }
-    Say "Hata: $msg" "Error: $msg"
+    Write-Host "Error: $msg"
 }
 
-function Finish { if ($Mode -ne '/check') { Write-Host ''; Read-Host 'Kapatmak için Enter (Press Enter to close)' | Out-Null } }
+function Finish { if ($Mode -ne '/check') { Write-Host ''; Read-Host 'Press Enter to close' | Out-Null } }
 
 Write-Host ''
-Write-Host 'TA8BMO OpenGD77 - Telsiz USB sürücü aracı (radio USB driver tool)' -ForegroundColor Cyan
+Write-Host 'TA8BMO OpenGD77 - radio USB driver tool' -ForegroundColor Cyan
 Write-Host ''
 
 if (-not [Environment]::Is64BitProcess -and [Environment]::Is64BitOperatingSystem) {
-    Say 'Lütfen dosyayı doğrudan çift tıklayarak açın.' 'Please open the file by double-clicking it.'
+    Write-Host 'Please open the file by double-clicking it.'
     Finish; exit 1
 }
 
 try { $info = [TytDriver]::Check() } catch { Explain $_; Finish; exit 1 }
 $id, $service, $winusb, $st = $info
-Say "Telsiz bulundu: $id" "Radio found: $id"
-Say "Şu anki sürücü: $service" "Current driver: $service"
+Write-Host "Radio found: $id"
+Write-Host "Current driver: $service"
 
 if ($Mode -eq '/check') {
     Write-Host "WinUSB driver offered by: $(if ($winusb) { $winusb } else { 'NOT FOUND' })"
@@ -297,26 +295,26 @@ if ($Mode -eq '/check') {
 }
 
 Write-Host ''
-Write-Host '  1) Web yükleyici için hazırla: WinUSB kur (önerilen)   [Prepare for the web loader: install WinUSB]'
-Write-Host '  2) Eski masaüstü yükleyiciye dön: ST sürücüsü          [Back to the desktop loader: ST driver]'
-Write-Host '  Q) Çık                                                 [Quit]'
-$choice = Read-Host 'Seçim / Choice [1]'
+Write-Host '  1) Prepare for the web loader: install WinUSB (recommended)'
+Write-Host '  2) Back to the old desktop loader: ST driver'
+Write-Host '  Q) Quit'
+$choice = Read-Host 'Choice [1]'
 if ($choice -eq '') { $choice = '1' }
 
 $target = switch ($choice.ToUpper()) { '1' { 'winusb' } '2' { 'st' } default { $null } }
 if (-not $target) { exit 0 }
-if ($target -eq 'winusb' -and $service -ieq 'WinUSB') { Say 'Telsiz zaten WinUSB sürücüsünde, değişiklik gerekmiyor.' 'The radio already uses WinUSB, nothing to do.'; Finish; exit 0 }
-if ($target -eq 'st' -and $service -ieq 'STTub30') { Say 'Telsiz zaten ST sürücüsünde, değişiklik gerekmiyor.' 'The radio already uses the ST driver, nothing to do.'; Finish; exit 0 }
+if ($target -eq 'winusb' -and $service -ieq 'WinUSB') { Write-Host 'The radio already uses WinUSB, nothing to do.'; Finish; exit 0 }
+if ($target -eq 'st' -and $service -ieq 'STTub30') { Write-Host 'The radio already uses the ST driver, nothing to do.'; Finish; exit 0 }
 
-Say 'Sürücü kuruluyor, lütfen bekleyin…' 'Installing the driver, please wait…'
+Write-Host 'Installing the driver, please wait...'
 try {
     $reboot = if ($target -eq 'winusb') { [TytDriver]::InstallWinUsb() } else { [TytDriver]::InstallSt() }
 } catch { Explain $_; Finish; exit 1 }
 
 if ($target -eq 'winusb') {
-    Say 'Tamam. Tarayıcıda sayfayı yenileyip "Telsizi bağla"ya basın.' 'Done. Reload the page in the browser and press "Connect radio".'
+    Write-Host 'Done. Reload the page in the browser and press "Connect radio".'
 } else {
-    Say 'Tamam. Telsiz yeniden eski masaüstü yükleyicisiyle kullanılabilir.' 'Done. The radio works with the old desktop loader again.'
+    Write-Host 'Done. The radio works with the old desktop loader again.'
 }
-if ($reboot) { Say 'Windows yeniden başlatma istiyor.' 'Windows asks for a restart.' }
+if ($reboot) { Write-Host 'Windows asks for a restart.' }
 Finish

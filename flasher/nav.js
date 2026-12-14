@@ -8,11 +8,11 @@
     en: { navHome: 'Home', navFeatures: 'Features', navEditions: 'Editions', navLoader: 'Loader', navCps: 'Web CPS', navPhone: 'Phone app', navGuide: 'Guide' },
   };
   function apply(lang) {
-    const t = NAV_TEXT[lang] || NAV_TEXT.tr;
+    const t = NAV_TEXT[lang] || NAV_TEXT.en;
     document.querySelectorAll('[data-nav]').forEach((e) => { e.textContent = t[e.dataset.nav] || ''; });
   }
-  let lang = 'tr';
-  try { lang = localStorage.getItem('flasherLang') || 'tr'; } catch (e) { /* default */ }
+  let lang = 'en';
+  try { lang = localStorage.getItem('flasherLang') || 'en'; } catch (e) { /* default */ }
   apply(lang);
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => apply(b.dataset.lang)));
 })();

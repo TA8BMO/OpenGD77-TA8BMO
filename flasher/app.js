@@ -29,7 +29,7 @@ const TEXT = {
     needConnect: 'Önce "Telsizi bağla" ile bağlantıyı kurun.',
     txWarning: 'Programlama kablosu takılıyken asla yayın (TX) yapmayın.',
     winTitle: 'Windows kullanıyorsanız (bir kerelik sürücü ayarı)',
-    winBody: 'Windows\'ta tarayıcı telsize ancak <strong>WinUSB</strong> sürücüsüyle ulaşabilir; bu ayar bilgisayar başına bir kez yapılır. Telsiz yükleme modunda ve takılıyken <a href="windows/TA8BMO_Surucu_Kur.cmd" download><strong>TA8BMO_Surucu_Kur.cmd</strong></a> dosyasını indirip çift tıklayın, izin isteğine "Evet" deyin ve <strong>1</strong>\'i seçin. Araç yalnızca telsize (USB <code>0483:DF11</code>) dokunur ve Windows\'un kendi WinUSB sürücüsünü kullanır. Tarayıcı veya Windows dosya için uyarı gösterirse "Koru" / "Yine de çalıştır" deyin. Eski masaüstü yükleyicisine dönmek için aynı aracı açıp <strong>2</strong>\'yi seçin. Linux ve macOS\'ta bu adım gerekmez.',
+    winBody: 'Windows\'ta tarayıcı telsize ancak <strong>WinUSB</strong> sürücüsüyle ulaşabilir; bu ayar bilgisayar başına bir kez yapılır. Telsiz yükleme modunda ve takılıyken <a href="windows/TA8BMO_Driver_Setup.cmd" download><strong>TA8BMO_Driver_Setup.cmd</strong></a> dosyasını indirip çift tıklayın, izin isteğine "Evet" deyin ve <strong>1</strong>\'i seçin. Araç yalnızca telsize (USB <code>0483:DF11</code>) dokunur ve Windows\'un kendi WinUSB sürücüsünü kullanır. Tarayıcı veya Windows dosya için uyarı gösterirse "Koru" / "Yine de çalıştır" deyin. Eski masaüstü yükleyicisine dönmek için aynı aracı açıp <strong>2</strong>\'yi seçin. Linux ve macOS\'ta bu adım gerekmez.',
     flashTitle: 'Yükle',
     confirmModel: 'Seçtiğim modelin telsizimle aynı olduğunu kontrol ettim.',
     flashBtn: 'Firmware\'i yükle',
@@ -59,7 +59,7 @@ const TEXT = {
     err_firmwareHash: 'İndirilen firmware bozuk (SHA-256 eşleşmedi). Sayfayı yenileyip tekrar deneyin.',
     err_download: 'Firmware indirilemedi. İnternet bağlantınızı kontrol edin.',
     err_noDevice: 'Telsiz seçilmedi. Telsiz yükleme modunda mı ve kablo takılı mı?',
-    err_access: 'Telsize erişilemedi. Windows\'ta telsizin sürücüsü WinUSB olmalı: 3. adımdaki "Windows kullanıyorsanız" bölümünden TA8BMO_Surucu_Kur.cmd aracını çalıştırın. Başka bir yükleyici programın açık olmadığından da emin olun.',
+    err_access: 'Telsize erişilemedi. Windows\'ta telsizin sürücüsü WinUSB olmalı: 3. adımdaki "Windows kullanıyorsanız" bölümünden TA8BMO_Driver_Setup.cmd aracını çalıştırın. Başka bir yükleyici programın açık olmadığından da emin olun.',
     err_notTytBootloader: 'Bağlanan aygıt TYT yükleme modunda değil ({detail}). Yükleme yapılmadı.',
     err_dfuFailed: 'Telsiz komutu reddetti: {detail}. Telsizi kapatıp yeniden yükleme moduna alın ve tekrar deneyin.',
     err_unknown: 'Beklenmeyen hata: {detail}',
@@ -94,7 +94,7 @@ const TEXT = {
     needConnect: 'Connect first with "Connect radio".',
     txWarning: 'Never transmit while the programming cable is connected.',
     winTitle: 'If you use Windows (one-time driver setup)',
-    winBody: 'On Windows the browser can only reach the radio through the <strong>WinUSB</strong> driver; this is set once per computer. With the radio in loader mode and connected, download <a href="windows/TA8BMO_Surucu_Kur.cmd" download><strong>TA8BMO_Surucu_Kur.cmd</strong></a>, double-click it, answer "Yes" to the permission prompt and choose <strong>1</strong>. The tool only touches the radio (USB <code>0483:DF11</code>) and uses Windows\' own WinUSB driver. If the browser or Windows warns about the file, choose "Keep" / "Run anyway". To go back to the desktop loader, run the same tool and choose <strong>2</strong>. Linux and macOS do not need this step.',
+    winBody: 'On Windows the browser can only reach the radio through the <strong>WinUSB</strong> driver; this is set once per computer. With the radio in loader mode and connected, download <a href="windows/TA8BMO_Driver_Setup.cmd" download><strong>TA8BMO_Driver_Setup.cmd</strong></a>, double-click it, answer "Yes" to the permission prompt and choose <strong>1</strong>. The tool only touches the radio (USB <code>0483:DF11</code>) and uses Windows\' own WinUSB driver. If the browser or Windows warns about the file, choose "Keep" / "Run anyway". To go back to the desktop loader, run the same tool and choose <strong>2</strong>. Linux and macOS do not need this step.',
     flashTitle: 'Flash',
     confirmModel: 'I have checked that the selected model matches my radio.',
     flashBtn: 'Flash firmware',
@@ -124,7 +124,7 @@ const TEXT = {
     err_firmwareHash: 'The downloaded firmware is corrupt (SHA-256 mismatch). Reload the page and try again.',
     err_download: 'Could not download the firmware. Check your internet connection.',
     err_noDevice: 'No radio selected. Is the radio in loader mode and the cable connected?',
-    err_access: 'Could not access the radio. On Windows the radio\'s driver must be WinUSB: run the TA8BMO_Surucu_Kur.cmd tool from "If you use Windows" in step 3. Also make sure no other loader program is open.',
+    err_access: 'Could not access the radio. On Windows the radio\'s driver must be WinUSB: run the TA8BMO_Driver_Setup.cmd tool from "If you use Windows" in step 3. Also make sure no other loader program is open.',
     err_notTytBootloader: 'The connected device is not in TYT loader mode ({detail}). Nothing was flashed.',
     err_dfuFailed: 'The radio rejected a command: {detail}. Turn it off, put it back in loader mode and try again.',
     err_unknown: 'Unexpected error: {detail}',
@@ -135,7 +135,7 @@ const TEXT = {
 
 const $ = id => document.getElementById(id);
 const DONOR_PATH = 'donor/MD9600-CSV-2571V5-V26.45.bin';
-const state = { lang: 'tr', releases: [], donor: null, dfu: null, connectMsg: null, radioLang: null };
+const state = { lang: 'en', releases: [], donor: null, dfu: null, connectMsg: null, radioLang: null };
 
 function t(key, vars = {}) {
   const s = TEXT[state.lang][key] ?? TEXT.tr[key] ?? key;
@@ -441,9 +441,9 @@ function setBusy(busy) {
 // ---- Start ----
 
 function init() {
-  let lang = 'tr';
-  try { lang = localStorage.getItem('flasherLang') || 'tr'; } catch (e) { /* default */ }
-  if (!TEXT[lang]) lang = 'tr';
+  let lang = 'en';
+  try { lang = localStorage.getItem('flasherLang') || 'en'; } catch (e) { /* default */ }
+  if (!TEXT[lang]) lang = 'en';
 
   document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
   $('version').addEventListener('change', () => { renderVersionInfo(); renderLangs(); });

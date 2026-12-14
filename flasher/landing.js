@@ -115,7 +115,7 @@ const LANDING_TEXT = {
 let latestRelease = null;
 
 function landingSetLang(lang) {
-  const t = LANDING_TEXT[lang] ? LANDING_TEXT[lang] : LANDING_TEXT.tr;
+  const t = LANDING_TEXT[lang] ? LANDING_TEXT[lang] : LANDING_TEXT.en;
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i18n]').forEach((e) => { e.textContent = t[e.dataset.i18n] || ''; });
   document.querySelectorAll('[data-i18n-html]').forEach((e) => { e.innerHTML = t[e.dataset.i18nHtml] || ''; });
@@ -131,8 +131,8 @@ function landingSetLang(lang) {
   try { localStorage.setItem('flasherLang', lang); } catch (e) { /* not stored */ }
 }
 
-let currentLang = 'tr';
-try { currentLang = localStorage.getItem('flasherLang') || 'tr'; } catch (e) { /* default */ }
+let currentLang = 'en';
+try { currentLang = localStorage.getItem('flasherLang') || 'en'; } catch (e) { /* default */ }
 
 document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
   currentLang = b.dataset.lang;

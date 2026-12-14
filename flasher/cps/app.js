@@ -137,7 +137,7 @@ const CPS_TEXT = {
 
 const CPS_FEATURE_CHANNEL_MODES = 0x8000;
 
-const cps = { lang: 'tr', link: null, info: null, image: null, imageName: '', busy: false, backup: null, backupName: '' };
+const cps = { lang: 'en', link: null, info: null, image: null, imageName: '', busy: false, backup: null, backupName: '' };
 
 const $ = (id) => document.getElementById(id);
 
@@ -444,7 +444,7 @@ async function openFile(file) {
 // ---- Language ----
 
 function setLang(lang) {
-  cps.lang = CPS_TEXT[lang] ? lang : 'tr';
+  cps.lang = CPS_TEXT[lang] ? lang : 'en';
   document.documentElement.lang = cps.lang;
   document.querySelectorAll('[data-i18n]').forEach((e) => { e.textContent = t(e.dataset.i18n); });
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === cps.lang)));
@@ -482,8 +482,8 @@ function init() {
     $('noSerial').hidden = false;
     $('connectBtn').disabled = true;
   }
-  let lang = 'tr';
-  try { lang = localStorage.getItem('flasherLang') || 'tr'; } catch (e) { /* default */ }
+  let lang = 'en';
+  try { lang = localStorage.getItem('flasherLang') || 'en'; } catch (e) { /* default */ }
   setLang(lang);
   setConnected(false);
 }

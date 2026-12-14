@@ -1,197 +1,177 @@
-# OpenGD77 – TA8BMO Special Edition
+# TA8BMO All Mode — OpenGD77 firmware for the TYT MD-UV390 / MD-UV380
 
-My own build of the OpenGD77 firmware for the **TYT MD-UV390 Plus 10W**.
+**DMR, FM, P25, YSF, NXDN, M17 and D-STAR on one radio.** Based on OpenGD77.
+Flash it from your browser, pick the menu language, edit the codeplug on the web,
+and use your radio from your phone.
 
-*Türkçe · Español · Русский · Deutsch: see below.*
+[![Latest release](https://img.shields.io/github/v/release/TA8BMO/OpenGD77-TA8BMO?label=release)](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/TA8BMO/OpenGD77-TA8BMO/total)](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases)
+[![Stars](https://img.shields.io/github/stars/TA8BMO/OpenGD77-TA8BMO?style=flat)](https://github.com/TA8BMO/OpenGD77-TA8BMO/stargazers)
 
-**Flash it from your browser: [ta8bmo.github.io/OpenGD77-TA8BMO](https://ta8bmo.github.io/OpenGD77-TA8BMO/)**
+**[⚡ Flash from the browser](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** ·
+**[🛠 Web CPS](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)** ·
+**[📱 Phone app](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)** ·
+**[📦 Releases](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest)**
 
-> The radio speaks English, Turkish, Spanish, Russian (with Cyrillic letters I
-> drew for its fonts) and German - all five in the same firmware, picked in
-> Menu > Language.
+*Türkçe aşağıda · Español, Русский, Deutsch: short summaries at the end.*
 
-It started with one question: can this radio decode a 5-Tone (CCIR) call by
-itself? Everyone, me included, thought the received FM audio never reaches the
-processor. It turned out it does: the HR-C6000's codec can hand it over I2S, and
-on FM that path just sits unused. Once I had that audio, one decoder became
-several, and then a whole menu of things I wanted on my own radio.
-
-There is no extra hardware. Everything below is software.
-
-## Screenshots
-
-Taken from the radio itself over USB, in English, on v1.1. Prefer the stock
-look? Display options > Screen > Classic brings it back.
+> ⭐ If this firmware is useful to you, please give the repository a star. It helps
+> other hams find it.
 
 <table>
 <tr>
-<td align="center"><img src="docs/screenshots/01_channel.png" width="240"><br>Channel screen (FM)</td>
-<td align="center"><img src="docs/screenshots/14_dmr_channel.png" width="240"><br>Channel screen (DMR)</td>
+<td align="center"><img src="flasher/img/ab_vfo.png" width="320"><br>A/B: two frequencies at once</td>
+<td align="center"><img src="flasher/img/menu_keypad.png" width="320"><br>Main menu: Keypad</td>
 </tr>
 <tr>
-<td align="center"><img src="docs/screenshots/02_vfo.png" width="240"><br>VFO</td>
-<td align="center"><img src="docs/screenshots/03_vfo_entry.png" width="240"><br>VFO frequency entry</td>
+<td align="center"><img src="flasher/img/menu_dial.png" width="320"><br>Main menu: Dial</td>
+<td align="center"><img src="flasher/img/menu_scale.png" width="320"><br>Main menu: Scale</td>
 </tr>
 <tr>
-<td align="center"><img src="docs/screenshots/04_vfo_scan.png" width="240"><br>VFO range scan</td>
-<td align="center"><img src="docs/screenshots/13_main_menu.png" width="240"><br>Colour menus</td>
-</tr>
-<tr>
-<td align="center"><img src="docs/screenshots/05_channel_details.png" width="240"><br>Per-channel 5-Tone ANI</td>
-<td align="center"><img src="docs/screenshots/06_general_options.png" width="240"><br>5-Tone standard: CCIR, ZVEI, EIA</td>
-</tr>
-<tr>
-<td align="center"><img src="docs/screenshots/07_call_log.png" width="240"><br>Call log (5-Tone and DTMF)</td>
-<td align="center"><img src="docs/screenshots/08_morse_send.png" width="240"><br>Morse sender</td>
-</tr>
-<tr>
-<td align="center"><img src="docs/screenshots/09_aprs_list.png" width="240"><br>APRS stations heard</td>
-<td align="center"><img src="docs/screenshots/10_aprs_card.png" width="240"><br>APRS station: distance, bearing, compass</td>
-</tr>
-<tr>
-<td align="center"><img src="docs/screenshots/11_rx_recorder.png" width="240"><br>RX recorder</td>
-<td align="center"><img src="docs/screenshots/12_fox_hunt.png" width="240"><br>Fox hunt</td>
-</tr>
-<tr>
-<td align="center"><img src="docs/screenshots/15_language.png" width="240"><br>Five languages</td>
-<td align="center"><img src="docs/screenshots/16_user_manual.png" width="240"><br>Built-in user manual</td>
+<td align="center" colspan="2"><img src="flasher/img/settings.png" width="320"><br>Display options: pick the menu look</td>
 </tr>
 </table>
 
-## What it adds
+## Modes
 
-**New in v1.2**
-- Repeater input tone test (Channel Details > Input tone): keys up for a moment with each CTCSS tone until the repeater answers, then Right puts that tone in TX CSS
-- New DMR channel screen: the talkgroup on a band of its own (red when a call is not on your talkgroup, timeslot or colour code), the caller's callsign big with the name under it, the distance when a position is sent, and the talk time big while transmitting
-- Colour RSSI screen: big dBm, a segmented S-meter with a peak marker, the last 30 seconds as a graph, peak and average
-- Colour GPS pages: position with locator and satellite bars, a sky view, and a compass with course, speed and altitude
-- Squelch set with Up/Down is kept per channel and VFO, through channel changes and power-off
-- DMR receive AGC rewritten: no loud first second on each over, no crackle on strong audio
-- APRS receive decodes many more weak packets; Morse is decoded with the RX recorder on, and no longer mistaken for a 5-Tone code
-- Fix: "APRS INVALID" and RX/TX CSS that could not be set, on radios whose codeplug has no APRS settings (radios without GPS)
-- The remaining games removed to make room
+| Mode | Receive | Transmit | Notes |
+| --- | :---: | :---: | --- |
+| DMR | ✅ | ✅ | Tier II, as in OpenGD77 |
+| FM | ✅ | ✅ | 5-Tone, DTMF, CTCSS/DCS |
+| P25 | ✅ | ✅ | Phase 1 (FDMA). Trunk listening is experimental |
+| YSF (C4FM) | ✅ | ✅ | DGID |
+| NXDN | ✅ | ✅ | Talkgroup and RAN |
+| M17 | ✅ | ✅ | Codec2 voice |
+| D-STAR | ✅ | ✅ | Reflector and module |
 
-**New in v1.1**
-- Colour channel and VFO screens for FM and DMR, colour menus, and a Classic option for the stock look
-- 5-Tone standards: CCIR, CCIR-70, ZVEI-1, ZVEI-2, PZVEI and EIA, for sending and decoding
-- DMR finder (long-press 0 on DMR): every talkgroup, timeslot and colour code heard, Green to use one
-- The last DMR station heard on the channel screen, with distance and direction when it sends a position
-- Fixes: APRS digipeater distances, APRS alternate symbols, long RX recordings breaking up, the Logs menu
-- Breakout and 2048 removed to make room
+Each channel keeps its own mode and settings. Set the mode on the radio
+(Channel Details) or in the Web CPS.
 
-**Decoding FM audio inside the radio** (analogue FM channels only)
-- 5-Tone (CCIR) receive and send, per-channel ANI, selective call, automatic reply
-- DTMF receive, including the very fast PTT-ID / ANI bursts that sound like a single beep
-- Call log (5-Tone and DTMF, with time and frequency, kept through power-off)
-- Morse (CW) receive, a Morse sender, and a practice screen that uses the PTT as a key without transmitting
-- APRS receive: the last 16 stations, symbol, distance, direction, a compass, which digi a packet came through, Mic-E positions, Turkish letters in comments
+## What's new in v2.0
 
-**APRS**
-- APRS messages, plus WhatsApp (WTSAPP) and e-mail (EMAIL-2) over APRS
-- APRS settings made, edited and deleted on the radio, without the CPS
-- Transmit fixes: the whole frame goes out (the closing flags were being cut short),
-  a longer preamble so slow digipeaters catch the start, and no more 0,0 position
-  beacons when there is a better position to send (aprs.fi drops 0,0)
+- **All Mode:** P25, YSF, NXDN, M17 and D-STAR next to DMR and FM, set per channel
+- **A/B dual watch:** two channels or frequencies at once, both on screen. The last
+  station heard stays on screen; DMR shows the timeslot and colour code
+- **New look:** three main menu designs (Keypad, Dial, Scale), new channel and VFO screens
+- **Band scope** and **Near Signal** (finds the strongest transmission nearby)
+- **Link:** with the radio on a PC, listen, see its screen and talk from your phone
+- **One menu language per file:** Turkish, English, Spanish, Russian or German,
+  picked in the web loader. Changing the language keeps your channels
+- **APRS:** a separate TX frequency for beacons (for example 144.390), also from DMR channels
+- **Fixes:**
+  - FM repeaters that opened but got no audio after PTT (the 5-Tone decoder cut the microphone)
+  - DMR on the non-selected A/B side shown as an empty signal
+  - GPS that could stop finding a fix until power-off
 
-**RX recorder**
-- Records every FM transmission you hear into the top 2MB of the external flash
-  (about an hour), filed into folders by channel name, with the caller's 5-Tone
-  or DTMF code when one was heard. Play back, delete one, a folder, or everything.
+Everything from v1.2 is still there: 5-Tone ANI and selective call, DTMF, Morse,
+APRS receive and messages, RX recorder, fox hunt, repeater tone test, the built-in manual.
 
-**Everyday things**
-- Tone finder: shows which CTCSS / DCS a station is using, without changing anything,
-  and a test that finds the tone a repeater needs to open
-- Fox hunt screen, spectrum sweep that stops on speech
-- Clock set from GPS, very quiet volume range for night listening, brightness on SK1 + volume knob
-- New channels, new zones, zone editing, channel delete and a power-on password, all on the radio
-- A built-in user manual (Turkish, English, Spanish, Russian and German)
+## Flashing
 
-## Flashing from your browser
-
-Open **[ta8bmo.github.io/OpenGD77-TA8BMO](https://ta8bmo.github.io/OpenGD77-TA8BMO/)**
-in Chrome or Edge on a computer. Nothing to install, no other files to find: the MD-9600
+Open **[the web loader](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** in
+Chrome or Edge on a computer. You only need the programming cable. The MD-9600
 donor that DMR voice needs is already included.
 
-1. Pick the firmware version (the latest is preselected) and your radio model.
-2. Put the radio in loader mode: radio off, programming cable in, hold **PTT and the
-   top side key** while turning it on. The screen stays blank.
-3. Press **Connect radio** and pick the radio in the list. Wait for the green "ready".
-4. Tick the model check box and press **Flash firmware**. When it says done, unplug
-   and power-cycle the radio.
+1. **Update mode:** radio off, cable in, then hold **PTT and the top side key**
+   while turning it on. The screen stays blank.
+2. **Pick** the version, your model (**Plus 10W** or **5W**) and the menu language.
+3. Press **Connect radio**, choose the radio, then **Flash firmware**. When it says
+   done, unplug the cable and power-cycle the radio.
 
-**Windows, once per computer:** the browser can only reach the radio through the WinUSB
-driver. With the radio in loader mode, download `TA8BMO_Surucu_Kur.cmd` from the page,
-double-click it, answer "Yes" and choose 1. It changes only the radio (USB 0483:DF11);
-choose 2 in the same tool to go back to the old desktop loader. Linux and macOS need
-nothing.
+**Windows, once per computer:** the browser reaches the radio through the WinUSB
+driver. With the radio in update mode, download `TA8BMO_Driver_Setup.cmd` from the
+loader page, double-click it, answer "Yes" and choose **1**. It changes only the
+radio in update mode (USB 0483:DF11). Option **2** in the same tool brings back the
+old driver. Linux and macOS need nothing.
 
-## Before you flash it
+> **Use the right file.** The Plus 10W file is only for the MD-UV390 Plus 10W.
+> The 5W file is for the ordinary MD-UV390 and MD-UV380. Never flash one model's
+> file on the other.
 
-- **There are two files - pick the one for your radio:**
-  - `..._MD-UV390_PLUS_10W.bin` - the MD-UV390 **Plus 10W**. This is my radio; tested.
-  - `..._MD-UV390_5W.bin` - the ordinary 5W MD-UV390 (and MD-UV380). Same code,
-    built with OpenGD77's own 5W settings (power up to 5W, the 5W backlight).
-    Tested on a 5W radio and works fine.
-  - Never flash one model's file on the other: the power and PA settings differ.
-- I did not touch TX power, calibration, the PA or the RF tables. Even so, this is a
+The `.bin` files are also on the
+[Releases](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest) page.
+
+## Web CPS
+
+**[ta8bmo.github.io/OpenGD77-TA8BMO/cps.html](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)**:
+read and write the codeplug in the browser, edit channels, zones and contacts,
+import contacts from RadioID, use CSV. It downloads a backup before every write
+and never touches the calibration.
+
+## Phone app (TA8BMO Link)
+
+Leave the radio connected to a PC at home and use it from your phone: listen, see
+its screen, and talk.
+
+- **Android:** `TA8BMO-Link.apk` from Releases (not on the Play Store). The volume key is the PTT.
+- **iPhone:** open the address in Safari and choose **Add to Home Screen**.
+- **From away:** over [Tailscale](https://tailscale.com), with no port forwarding.
+
+> **Use an outdoor (roof) antenna with Link.** You transmit with the USB cable plugged in;
+> with the antenna near the PC, RF drops the USB connection while transmitting.
+
+The step-by-step setup, including Tailscale, is on the
+**[phone page](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)**.
+
+## Known limitations
+
+- A/B dual watch works with FM and DMR. The other digital modes in A/B are planned for v2.1.
+- P25 Phase 2 (TDMA) is not supported. Encrypted calls are not played in any mode.
+- P25 trunk listening has only been tested against a simulated system.
+- The official OpenGD77 CPS and older firmware do not know the new channel modes:
+  All Mode channels show up there as DMR. Writing a codeplug from the official CPS
+  also resets the 5-Tone ANI settings. Use the Web CPS for these.
+
+## Safety
+
+- TX power, calibration, the PA and the RF tables are untouched. Even so, this is a
   hobby build: use it at your own risk and keep a backup of your codeplug.
 - Never transmit with the programming cable connected.
-- The RX recorder uses the top 2MB of the 16MB flash. That space was the GPS track
-  log, which is switched off in this build (`GPS_TRACK_LOG_TO_FLASH` in `settings.h`
-  brings it back). The recorder checks the flash size and the DMR ID database at
-  every power-on and stays off if anything does not fit.
+- To go back, pick **Classic v1.2** in the loader, or flash the official OpenGD77.
 
-## Building
+## FAQ
 
-You need STM32CubeIDE (it brings the ARM toolchain and `make`).
+**The OpenGD77 CPS firmware loader crashes Windows (blue screen).**
+The old desktop loader uses ST's STTub30 kernel driver, which can crash Windows when
+the USB connection drops for a moment. Use the web loader with the WinUSB driver,
+and a USB port on the back of the PC without a hub.
 
-1. Run `./prepare` (or `prepare.bat`) in the `opengd77` folder once. It writes an
-   empty, 0xFF filled codec section.
-2. Either open `opengd77/MDUV380_firmware` in STM32CubeIDE and build the
-   `MDUV380_10W_PLUS_FW` (Plus 10W) or `MDUV380_FW` (5W) configuration, or from a shell
-   with the toolchain on the PATH:
+**The loader stops with "state null" during erase.**
+The USB connection dropped. The radio is safe: update mode is in the processor's
+ROM and is never erased. Move the cable to another port (or try another cable),
+enter update mode again and flash again.
 
-   ```
-   cd opengd77/MDUV380_firmware/MDUV380_10W_PLUS_FW
-   make -j8 all
-   ```
-
-   Note the `all`: a bare `make` there quietly builds nothing.
-
-The result is `OpenMDUV380.bin` in that folder. For the 5W radio do the same in
-`MDUV380_FW`.
-
-**The AMBE codec is not in this source**, and never will be. It is added from the
-official TYT MD-9600 firmware when the radio is flashed; the web loader does this
-by itself. Without it DMR voice does not work.
-
-Ready-made binaries are on the Releases page.
+**DMR has no voice.**
+The AMBE codec is missing. Flash with the web loader, which adds it for you.
 
 ## Credits
 
-This is a fork of [OpenGD77](https://www.opengd77.com), originally
-conceived by Kai DG4KLU and developed by Roger VK3KYY with Daniel F1RMB, Alex
-DL4LEX, Colin G4EML and many others. None of this would exist without their
-work. See [the original README](opengd77/README.md) for the full credits.
+Based on [OpenGD77](https://www.opengd77.com), originally conceived by Kai DG4KLU
+and developed by Roger VK3KYY with Daniel F1RMB, Alex DL4LEX, Colin G4EML and many
+others. My starting point was [jamarju's fork](https://github.com/jamarju/opengd77).
 
-My starting point was [jamarju's fork](https://github.com/jamarju/opengd77),
-based on OpenGD77 20240908.
+Third-party components (mbelib, codec2, KISS FFT and others) are listed with their
+licences in [THIRD_PARTY_LICENSES.txt](flasher/THIRD_PARTY_LICENSES.txt), which also
+comes with every release. The codec2 source as used here is in the release
+(`TA8BMO_AllMode_codec2_source.zip`).
+
+Some voice coding methods (IMBE/AMBE) may be covered by patents in some
+countries. Check what applies where you live.
 
 ## License
 
-The OpenGD77 license applies to the whole tree, including my additions: see
-[license.txt](opengd77/license.txt) and the header of every source file.
+The OpenGD77 license applies: see [license.txt](opengd77/license.txt).
 **Commercial use is not allowed.** If you pass on a binary, pass on the license
-text with it.
+texts with it. The `opengd77` folder in this repository holds the source of v1.2.
 
-## Supporting the project
+## Support
 
-The firmware is free and always will be - you never have to pay for it. If it
-has been useful to you and you would like to buy me a tea, a donation is very
-welcome and goes into more hours on this. It is a gift, not a purchase: it buys
-no license, support or warranty.
+The firmware is free and will stay free. If it helps you, you can
+[☕ buy me a coffee](https://buymeacoffee.com/ta8bmo). A donation is a gift and
+comes with no licence, support or warranty. A star on GitHub helps too.
 
-[☕ buymeacoffee.com/ta8bmo](https://buymeacoffee.com/ta8bmo)
+Bugs and ideas: [open an issue](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues).
+Please write your model (10W/5W), the firmware version and the mode.
 
 73 de TA8BMO
 
@@ -199,86 +179,135 @@ no license, support or warranty.
 
 # Türkçe
 
-**TYT MD-UV390 Plus 10W** için kendi OpenGD77 sürümüm.
+**TA8BMO All Mode**, TYT MD-UV390 / MD-UV380 için OpenGD77 tabanlı bir yazılım.
+**DMR, FM, P25, YSF, NXDN, M17 ve D-STAR tek telsizde.** Tarayıcıdan yüklenir,
+menü dili yüklerken seçilir, kodplug web'den düzenlenir, telsiz telefondan kullanılır.
 
-Her şey tek bir soruyla başladı: Bu telsiz 5-Ton (CCIR) çağrıyı kendi kendine
-çözebilir mi? Herkes, ben de dahil, alınan FM sesinin işlemciye hiç ulaşmadığını
-sanıyordu. Ulaşıyormuş: HR-C6000'in codec'i sesi I2S üzerinden verebiliyor, FM'de
-bu yol sadece boşta duruyor. O sese ulaşınca bir çözücü birkaç çözücü oldu, sonra
-da kendi telsizimde görmek istediğim bir sürü özellik.
+**[⚡ Tarayıcıdan yükle](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** ·
+**[🛠 Web CPS](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)** ·
+**[📱 Telefon uygulaması](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)** ·
+**[📦 Sürümler](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest)**
 
-Ek donanım yok, hepsi yazılım.
+> ⭐ Yazılım işinize yaradıysa depoya yıldız verin. Başka amatörlerin bulmasına yardımcı olur.
 
-**v1.2'de yeni**
-- Röle giriş tonu testi (Kanal Ayrıntıları > Giris ton): röle cevap verene kadar her CTCSS tonuyla kısa basar, Sağ ile bulunan ton TX CSS'e yazılır
-- Yeni DMR kanal ekranı: ayrı bir bantta TG (çağrı senin TG, TS ya da CC'nde değilse kırmızı), arayanın çağrı işareti büyük ve altında adı, konum gönderiyorsa mesafe, gönderirken büyük konuşma süresi
-- Renkli RSSI ekranı: büyük dBm, tepe işaretli bölmeli S-metre, son 30 saniyenin grafiği, tepe ve ortalama
-- Renkli GPS sayfaları: lokatörlü konum ve uydu çubukları, gökyüzü haritası, rota, hız ve yükseklikli pusula
-- Yukarı/Aşağı ile ayarlanan squelch kanal ve VFO başına kalıcı (kanal değişince ve kapat-açta kalır)
-- DMR alma AGC'si yenilendi: her konuşmanın başında yüksek ses ve güçlü seste cızırtı yok
-- APRS alma çok daha fazla zayıf paketi çözüyor; ses kaydı açıkken Mors çözülüyor ve artık 5-Ton kodu sanılmıyor
-- Düzeltme: codeplug'ında APRS ayarı olmayan (GPS'siz) telsizlerde "APRS INVALID" ve girilemeyen RX/TX CSS
-- Yer açmak için kalan oyunlar kaldırıldı
+### Modlar
 
-**v1.1'de yeni**
-- FM ve DMR için renkli kanal ve VFO ekranları, renkli menüler; eskisini isteyen için Klasik seçeneği
-- 5-Ton standartları: CCIR, CCIR-70, ZVEI-1, ZVEI-2, PZVEI ve EIA (gönderme ve çözme)
-- DMR bulucu (DMR'da 0'a uzun bas): duyulan bütün TG, TS ve CC'ler, Yeşil ile kanala uygulama
-- Kanal ekranında son duyulan DMR istasyonu; konum gönderiyorsa mesafe ve yön
-- Düzeltmeler: APRS digipeater mesafeleri, APRS sembolleri, uzun kayıtların bozulması, Kayıtlar menüsü
-- Yer açmak için Tuğla Kırma ve 2048 kaldırıldı
+| Mod | Alma | Gönderme | Not |
+| --- | :---: | :---: | --- |
+| DMR | ✅ | ✅ | OpenGD77'deki gibi Tier II |
+| FM | ✅ | ✅ | 5-Ton, DTMF, CTCSS/DCS |
+| P25 | ✅ | ✅ | Phase 1 (FDMA). Trunk dinleme deneysel |
+| YSF (C4FM) | ✅ | ✅ | DGID |
+| NXDN | ✅ | ✅ | TG ve RAN |
+| M17 | ✅ | ✅ | Codec2 ses |
+| D-STAR | ✅ | ✅ | Yansıtıcı ve modül |
 
-**Neler var**
-- 5-Ton alma/gönderme, kanal başına ANI, seçmeli çağrı, otomatik cevap
-- DTMF alma (tek "bip" gibi duyulan hızlı PTT-ID'ler dahil), çağrı kaydı
-- Mors alma, Mors gönderme ve PTT ile (yayın yapmadan) Mors pratiği
-- APRS alma (son 16 istasyon, mesafe, yön, pusula, hangi digiden geldiği), APRS
-  mesajı, APRS üzerinden WhatsApp ve e-posta, APRS ayarlarını telsizden ekleme/silme
-- APRS gönderim düzeltmeleri: çerçevenin tamamı gidiyor, ön sinyal uzun, 0,0 konum gitmiyor
-- Dinleme kaydı: duyduğun her FM konuşmasını kaydeder (yaklaşık 1 saat), kanal adına göre klasörler
-- Ton bulucu ve röle giriş tonu testi, tilki avı ekranı, konuşmada duran spektrum taraması
-- GPS saati, gece için çok kısık ses, SK1 + ses düğmesi ile parlaklık
-- Telsizden kanal/zone oluşturma, zone düzenleme, kanal silme, açılış şifresi
-- Telsiz içinde Türkçe/İngilizce/İspanyolca/Rusça/Almanca kullanım kılavuzu
+Her kanal kendi modunu ve ayarlarını saklar. Mod telsizde (Kanal Ayrıntıları) ya da
+Web CPS'te seçilir.
 
-**Tarayıcıdan yükleme**
+### v2.0'da yeni
 
-Bilgisayarda Chrome veya Edge ile
-**[ta8bmo.github.io/OpenGD77-TA8BMO](https://ta8bmo.github.io/OpenGD77-TA8BMO/)**
-adresini açın. Program kurmak ya da dosya aramak yok: DMR ses için gereken MD-9600
-donör dosyası sayfada hazır.
+- **All Mode:** DMR ve FM'in yanında P25, YSF, NXDN, M17 ve D-STAR, kanal başına
+- **A/B çift dinleme:** iki kanal ya da frekans aynı anda, ikisi de ekranda. Son konuşan
+  istasyon ekranda kalır; DMR'da zaman dilimi ve renk kodu görünür
+- **Yeni görünüm:** üç ana menü tasarımı (Tuşlar, Kadran, Skala), yeni kanal ve VFO ekranları
+- **Band scope** ve **Yakın Sinyal** (yakındaki en güçlü yayını bulur)
+- **Link:** telsiz evdeki bilgisayara bağlıyken telefondan dinleme, ekranı görme ve konuşma
+- **Dosya başına tek menü dili:** Türkçe, İngilizce, İspanyolca, Rusça ya da Almanca;
+  web yükleyicide seçilir. Dil değiştirmek kanalları silmez
+- **APRS:** beacon için ayrı gönderme frekansı (örneğin 144.390), DMR kanallarından da
+- **Düzeltmeler:**
+  - Röle açılıyor ama PTT'den sonra ses gitmiyordu (5-Ton çözücü mikrofonu kapatıyordu)
+  - A/B'de seçili olmayan taraftaki DMR "boş sinyal" görünüyordu
+  - GPS, telsiz kapatılıp açılana kadar konum bulamayabiliyordu
 
-1. Firmware sürümünü (en yenisi seçili gelir) ve telsiz modelinizi seçin.
-2. Telsizi yükleme moduna alın: telsizi kapatın, programlama kablosunu takın, **PTT ile
-   üst yan tuşu** basılı tutarken açın. Ekran boş kalır.
-3. **Telsizi bağla**'ya basın, listede telsizi seçin. Yeşil "hazır" yazısını bekleyin.
-4. Model onay kutusunu işaretleyip **Firmware'i yükle**'ye basın. "Tamamlandı" yazınca
-   kabloyu çıkarıp telsizi kapatıp açın.
+v1.2'deki her şey duruyor: 5-Ton ANI ve seçmeli çağrı, DTMF, Mors, APRS alma ve
+mesaj, dinleme kaydı, tilki avı, röle ton testi, telsiz içi kılavuz.
 
-**Windows'ta bilgisayar başına bir kez:** tarayıcı telsize ancak WinUSB sürücüsüyle
-ulaşabilir. Telsiz yükleme modundayken sayfadan `TA8BMO_Surucu_Kur.cmd` dosyasını indirin,
-çift tıklayın, "Evet" deyin ve 1'i seçin. Yalnızca telsize (USB 0483:DF11) dokunur; eski
-masaüstü yükleyicisine dönmek için aynı araçta 2'yi seçin. Linux ve macOS'ta gerekmez.
+### Yükleme
 
-**Önemli**
-- İki dosya var: `PLUS_10W` dosyası MD-UV390 Plus 10W için, `5W` dosyası normal 5W
-  MD-UV390/MD-UV380 için; aynı kod, OpenGD77'nin 5W ayarlarıyla. İkisi de test edildi,
-  sorunsuz çalışıyor. Bir modelin dosyasını diğerine yükleme.
-- TX gücüne, kalibrasyona, PA'ya ve RF tablolarına dokunmadım. Yine de hobi
-  amaçlı bir sürüm: risk sende, kodplug yedeğini al.
-- Programlama kablosu takılıyken asla yayın yapma.
-- AMBE codec bu kaynakta yok; web yükleyici telsize yüklerken orijinal TYT MD-9600
-  yazılımından kendisi ekler. Codec olmadan DMR ses çalışmaz.
-- OpenGD77 lisansı geçerli. Ticari kullanım yasak.
+Bilgisayarda Chrome ya da Edge ile **[web yükleyiciyi](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)**
+açın. Yalnızca programlama kablosu gerekir. DMR ses için gereken MD-9600 dosyası sayfada hazır.
 
-**Destek olmak istersen**
+1. **Yükleme modu:** telsiz kapalıyken kabloyu takın, **PTT ile üst yan tuşa** basılı
+   tutarak açın. Ekran boş kalır.
+2. Sürümü, modelinizi (**Plus 10W** ya da **5W**) ve menü dilini **seçin**.
+3. **Telsizi bağla**'ya basıp telsizi seçin, sonra **Firmware'i yükle**. "Tamamlandı"
+   yazınca kabloyu çıkarıp telsizi kapatıp açın.
 
-Yazılım ücretsiz ve hep ücretsiz kalacak, kimse bunun için para ödemek zorunda
-değil. İşine yaradıysa ve bir çay ısmarlamak istersen bağışın çok makbule geçer,
-bu işe daha çok vakit ayırmamı sağlar. Bağış bir hediyedir, satın alma değildir:
-karşılığında lisans, destek ya da garanti verilmez.
+**Windows'ta bilgisayar başına bir kez:** tarayıcı telsize WinUSB sürücüsüyle ulaşır.
+Telsiz yükleme modundayken sayfadan `TA8BMO_Driver_Setup.cmd` dosyasını indirin, çift
+tıklayın, "Evet" deyin ve **1**'i seçin. Yalnızca yükleme modundaki telsize (USB 0483:DF11)
+dokunur. Aynı araçta **2** eski sürücüyü geri getirir. Linux ve macOS'ta gerekmez.
 
-[☕ buymeacoffee.com/ta8bmo](https://buymeacoffee.com/ta8bmo)
+> **Doğru dosyayı seçin.** Plus 10W dosyası yalnızca MD-UV390 Plus 10W içindir. 5W
+> dosyası normal MD-UV390 ve MD-UV380 içindir. Bir modelin dosyasını diğerine yüklemeyin.
+
+### Web CPS
+
+**[ta8bmo.github.io/OpenGD77-TA8BMO/cps.html](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)**:
+kodplug tarayıcıda okunur ve yazılır; kanallar, zonlar ve kişiler düzenlenir, kişiler
+RadioID'den alınır, CSV desteklenir. Her yazmadan önce yedek indirir, kalibrasyona dokunmaz.
+
+### Telefon uygulaması (TA8BMO Link)
+
+Telsizi evdeki bilgisayara bağlı bırakın; telefondan dinleyin, ekranını görün ve konuşun.
+
+- **Android:** Sürümler sayfasından `TA8BMO-Link.apk` (Play Store'da değil). Ses tuşu PTT'dir.
+- **iPhone:** adresi Safari'de açıp **Ana Ekrana Ekle**'yi seçin.
+- **Dışarıdan:** [Tailscale](https://tailscale.com) ile, modemde port açmadan.
+
+> **Link'i çatıdaki bir dış antenle kullanın.** Yayın USB kablosu takılıyken yapılır; anten
+> bilgisayara yakınsa RF, yayın sırasında USB bağlantısını koparır.
+
+Tailscale dahil adım adım kurulum **[telefon sayfasında](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)**.
+
+### Bilinen sınırlamalar
+
+- A/B çift dinleme FM ve DMR ile çalışır. Diğer dijital modlar A/B'ye v2.1'de gelecek.
+- P25 Phase 2 (TDMA) yok. Şifreli çağrılar hiçbir modda çalınmaz.
+- P25 trunk dinleme yalnızca sanal bir sistemle denendi.
+- Resmi OpenGD77 CPS ve eski firmware yeni kanal modlarını bilmez: All Mode kanalları
+  orada DMR görünür. Resmi CPS ile kodplug yazmak 5-Ton ANI ayarlarını da sıfırlar.
+  Bunlar için Web CPS'i kullanın.
+
+### Güvenlik
+
+- TX gücüne, kalibrasyona, PA'ya ve RF tablolarına dokunulmadı. Yine de hobi amaçlı bir
+  sürüm: risk sizde, kodplug yedeğinizi alın.
+- Programlama kablosu takılıyken asla yayın yapmayın.
+- Geri dönmek için yükleyicide **Klasik v1.2**'yi seçin ya da resmi OpenGD77'yi yükleyin.
+
+### Sık sorulanlar
+
+**OpenGD77 CPS ile yüklerken bilgisayar mavi ekran veriyor.**
+Eski masaüstü yükleyici ST'nin STTub30 çekirdek sürücüsünü kullanır; USB bağlantısı bir an
+koptuğunda Windows'u çökertebilir. Web yükleyiciyi WinUSB sürücüsüyle ve bilgisayarın
+arkasındaki bir USB portuyla (çoklayıcı olmadan) kullanın.
+
+**Yükleyici silme sırasında "state null" diye duruyor.**
+USB bağlantısı koptu. Telsiz güvende: yükleme modu işlemcinin ROM'undadır, hiç silinmez.
+Kabloyu başka bir porta takın (ya da başka kablo deneyin), yeniden yükleme moduna alıp yükleyin.
+
+**DMR'da ses yok.**
+AMBE codec eksik. Web yükleyiciyle yükleyin; codec'i kendisi ekler.
+
+### Teşekkürler ve lisans
+
+[OpenGD77](https://www.opengd77.com) tabanlıdır: Kai DG4KLU'nun fikri; Roger VK3KYY,
+Daniel F1RMB, Alex DL4LEX, Colin G4EML ve birçok kişinin emeği. Başlangıç noktam
+[jamarju'nun çatalı](https://github.com/jamarju/opengd77). Üçüncü taraf bileşenler ve
+lisansları [THIRD_PARTY_LICENSES.txt](flasher/THIRD_PARTY_LICENSES.txt) dosyasında.
+OpenGD77 lisansı geçerlidir. **Ticari kullanım yasaktır.**
+
+### Destek
+
+Yazılım ücretsiz ve ücretsiz kalacak. İşinize yaradıysa
+[☕ bir kahve ısmarlayabilirsiniz](https://buymeacoffee.com/ta8bmo). Bağış bir hediyedir;
+karşılığında lisans, destek ya da garanti verilmez. GitHub'da yıldız vermek de destektir.
+
+Hata ve öneriler için [issue açın](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues):
+modelinizi (10W/5W), firmware sürümünü ve modu yazın.
 
 73 de TA8BMO
 
@@ -286,137 +315,30 @@ karşılığında lisans, destek ya da garanti verilmez.
 
 # Español
 
-Mi propia versión del firmware OpenGD77 para el **TYT MD-UV390 Plus 10W**.
-
-Todo empezó con una pregunta: ¿puede esta radio decodificar sola una llamada
-5-Tonos (CCIR)? Todos, yo incluido, creíamos que el audio FM recibido nunca llega
-al procesador. Sí llega: el códec del HR-C6000 puede entregarlo por I2S, y en FM
-ese camino simplemente está sin usar. Con ese audio, un decodificador se
-convirtió en varios. No hace falta ningún hardware adicional, todo es software.
-
-**Qué añade**
-- 5-Tonos (CCIR): recepción y envío, ANI por canal, llamada selectiva, respuesta automática
-- Recepción DTMF (también los PTT-ID muy rápidos que suenan como un solo "bip") y registro de llamadas
-- Morse (CW): recepción, envío y práctica con el PTT como manipulador (sin transmitir)
-- APRS: recepción (últimas 16 estaciones, distancia, rumbo, brújula, por qué digi llegó),
-  mensajes, WhatsApp y e-mail por APRS, ajustes APRS editables en la radio
-- Correcciones de TX APRS: se envía la trama completa, preámbulo más largo, sin balizas en 0,0
-- Grabador de RX: graba cada transmisión FM que oyes (aprox. 1 hora), en carpetas por canal
-- Buscador de tonos CTCSS/DCS, caza del zorro, barrido de espectro que se detiene con la voz
-- Reloj por GPS, volumen muy bajo para la noche, brillo con SK1 + mando de volumen
-- Canales, zonas y contraseña de encendido gestionados desde la radio
-- Menús y manual de usuario en español, además de turco, inglés, ruso y alemán
-
-**Importante**
-- Hay dos archivos: `PLUS_10W` para el MD-UV390 Plus 10W y `5W` para el MD-UV390/MD-UV380
-  normal de 5W (mismo código, ajustes de 5W de OpenGD77). Ambos probados y funcionan bien.
-  No cargues el archivo de un modelo en el otro.
-- No he tocado la potencia de TX, la calibración, el PA ni las tablas de RF. Aun así es un
-  proyecto de aficionado: úsalo bajo tu propia responsabilidad y guarda copia de tu codeplug.
-- Nunca transmitas con el cable de programación conectado.
-- Para cargarlo, abre **[ta8bmo.github.io/OpenGD77-TA8BMO](https://ta8bmo.github.io/OpenGD77-TA8BMO/)**
-  en Chrome o Edge: elige versión y modelo, pon la radio en modo carga (PTT + tecla lateral
-  superior al encenderla), pulsa conectar y cargar. El donante MD-9600 para el códec AMBE ya
-  viene incluido; sin él no funciona la voz DMR. En Windows, una vez por equipo, ejecuta
-  `TA8BMO_Surucu_Kur.cmd` desde la página (opción 1) para el driver WinUSB.
-- Se aplica la licencia de OpenGD77. **Prohibido el uso comercial.**
-
-**Apoyar el proyecto:** el firmware es y será siempre gratuito. Si te ha sido útil y
-quieres invitarme a un té, un donativo es muy bienvenido. Es un regalo, no una
-compra: no incluye licencia, soporte ni garantía.
-[☕ buymeacoffee.com/ta8bmo](https://buymeacoffee.com/ta8bmo)
-
-73 de TA8BMO
-
----
+Firmware basado en OpenGD77 para el TYT MD-UV390 / MD-UV380: **DMR, FM, P25, YSF, NXDN,
+M17 y D-STAR**, doble escucha A/B y menús en español. Se carga desde el navegador con el
+**[cargador web](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome o Edge):
+modo de carga con **PTT + tecla lateral superior** al encender; luego elige versión, modelo
+(Plus 10W o 5W) e idioma. No cargues el archivo de un modelo en el otro. No se ha tocado la
+potencia ni la calibración; aun así, úsalo bajo tu responsabilidad y nunca transmitas con el
+cable conectado. Licencia OpenGD77: **prohibido el uso comercial**.
 
 # Русский
 
-Моя собственная версия прошивки OpenGD77 для **TYT MD-UV390 Plus 10W**.
-
-Всё началось с одного вопроса: может ли эта радиостанция сама декодировать
-вызов 5-Tone (CCIR)? Все, включая меня, считали, что принятый FM-звук не доходит
-до процессора. Оказалось, доходит: кодек HR-C6000 может передать его по I2S, а в
-режиме FM этот путь просто не используется. Из одного декодера получилось
-несколько. Никакого дополнительного железа, только программа.
-
-**Что добавлено**
-- 5-Tone (CCIR): приём и передача, ANI для каждого канала, селективный вызов, автоответ
-- Приём DTMF (включая очень быстрые PTT-ID, которые звучат как один «бип») и журнал вызовов
-- Морзе (CW): приём, передача и тренажёр с PTT в роли ключа (без передачи в эфир)
-- APRS: приём (последние 16 станций, расстояние, азимут, компас, через какой digi пришёл пакет),
-  сообщения, WhatsApp и e-mail через APRS, настройки APRS прямо на радиостанции
-- Исправления передачи APRS: кадр уходит полностью, длиннее преамбула, нет маяков с позицией 0,0
-- Запись приёма: записывает каждую услышанную FM-передачу (около 1 часа), по папкам каналов
-- Поиск тона CTCSS/DCS, «охота на лис», сканирование спектра с остановкой на речи
-- Часы по GPS, очень тихая громкость для ночи, яркость через SK1 + ручку громкости
-- Каналы, зоны и пароль включения настраиваются на самой радиостанции
-- Меню и руководство на русском (с кириллицей в шрифтах рации), а также на турецком, английском, испанском и немецком
-
-**Важно**
-- Два файла: `PLUS_10W` для MD-UV390 Plus 10W и `5W` для обычной MD-UV390/MD-UV380
-  на 5 Вт (тот же код, настройки 5 Вт от OpenGD77). Оба проверены и работают нормально.
-  Не загружайте файл одной модели в другую.
-- Мощность передатчика, калибровку, PA и RF-таблицы я не трогал. И всё же это
-  любительский проект: используйте на свой риск и сохраните копию кодплага.
-- Никогда не передавайте с подключённым кабелем программирования.
-- Для прошивки откройте **[ta8bmo.github.io/OpenGD77-TA8BMO](https://ta8bmo.github.io/OpenGD77-TA8BMO/)**
-  в Chrome или Edge: выберите версию и модель, переведите рацию в режим загрузки (PTT +
-  верхняя боковая кнопка при включении), нажмите «подключить» и «прошить». Донор MD-9600
-  для кодека AMBE уже включён; без него голос DMR не работает. В Windows один раз на
-  компьютер запустите со страницы `TA8BMO_Surucu_Kur.cmd` (пункт 1) для драйвера WinUSB.
-- Действует лицензия OpenGD77. **Коммерческое использование запрещено.**
-
-**Поддержать проект:** прошивка бесплатна и всегда будет бесплатной. Если она вам
-пригодилась и вы хотите угостить меня чаем, буду очень рад. Это подарок, а не
-покупка: лицензия, поддержка или гарантия не предоставляются.
-[☕ buymeacoffee.com/ta8bmo](https://buymeacoffee.com/ta8bmo)
-
-73 de TA8BMO
-
----
+Прошивка на основе OpenGD77 для TYT MD-UV390 / MD-UV380: **DMR, FM, P25, YSF, NXDN, M17
+и D-STAR**, двойной приём A/B и меню на русском. Прошивается из браузера через
+**[веб-загрузчик](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome или Edge):
+режим загрузки — **PTT + верхняя боковая кнопка** при включении, затем выберите версию,
+модель (Plus 10W или 5W) и язык. Не загружайте файл одной модели в другую. Мощность и
+калибровка не изменены; всё же используйте на свой риск и не передавайте с подключённым
+кабелем. Лицензия OpenGD77: **коммерческое использование запрещено**.
 
 # Deutsch
 
-Meine eigene OpenGD77-Firmware für das **TYT MD-UV390 Plus 10W**.
-
-Alles begann mit einer Frage: Kann dieses Funkgerät einen 5-Ton-Ruf (CCIR) selbst
-decodieren? Alle, mich eingeschlossen, dachten, das empfangene FM-Audio erreiche
-den Prozessor nie. Es tut es doch: Der Codec des HR-C6000 kann es über I2S
-liefern, und im FM-Betrieb liegt dieser Weg einfach brach. Aus einem Decoder
-wurden mehrere. Keine Zusatzhardware, alles nur Software.
-
-**Was es bringt**
-- 5-Ton (CCIR): Empfang und Senden, ANI pro Kanal, Selektivruf, Auto-Antwort
-- DTMF-Empfang (auch sehr schnelle PTT-IDs, die wie ein einzelnes „Piep" klingen) und Anruf-Log
-- Morse (CW): Empfang, Senden und Übung mit der PTT als Taste (ohne zu senden)
-- APRS: Empfang (letzte 16 Stationen, Entfernung, Richtung, Kompass, über welchen Digi),
-  Nachrichten, WhatsApp und E-Mail über APRS, APRS-Einstellungen direkt am Gerät
-- APRS-Sendekorrekturen: ganzer Frame wird gesendet, längere Präambel, keine 0,0-Baken
-- RX-Recorder: nimmt jede gehörte FM-Aussendung auf (etwa 1 Stunde), nach Kanal in Ordnern
-- Tonsuche CTCSS/DCS, Fuchsjagd, Spektrum-Scan mit Stopp bei Sprache
-- GPS-Uhr, sehr leise Lautstärke für die Nacht, Helligkeit über SK1 + Lautstärkeknopf
-- Kanäle, Zonen und Einschaltpasswort werden am Gerät selbst eingerichtet
-- Menüs und Handbuch auf Deutsch, dazu Türkisch, Englisch, Spanisch und Russisch
-
-**Wichtig**
-- Zwei Dateien: `PLUS_10W` für das MD-UV390 Plus 10W und `5W` für das normale 5W
-  MD-UV390/MD-UV380 (gleicher Code, OpenGD77s 5W-Einstellungen). Beide getestet und
-  laufen einwandfrei. Lade nie die Datei des einen Modells ins andere.
-- Sendeleistung, Kalibrierung, PA und RF-Tabellen habe ich nicht angetastet. Dennoch ist
-  es ein Hobby-Build: Nutzung auf eigenes Risiko, sichere dein Codeplug.
-- Sende nie mit angeschlossenem Programmierkabel.
-- Zum Flashen **[ta8bmo.github.io/OpenGD77-TA8BMO](https://ta8bmo.github.io/OpenGD77-TA8BMO/)**
-  in Chrome oder Edge öffnen: Version und Modell wählen, Gerät in den Lademodus bringen
-  (PTT + obere Seitentaste beim Einschalten), verbinden und flashen. Der MD-9600-Donor für
-  den AMBE-Codec ist schon dabei; ohne ihn funktioniert DMR-Sprache nicht. Unter Windows
-  einmal pro Rechner `TA8BMO_Surucu_Kur.cmd` von der Seite starten (Option 1) für den
-  WinUSB-Treiber.
-- Es gilt die OpenGD77-Lizenz. **Keine kommerzielle Nutzung.**
-
-**Das Projekt unterstützen:** Die Firmware ist und bleibt kostenlos. Wenn sie dir
-nützt und du mir einen Tee ausgeben möchtest, freue ich mich sehr. Es ist ein
-Geschenk, kein Kauf: keine Lizenz, kein Support, keine Garantie.
-[☕ buymeacoffee.com/ta8bmo](https://buymeacoffee.com/ta8bmo)
-
-73 de TA8BMO
+Firmware auf Basis von OpenGD77 für das TYT MD-UV390 / MD-UV380: **DMR, FM, P25, YSF, NXDN,
+M17 und D-STAR**, A/B-Doppelempfang und Menüs auf Deutsch. Geflasht wird im Browser mit dem
+**[Web-Loader](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome oder Edge):
+Lademodus mit **PTT + obere Seitentaste** beim Einschalten, dann Version, Modell (Plus 10W
+oder 5W) und Sprache wählen. Nie die Datei des einen Modells ins andere laden. Leistung und
+Kalibrierung sind unverändert; trotzdem auf eigenes Risiko, und nie mit angeschlossenem Kabel
+senden. OpenGD77-Lizenz: **keine kommerzielle Nutzung**.
