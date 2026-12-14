@@ -89,7 +89,30 @@ async function writeCodeplug(link, image, progress) {
 
 // Bytes a read-back may legitimately show differently: the radio never overwrites its
 // QuickKeys, and a read of the VFO area returns the live VFOs.
-const VERIFY_SKIP = [[0x7524, 0x7538], [0x7590, 0x7590 + 128]];
+const VFO_START = 0x7590, VFO_LENGTH = 2 * 56;
+const VERIFY_SKIP = [[0x7524, 0x7538], [VFO_START, VFO_START + VFO_LENGTH]];
+
+// A read that covers both VFOs returns the live ones; a read of one VFO alone returns what is stored.
+// So the VFOs are checked here, one at a time. Returns the differing offsets.
+async function verifyVfos(link, written) {
+  const bad = [];
+  for (let at = VFO_START; at < VFO_START + VFO_LENGTH; at += 56) {
+    const back = await link.read(AREA.FLASH, at, 56);
+    for (let i = 0; i < 56; i++) if (back[i] !== written[at + i]) bad.push(at + i);
+  }
+  return bad;
+}
+
+// What a .g77 file must look like before it is written to a radio. Returns a text key, or '' when fine.
+function codeplugProblem(image) {
+  if (image.length !== CODEPLUG_SIZE) return 'badFile';
+  const first = image[0x80];
+  let same = true;
+  for (let i = 0x80; i < CODEPLUG_SIZE && same; i++) same = image[i] === first;
+  if (same) return 'fileBlank';
+  for (let i = 0; i < 7; i++) if (image[i] !== 'MD-760P'.charCodeAt(i)) return 'fileNotMduv';
+  return '';
+}
 
 // Returns the file offsets that differ (empty = verified).
 function compareForVerify(written, readBack) {

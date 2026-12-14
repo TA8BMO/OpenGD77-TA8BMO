@@ -33,6 +33,13 @@ const CPS_TEXT = {
     openHint: 'Bir .g77 dosyası seçin; özeti gösterilir ve düzenleyicide açılır. Dosya bilgisayarınızdan çıkmaz.',
     openBtn: 'Dosya seç',
     badFile: 'Bu dosya 128 KB\'lık bir OpenGD77 kodplug dosyası değil ({n} bayt).',
+    fileNotMduv: 'Bu dosya MD-UV380/390 kodplug\'ı olarak tanınmadı (MD-760P imzası yok). Açılabilir ve kaydedilebilir ama telsize yazılmaz.',
+    fileBlank: 'Bu dosya boş (bütün baytlar aynı). Açılmadı.',
+    restoreOtherLink: 'Geri yükleme yalnızca yedeğin alındığı bağlantıda yapılır. Yedek dosyası İndirilenler\'de: "Dosya aç" ile açıp yazabilirsiniz.',
+    backupInFile: 'Yazmadan önce alınan yedek İndirilenler\'de: {name}. Geri dönmek için "Dosya aç" ile açıp telsize yazın.',
+    legacyZonesWrite: 'Bu kodplug eski 16 kanallı bölge biçiminde. Web CPS bu biçimi yazmaz: önce resmî OpenGD77 CPS\'te açıp kaydedin.',
+    legacyZonesOpen: 'Eski 16 kanallı bölge biçimi: bölgeler yalnızca gösteriliyor, telsize yazma kapalı.',
+    writeNoChannels: 'Bu kodplug\'da hiç kanal yok. Yine de telsize yazılsın mı?',
     err_noWebSerial: 'Bu tarayıcı Web Serial desteklemiyor. Chrome veya Edge kullanın.',
     err_noPortChosen: 'Telsiz seçilmedi. Listede görünmüyorsa: telsiz açık mı, kablo takılı mı, telsiz yükleme modunda değil mi?',
     err_openFailed: 'Telsizin bağlantı noktası açılamadı. Resmi CPS ya da başka bir program açıksa kapatıp tekrar deneyin.',
@@ -98,6 +105,13 @@ const CPS_TEXT = {
     openHint: 'Pick a .g77 file to see its summary and open it in the editor. The file does not leave your computer.',
     openBtn: 'Choose file',
     badFile: 'This is not a 128 KB OpenGD77 codeplug file ({n} bytes).',
+    fileNotMduv: 'This file is not recognised as an MD-UV380/390 codeplug (no MD-760P signature). It can be opened and saved, but not written to a radio.',
+    fileBlank: 'This file is blank (every byte the same). Not opened.',
+    restoreOtherLink: 'A backup is restored only over the connection it was read on. The backup file is in Downloads: open it with "Open file" and write it.',
+    backupInFile: 'The backup taken before writing is in Downloads: {name}. To go back, open it with "Open file" and write it to the radio.',
+    legacyZonesWrite: 'This codeplug uses the old 16-channel zone layout. The Web CPS does not write it: open and save it in the official OpenGD77 CPS first.',
+    legacyZonesOpen: 'Old 16-channel zone layout: zones are shown only, writing to the radio is off.',
+    writeNoChannels: 'This codeplug has no channels. Write it to the radio anyway?',
     err_noWebSerial: 'This browser has no Web Serial. Use Chrome or Edge.',
     err_noPortChosen: 'No radio chosen. If it is not in the list: is it on, is the cable in, is it out of loader mode?',
     err_openFailed: 'The radio\'s port could not be opened. Close the official CPS or any other program and try again.',
@@ -201,6 +215,7 @@ async function connect() {
   if (cps.busy) return;
   cps.busy = true;
   banner($('connectStatus'), '', t('connecting'));
+  forgetBackup();
   let link = null;
   try {
     const port = await RadioLink.request();
@@ -224,8 +239,17 @@ async function connect() {
   }
 }
 
+// The one-click restore belongs to one connection. The backup file stays in Downloads.
+function forgetBackup() {
+  const had = !!cps.backup;
+  cps.backup = null; cps.backupLink = null;
+  $('restoreBtn').hidden = true;
+  if (had && cps.backupName) banner($('writeStatus'), 'warn', t('backupInFile', { name: cps.backupName }));
+}
+
 async function disconnect() {
   if (cps.busy) return;
+  forgetBackup();
   if (cps.link) await cps.link.close();
   cps.link = null; cps.info = null;
   banner($('connectStatus'), '', '');
@@ -263,7 +287,7 @@ function modeMismatch(cp, image) {
 async function writeAndVerify(link, image, expected) {
   cps.retries = await writeCodeplug(link, image, progressTo('wWriting'));
   const back = await readCodeplug(link, progressTo('wVerifying'));
-  const bad = compareForVerify(image, back);
+  const bad = compareForVerify(image, back).concat(await verifyVfos(link, image));
   const mismatch = expected && modeMismatch(expected, back);
   if (mismatch) throw new Error(t('modeMismatch', { n: mismatch }));
   return bad;
@@ -285,8 +309,14 @@ async function writeRadio(restore) {
     banner(status, 'error', t('writeNeedsChannelModes'));
     return;
   }
+  // A backup is written back only to the radio it was read from, in the same connection.
+  if (restore && (!cps.backup || cps.backupLink !== cps.link)) { forgetBackup(); banner(status, 'error', t('restoreOtherLink')); return; }
   const image = restore ? cps.backup : editorCodeplug?.toImage();
   if (!image) { banner(status, 'error', t('writeNeedsCodeplug')); return; }
+  const problem = codeplugProblem(image);
+  if (problem) { banner(status, 'error', t(problem, { n: image.length })); return; }
+  if (!restore && editorCodeplug && editorCodeplug.legacyZones) { banner(status, 'error', t('legacyZonesWrite')); return; }
+  if (!restore && editorCodeplug && !editorCodeplug.channels.size && !window.confirm(t('writeNoChannels'))) return;
   const expected = restore ? null : editorCodeplug;
   const mismatch = expected && modeMismatch(expected, image);
   if (mismatch) { banner(status, 'error', t('modeMismatch', { n: mismatch })); return; }
@@ -309,6 +339,7 @@ async function writeRadio(restore) {
       // A fresh backup of what is in the radio right now, downloaded before anything is written.
       const backup = await readCodeplug(link, progressTo('wBackup'));
       cps.backup = backup;
+      cps.backupLink = link;
       cps.backupName = 'backup_before_write_' + stamp() + '.g77';
       downloadFile(backup, cps.backupName);
       banner(status, '', t('wBackupSaved', { name: cps.backupName }));
@@ -430,11 +461,13 @@ function saveBackup() {
 
 async function openFile(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (bytes.length !== CODEPLUG_SIZE) {
-    banner($('openStatus'), 'error', t('badFile', { n: bytes.length }));
+  const problem = codeplugProblem(bytes);
+  if (problem === 'badFile' || problem === 'fileBlank') {
+    banner($('openStatus'), 'error', t(problem, { n: bytes.length }));
     return;
   }
-  banner($('openStatus'), '', '');
+  // Opened, but it can only be looked at and saved: writing refuses it (see writeRadio).
+  banner($('openStatus'), problem ? 'warn' : '', problem ? t(problem) : '');
   cps.image = bytes;
   cps.imageName = file.name;
   await showSummary();
@@ -474,6 +507,7 @@ function init() {
       if (cps.link && e.target === cps.link.port) {
         cps.link.closed = true;
         cps.link = null; cps.info = null;
+        forgetBackup();
         banner($('connectStatus'), 'error', t('err_disconnected'));
         setConnected(false);
       }

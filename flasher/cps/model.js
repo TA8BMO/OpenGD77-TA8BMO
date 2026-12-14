@@ -401,13 +401,21 @@ class Codeplug {
       if (!hasName(image, at)) continue;
       this.contacts.set(i + 1, decodeContact(image.slice(at, at + M.CONTACT_SIZE), i + 1));
     }
+    // Same test as the firmware (codeplugInitChannelsPerZone): with 80 channels per zone, 0x806F is the high
+    // byte of a channel number (0..4); with the old 16-channel layout it is the 0xFF end of zone 2's name.
+    // The old layout is shown only: toImage() leaves its bytes as they are and writing to a radio is refused.
+    // With no zone in use there is nothing to misread, and zones added here use the 80-channel layout.
+    let anyZone = false;
+    for (let i = 0; i < 9; i++) if (image[M.ZONE_INUSE + i]) anyZone = true;
+    this.legacyZones = anyZone && image[0x806F] > 4;
+    const zoneSize = this.legacyZones ? 48 : M.ZONE_SIZE, zoneChannels = this.legacyZones ? 16 : M.ZONE_CH_MAX;
     this.zones = new Map();
     for (let i = 0; i < M.ZONE_MAX; i++) {
       if (!(image[M.ZONE_INUSE + (i >> 3)] & (1 << (i & 7)))) continue;
-      const at = M.ZONE_LIST + (i * M.ZONE_SIZE);
+      const at = M.ZONE_LIST + (i * zoneSize);
       if (!hasName(image, at)) continue;
-      const raw = image.slice(at, at + M.ZONE_SIZE);
-      this.zones.set(i + 1, { number: i + 1, raw, name: readName(raw, 0, 16), channels: decodeNumberList(raw, M.ZONE_CH_MAX), dirty: false });
+      const raw = image.slice(at, at + zoneSize);
+      this.zones.set(i + 1, { number: i + 1, raw, name: readName(raw, 0, 16), channels: decodeNumberList(raw, zoneChannels), dirty: false });
     }
     this.tgLists = new Map();
     for (let i = 0; i < M.TGL_MAX; i++) {
@@ -611,7 +619,8 @@ class Codeplug {
       if (c.dirty) encodeContact(c);
       img.set(c.raw, M.CONTACTS + ((c.number - 1) * M.CONTACT_SIZE));
     }
-    // Zones: slot bytes and the in-use bitmap
+    // Zones: slot bytes and the in-use bitmap (the old 16-channel layout is never rewritten)
+    if (!this.legacyZones) {
     for (const n of this.removed.zones) {
       const at = M.ZONE_LIST + ((n - 1) * M.ZONE_SIZE);
       img.fill(0xFF, at, at + M.ZONE_SIZE);
@@ -623,6 +632,7 @@ class Codeplug {
     // Only the bits of zones added or removed here change.
     for (const z of this.zones.values()) img[M.ZONE_INUSE + ((z.number - 1) >> 3)] |= 1 << ((z.number - 1) & 7);
     for (const n of this.removed.zones) img[M.ZONE_INUSE + ((n - 1) >> 3)] &= ~(1 << ((n - 1) & 7));
+    }
     // TG lists: the length byte is the number of contacts + 1, 0 = unused
     for (const n of this.removed.tgLists) {
       const at = M.TGL + ((n - 1) * M.TGL_SIZE);

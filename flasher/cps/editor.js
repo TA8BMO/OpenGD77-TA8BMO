@@ -44,6 +44,8 @@ Object.assign(CPS_TEXT.tr, {
   eName: 'Ad boş olamaz.', eFreq: 'Frekans 100–600 MHz arasında olmalı.', eTone: 'Ton anlaşılmadı: {v}', eId: 'ID 1 ile 16777215 arasında olmalı.',
   wBand: 'Uyarı: bu frekans telsizin bantları (136–174 / 400–480 MHz) dışında.',
   csvDone: '✓ İçe aktarıldı: {files}.', csvProblems: '{n} satırda sorun var (atlandı ya da eksik kaldı):', csvNone: 'Tanınan CSV dosyası yok (Channels.csv, Contacts.csv, TG_Lists.csv, Zones.csv).',
+  csvRefused: 'İçe aktarılmadı, kodplug değişmedi:', csvBadHeader: 'başlık satırı "{h}" ile başlamıyor (resmî CPS biçimi değil)', csvEmpty: 'dosyada satır yok', csvNoValid: 'geçerli satır yok',
+  csvConfirmHead: 'CSV dosyaları tabloların yerine geçecek:', csvModeLoss: '{n} All Mode kanalı DMR/FM\'e dönecek (CSV bu ayarları taşımaz, kanal adı ya da frekansı değişti): {list}', csvCancelled: 'İptal edildi, kodplug değişmedi.',
   pColumns: 'sütun eksik', pValue: 'geçersiz değer', pFull: 'tablo dolu', pContact: 'kişi bulunamadı', pTgList: 'TG listesi bulunamadı',
   pChannel: 'kanal bulunamadı', pTone: 'ton/susturma anlaşılmadı', line: 'satır',
   tabRadio: 'Telsiz ayarları', bootSection: 'Açılış ekranı', vfoSection: 'VFO başlangıç frekansları',
@@ -97,8 +99,16 @@ Object.assign(CPS_TEXT.en, {
   eName: 'The name cannot be empty.', eFreq: 'The frequency must be 100–600 MHz.', eTone: 'Tone not understood: {v}', eId: 'The ID must be 1 to 16777215.',
   wBand: 'Warning: this frequency is outside the radio\'s bands (136–174 / 400–480 MHz).',
   csvDone: '✓ Imported: {files}.', csvProblems: '{n} lines had problems (skipped or left incomplete):', csvNone: 'No known CSV file (Channels.csv, Contacts.csv, TG_Lists.csv, Zones.csv).',
+  csvRefused: 'Not imported, the codeplug is unchanged:', csvBadHeader: 'the header row does not start with "{h}" (not the official CPS layout)', csvEmpty: 'the file has no rows', csvNoValid: 'no valid row',
+  csvConfirmHead: 'The CSV files will replace these tables:', csvModeLoss: '{n} All Mode channels will become DMR/FM (the CSV does not carry these settings, and the name or frequency changed): {list}', csvCancelled: 'Cancelled, the codeplug is unchanged.',
   pColumns: 'missing columns', pValue: 'invalid value', pFull: 'table full', pContact: 'contact not found', pTgList: 'TG list not found',
   pChannel: 'channel not found', pTone: 'tone/squelch not understood', line: 'line',
+  tabRadio: 'Radio settings', bootSection: 'Boot screen', vfoSection: 'VFO start frequencies',
+  bootPicture: 'Picture', bootText: 'Text', bootLine1: 'Line 1', bootLine2: 'Line 2',
+  passwordEnabled: 'Power-on password', password: 'Password (1–6 digits)', radioSettingsHint: 'Pick a 128×64 picture for the boot image. A melody .bin file must be 512 bytes.',
+  vfoA: 'VFO A', vfoB: 'VFO B', rxStart: 'RX frequency (MHz)', txStart: 'TX frequency (MHz)',
+  radioSettingsSaved: 'Settings saved to the codeplug.',
+  imageUpload: 'Upload boot picture (128 × 64)', melodyUpload: 'Upload boot melody (.bin, 512 bytes)', mediaSaved: 'File added to the codeplug.', mediaInvalid: 'The picture could not be read. A melody file must be 512 bytes.', radioSettingsInvalid: 'The password must be 1–6 digits. Enter frequencies between 100 and 600 MHz.',
   leaveWarning: 'There are unsaved changes.',
 });
 
@@ -152,7 +162,7 @@ function editorLoad(image) {
   $('editor').hidden = false;
   $('edCallsign').value = ed.cp.callsign;
   $('edDmrId').value = ed.cp.dmrId || '';
-  banner($('csvStatus'), '', '');
+  banner($('csvStatus'), ed.cp.legacyZones ? 'warn' : '', ed.cp.legacyZones ? t('legacyZonesOpen') : '');
   editorRender();
 }
 
@@ -241,7 +251,7 @@ function renderRadioSettings() {
   save.addEventListener('click',()=>{
     const password=pin.value.trim();
     const values=[...document.querySelectorAll('[data-vfo-rx],[data-vfo-tx]')].map(input=>Number(input.value));
-    if ((password&&!/^\\d{1,6}$/.test(password))||values.some(v=>!(v>=100&&v<=600))) {
+    if ((password&&!/^[0-9]{1,6}$/.test(password))||values.some(v=>!(v>=100&&v<=600))) {
       status.className='banner error'; status.textContent=t('radioSettingsInvalid'); status.hidden=false; return;
     }
     radio.password=password; radio.passwordEnabled=enabled.checked&&password.length>0;
@@ -399,10 +409,28 @@ async function exportCsv() {
 async function importCsv(fileList) {
   const files = [];
   for (const f of fileList) files.push({ name: f.name, text: await f.text() });
-  const problems = [];
-  const done = importCsvFiles(ed.cp, files, problems);
+  const problems = [], fatal = [];
+  // Imported into a copy: the codeplug on screen changes only after every file checked out and the user agreed.
+  const trial = new Codeplug(ed.cp.toImage());
+  const done = importCsvFiles(trial, files, problems, fatal);
   const box = $('csvStatus');
+  if (fatal.length) {
+    banner(box, 'error', t('csvRefused') + '\n' + fatal.map(([f, kind, v]) => '• ' + f + ': ' + t({ header: 'csvBadHeader', empty: 'csvEmpty', noValid: 'csvNoValid' }[kind], { h: v })).join('\n'));
+    return;
+  }
   if (!done.length) { banner(box, 'error', t('csvNone')); return; }
+  const lines = [t('csvConfirmHead')];
+  for (const [k, label] of [['channels', 'tabChannels'], ['zones', 'tabZones'], ['contacts', 'tabContacts'], ['tgLists', 'tabTgLists']]) {
+    if (ed.cp[k].size !== trial[k].size || done.some((f) => ({ channels: /channels/i, zones: /zones/i, contacts: /contacts/i, tgLists: /tg.?lists?/i })[k].test(f))) {
+      lines.push('• ' + t(label) + ': ' + ed.cp[k].size + ' → ' + trial[k].size);
+    }
+  }
+  // All Mode settings (P25, YSF, NXDN, M17, D-STAR) are not in the CSV layout: name the channels that lose theirs.
+  const lost = [...ed.cp.channels.values()].filter((c) => c.mode >= 2 && !((trial.channels.get(c.number) || {}).mode >= 2));
+  if (lost.length) lines.push(t('csvModeLoss', { n: lost.length, list: lost.slice(0, 8).map((c) => c.number + ' ' + c.name).join(', ') + (lost.length > 8 ? ', …' : '') }));
+  if (problems.length) lines.push(t('csvProblems', { n: problems.length }));
+  if (!window.confirm(lines.join('\n'))) { banner(box, '', t('csvCancelled')); return; }
+  ed.cp = trial;
   let msg = t('csvDone', { files: done.join(', ') });
   if (problems.length) {
     const what = { columns: 'pColumns', value: 'pValue', full: 'pFull', contact: 'pContact', tgList: 'pTgList', channel: 'pChannel', tone: 'pTone', aprs: 'pAprs' };

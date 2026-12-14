@@ -253,12 +253,23 @@ function importZonesCsv(cp, rows, problems) {
 }
 
 // files: [{name, text}]. Imported in the order the references need: contacts, TG lists, channels, zones.
-function importCsvFiles(cp, files, problems) {
-  const steps = [[/contacts/i, importContactsCsv], [/tg.?lists?/i, importTgListsCsv], [/channels/i, importChannelsCsv], [/zones/i, importZonesCsv]];
+// Each file replaces its whole table, so call this on a copy of the codeplug (see editor importCsv):
+// a file with the wrong header, no rows or no valid row is reported in `fatal` and the copy is thrown away.
+function importCsvFiles(cp, files, problems, fatal) {
+  const steps = [[/contacts/i, importContactsCsv, 'Contact Name', 'contacts'], [/tg.?lists?/i, importTgListsCsv, 'TG List Name', 'tgLists'],
+    [/channels/i, importChannelsCsv, 'Channel Number', 'channels'], [/zones/i, importZonesCsv, 'Zone Name', 'zones']];
   const done = [];
-  for (const [re, fn] of steps) {
+  for (const [re, fn, header, table] of steps) {
     const f = files.find((x) => re.test(x.name));
-    if (f) { fn(cp, csvParse(f.text), problems); done.push(f.name); }
+    if (!f) continue;
+    const rows = csvParse(f.text).filter((r) => r.some((c) => String(c).trim() !== ''));
+    const first = rows.length ? String(rows[0][0]).replace(/^\uFEFF/, '').trim() : '';
+    if (!rows.length) { fatal.push([f.name, 'empty']); continue; }
+    if (first !== header) { fatal.push([f.name, 'header', header]); continue; }
+    if (rows.length < 2) { fatal.push([f.name, 'empty']); continue; }
+    fn(cp, rows, problems);
+    if (!cp[table].size) { fatal.push([f.name, 'noValid']); continue; }
+    done.push(f.name);
   }
   return done;
 }

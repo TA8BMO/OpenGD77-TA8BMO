@@ -126,7 +126,8 @@ The step-by-step setup, including Tailscale, is on the
 
 - TX power, calibration, the PA and the RF tables are untouched. Even so, this is a
   hobby build: use it at your own risk and keep a backup of your codeplug.
-- Never transmit with the programming cable connected.
+- Never transmit with the programming cable connected. The one exception is Link, which is
+  made for it: lowest power and an outdoor antenna, as described above.
 - To go back, pick **Classic v1.2** in the loader, or flash the official OpenGD77.
 
 ## FAQ
@@ -275,7 +276,8 @@ Tailscale dahil adım adım kurulum **[telefon sayfasında](https://ta8bmo.githu
 
 - TX gücüne, kalibrasyona, PA'ya ve RF tablolarına dokunulmadı. Yine de hobi amaçlı bir
   sürüm: risk sizde, kodplug yedeğinizi alın.
-- Programlama kablosu takılıyken asla yayın yapmayın.
+- Programlama kablosu takılıyken asla yayın yapmayın. Tek istisna, bunun için yapılmış Link:
+  en düşük güç ve yukarıda anlatılan dış anten ile.
 - Geri dönmek için yükleyicide **Klasik v1.2**'yi seçin ya da resmi OpenGD77'yi yükleyin.
 
 ### Sık sorulanlar

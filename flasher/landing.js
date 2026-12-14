@@ -145,7 +145,9 @@ fetch('firmware/index.json', { cache: 'no-cache' })
   .then((r) => (r.ok ? r.json() : null))
   .then((j) => {
     if (!j || !j.releases || !j.releases.length) return;
-    latestRelease = j.releases[0];
+    // Only an All Mode release (v2.0 on) is announced as one: before v2.0 is out, the strip stays hidden.
+    latestRelease = j.releases.find((r) => parseFloat(String(r.tag).replace(/^v/i, '')) >= 2) || null;
+    if (!latestRelease) return;
     const v = document.getElementById('amVersion');
     if (v) v.textContent = latestRelease.tag;
     landingSetLang(currentLang);
