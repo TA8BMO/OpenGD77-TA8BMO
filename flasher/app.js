@@ -207,7 +207,7 @@ function renderVersions() {
 
 // v2.0 on: one file per model and menu language ("10W:TR"); the older releases have
 // one file per model, with every language in it.
-const RADIO_LANGS = [['TR', 'Türkçe'], ['EN', 'English'], ['ES', 'Español'], ['RU', 'Русский'], ['DE', 'Deutsch']];
+const RADIO_LANGS = [['TR', 'Türkçe'], ['EN', 'English'], ['ES', 'Español'], ['RU', 'Русский'], ['DE', 'Deutsch'], ['FR', 'Français'], ['PT', 'Português (BR)']];
 const releaseLangs = rel => (rel && rel.languages) || [];
 const selectedRadioLang = () => document.querySelector('input[name="radioLang"]:checked')?.value;
 

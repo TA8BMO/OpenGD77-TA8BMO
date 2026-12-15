@@ -13,7 +13,7 @@ and use your radio from your phone.
 **[📱 Phone app](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)** ·
 **[📦 Releases](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest)**
 
-*Türkçe aşağıda · Español, Русский, Deutsch: short summaries at the end.*
+*Türkçe aşağıda · Español, Русский, Deutsch: short summaries at the end. Menus also in French and Portuguese.*
 
 > ⭐ If this firmware is useful to you, please give the repository a star. It helps
 > other hams find it.
@@ -55,7 +55,7 @@ Each channel keeps its own mode and settings. Set the mode on the radio
 - **New look:** three main menu designs (Keypad, Dial, Scale), new channel and VFO screens
 - **Band scope** and **Near Signal** (finds the strongest transmission nearby)
 - **Link:** with the radio on a PC, listen, see its screen and talk from your phone
-- **One menu language per file:** Turkish, English, Spanish, Russian or German,
+- **One menu language per file:** Turkish, English, Spanish, Russian, German, French or Portuguese (Brazil),
   picked in the web loader. Changing the language keeps your channels
 - **APRS:** a separate TX frequency for beacons (for example 144.390), also from DMR channels
 - **Fixes:**
@@ -217,7 +217,7 @@ Web CPS'te seçilir.
 - **Yeni görünüm:** üç ana menü tasarımı (Tuşlar, Kadran, Skala), yeni kanal ve VFO ekranları
 - **Band scope** ve **Yakın Sinyal** (yakındaki en güçlü yayını bulur)
 - **Link:** telsiz evdeki bilgisayara bağlıyken telefondan dinleme, ekranı görme ve konuşma
-- **Dosya başına tek menü dili:** Türkçe, İngilizce, İspanyolca, Rusça ya da Almanca;
+- **Dosya başına tek menü dili:** Türkçe, İngilizce, İspanyolca, Rusça, Almanca, Fransızca ya da Portekizce (Brezilya);
   web yükleyicide seçilir. Dil değiştirmek kanalları silmez
 - **APRS:** beacon için ayrı gönderme frekansı (örneğin 144.390), DMR kanallarından da
 - **Düzeltmeler:**

@@ -3,7 +3,7 @@
 
 const LANDING_TEXT = {
   tr: {
-    announce: '{v} yayında: All Mode, MD-UV390 Plus 10W ve MD-UV390 / MD-UV380 5W, beş menü dili · <b>Sürüm notları →</b>',
+    announce: '{v} yayında: All Mode, MD-UV390 Plus 10W ve MD-UV390 / MD-UV380 5W, yedi menü dili · <b>Sürüm notları →</b>',
     pill: 'TYT MD-UV390 / MD-UV380 için',
     heroTitle: 'Tek telsizde <em>yedi mod</em>.',
     lead: 'OpenGD77 tabanlı TA8BMO All Mode: DMR ve FM\'in yanında APRS, 5-Ton, P25, NXDN, YSF, M17 ve D-STAR. Menü dilini siz seçersiniz, kurulum tarayıcıdan.',
@@ -46,7 +46,7 @@ const LANDING_TEXT = {
     ft5: 'Band scope ve Yakın Sinyal', fp5: 'Bandı tarayıp hareketi gösterir; Yakın Sinyal çevredeki en güçlü yayını bulur.',
     ft6: 'Telefondan Link', fp6: 'Telsiz bilgisayara bağlıyken telefondan dinleyin, ekranını görün, konuşun. Android uygulaması ve iPhone için web.',
     fp7: 'Kanal, bölge ve kişi düzenleme; CSV; otomatik yedekle telsize yazma.',
-    ft8: 'Menü dilini siz seçin', fp8: 'Yüklerken Türkçe, İngilizce, İspanyolca, Rusça ya da Almanca. Başka dile geçince kanallarınız silinmez.',
+    ft8: 'Menü dilini siz seçin', fp8: 'Yüklerken Türkçe, İngilizce, İspanyolca, Rusça, Almanca, Fransızca ya da Portekizce. Başka dile geçince kanallarınız silinmez.',
     stepsTitle: 'Üç adımda kurulum',
     st1: 'Yükleme moduna alın', sp1: 'Telsizi kapatın, kabloyu takın, PTT ile üst yan tuşa basılı tutarak açın.',
     st2: 'Sürüm, model ve dil', sp2: 'Sürümü, telsizinizin modelini (10W ya da 5W) ve menü dilini seçin.',
@@ -57,7 +57,7 @@ const LANDING_TEXT = {
     supportText: 'Yazılım ücretsiz ve hep ücretsiz kalacak. İşinize yaradıysa bir kahve ısmarlayabilirsiniz; bağış bir hediyedir, karşılığında lisans, destek ya da garanti verilmez.',
   },
   en: {
-    announce: '{v} is out: All Mode, MD-UV390 Plus 10W and MD-UV390 / MD-UV380 5W, five menu languages · <b>Release notes →</b>',
+    announce: '{v} is out: All Mode, MD-UV390 Plus 10W and MD-UV390 / MD-UV380 5W, seven menu languages · <b>Release notes →</b>',
     pill: 'For the TYT MD-UV390 / MD-UV380',
     heroTitle: '<em>Seven modes</em> on one radio.',
     lead: 'TA8BMO All Mode, based on OpenGD77: APRS, 5-Tone, P25, NXDN, YSF, M17 and D-STAR next to DMR and FM. You pick the menu language, and install from the browser.',
@@ -100,7 +100,7 @@ const LANDING_TEXT = {
     ft5: 'Band scope and Near Signal', fp5: 'Sweeps the band to show activity; Near Signal finds the strongest transmission nearby.',
     ft6: 'Link from your phone', fp6: 'With the radio on a PC, listen, see its screen and talk from your phone. Android app, and the web on iPhone.',
     fp7: 'Edit channels, zones and contacts; CSV; write to the radio with an automatic backup.',
-    ft8: 'Pick the menu language', fp8: 'Turkish, English, Spanish, Russian or German, chosen when you flash. Switching keeps your channels.',
+    ft8: 'Pick the menu language', fp8: 'Turkish, English, Spanish, Russian, German, French or Portuguese, chosen when you flash. Switching keeps your channels.',
     stepsTitle: 'Install in three steps',
     st1: 'Enter update mode', sp1: 'Turn the radio off, plug in the cable, then hold PTT and the top side key while turning it on.',
     st2: 'Version, model, language', sp2: 'Choose the version, your radio\'s model (10W or 5W) and the menu language.',

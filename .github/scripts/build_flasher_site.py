@@ -16,9 +16,9 @@ import sys
 import urllib.request
 
 # v2.0 on: one file per model and menu language (..._PLUS_10W_TR.bin); before, one per model.
-ASSET_RE = re.compile(r"^OpenMDUV380_TA8BMO_(v[0-9.]+)_MD-UV390_(PLUS_10W|5W)(?:_(TR|EN|ES|RU|DE))?\.bin$")
+ASSET_RE = re.compile(r"^OpenMDUV380_TA8BMO_(v[0-9.]+)_MD-UV390_(PLUS_10W|5W)(?:_(TR|EN|ES|RU|DE|FR|PT))?\.bin$")
 MODEL_KEYS = {"PLUS_10W": "10W", "5W": "5W"}
-LANG_ORDER = ["TR", "EN", "ES", "RU", "DE"]
+LANG_ORDER = ["TR", "EN", "ES", "RU", "DE", "FR", "PT"]
 
 
 def fetch(url, accept="application/vnd.github+json"):
