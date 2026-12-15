@@ -116,6 +116,8 @@ The step-by-step setup, including Tailscale, is on the
 
 ## Known limitations
 
+- The 5W file is built from the same code but has not been tried on a 5W radio yet. Reports are welcome:
+  open an issue and say whether it works.
 - A/B dual watch works with FM and DMR. The other digital modes in A/B are planned for v2.1.
 - P25 Phase 2 (TDMA) is not supported. Encrypted calls are not played in any mode.
 - P25 trunk listening has only been tested against a simulated system.
@@ -268,6 +270,8 @@ Tailscale dahil adım adım kurulum **[telefon sayfasında](https://ta8bmo.githu
 
 ### Bilinen sınırlamalar
 
+- 5W dosyası aynı koddan derlendi ama henüz 5W bir telsizde denenmedi. Deneyenler bir issue açıp
+  çalışıp çalışmadığını yazarsa sevinirim.
 - A/B çift dinleme FM ve DMR ile çalışır. Diğer dijital modlar A/B'ye v2.1'de gelecek.
 - P25 Phase 2 (TDMA) yok. Şifreli çağrılar hiçbir modda çalınmaz.
 - P25 trunk dinleme yalnızca sanal bir sistemle denendi.
