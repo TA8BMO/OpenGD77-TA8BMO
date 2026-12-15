@@ -100,6 +100,25 @@ if (-not $SkipHost)
         if ($rc -ne 0) { $failures += $rc }
         Write-Line ''
     }
+
+    # Channel modes: the firmware's channel code and the Web CPS model must agree byte for byte.
+    # Needs node and the Web CPS folder ($env:SIM_WEBCPS, default the web flasher checkout).
+    $webcps = [Environment]::GetEnvironmentVariable('SIM_WEBCPS')
+    if (-not $webcps) { $webcps = Join-Path $env:USERPROFILE 'ani tone\opengd77-webflasher\flasher\cps' }
+    $node = Get-Command node -ErrorAction SilentlyContinue
+    if ($node -and (Test-Path (Join-Path $webcps 'model.js')))
+    {
+        $output = & $node.Source (Join-Path $Sim 'host\channel_modes.cjs') $webcps $gcc 2>&1
+        $rc = $LASTEXITCODE
+        foreach ($l in $output) { Write-Line ([string]$l) }
+        if ($rc -ne 0) { Write-Line '[FAIL] channel_modes'; $failures++ }
+    }
+    else
+    {
+        Write-Line '[FAIL] channel_modes: node or the Web CPS folder not found (set $env:SIM_WEBCPS)'
+        $failures++
+    }
+    Write-Line ''
 }
 
 # ---------------------------------------------------------------- the firmware in Renode

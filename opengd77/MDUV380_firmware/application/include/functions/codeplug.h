@@ -348,6 +348,9 @@ typedef enum
 	CODEPLUG_CUSTOM_DATA_TYPE_SATELLITE_TLE,
 	CODEPLUG_CUSTOM_DATA_TYPE_THEME_DAY,
 	CODEPLUG_CUSTOM_DATA_TYPE_THEME_NIGHT,
+	// TA8BMO All Mode: how each VFO starts (last frequency, or a fixed one set in the Web CPS).
+	// A distinctive value, so it can never meet a type a future upstream CPS adds.
+	CODEPLUG_CUSTOM_DATA_TYPE_VFO_BOOT = 0x54410001,
 } codeplugCustomDataType_t;
 
 
@@ -468,6 +471,7 @@ int codeplugContactGetFreeIndex(void);
 bool codeplugContactGetRXGroup(int index);
 void codeplugInitChannelsPerZone(void);
 bool codeplugGetOpenGD77CustomData(codeplugCustomDataType_t dataType, uint8_t *dataBuf);
+bool codeplugGetOpenGD77CustomDataExact(codeplugCustomDataType_t dataType, uint8_t *dataBuf, int len);
 bool codeplugSetOpenGD77CustomData(codeplugCustomDataType_t dataType, uint8_t *dataBuf, int len);
 
 void codeplugAllChannelsInitCache(void);

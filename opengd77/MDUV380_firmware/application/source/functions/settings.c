@@ -113,6 +113,39 @@ bool settingsSaveSettings(bool includeVFOs)
 	return ret;
 }
 
+// VFO start-up choice, written by the Web CPS as a custom data block (20 bytes):
+//   byte 0 version (1), byte 1 flags (bit 0 = VFO A fixed, bit 1 = VFO B fixed), bytes 2-3 zero,
+//   then A RX, A TX, B RX, B TX as little-endian uint32 in 10 Hz units.
+// Without the block, or for a VFO not marked fixed, the VFO starts where it was left at power-off.
+// A fixed frequency outside the radio's bands is ignored.
+static void settingsApplyVFOBootFrequencies(void)
+{
+	uint8_t rec[20];
+
+	if (!codeplugGetOpenGD77CustomDataExact(CODEPLUG_CUSTOM_DATA_TYPE_VFO_BOOT, rec, sizeof(rec)) || (rec[0] != 1U))
+	{
+		return;
+	}
+
+	for (int v = 0; v < 2; v++)
+	{
+		if ((rec[1] & (1U << v)) == 0U)
+		{
+			continue;
+		}
+
+		const uint8_t *p = &rec[4 + (v * 8)];
+		uint32_t rx = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+		uint32_t tx = (uint32_t)p[4] | ((uint32_t)p[5] << 8) | ((uint32_t)p[6] << 16) | ((uint32_t)p[7] << 24);
+
+		if ((trxGetBandFromFrequency(rx) != FREQUENCY_OUT_OF_BAND) && (trxGetBandFromFrequency(tx) != FREQUENCY_OUT_OF_BAND))
+		{
+			settingsVFOChannel[(v == 0) ? CHANNEL_VFO_A : CHANNEL_VFO_B].rxFreq = rx;
+			settingsVFOChannel[(v == 0) ? CHANNEL_VFO_A : CHANNEL_VFO_B].txFreq = tx;
+		}
+	}
+}
+
 bool settingsLoadSettings(bool reset)
 {
 	if (!settingsStorageRead((uint8_t *)&nonVolatileSettings, sizeof(settingsStruct_t)))
@@ -142,13 +175,7 @@ bool settingsLoadSettings(bool reset)
 	settingsVFOSanityCheck(&settingsVFOChannel[CHANNEL_VFO_B], CHANNEL_VFO_B);
 #endif
 
-	// My own habit: VFO A always wakes up on 145.500 simplex, whatever was left
-	// in it at power-off. That is where I listen, so that is where it starts.
-	settingsVFOChannel[CHANNEL_VFO_A].rxFreq = 14550000;
-	settingsVFOChannel[CHANNEL_VFO_A].txFreq = 14550000;
-	// And VFO B on 433.500 simplex, the UHF calling frequency.
-	settingsVFOChannel[CHANNEL_VFO_B].rxFreq = 43350000;
-	settingsVFOChannel[CHANNEL_VFO_B].txFreq = 43350000;
+	settingsApplyVFOBootFrequencies();
 
 	/* 2020.10.27  vk3kyy. This should not be necessary as the rest of the firmware e.g. on the VFO screen and in the contact lookup handles when Rx Group and / or Contact is set to none
 	settingsInitVFOChannel(0);// clean up any problems with VFO data

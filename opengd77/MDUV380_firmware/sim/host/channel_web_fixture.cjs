@@ -13,7 +13,7 @@ for(const n of [3,4,5,6,7,129,256,512,1024]){
  const at=chSlotAddr(n),bad=img.slice();bad[at+42]=0;bad[at+24]=cp.channels.get(n).mode===1?0:1;
  assert.equal(modeMismatch(cp,bad),n);
 }
-global.cps={};global.writeCodeplug=async()=>0;global.progressTo=()=>0;global.compareForVerify=()=>[];global.t=(key,{n})=>key+n;
+global.cps={};global.writeCodeplug=async()=>0;global.progressTo=()=>0;global.compareForVerify=()=>[];global.t=(key,{n})=>key+n;global.verifyVfos=async()=>[]; // the VFO read-back is tested with the Web CPS itself
 (async()=>{global.readCodeplug=async()=>img;assert.deepEqual(await writeAndVerify(null,img,cp),[]);
 const bad=img.slice();bad[chSlotAddr(4)+52]^=1;global.readCodeplug=async()=>bad;await assert.rejects(writeAndVerify(null,img,cp),/modeMismatch4/);
 console.log(JSON.stringify(Array.from({length:7},(_,i)=>Array.from(img.slice(chSlotAddr(i+1),chSlotAddr(i+1)+56)))));

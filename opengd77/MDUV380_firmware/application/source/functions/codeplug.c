@@ -2175,6 +2175,22 @@ bool codeplugGetOpenGD77CustomData(codeplugCustomDataType_t dataType, uint8_t *d
 	return false;
 }
 
+// Reads a block only when it has exactly the expected length, so a damaged or foreign block
+// can never write past the caller's buffer.
+bool codeplugGetOpenGD77CustomDataExact(codeplugCustomDataType_t dataType, uint8_t *dataBuf, int len)
+{
+	codeplugCustomDataBlockHeader_t blockHeader;
+	uint32_t dataHeaderAddress;
+
+	if (((dataHeaderAddress = codeplugGetOpenGD77CustomDataStartAddressForType(dataType, &blockHeader)) > 0) && (blockHeader.dataLength == len))
+	{
+		SPI_Flash_read(FLASH_ADDRESS_OFFSET + dataHeaderAddress + sizeof(codeplugCustomDataBlockHeader_t), dataBuf, len);
+		return true;
+	}
+
+	return false;
+}
+
 bool codeplugSetOpenGD77CustomData(codeplugCustomDataType_t dataType, uint8_t *dataBuf, int len)
 {
 	codeplugCustomDataBlockHeader_t blockHeader;
