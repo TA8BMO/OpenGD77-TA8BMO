@@ -100,9 +100,8 @@ released. The volume does not change. The on-screen PUSH TO TALK keeps working.
   address or reload the page.
 - It asks for the microphone on the first PUSH TO TALK. If the app goes to the background,
   PTT is released. The screen stays on while the app is open.
-- Build: `android/build.sh` (no Gradle; needs JDK 17 and the Android SDK platform 34 and
-  build-tools 34.0.0). The signing key is kept outside the repository; updates must be
-  signed with the same key.
+- Download: `TA8BMO-Link.apk` from the Releases page. Updates are signed with the same key,
+  so a new APK installs over the old one and keeps the saved address.
 
 ## Stability
 - The PC does not go to sleep while the bridge runs (the screen may turn off). Sleep would
