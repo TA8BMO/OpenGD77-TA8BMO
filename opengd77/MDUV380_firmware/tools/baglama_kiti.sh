@@ -15,7 +15,7 @@ H=application/include/user_interface/languageBuild.h
 L=application/include/user_interface/uiLocalisation.h
 mkdir -p "$KIT"
 fail=0
-LANGS="0:EN 1:TR 2:ES 3:RU 4:DE"
+LANGS="0:EN 1:TR 2:ES 3:RU 4:DE 5:FR 6:PT"
 
 save() {   # $1 build folder, $2 model, $3 language code
   local d=$1 dest="$KIT/$2_$3"
