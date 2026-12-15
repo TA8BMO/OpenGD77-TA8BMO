@@ -1009,7 +1009,7 @@ static const char *gnsFixText(void)
 {
 	if ((gpsData.Status & GPS_STATUS_HAS_FIX) == 0)
 	{
-		return LANG5("YOK", "NO", "NO", "\xCD\xC5\xD2", "KEIN");
+		return LANG7("YOK", "NO", "NO", "\xCD\xC5\xD2", "KEIN", "NON", "N\xC3O");
 	}
 
 	return ((gpsData.Status & GPS_STATUS_3D_FIX) ? "3D" : ((gpsData.Status & GPS_STATUS_2D_FIX) ? "2D" : "FIX"));
@@ -1063,7 +1063,7 @@ static void gnsDrawCoords(void)
 	gnsPad(3, 23, 26, 10, gnsFixText(), FONT_SIZE_1, 6, 24,
 			(fix ? (threeD ? 0x1F4A2AU : 0x4A3410U) : 0x5A1A1AU), (fix ? (threeD ? 0xD8F0D0U : 0xF8E6C0U) : 0xF8D4D4U),
 			(fix ? (threeD ? 0x8FE36AU : 0xFFC857U) : 0xFF9A8AU), (fix ? (threeD ? 0x1A6A1AU : 0x7A4A00U) : 0xA01010U));
-	snprintf(buf, sizeof(buf), "%u %s", getTotalNumberOfUsableSats(), LANG5("uydu", "sats", "sat.", "\xF1\xEF", "Sat."));
+	snprintf(buf, sizeof(buf), "%u %s", getTotalNumberOfUsableSats(), LANG7("uydu", "sats", "sat.", "\xF1\xEF", "Sat.", "sats", "sat."));
 	gnsPrint(33, 24, buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
 	if (gpsData.Status & GPS_STATUS_HAS_TIME)
 	{
@@ -1184,8 +1184,8 @@ static void gnsDrawSky(void)
 	displayFillRect(32, 121, 5, 5, false);
 	gnsPrint(11, 120, "GPS", FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
 	gnsPrint(39, 120, "BDS", FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
-	gnsPrint(0, 120, LANG5("zayif", "weak", "d\xE9""bil", "\xF1\xEB\xE0\xE1", "schw."), FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xFF6A5AU, 0xB01010U);
-	gnsPrint(98, 120, LANG5("iyi", "good", "bien", "\xF5\xEE\xF0", "gut"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x8FE36AU, 0x207A20U);
+	gnsPrint(0, 120, LANG7("zayif", "weak", "d\xE9""bil", "\xF1\xEB\xE0\xE1", "schw.", "bas", "fraco"), FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xFF6A5AU, 0xB01010U);
+	gnsPrint(98, 120, LANG7("iyi", "good", "bien", "\xF5\xEE\xF0", "gut", "bon", "bom"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x8FE36AU, 0x207A20U);
 }
 
 static void gnsTile(int16_t x, int16_t w, const char *label, const char *value, uint16_t valueColour)
@@ -1264,7 +1264,7 @@ static void gnsDrawDirection(void)
 	displayFillCircle(GNS_CMP_X, GNS_CMP_Y, 3, true);
 
 	// Course and speed, big.
-	gnsPrint(78, 22, LANG5("ROTA", "COURSE", "RUMBO", "\xCA\xD3\xD0\xD1", "KURS"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	gnsPrint(78, 22, LANG7("ROTA", "COURSE", "RUMBO", "\xCA\xD3\xD0\xD1", "KURS", "CAP", "RUMO"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
 	if (moving)
 	{
 		gnsPrint(0, 22, directions[((int) ((course + 11.25f) / 22.5f)) % 16], FONT_SIZE_2, TEXT_ALIGN_RIGHT, 0x4FD8FFU, 0x0068A0U);
@@ -1277,7 +1277,7 @@ static void gnsDrawDirection(void)
 	gnsPrint(78, 31, buf, FONT_SIZE_4, TEXT_ALIGN_LEFT, 0xFFFFFFU, 0x101010U);
 	gnsPrint(128, 31, deg, FONT_SIZE_2, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
 
-	gnsPrint(78, 63, LANG5("HIZ", "SPEED", "VELOC.", "\xD1\xCA\xCE\xD0", "TEMPO"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+	gnsPrint(78, 63, LANG7("HIZ", "SPEED", "VELOC.", "\xD1\xCA\xCE\xD0", "TEMPO", "VITES.", "VELOC."), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
 	if (fix)
 	{
 		snprintf(buf, sizeof(buf), "%03u", (unsigned) ((gpsData.SpeedInHundredthKn * 1E-2) * KMPH_PER_KNOT));
@@ -1295,12 +1295,12 @@ static void gnsDrawDirection(void)
 		snprintf(buf, sizeof(buf), "%dm", gpsData.HeightInM);
 		gnsTile(3, 49, currentLanguage->altitude, buf, uiUtilityScreenColour(0xC9A7FFU, 0x6A3AAAU));
 		gnsAccuracyText(buf, sizeof(buf));
-		gnsTile(55, 49, LANG5("Dogruluk", "Accuracy", "Precis.", "\xD2\xEE\xF7\xED.", "Genau"), buf, gnsAccuracyColour());
+		gnsTile(55, 49, LANG7("Dogruluk", "Accuracy", "Precis.", "\xD2\xEE\xF7\xED.", "Genau", "Pr\xE9""cis.", "Precis."), buf, gnsAccuracyColour());
 	}
 	else
 	{
 		gnsTile(3, 49, currentLanguage->altitude, "--", grey);
-		gnsTile(55, 49, LANG5("Dogruluk", "Accuracy", "Precis.", "\xD2\xEE\xF7\xED.", "Genau"), "--", grey);
+		gnsTile(55, 49, LANG7("Dogruluk", "Accuracy", "Precis.", "\xD2\xEE\xF7\xED.", "Genau", "Pr\xE9""cis.", "Precis."), "--", grey);
 	}
 
 	snprintf(buf, sizeof(buf), "%u %s", getTotalNumberOfUsableSats(), (fix ? gnsFixText() : "--"));

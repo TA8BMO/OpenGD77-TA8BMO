@@ -383,7 +383,7 @@ static void rsDraw(bool forceRedraw)
 	// Footer.
 	if (displayRawValues)
 	{
-		snprintf(buf, sizeof(buf), LANG5("Sinyal %u Gurultu %u", "Signal %u Noise %u", "Se\xF1""al %u Ruido %u", "\xD1\xE8\xE3\xED %u \xD8\xF3\xEC %u", "Signal %u Rausch %u"),
+		snprintf(buf, sizeof(buf), LANG7("Sinyal %u Gurultu %u", "Signal %u Noise %u", "Se\xF1""al %u Ruido %u", "\xD1\xE8\xE3\xED %u \xD8\xF3\xEC %u", "Signal %u Rausch %u", "Signal %u Bruit %u", "Sinal %u Ru\xED""do %u"),
 				rawSignal[RADIO_DEVICE_PRIMARY], rawNoise[RADIO_DEVICE_PRIMARY]);
 		rsColour(0x9AA6BDU, 0x404858U, bg);
 		displayPrintCore(0, RS_FOOT_Y, buf, FONT_SIZE_1, TEXT_ALIGN_CENTER, false);
@@ -399,16 +399,16 @@ static void rsDraw(bool forceRedraw)
 				sum += rsHistory[i];
 			}
 
-			snprintf(buf, sizeof(buf), "%s %d", LANG5("Tepe", "Peak", "Pico", "\xCF\xE8\xEA", "Max"), rsPeak);
+			snprintf(buf, sizeof(buf), "%s %d", LANG7("Tepe", "Peak", "Pico", "\xCF\xE8\xEA", "Max", "Pic", "Pico"), rsPeak);
 			rsColour(0xFFB347U, 0x904A00U, bg);
 			displayPrintCore(3, RS_FOOT_Y, buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 
-			snprintf(buf, sizeof(buf), "%s %d", LANG5("Ort", "Avg", "Med", "\xD1\xF0", "Mit"), (sum / rsCount));
+			snprintf(buf, sizeof(buf), "%s %d", LANG7("Ort", "Avg", "Med", "\xD1\xF0", "Mit", "Moy", "M\xE9""d"), (sum / rsCount));
 			rsColour(0x9AA6BDU, 0x404858U, bg);
 			displayPrintCore(0, RS_FOOT_Y, buf, FONT_SIZE_1, TEXT_ALIGN_CENTER, false);
 		}
 		rsColour(0x5A6676U, 0x8890A0U, bg);
-		displayPrintCore(0, RS_FOOT_Y, LANG5("#=sifirla", "#=reset", "#=borrar", "#=\xF1\xE1\xF0\xEE\xF1", "#=Reset"), FONT_SIZE_1, TEXT_ALIGN_RIGHT, false);
+		displayPrintCore(0, RS_FOOT_Y, LANG7("#=sifirla", "#=reset", "#=borrar", "#=\xF1\xE1\xF0\xEE\xF1", "#=Reset", "#=raz", "#=zerar"), FONT_SIZE_1, TEXT_ALIGN_RIGHT, false);
 	}
 
 	displayThemeResetToDefault();
@@ -717,7 +717,7 @@ static void foxDistanceString(char *buf, int len, int dbm)
 {
 	if ((foxPowerW <= 0) || (dbm <= -125))
 	{
-		snprintf(buf, len, LANG5("%dW: sinyal zayif", "%dW: signal weak", "%dW: se\xF1""al d\xE9""bil", "%dW: \xF1\xEB\xE0\xE1\xFB\xE9 \xF1\xE8\xE3\xED\xE0\xEB", "%dW: Signal schwach"), foxPowerW);
+		snprintf(buf, len, LANG7("%dW: sinyal zayif", "%dW: signal weak", "%dW: se\xF1""al d\xE9""bil", "%dW: \xF1\xEB\xE0\xE1\xFB\xE9 \xF1\xE8\xE3\xED\xE0\xEB", "%dW: Signal schwach", "%dW: signal faible", "%dW: sinal fraco"), foxPowerW);
 		return;
 	}
 
@@ -738,7 +738,7 @@ static void foxDistanceString(char *buf, int len, int dbm)
 		dFree = 999.0f;
 	}
 
-	snprintf(buf, len, LANG5("%dW ~%dkm (ac %d)", "%dW ~%dkm (open %d)", "%dW ~%dkm (lib. %d)", "%dW ~%d\xEA\xEC (\xEE\xF2\xEA\xF0 %d)", "%dW ~%dkm (frei %d)"), foxPowerW, (int)(dTyp + 0.5f), (int)(dFree + 0.5f));
+	snprintf(buf, len, LANG7("%dW ~%dkm (ac %d)", "%dW ~%dkm (open %d)", "%dW ~%dkm (lib. %d)", "%dW ~%d\xEA\xEC (\xEE\xF2\xEA\xF0 %d)", "%dW ~%dkm (frei %d)", "%dW ~%dkm (lib. %d)", "%dW ~%dkm (liv. %d)"), foxPowerW, (int)(dTyp + 0.5f), (int)(dFree + 0.5f));
 }
 
 static void foxDrawScreen(int dbm)
@@ -781,22 +781,22 @@ static void foxDrawScreen(int dbm)
 
 		if ((dbm > -120) && ((foxPeakDbm - dbm) <= 2))
 		{
-			txt = LANG5("TEPE!", "PEAK!", "PICO!", "\xCF\xC8\xCA!", "SPITZE!");
+			txt = LANG7("TEPE!", "PEAK!", "PICO!", "\xCF\xC8\xCA!", "SPITZE!", "PIC!", "PICO!");
 			displayFillRect((cx - 8), (ty + 4), 16, 9, false);                          // solid = on the peak
 		}
 		else if (foxTrend > 0)
 		{
-			txt = LANG5("GUCLENIYOR", "RISING", "SUBIENDO", "\xD0\xC0\xD1\xD2\xA8\xD2", "STEIGT");
+			txt = LANG7("GUCLENIYOR", "RISING", "SUBIENDO", "\xD0\xC0\xD1\xD2\xA8\xD2", "STEIGT", "MONTE", "SUBINDO");
 			displayFillTriangle(cx, ty, (cx - 9), (ty + 14), (cx + 9), (ty + 14), false); // up
 		}
 		else if (foxTrend < 0)
 		{
-			txt = LANG5("ZAYIFLIYOR", "FALLING", "BAJANDO", "\xCF\xC0\xC4\xC0\xC5\xD2", "F\xC4LLT");
+			txt = LANG7("ZAYIFLIYOR", "FALLING", "BAJANDO", "\xCF\xC0\xC4\xC0\xC5\xD2", "F\xC4LLT", "DESCEND", "DESCENDO");
 			displayFillTriangle(cx, (ty + 14), (cx - 9), ty, (cx + 9), ty, false);        // down
 		}
 		else
 		{
-			txt = LANG5("SABIT", "STEADY", "ESTABLE", "\xD0\xCE\xC2\xCD\xCE", "STABIL");
+			txt = LANG7("SABIT", "STEADY", "ESTABLE", "\xD0\xCE\xC2\xCD\xCE", "STABIL", "STABLE", "EST\xC1VEL");
 			displayFillRect((cx - 9), (ty + 6), 18, 3, false);
 		}
 		displayPrintAt(36, (ty + 3), txt, FONT_SIZE_2);
@@ -811,33 +811,33 @@ static void foxDrawScreen(int dbm)
 		case FOX_SET_FREQ:
 			if (foxEntryLen > 0)
 			{
-				snprintf(buf, sizeof(buf), LANG5(">Frek %s_ kHz", ">Freq %s_ kHz", ">Frec %s_ kHz", ">\xD7\xE0\xF1\xF2 %s_ \xEA\xC3\xF6", ">Freq %s_ kHz"), foxEntryBuf);
+				snprintf(buf, sizeof(buf), LANG7(">Frek %s_ kHz", ">Freq %s_ kHz", ">Frec %s_ kHz", ">\xD7\xE0\xF1\xF2 %s_ \xEA\xC3\xF6", ">Freq %s_ kHz", ">Fr\xE9q %s_ kHz", ">Freq %s_ kHz"), foxEntryBuf);
 			}
 			else
 			{
-				snprintf(buf, sizeof(buf), LANG5(">Frek %u kHz", ">Freq %u kHz", ">Frec %u kHz", ">\xD7\xE0\xF1\xF2 %u \xEA\xC3\xF6", ">Freq %u kHz"), (unsigned)(foxFreq / 100));
+				snprintf(buf, sizeof(buf), LANG7(">Frek %u kHz", ">Freq %u kHz", ">Frec %u kHz", ">\xD7\xE0\xF1\xF2 %u \xEA\xC3\xF6", ">Freq %u kHz", ">Fr\xE9q %u kHz", ">Freq %u kHz"), (unsigned)(foxFreq / 100));
 			}
 			break;
 
 		case FOX_SET_POWER:
 			if (foxEntryLen > 0)
 			{
-				snprintf(buf, sizeof(buf), LANG5(">Guc %s_ W", ">Power %s_ W", ">Pot. %s_ W", ">\xCC\xEE\xF9\xED %s_ \xC2\xF2", ">Leist %s_ W"), foxEntryBuf);
+				snprintf(buf, sizeof(buf), LANG7(">Guc %s_ W", ">Power %s_ W", ">Pot. %s_ W", ">\xCC\xEE\xF9\xED %s_ \xC2\xF2", ">Leist %s_ W", ">Puiss %s_ W", ">Pot. %s_ W"), foxEntryBuf);
 			}
 			else
 			{
-				snprintf(buf, sizeof(buf), LANG5(">Guc %d W", ">Power %d W", ">Pot. %d W", ">\xCC\xEE\xF9\xED %d \xC2\xF2", ">Leist %d W"), foxPowerW);
+				snprintf(buf, sizeof(buf), LANG7(">Guc %d W", ">Power %d W", ">Pot. %d W", ">\xCC\xEE\xF9\xED %d \xC2\xF2", ">Leist %d W", ">Puiss %d W", ">Pot. %d W"), foxPowerW);
 			}
 			break;
 
 		default:
-			snprintf(buf, sizeof(buf), LANG5(">Ses %s", ">Sound %s", ">Sonido %s", ">\xC7\xE2\xF3\xEA %s", ">Ton %s"), (foxSoundOn ? LANG5("Acik", "On", "S\xED", "\xC2\xEA\xEB", "An") : LANG5("Kapali", "Off", "No", "\xC2\xFB\xEA\xEB", "Aus")));
+			snprintf(buf, sizeof(buf), LANG7(">Ses %s", ">Sound %s", ">Sonido %s", ">\xC7\xE2\xF3\xEA %s", ">Ton %s", ">Son %s", ">Som %s"), (foxSoundOn ? LANG7("Acik", "On", "S\xED", "\xC2\xEA\xEB", "An", "Oui", "Lig.") : LANG7("Kapali", "Off", "No", "\xC2\xFB\xEA\xEB", "Aus", "Non", "Desl.")));
 			break;
 	}
 	displayPrintCentered(80, buf, FONT_SIZE_2);
 
-	displayPrintCentered(97, LANG5("YUK/ASA=Ayar  0-9=Yaz", "UP/DN=Select 0-9=Type", "ARR/AB=Ajuste 0-9=Teclear", "\xC2\xC2/\xC2\xCD=\xC2\xFB\xE1\xEE\xF0 0-9=\xC2\xE2\xEE\xE4", "H/R=Auswahl 0-9=Eingabe"), FONT_SIZE_1);
-	displayPrintCentered(109, LANG5("YESIL=OK #=Tepe R=Cik", "GREEN=OK #=Peak R=Exit", "VERDE=OK #=Pico R=Salir", "\xC7\xC5\xCB=OK #=\xCF\xE8\xEA \xCA=\xC2\xFB\xF5\xEE\xE4", "GR\xDCN=OK #=Spitze R=Ende"), FONT_SIZE_1);
+	displayPrintCentered(97, LANG7("YUK/ASA=Ayar  0-9=Yaz", "UP/DN=Select 0-9=Type", "ARR/AB=Ajuste 0-9=Teclear", "\xC2\xC2/\xC2\xCD=\xC2\xFB\xE1\xEE\xF0 0-9=\xC2\xE2\xEE\xE4", "H/R=Auswahl 0-9=Eingabe", "HAUT/BAS=Choix 0-9=Saisie", "CIMA/BAIXO=Ajus. 0-9=Dig."), FONT_SIZE_1);
+	displayPrintCentered(109, LANG7("YESIL=OK #=Tepe R=Cik", "GREEN=OK #=Peak R=Exit", "VERDE=OK #=Pico R=Salir", "\xC7\xC5\xCB=OK #=\xCF\xE8\xEA \xCA=\xC2\xFB\xF5\xEE\xE4", "GR\xDCN=OK #=Spitze R=Ende", "VERT=OK #=Pic R=Sortir", "VERDE=OK #=Pico R=Sair"), FONT_SIZE_1);
 
 	displayRender();
 }

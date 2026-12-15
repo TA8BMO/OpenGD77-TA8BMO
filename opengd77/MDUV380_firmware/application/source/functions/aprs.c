@@ -2007,7 +2007,7 @@ static void aprsMessageNotify(const char *what, const char *call, const int16_t 
 
 static void aprsMessageNotifyFailed(const char *call)
 {
-	aprsMessageNotify(LANG5("Onay yok", "No ack", "Sin ACK", "\xCD\xE5\xF2 \xEE\xF2\xE2.", "Ohne ACK"), call, MELODY_NACK_BEEP);
+	aprsMessageNotify(LANG7("Onay yok", "No ack", "Sin ACK", "\xCD\xE5\xF2 \xEE\xF2\xE2.", "Ohne ACK", "Sans ACK", "Sem ACK"), call, MELODY_NACK_BEEP);
 }
 
 void aprsMessageTrack(const char *info)
@@ -2108,7 +2108,7 @@ bool aprsMessageAcknowledged(const char *from, const char *id, bool refused)
 			}
 			else
 			{
-				aprsMessageNotify(LANG5("Ula\x96t\x93", "Delivered", "Entregado", "\xC4\xEE\xF8\xEB\xEE", "Erhalten"), from, MELODY_ACK_BEEP);
+				aprsMessageNotify(LANG7("Ula\x96t\x93", "Delivered", "Entregado", "\xC4\xEE\xF8\xEB\xEE", "Erhalten", "Remis", "Entregue"), from, MELODY_ACK_BEEP);
 			}
 			return true;
 		}

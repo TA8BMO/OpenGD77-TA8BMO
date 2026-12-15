@@ -65,7 +65,8 @@ char currentLanguageGetSymbol(LanguageSymbol_t s);
 // tables, their user manuals and every inline text in them) are about 150KB of it.
 // With this defined there is one language, and the languageIs*() tests are
 // constants, so the compiler drops the unused texts. LANGUAGE_BUILD_ONLY picks it:
-// 0 English, 1 Turkish, 2 Spanish, 3 Russian, 4 German. The release script writes
+// 0 English, 1 Turkish, 2 Spanish, 3 Russian, 4 German, 5 French, 6 Portuguese
+// (Brazil). The release script writes
 // it into user_interface/languageBuild.h, one build per language; with no such
 // file the build is Turkish. Remove LANGUAGE_BUILD_SINGLE to get the five-language
 // build back.
@@ -83,6 +84,8 @@ char currentLanguageGetSymbol(LanguageSymbol_t s);
 #define LANGUAGE_INDEX_SPANISH ((LANGUAGE_BUILD_ONLY == 2) ? 0 : (-1))
 #define LANGUAGE_INDEX_RUSSIAN ((LANGUAGE_BUILD_ONLY == 3) ? 0 : (-1))
 #define LANGUAGE_INDEX_GERMAN  ((LANGUAGE_BUILD_ONLY == 4) ? 0 : (-1))
+#define LANGUAGE_INDEX_FRENCH  ((LANGUAGE_BUILD_ONLY == 5) ? 0 : (-1))
+#define LANGUAGE_INDEX_PORTUGUESE ((LANGUAGE_BUILD_ONLY == 6) ? 0 : (-1))
 #else
 #define LANGUAGE_INDEX_ENGLISH 0
 #define LANGUAGE_INDEX_TURKISH 1
@@ -99,6 +102,8 @@ static inline bool languageIsTurkish(void) { return (LANGUAGE_BUILD_ONLY == 1); 
 static inline bool languageIsSpanish(void) { return (LANGUAGE_BUILD_ONLY == 2); }
 static inline bool languageIsRussian(void) { return (LANGUAGE_BUILD_ONLY == 3); }
 static inline bool languageIsGerman(void)  { return (LANGUAGE_BUILD_ONLY == 4); }
+static inline bool languageIsFrench(void)  { return (LANGUAGE_BUILD_ONLY == 5); }
+static inline bool languageIsPortuguese(void) { return (LANGUAGE_BUILD_ONLY == 6); }
 #else
 bool languageIsTurkish(void);
 bool languageIsSpanish(void);
@@ -107,41 +112,54 @@ bool languageIsGerman(void);
 #endif
 
 // My own screens pick their text with these: Turkish, English, Spanish, Russian,
-// German. Russian text is Windows-1251 (see HX8353E_charset_cyrillic.h); the rest
-// are Latin-1. Where a shorter macro leaves a language out, it falls back to the
-// English text.
+// German, French, Portuguese (Brazil). Russian text is Windows-1251 (see
+// HX8353E_charset_cyrillic.h); the rest are Latin-1. Where a shorter macro leaves a
+// language out, it falls back to the English text.
 #if defined(LANGUAGE_BUILD_SINGLE)
 // sizeof only marks the other texts as used, so their arrays raise no "unused"
 // warnings; nothing is evaluated and nothing of them reaches the binary.
+#define LANG7_USED_(a, b, c, d, e, f) ((void) sizeof(a), (void) sizeof(b), (void) sizeof(c), (void) sizeof(d), (void) sizeof(e), (void) sizeof(f))
 #if (LANGUAGE_BUILD_ONLY == 1)
-#define LANG5(tr, en, es, ru, de) ((void) sizeof(en), (void) sizeof(es), (void) sizeof(ru), (void) sizeof(de), (tr))
+#define LANG7(tr, en, es, ru, de, fr, pt) (LANG7_USED_(en, es, ru, de, fr, pt), (tr))
 #elif (LANGUAGE_BUILD_ONLY == 2)
-#define LANG5(tr, en, es, ru, de) ((void) sizeof(tr), (void) sizeof(en), (void) sizeof(ru), (void) sizeof(de), (es))
+#define LANG7(tr, en, es, ru, de, fr, pt) (LANG7_USED_(tr, en, ru, de, fr, pt), (es))
 #elif (LANGUAGE_BUILD_ONLY == 3)
-#define LANG5(tr, en, es, ru, de) ((void) sizeof(tr), (void) sizeof(en), (void) sizeof(es), (void) sizeof(de), (ru))
+#define LANG7(tr, en, es, ru, de, fr, pt) (LANG7_USED_(tr, en, es, de, fr, pt), (ru))
 #elif (LANGUAGE_BUILD_ONLY == 4)
-#define LANG5(tr, en, es, ru, de) ((void) sizeof(tr), (void) sizeof(en), (void) sizeof(es), (void) sizeof(ru), (de))
+#define LANG7(tr, en, es, ru, de, fr, pt) (LANG7_USED_(tr, en, es, ru, fr, pt), (de))
+#elif (LANGUAGE_BUILD_ONLY == 5)
+#define LANG7(tr, en, es, ru, de, fr, pt) (LANG7_USED_(tr, en, es, ru, de, pt), (fr))
+#elif (LANGUAGE_BUILD_ONLY == 6)
+#define LANG7(tr, en, es, ru, de, fr, pt) (LANG7_USED_(tr, en, es, ru, de, fr), (pt))
 #else
-#define LANG5(tr, en, es, ru, de) ((void) sizeof(tr), (void) sizeof(es), (void) sizeof(ru), (void) sizeof(de), (en))
+#define LANG7(tr, en, es, ru, de, fr, pt) (LANG7_USED_(tr, es, ru, de, fr, pt), (en))
 #endif
 #else
-#define LANG5(tr, en, es, ru, de) (languageIsTurkish() ? (tr) : (languageIsSpanish() ? (es) : (languageIsRussian() ? (ru) : (languageIsGerman() ? (de) : (en)))))
+// The five-language build has no French or Portuguese: they are single-language builds only.
+#define LANG7(tr, en, es, ru, de, fr, pt) (languageIsTurkish() ? (tr) : (languageIsSpanish() ? (es) : (languageIsRussian() ? (ru) : (languageIsGerman() ? (de) : (en)))))
 #endif
-// LANG5C: the same choice as a constant expression, for static tables (LANG5's sizeof list is not one).
+// LANG7C: the same choice as a constant expression, for static tables (LANG7's sizeof list is not one).
 #if defined(LANGUAGE_BUILD_SINGLE) && (LANGUAGE_BUILD_ONLY == 1)
-#define LANG5C(tr, en, es, ru, de) tr
+#define LANG7C(tr, en, es, ru, de, fr, pt) tr
 #elif defined(LANGUAGE_BUILD_SINGLE) && (LANGUAGE_BUILD_ONLY == 2)
-#define LANG5C(tr, en, es, ru, de) es
+#define LANG7C(tr, en, es, ru, de, fr, pt) es
 #elif defined(LANGUAGE_BUILD_SINGLE) && (LANGUAGE_BUILD_ONLY == 3)
-#define LANG5C(tr, en, es, ru, de) ru
+#define LANG7C(tr, en, es, ru, de, fr, pt) ru
 #elif defined(LANGUAGE_BUILD_SINGLE) && (LANGUAGE_BUILD_ONLY == 4)
-#define LANG5C(tr, en, es, ru, de) de
+#define LANG7C(tr, en, es, ru, de, fr, pt) de
+#elif defined(LANGUAGE_BUILD_SINGLE) && (LANGUAGE_BUILD_ONLY == 5)
+#define LANG7C(tr, en, es, ru, de, fr, pt) fr
+#elif defined(LANGUAGE_BUILD_SINGLE) && (LANGUAGE_BUILD_ONLY == 6)
+#define LANG7C(tr, en, es, ru, de, fr, pt) pt
 #elif defined(LANGUAGE_BUILD_SINGLE)
-#define LANG5C(tr, en, es, ru, de) en
+#define LANG7C(tr, en, es, ru, de, fr, pt) en
 #else
-#define LANG5C(tr, en, es, ru, de) tr
+#define LANG7C(tr, en, es, ru, de, fr, pt) tr
 #endif
-#define LANG4(tr, en, es, ru) LANG5((tr), (en), (es), (ru), (en))
-#define LANG3(tr, en, es) LANG5((tr), (en), (es), (en), (en))
+// The older, shorter forms: French and Portuguese read the English text.
+#define LANG5(tr, en, es, ru, de) LANG7((tr), (en), (es), (ru), (de), (en), (en))
+#define LANG5C(tr, en, es, ru, de) LANG7C(tr, en, es, ru, de, en, en)
+#define LANG4(tr, en, es, ru) LANG7((tr), (en), (es), (ru), (en), (en), (en))
+#define LANG3(tr, en, es) LANG7((tr), (en), (es), (en), (en), (en), (en))
 
 #endif

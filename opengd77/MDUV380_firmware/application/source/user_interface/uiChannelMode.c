@@ -1493,7 +1493,7 @@ static void nsDrawDmrCaller(bool inCall)
 
 	if (inCall == false)
 	{
-		nsPrint(3, (NS_DMR_CALL_Y + 4), LANG5("Son:", "Last:", "\xDAlt:", "\xCF\xEE\xF1\xEB:", "Zul:"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+		nsPrint(3, (NS_DMR_CALL_Y + 4), LANG7("Son:", "Last:", "\xDAlt:", "\xCF\xEE\xF1\xEB:", "Zul:", "Dern:", "\xDAlt:"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
 	}
 
 	if ((LinkHead == NULL) || (LinkHead->id == 0))
@@ -1906,7 +1906,7 @@ static void dfDraw(void)
 
 	dfOrder(order);
 	displayClearBuf();
-	menuDisplayTitle(LANG5("DMR BULUCU", "DMR FINDER", "BUSCADOR DMR", "\xCF\xCE\xC8\xD1\xCA DMR", "DMR SUCHE"));
+	menuDisplayTitle(LANG7("DMR BULUCU", "DMR FINDER", "BUSCADOR DMR", "\xCF\xCE\xC8\xD1\xCA DMR", "DMR SUCHE", "CHERCHE DMR", "BUSCADOR DMR"));
 
 	// What the radio hears right now.
 	if (dmrMonitorCapturedTS >= 0)
@@ -1921,8 +1921,8 @@ static void dfDraw(void)
 
 	if (dfCount == 0)
 	{
-		nsPrint(0, 56, LANG5("Dinleniyor...", "Listening...", "Escuchando...", "\xD1\xEB\xF3\xF8\xE0\xFE...", "H\xF6re..."), FONT_SIZE_3, TEXT_ALIGN_CENTER, 0xC8D2E6U, 0x203050U);
-		nsPrint(0, 80, LANG5("Duyulan TG'ler burada", "Heard TGs appear here", "Aqu\xED salen los TG", "\xC7\xE4\xE5\xF1\xFC \xE1\xF3\xE4\xF3\xF2 TG", "Geh\xF6rte TGs hier"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
+		nsPrint(0, 56, LANG7("Dinleniyor...", "Listening...", "Escuchando...", "\xD1\xEB\xF3\xF8\xE0\xFE...", "H\xF6re...", "\xC9""coute...", "Ouvindo..."), FONT_SIZE_3, TEXT_ALIGN_CENTER, 0xC8D2E6U, 0x203050U);
+		nsPrint(0, 80, LANG7("Duyulan TG'ler burada", "Heard TGs appear here", "Aqu\xED salen los TG", "\xC7\xE4\xE5\xF1\xFC \xE1\xF3\xE4\xF3\xF2 TG", "Geh\xF6rte TGs hier", "Les TG re\xE7us ici", "TGs ouvidos aqui"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
 	}
 
 	for (int r = 0; r < DF_ROWS; r++)

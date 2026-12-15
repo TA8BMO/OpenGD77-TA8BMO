@@ -6,4 +6,5 @@
 static inline bool languageIsRussian(void) { return false; }
 static inline bool languageIsTurkish(void) { return true; }
 #define LANG5(tr, en, es, ru, de) (tr)
+#define LANG7(tr, en, es, ru, de, fr, pt) (tr)
 #endif

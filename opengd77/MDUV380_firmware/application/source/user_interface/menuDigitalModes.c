@@ -65,8 +65,8 @@ enum
 
 static const char *const itemNames[NUM_DIGITAL_MENU_ITEMS] =
 {
-	"P25 TG", "P25 NAC", "NXDN TG", "NXDN ID", "NXDN RAN", LANG5C("NXDN Frk", "NXDN Freq", "NXDN Frec", "NXDN \xD7\xE0\xF1\xF2", "NXDN Frq"), LANG5C("NXDN Tara", "NXDN Scan", "NXDN Barr.", "NXDN \xD1\xEA\xE0\xED", "NXDN Scan"), "YSF DG-ID", LANG5C("M17 Hedef", "M17 Dest", "M17 Dest.", "M17 \xD6\xE5\xEB\xFC", "M17 Ziel"), "M17 CAN",
-	LANG5C("DST Mod\xFCl", "DST Module", "DST M\xF3""dulo", "DST \xCC\xEE\xE4\xF3\xEB\xFC", "DST Modul"), "DST Refl.", "DST Refl.No", "DST Refl.Mod",
+	"P25 TG", "P25 NAC", "NXDN TG", "NXDN ID", "NXDN RAN", LANG7C("NXDN Frk", "NXDN Freq", "NXDN Frec", "NXDN \xD7\xE0\xF1\xF2", "NXDN Frq", "NXDN Fr\xE9q", "NXDN Freq"), LANG7C("NXDN Tara", "NXDN Scan", "NXDN Barr.", "NXDN \xD1\xEA\xE0\xED", "NXDN Scan", "NXDN Scan", "NXDN Varr."), "YSF DG-ID", LANG7C("M17 Hedef", "M17 Dest", "M17 Dest.", "M17 \xD6\xE5\xEB\xFC", "M17 Ziel", "M17 Dest", "M17 Dest"), "M17 CAN",
+	LANG7C("DST Mod\xFCl", "DST Module", "DST M\xF3""dulo", "DST \xCC\xEE\xE4\xF3\xEB\xFC", "DST Modul", "DST Module", "DST M\xF3""dulo"), "DST Refl.", "DST Refl.No", "DST Refl.Mod",
 	"P25 Trunk"
 };
 
@@ -231,7 +231,7 @@ static void itemValue(int item, char *buf, size_t len)
 		case DIGITAL_MENU_NXDN_TG:
 			if (v == 0u)
 			{
-				snprintf(buf, len, "%s", LANG5("Yok", "None", "Ninguno", "\xCD\xE5\xF2", "Keine"));
+				snprintf(buf, len, "%s", LANG7("Yok", "None", "Ninguno", "\xCD\xE5\xF2", "Keine", "Aucun", "Nenhum"));
 				return;
 			}
 			break;
@@ -252,7 +252,7 @@ static void itemValue(int item, char *buf, size_t len)
 		case DIGITAL_MENU_YSF_DGID:
 			if (v == 0u)
 			{
-				snprintf(buf, len, "%s", LANG5("Herkes", "All", "Todos", "\xC2\xF1\xE5", "Alle"));
+				snprintf(buf, len, "%s", LANG7("Herkes", "All", "Todos", "\xC2\xF1\xE5", "Alle", "Tous", "Todos"));
 				return;
 			}
 			break;
@@ -260,7 +260,7 @@ static void itemValue(int item, char *buf, size_t len)
 			snprintf(buf, len, "%+dHz", (int) nxdnTxFreqHz());
 			return;
 		case DIGITAL_MENU_NXDN_SWEEP:
-			snprintf(buf, len, "%s", (nxdnSweepIsArmed() ? LANG5("HAZIR", "ARMED", "LISTO", "\xC3\xCE\xD2\xCE\xC2", "BEREIT") : LANG5("Kapal\x93", "Off", "No", "\xC2\xFB\xEA\xEB", "Aus")));
+			snprintf(buf, len, "%s", (nxdnSweepIsArmed() ? LANG7("HAZIR", "ARMED", "LISTO", "\xC3\xCE\xD2\xCE\xC2", "BEREIT", "PR\xCAT", "PRONTO") : LANG7("Kapal\x93", "Off", "No", "\xC2\xFB\xEA\xEB", "Aus", "Non", "Desl.")));
 			return;
 		case DIGITAL_MENU_M17_DST:
 			snprintf(buf, len, "%s", m17DstText(m17DstIndex()));
@@ -278,8 +278,8 @@ static void itemValue(int item, char *buf, size_t len)
 			snprintf(buf, len, "%c", (char)('A' + digModesGet()->ds.reflModule));
 			return;
 		case DIGITAL_MENU_P25_TRUNK:
-			snprintf(buf, len, "%s", ((digModesP25Trunk() == P25_TRUNK_OFF) ? LANG5("Kapal\x93", "Off", "No", "\xC2\xFB\xEA\xEB", "Aus") :
-					((digModesP25Trunk() == P25_TRUNK_TG) ? LANG5("Se\xE7ili", "Selected", "Elegido", "\xC2\xFB\xE1\xF0\xE0\xED\xED\xE0\xFF", "Gew\xE4hlt") : LANG5("T\xFCm TG", "All TGs", "Todos TG", "\xC2\xF1\xE5 TG", "Alle TG"))));
+			snprintf(buf, len, "%s", ((digModesP25Trunk() == P25_TRUNK_OFF) ? LANG7("Kapal\x93", "Off", "No", "\xC2\xFB\xEA\xEB", "Aus", "Non", "Desl.") :
+					((digModesP25Trunk() == P25_TRUNK_TG) ? LANG7("Se\xE7ili", "Selected", "Elegido", "\xC2\xFB\xE1\xF0\xE0\xED\xED\xE0\xFF", "Gew\xE4hlt", "Choisi", "Selec.") : LANG7("T\xFCm TG", "All TGs", "Todos TG", "\xC2\xF1\xE5 TG", "Alle TG", "Tous TG", "Todos TG"))));
 			return;
 	}
 	if (v == NUM_AUTO)
@@ -610,7 +610,7 @@ static bool targetOk(uint32_t v)
 static void targetDraw(void)
 {
 	const char *title = ((dmm.kind == DIGMODE_P25) ? "P25 TG" : ((dmm.kind == DIGMODE_NXDN) ? "NXDN TG" :
-			((dmm.kind == DIGMODE_YSF) ? "YSF DG-ID" : ((dmm.kind == DIGMODE_DSTAR) ? LANG5("D-STAR Hedef", "D-STAR Dest", "D-STAR Destino", "D-STAR \xD6\xE5\xEB\xFC", "D-STAR Ziel") : LANG5("M17 Hedef", "M17 Dest", "M17 Destino", "M17 \xD6\xE5\xEB\xFC", "M17 Ziel")))));
+			((dmm.kind == DIGMODE_YSF) ? "YSF DG-ID" : ((dmm.kind == DIGMODE_DSTAR) ? LANG7("D-STAR Hedef", "D-STAR Dest", "D-STAR Destino", "D-STAR \xD6\xE5\xEB\xFC", "D-STAR Ziel", "D-STAR Dest", "D-STAR Destino") : LANG7("M17 Hedef", "M17 Dest", "M17 Destino", "M17 \xD6\xE5\xEB\xFC", "M17 Ziel", "M17 Dest", "M17 Destino")))));
 	char buf[SCREEN_LINE_BUFFER_SIZE];
 	char name[SCREEN_LINE_BUFFER_SIZE - 4];
 
@@ -634,9 +634,9 @@ static void targetDraw(void)
 	displayPrintCentered((DISPLAY_SIZE_Y / 2), buf, FONT_SIZE_3);
 
 	displayThemeApply(THEME_ITEM_FG_CHANNEL_CONTACT, THEME_ITEM_BG);
-	displayPrintCentered((DISPLAY_SIZE_Y - 24), (targetIsList() ? LANG5("Ok tu\x96lar\x93yla se\xE7", "Pick with arrows", "Elegir con flechas", "\xC2\xFB\xE1\xEE\xF0 \xF1\xF2\xF0\xE5\xEB\xEA\xE0\xEC\xE8", "Mit Pfeilen w\xE4hlen") :
-			((dmm.kind == DIGMODE_YSF) ? LANG5("0 = Herkes", "0 = All", "0 = Todos", "0 = \xC2\xF1\xE5", "0 = Alle") : "1 - 65535")), FONT_SIZE_1);
-	displayPrintCentered((DISPLAY_SIZE_Y - 12), ((dmm.kind == DIGMODE_DSTAR) ? LANG5("Ye\x96il: Se\xE7", "Green: select", "Verde: elegir", "\xC7\xE5\xEB: \xE2\xFB\xE1\xEE\xF0", "Gr\xFCn: w\xE4hlen") : LANG5("Ye\x96il: Kaydet", "Green: save", "Verde: guardar", "\xC7\xE5\xEB: \xF1\xEE\xF5\xF0\xE0\xED\xE8\xF2\xFC", "Gr\xFCn: speich.")), FONT_SIZE_1);
+	displayPrintCentered((DISPLAY_SIZE_Y - 24), (targetIsList() ? LANG7("Ok tu\x96lar\x93yla se\xE7", "Pick with arrows", "Elegir con flechas", "\xC2\xFB\xE1\xEE\xF0 \xF1\xF2\xF0\xE5\xEB\xEA\xE0\xEC\xE8", "Mit Pfeilen w\xE4hlen", "Choix par fl\xE8""ches", "Escolha com setas") :
+			((dmm.kind == DIGMODE_YSF) ? LANG7("0 = Herkes", "0 = All", "0 = Todos", "0 = \xC2\xF1\xE5", "0 = Alle", "0 = Tous", "0 = Todos") : "1 - 65535")), FONT_SIZE_1);
+	displayPrintCentered((DISPLAY_SIZE_Y - 12), ((dmm.kind == DIGMODE_DSTAR) ? LANG7("Ye\x96il: Se\xE7", "Green: select", "Verde: elegir", "\xC7\xE5\xEB: \xE2\xFB\xE1\xEE\xF0", "Gr\xFCn: w\xE4hlen", "Vert: choisir", "Verde: selec.") : LANG7("Ye\x96il: Kaydet", "Green: save", "Verde: guardar", "\xC7\xE5\xEB: \xF1\xEE\xF5\xF0\xE0\xED\xE8\xF2\xFC", "Gr\xFCn: speich.", "Vert: sauver", "Verde: salvar")), FONT_SIZE_1);
 
 	displayThemeResetToDefault();
 	displayRender();

@@ -191,14 +191,14 @@ static bool menuToolCanOpen(int menu)
 		case UI_FOX_HUNT:
 			if (trxGetMode() != RADIO_MODE_ANALOG)
 			{
-				only = LANG5("Yaln\x93zca FM", "FM only", "Solo FM", "\xD2\xEE\xEB\xFC\xEA\xEE FM", "Nur FM");
+				only = LANG7("Yaln\x93zca FM", "FM only", "Solo FM", "\xD2\xEE\xEB\xFC\xEA\xEE FM", "Nur FM", "FM seul", "S\xF3 FM");
 			}
 			break;
 
 		case UI_DMR_FINDER:
 			if ((trxGetMode() != RADIO_MODE_DIGITAL) || (settingsUsbMode == USB_MODE_HOTSPOT))
 			{
-				only = LANG5("Yaln\x93zca DMR", "DMR only", "Solo DMR", "\xD2\xEE\xEB\xFC\xEA\xEE DMR", "Nur DMR");
+				only = LANG7("Yaln\x93zca DMR", "DMR only", "Solo DMR", "\xD2\xEE\xEB\xFC\xEA\xEE DMR", "Nur DMR", "DMR seul", "S\xF3 DMR");
 			}
 			break;
 

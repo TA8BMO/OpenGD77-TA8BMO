@@ -1,0 +1,531 @@
+@@ Présentation
+Cette radio utilise un firmware OpenGD77 spécial (All Mode) développé par TA8BMO.
+
+Son point fort: elle décode l'audio FM analogique dans la radio elle-même. Cela se fait uniquement par logiciel, sans matériel ajouté, et c'est une première mondiale pour cette radio.
+
+Ainsi la radio:
+- reçoit et envoie des appels 5 tons (CCIR)
+- reçoit et envoie du Morse (CW), avec un mode d'exercice
+- reçoit les paquets APRS et envoie des messages APRS
+- envoie des messages WhatsApp et e-mail par APRS
+
+Elle a aussi une aide à la chasse au renard, un balayage du spectre qui s'arrête sur la parole, une horloge réglée par GPS, une plage de volume très faible pour la nuit, un raccourci de luminosité, et la création de canaux et de zones et l'effacement de canaux sur la radio.
+
+Les fonctions 5 tons, Morse et APRS ne marchent que sur les canaux FM analogiques.
+
+Si c'est la première fois, lisez d'abord "Comment lire" et "Touches".
+
+@@ Comment lire
+Dans la liste des sujets:
+- Flèche Haut/Bas ou bouton des canaux: choisir un sujet
+- Vert: ouvrir le sujet
+- Rouge: retour au menu principal
+
+Dans un sujet:
+- Flèche Haut/Bas: défiler ligne par ligne. Maintenir pour aller vite.
+- Tourner le bouton des canaux: défiler d'un écran à la fois
+- Vert: aller au sujet suivant
+- Rouge: retour à la liste des sujets
+
+La fine barre à droite montre où vous êtes dans le texte.
+
+Le manuel est toujours dans Menu > Manuel.
+
+Le menu principal a 12 groupes, dans l'ordre des touches de la radio: 1 Canaux/Zones, 2 Contacts, 3 Journaux, 4 Outils, 5 APRS, 6 GPS et heure, 7 Satellite, 8 Son, 9 Affichage, * Radio, 0 Système, # Manuel. L'ancienne liste Options complète est dans Système > Options.
+Outils: S-mètre, Appel 5 tons, Chercheur DMR, Morse et Chasse renard. 5 tons, Morse et Chasse renard ne s'ouvrent que sur un canal FM, le Chercheur DMR que sur un canal DMR.
+L'aspect du menu se choisit dans Affichage > Affichage > Menu: Cadran, Jauge ou Clavier. Avec Clavier, un chiffre (ou * et #) ouvre ce groupe; un appui long sur * ou # verrouille les touches ou le PTT.
+
+Certains textes des écrans restent en anglais dans cette version.
+
+@@ Touches
+Noms des touches dans ce manuel:
+- Vert: touche menu, confirmer et envoyer
+- Rouge: touche retour, effacer et annuler
+- Flèche Haut/Bas: les flèches de la rangée du haut du clavier
+- SK1, SK2: les deux petites touches sur le côté de la radio
+- PTT: la touche d'émission (alternat)
+- Bouton des canaux: le sélecteur de canal sur le dessus. Dans les menus on le tourne pour changer les valeurs.
+- Bouton de volume: le bouton marche/arrêt et volume sur le dessus
+
+Appui court: appuyer et relâcher. Appui long: maintenir environ une seconde.
+
+[SAISIE]
+Sur les écrans où l'on tape du texte, les touches marchent comme sur un téléphone portable: appuyez plusieurs fois sur la même touche pour choisir une lettre.
+- 2: a b c 2 A B C
+- 3: d e f 3 D E F (les autres touches de la même façon)
+- 0: 0 et espace
+- 1: 1 . ! , @ - : ? et d'autres symboles
+Attendez un instant et la lettre est acceptée, puis passez à la suivante.
+
+@@ Écran canal
+Sur l'écran canal ou VFO, sur un canal FM analogique:
+- 0 appui court: recherche de ton (montre le CTCSS/DCS de la station)
+- 0 appui long: écran d'appel sélectif 5 tons (en DMR: chercheur DMR, une liste des TG/TS/CC entendus, avec distance et direction pour les stations qui envoient leur position; Vert met celui choisi sur le canal)
+- * appui court: écran d'envoi Morse
+- * appui long: écran de chasse au renard
+- Maintenir SK1 + tourner le bouton de volume: luminosité de l'écran
+- # appui long (en VFO): balayage du spectre
+
+Ce que l'on peut voir à l'écran:
+- Sous le nom du canal: le code du dernier appel 5 tons reçu
+- Un "CW" rouge au-dessus du nom du canal: un nouveau message Morse décodé attend
+- Horloge (HH:MM): réglée automatiquement par GPS
+- Barre de force du signal
+
+Note: ces raccourcis ne marchent que sur les canaux analogiques. Sur un canal numérique (DMR), la touche * change le slot (TS).
+
+@@ Écoute A/B
+La radio écoute deux canaux à tour de rôle: A et B. Activez-la dans Menu > Radio > Écoute A/B.
+
+La radio n'a qu'un récepteur: elle passe vite d'un canal à l'autre et s'arrête du côté où elle trouve un signal. Si les deux sont occupés, vous n'en entendez qu'un, et le tout début d'un appel peut être manqué.
+
+[RÉGLAGES]
+- A/B: activé ou non
+- Vue: "Deux égaux" montre deux cases de même taille, "Grand+petit" une grande et une petite case
+- Côté B: un canal ou le VFO
+- PTT: "Choisi" émet toujours du côté choisi, "Dernier reçu" du côté entendu en dernier
+- Attente: combien de secondes elle reste là après la fin d'un appel (2, 5 ou 10)
+Changez une valeur avec gauche/droite et sauvez avec Vert.
+
+[TOUCHES]
+- Rouge court: passer de A à B
+- Rouge long: l'écran VFO
+- Flèche Haut/Bas: changer le canal du côté choisi. Quand B est le VFO, la fréquence monte ou descend d'un pas.
+- Chiffres et Vert: taper une fréquence quand B est le VFO (1455 = 145.500)
+
+[ÉCRAN]
+- La case marquée "PTT": le côté sur lequel vous émettrez
+- Case verte: ce côté reçoit
+- Case rouge: vous émettez
+- "Attente": l'appel est fini, en attente d'une réponse
+- "Entendu": l'heure à laquelle ce côté a été entendu en dernier
+- "Autre ton": il y a un signal, mais pas avec le ton du canal. La radio n'y reste pas.
+
+[ÉCRAN VFO]
+Avec A/B activé, l'écran VFO écoute VFO A et VFO B à tour de rôle. Les A et B de l'écran canal restent tels quels.
+- Rouge court: passer de VFO A à VFO B
+- Rouge long: l'écran canal
+- "TX-0.600": l'écart de la fréquence d'émission. "TX=RX": pas de décalage.
+- Grands chiffres violets: les flèches changent maintenant la fréquence d'émission (SK2+Bas pour entrer, SK2+Haut pour sortir)
+- Le pas d'accord est en bas à droite.
+- Pendant un balayage de plage, le VFO choisi balaie et l'autre n'est pas entendu. La double veille et le spectre ont leurs propres écrans.
+
+[BON À SAVOIR]
+- Eco ne marche pas quand A/B est activé, la batterie se vide donc un peu plus vite.
+- Une porteuse continue sur un canal FM sans ton garde la radio de ce côté.
+- Dans les menus et pendant un balayage, seul le côté choisi est entendu.
+
+@@ Envoi 5 tons
+Le 5 tons est le système d'appel sélectif CCIR, utilisé aussi par les radios Aselsan. Chaque canal peut recevoir un code d'identité à 5 chiffres (ANI).
+
+[NORME]
+Menu > Radio > Générales > 5 tons choisit la norme: CCIR (100 ms), CCIR-70, ZVEI-1, ZVEI-2, PZVEI (70 ms) ou EIA (33 ms). La radio l'utilise pour envoyer et pour décoder, choisissez donc la même que les autres radios. Une seule norme est décodée à la fois.
+
+[RÉGLER LE CODE]
+Dans Menu > Canaux/Zones > Détails canal, allez à la ligne "5T:" et tapez les 5 chiffres avec le clavier. Les zéros de tête sont gardés (exemple: 03310). Au cinquième chiffre le code est sauvé et l'envoi passe en mode "St". Pendant la saisie, Vert sauve et Rouge annule.
+
+Changez le mode d'envoi avec le bouton des canaux:
+- St: envoi à l'appui sur PTT
+- En: envoi au relâchement du PTT
+- St+En: envoi aux deux
+- Off: pas d'envoi
+
+[FONCTIONNEMENT]
+Quand vous appuyez sur PTT, la radio attend environ 0,25 seconde, puis envoie les 5 tons de 100 millisecondes chacun. Après le dernier ton, 100 ms de porteuse muette sont gardées. Ainsi, même si vous touchez à peine le PTT, le dernier chiffre arrive complet à l'autre radio.
+
+En parole normale, l'émission s'arrête dès que vous relâchez le PTT.
+
+Si le même chiffre apparaît deux fois de suite, le ton de répétition CCIR est envoyé à la place du second, comme le veut la norme. Le code à l'écran ne change pas.
+
+@@ 5 tons reçu/rép.
+Les appels 5 tons sur un canal FM analogique sont décodés automatiquement. Le code de l'appelant apparaît sous le nom du canal. Il y reste jusqu'au changement de canal, à l'arrêt de la radio ou à un nouvel appel.
+
+[NOMS]
+Le nom de l'appelant peut s'afficher à la place du code: 5T Ahmet au lieu de 5T 12345. Enregistrez la personne comme contact sur la radio, avec son nom et son code 5 tons ou DTMF comme code (par exemple 12345). Pareil pour les codes DTMF. Les contacts s'ajoutent sur la radio elle-même (Menu > Contacts > Contacts 5T) ou dans la liste Contacts DTMF du CPS; les deux sont la même liste.
+
+[MENU CONTACTS 5T]
+Menu > Contacts > Contacts 5T. La liste montre le nom et le code de chaque contact.
+- "+ Nouv. contact" ajoute un contact; Vert sur un contact le modifie.
+- Nom: tapez-le au clavier. Rouge efface le dernier caractère.
+- Code: tapez les chiffres; les touches * et # marchent aussi. Pour A-D, le bouton des canaux ou les flèches Gauche/Droite font passer le dernier caractère par 0-9, A-D, *, #. Rouge efface le dernier caractère.
+- SAUVER l'enregistre. Un second contact avec le même code est refusé.
+- EFFACER (seulement sur un contact existant): la question "Effacer ce contact?" apparaît, en commençant sur NON.
+- Un appui long sur Rouge revient à la liste sans sauver.
+On peut garder jusqu'à 63 contacts. Ils apparaissent aussi dans Contacts > DTMF et peuvent être envoyés en DTMF de là.
+- Le code exact est cherché d'abord.
+- Sinon, un code de contact de 4 chiffres ou plus trouvé dans la suite reçue compte aussi (par exemple 1234 dans *1234#).
+- Un code sans contact s'affiche comme un nombre.
+
+[JOURNAL DES APPELS]
+Menu > Journaux > APRS/Appel/Morse > Appels. Chaque appel 5 tons et chaque suite DTMF reçus sont notés avec l'heure et la fréquence, et gardés même radio éteinte. Le plus récent est en haut; jusqu'à 32 appels sont gardés (quand c'est plein, le plus ancien est remplacé).
+- Une ligne montre l'heure, le type (5T ou DT) et le nom (s'il y a un contact) ou le code.
+- Vert: l'appel complet - type, fréquence, code, nom, date et heure. Haut/Bas passent à l'appel plus récent ou plus ancien.
+- Maintenir la touche # vide le journal.
+Un DTMF d'un seul chiffre n'est pas noté (il peut venir de la parole); une suite DTMF est notée après 2 secondes de silence. Un appel arrivé quand l'horloge n'était pas réglée montre l'heure --:--.
+
+[RÉPONSE AUTOMATIQUE]
+Dans Menu > Canaux/Zones > Détails canal, mettez la ligne de réponse 5T sur On avec le bouton des canaux. Le canal doit aussi avoir un code ANI.
+
+Quand quelqu'un vous appelle, la radio:
+- attend environ 1,2 seconde,
+- envoie une fois son propre code ANI,
+- fait biper le buzzer trois fois (pour que vous l'entendiez si vous êtes loin de la radio).
+
+Pour éviter que deux radios se répondent sans fin, seul un nombre limité de réponses est envoyé à la suite. Les vrais appels séparés reçoivent toujours une réponse.
+
+@@ Réception DTMF
+Les tons DTMF sur un canal FM analogique sont aussi décodés automatiquement et apparaissent avec "DT" sur la ligne du code 5 tons, par exemple: DT 1234*#. Le dernier arrivé, 5 tons ou DTMF, est celui qui s'affiche.
+
+Les chiffres s'ajoutent à leur arrivée. Un chiffre après une pause de plus de 2 secondes commence une nouvelle suite. Au plus les 16 derniers caractères s'affichent. Le code reste à l'écran jusqu'au changement de canal ou à une nouvelle suite.
+
+[DTMF RAPIDE]
+Certaines radios envoient leur identité (PTT-ID, ANI) en DTMF très rapide. Le code entier dure moins d'une demi-seconde et sonne comme un seul "bip". Ce décodeur les capte aussi: toujours à 40 ms ou plus par chiffre, le plus souvent à 30-40 ms.
+
+La parole peut parfois être prise pour un chiffre DTMF, c'est pourquoi un chiffre seul peut apparaître de temps en temps.
+
+Un bruit "brrrt" n'est pas du DTMF mais une salve de données (MDC-1200, FleetSync et autres). Ce décodeur ne la décode pas.
+
+Pendant le DTMF, les décodeurs 5 tons et Morse attendent, ainsi le DTMF ne laisse pas de faux code 5 tons ou de Morse.
+
+@@ Enregistreur RX
+Enregistre de lui-même chaque émission entendue en FM, pour la réécouter plus tard. Les enregistrements survivent à l'arrêt de la radio.
+
+Pour ouvrir: Menu > Journaux > APRS/Appel/Morse > Enreg. RX. La ligne du haut est "Enreg.: Oui/Non"; Vert la change. Au départ c'est Non.
+
+[ENREGISTREMENT]
+- L'enregistrement commence quand le squelch s'ouvre et finit quand il se ferme; chaque émission est un enregistrement.
+- Ce qui dure moins d'1 seconde (un relais qu'on déclenche) n'est pas enregistré.
+- Si un code 5 tons ou DTMF est décodé pendant une émission, l'enregistrement dit aussi qui parlait.
+- Quand l'enregistreur est actif, un REC rouge s'affiche à gauche de la barre de signal sur les écrans canal et VFO, avec un point rouge à côté pendant l'enregistrement. Il reste rouge en affichage inversé (noir) aussi.
+- Pendant l'enregistrement, les décodeurs APRS et Morse attendent; 5 tons et DTMF continuent.
+- Rien n'est enregistré sur la fréquence APRS (144.800, ou la fréquence TX du réglage APRS du canal) ni en DMR.
+- Rien n'est enregistré quand un ordinateur est branché en USB.
+
+[DOSSIERS]
+Les enregistrements sont rangés par canal: un dossier par canal, sous son nom, ou sous la fréquence s'il a été fait en VFO. Le dossier utilisé le plus récemment est en haut. Exemple: "14:32 KATRAD (12)" - l'heure de son dernier enregistrement, le dossier et combien il en contient.
+- Haut/Bas: passer d'un dossier à l'autre
+- Vert: ouvrir le dossier. À l'ouverture, le dossier le plus récent est déjà choisi.
+- #: effacer tous les enregistrements du dossier (demande d'abord). Sur la ligne du haut: effacer tous les enregistrements (demande d'abord).
+- Rouge: retour
+
+[DANS UN DOSSIER]
+Les enregistrements de ce canal, le plus récent en haut: heure, durée, et qui parlait si un code a été entendu. Exemple: "14:32 12s 5T Ahmet".
+- Haut/Bas: passer d'un enregistrement à l'autre
+- Vert: lire ou arrêter l'enregistrement choisi. À l'ouverture d'un dossier, son enregistrement le plus récent est choisi.
+- #: effacer l'enregistrement choisi (tout de suite)
+- Rouge: retour aux dossiers
+
+Si le canal s'ouvre pendant l'écoute - quelqu'un parle - la lecture s'arrête: vous entendez l'émission en direct, et elle est enregistrée aussi.
+
+[CAPACITÉ]
+Les enregistrements sont compressés dans les 2 Mo du haut de la flash externe: environ 1 heure en tout. Quand c'est plein, les plus anciens sont remplacés. La liste montre les 96 derniers. L'audio est compressé comme en DMR; net avec un signal fort, il peut sonner robotique avec un signal faible et bruité.
+
+[SÉCURITÉ]
+À chaque mise en marche, la radio vérifie que la flash fait 16 Mo et que la base DMR ID n'entre pas dans l'espace d'enregistrement. Sinon l'enregistrement reste arrêté, la ligne du haut donne la raison ("Flash inadaptée" ou "Base DMR ID pleine") et rien n'est effacé.
+
+@@ Recherche ton
+Trouve avec quel ton CTCSS ou DCS une station émet. Utile pour régler un relais ou un nouveau canal.
+
+Pour ouvrir: sur l'écran canal ou VFO, en FM analogique, appui court sur 0. Un nouvel appui arrête la recherche.
+- Pendant la recherche, l'avancement s'affiche sur la ligne 5 tons, par exemple "Ton CTCSS 40%".
+- Les 50 tons CTCSS sont essayés d'abord, puis les 83 codes DCS, puis les codes DCS inversés.
+- Quand un ton est trouvé, la radio bipe et l'affiche, comme "Ton 88.5Hz" ou "Ton D023N".
+- Si aucun ton n'est trouvé, elle affiche "Sans ton".
+
+Un ton ne peut être trouvé que pendant que la station émet. Quand l'émission s'arrête, la recherche attend ("Ton: sans signal") et reprend à son retour. Le CTCSS est trouvé en environ 10 secondes, le DCS en moins d'une minute.
+
+La station reste audible pendant la recherche. Le réglage de ton du canal ou du VFO ne change pas; le résultat est seulement affiché. Changer de canal ou de fréquence l'efface; appuyer sur PTT arrête la recherche.
+
+Test du ton d'entrée du relais: essaie des tons jusqu'à trouver celui qui ouvre le relais (le ton TX). Dans Détails canal, Droite sur "Ton entrée" le lance et Gauche l'arrête; 0 sur l'écran canal/VFO l'arrête aussi.
+- Quand le relais est libre (1,5 seconde de calme), la radio émet une porteuse avec un ton pendant 0,6 seconde (micro coupé), relâche et écoute. Un relais qui s'est ouvert donne sa queue ou un bip; quand c'est vu, le même ton est essayé une fois de plus, et s'il ouvre encore, le ton est trouvé.
+- Le ton propre du relais (s'il a été trouvé avec 0), les tons TX et RX du canal et 88.5Hz passent d'abord, puis les autres tons CTCSS. Le DCS n'est pas essayé.
+- L'avancement s'affiche comme "Entr. 88.5 3/50". Une fois trouvé, la radio bipe et affiche "Ton entrée 88.5"; si aucun ne l'ouvre, "Pas de ton". Chaque essai prend environ 1,4 seconde; quand quelqu'un est sur le relais, elle affiche "Relais occ." et attend.
+- Dans Détails canal, le résultat s'affiche comme "Ton entrée:88.5>"; Droite l'écrit dans TX CSS et Vert le garde (SK2+Vert dans le codeplug).
+- Seulement sur un canal relais (fréquence TX différente de RX), en FM analogique; elle émet sur la fréquence TX et la puissance du canal. Elle n'émet jamais quand quelqu'un est sur le relais. Elle s'arrête au PTT, sur un autre canal, ou quand le ton est trouvé.
+- Cela émet: le relais est déclenché brièvement quelques fois. Utilisez-le si besoin et donnez votre indicatif ensuite. Un relais sans aucune queue ne peut pas être testé ainsi.
+
+@@ Appel sélectif
+Sert à envoyer le code 5 tons de n'importe quelle station, sans changer le code gardé dans le canal.
+
+Pour ouvrir: appui long sur 0 sur un canal analogique.
+- Touches chiffres: tapez les 5 chiffres
+- Vert: envoyer les 5 tons une fois. Rien n'est envoyé tant que les 5 chiffres ne sont pas tapés; vous entendez un bip d'avertissement.
+- Rouge: effacer le dernier chiffre. Une fois vide, quitte l'écran.
+
+Après l'envoi vous restez sur l'écran, pour renvoyer le même code ou le corriger.
+
+@@ Envoi Morse
+Pour ouvrir: appui court sur * sur un canal analogique.
+
+Tapez votre message au clavier (20 caractères au plus). Appuyez sur Vert et le message est émis en Morse (ton de 700 Hz). Après l'envoi vous restez sur l'écran pour renvoyer ou corriger.
+- Flèche Haut/Bas: vitesse, de 5 à 30 WPM, au départ 12.
+- Rouge court: effacer la dernière lettre. Une fois vide, quitter.
+- Rouge long: tout effacer et quitter.
+- *: aller à l'écran du journal Morse (aussi par Menu > Journaux > APRS/Appel/Morse > Journal Morse).
+
+[MANIPULER AVEC LE PTT]
+Sur cet écran le PTT sert de manipulateur droit. Quand vous manipulez avec le PTT, la radio N'ÉMET PAS; elle décode votre manipulation et l'ajoute au message en lettres. Quand le message est prêt, émettez-le avec Vert.
+
+Le réglage de vitesse sert à la fois au Morse émis et à l'écran d'exercice.
+
+@@ Morse reçu/jour.
+Le Morse (CW) entendu sur un canal FM analogique est décodé automatiquement; rien à activer. Les tons de 400 à 900 Hz et les différentes vitesses sont détectés automatiquement. Cela marche aussi en VFO.
+
+Quand un nouveau message décodé attend, un "CW" rouge apparaît au-dessus du nom du canal.
+
+[JOURNAL MORSE]
+Pour ouvrir: ouvrez l'écran d'envoi Morse avec *, puis appuyez encore sur *.
+- Flèche Haut/Bas: passer d'une entrée à l'autre
+- #: demande d'effacer tout le journal. Appuyez encore sur # pour confirmer, Rouge pour annuler.
+- *: aller à l'exercice Morse
+- Rouge: revenir
+
+Les décodages sans sens, faits surtout de caractères non reconnus, ne sont pas notés. Le journal est gardé même radio éteinte.
+
+@@ Exercice Morse
+Pour ouvrir: appuyez sur * sur l'écran du journal Morse. En bref: * > * > * sur le canal.
+
+Rien n'est ÉMIS sur cet écran. Vous entendez seulement la tonalité locale dans le haut-parleur de la radio. Le PTT sert de manipulateur.
+
+Il y a deux modes, changés avec SK2:
+- Libre: manipulez ce que vous voulez et voyez-le en lettres à l'écran.
+- Suivre: tapez un mot cible au clavier. Ses points et traits apparaissent dessous. Manipulez-le avec le PTT et voyez ce que vous avez réussi.
+
+Touches:
+- SK1 court: effacer la dernière lettre de la cible (Suivre)
+- SK1 long: effacer la cible (Suivre)
+- Vert court: effacer la dernière lettre manipulée
+- Vert long: effacer ce que vous avez manipulé et réessayer
+- Flèche Haut/Bas: vitesse (WPM)
+- Rouge: quitter
+
+@@ Réception APRS
+La radio décode automatiquement les paquets APRS entendus sur 144.800 MHz sur un canal FM analogique. L'économie d'énergie (eco) est coupée automatiquement sur cette fréquence, pour ne pas manquer les paquets courts. Si vous utilisez une autre fréquence APRS, entrez-la comme TX dans le réglage APRS du canal et elle y est coupée aussi.
+
+Pour ouvrir: Menu > Journaux > APRS/Appel/Morse > Journal APRS.
+
+Les 16 dernières stations sont gardées. Une station entendue à nouveau remplace son ancienne entrée et monte en haut, ainsi une station qui balise souvent ne peut pas chasser les autres. Les messages pour vous ne sont jamais retirés ainsi. La station que vous regardez reste choisie pendant la mise à jour de la liste. L'écran a deux vues.
+
+[LISTE]
+Ce qui s'ouvre d'abord. Chaque ligne a l'image du symbole de la station, l'indicatif, la distance et une petite flèche dans sa direction. La station la plus récente est en haut. Une station sans position montre "--" pour la distance; un message pour vous montre "Msg".
+- Flèche Haut/Bas ou bouton des canaux: passer d'une station à l'autre
+- Vert: ouvrir la station choisie (fiche)
+- Rouge: retour aux Journaux
+
+[FICHE]
+Une station en détail: une grande image du symbole, l'indicatif, ce que c'est (voiture, maison, relais...) et depuis quand elle a été entendue; dessous, la distance et la direction en gros, et une boussole à droite. Le nord est en haut de la boussole et la flèche tourne vers la station - pointez votre antenne dans ce sens. En bas, les coordonnées et le commentaire de la station.
+Le titre dit quelle station c'est et comment le paquet est arrivé: "3/16 via TA8XX-1" veut dire entendu par ce digipeater, "3/16 Direct" directement de la station. Cela montre aussi quel digi a répété votre propre balise.
+- Flèche Haut/Bas ou bouton des canaux: station précédente/suivante
+- Rouge: retour à la liste
+Dans les deux vues:
+- *: écrire un message. Si la station choisie vous a envoyé un message, l'adresse est déjà remplie, la réponse se fait donc en une touche.
+- #: vider la liste
+
+[DISTANCE ET DIRECTION]
+La direction est le cap de vous vers la station: N, NE, E, SE, S, SO, O, NO; le nombre est en degrés (0 = nord, 90 = est).
+- Votre position: la position GPS en direct s'il y a un fix, sinon la dernière position gardée par la radio. Si la radio n'a jamais eu de position, la fiche dit "Position inconnue".
+- Un paquet à 0,0 (une station qui balise sans fix GPS) s'affiche "Sans position" et aucune distance n'est calculée.
+- Sous 10 km elle est donnée à 100 mètres près, au-dessus en kilomètres entiers.
+- Les positions au format Mic-E, utilisé par la plupart des radios Kenwood et Yaesu, sont aussi décodées.
+
+[LETTRES ACCENTUÉES]
+Les lettres accentuées des commentaires s'affichent correctement dans la police de la radio. Si votre propre commentaire montre des lettres cassées, la cause est le CPS: il enregistre le commentaire dans un codage sans ces lettres. Tapez à nouveau le commentaire dans Menu > Canaux/Zones > Config. radio > Réglages APRS > Commentaire.
+
+[TEST]
+SK2 décode un paquet de test fixe à plusieurs niveaux de bruit; le résultat s'affiche en bas de l'écran. Il sert à comparer des versions du firmware et ne mesure pas la vraie réception. Sans paquets, l'écran montre "Signal %": au-dessus de 90 c'est bon.
+
+@@ Message APRS
+Pour ouvrir: appuyez sur * sur l'écran Journal APRS.
+
+Il y a deux champs: À (l'indicatif de l'autre station, 9 caractères au plus) et Message (60 caractères au plus). Passez d'un champ à l'autre avec la flèche Haut/Bas.
+- Vert: envoyer le message
+- SK2: ajouter votre position au message ou la retirer. Sans position GPS, vous entendez un bip d'avertissement.
+- Rouge court: effacer le dernier caractère. Si le champ est vide, passe à l'autre champ; si les deux sont vides, quitte.
+- Rouge long: vider les deux champs
+- * ou SK1: aller à l'écran WhatsApp
+
+Un numéro de séquence est ajouté à la fin du message. Quand l'autre station l'acquitte, "Remis" s'affiche. Sinon le message est renvoyé trois fois, à 30, 60 et 120 secondes d'intervalle, puis "Sans ACK" s'affiche. Pareil pour WhatsApp et e-mail.
+
+Un message pour vous a son propre son et montre qui l'a envoyé. Si le canal a un réglage APRS et que le message est adressé exactement à votre indicatif, SSID compris, la radio émet l'acquittement d'elle-même. Elle attend si la fréquence est occupée, et n'émet pas pendant un balayage ou sur un autre canal.
+
+@@ WhatsApp
+Envoie un message WhatsApp à un numéro de téléphone par APRS. Le message est transmis par la passerelle WTSAPP du réseau APRS. Pour cela il faut dans votre région une station qui relie l'APRS à internet (un iGate).
+
+Pour ouvrir: * ou SK1 sur l'écran de message APRS.
+
+[NUMÉRO]
+Seuls des chiffres peuvent être entrés. Un numéro tapé sans + est pris comme un numéro turc: 05xx est converti en forme internationale (exemple: 05551234567 envoie @905551234567). Au moins 10 chiffres sont nécessaires.
+
+Pour un numéro étranger, appuyez deux fois sur la touche 1 quand le numéro est vide: un + apparaît. Tapez ensuite l'indicatif du pays et le numéro (exemple: +33612345678, +5511912345678). Un numéro tapé avec + est envoyé tel quel. Au moins 7 chiffres sont nécessaires.
+
+[MESSAGE]
+50 caractères au plus. Les lettres se tapent par appuis répétés.
+
+Touches:
+- Flèche Haut/Bas: changer de champ
+- Vert: envoyer
+- Rouge court: effacer; si le champ est vide, aller à l'autre; si les deux sont vides, quitter
+- Rouge long: tout effacer
+- *: aller à l'écran e-mail
+
+Le compteur en bas montre combien de messages vous avez envoyés.
+
+@@ E-mail
+Envoie un message à une adresse e-mail par APRS (passerelle EMAIL-2). Comme pour WhatsApp, un iGate est nécessaire dans votre région.
+
+Pour ouvrir: appuyez sur * sur l'écran WhatsApp.
+
+Les lettres se tapent dans les deux champs. Les caractères spéciaux sont sur la touche 1:
+- @: appuyez 5 fois sur 1
+- . (point): appuyez 2 fois sur 1
+- - (tiret): appuyez 6 fois sur 1
+
+La longueur possible du message dépend de la longueur de l'adresse, jusqu'à 50 caractères. Le compteur "x/y car." à l'écran montre la place qui reste.
+
+Si l'adresse est incomplète (pas de @, ou pas de point après le @), le message n'est pas envoyé et vous entendez un bip d'avertissement.
+
+Les touches sont les mêmes que sur l'écran WhatsApp: Haut/Bas change de champ, Vert envoie, Rouge efface ou quitte, Rouge long vide tout.
+
+@@ Balise APRS
+La balise diffuse votre position sur le réseau APRS à intervalles. Réglages: Menu > APRS > Options APRS.
+
+La position envoyée est choisie dans cet ordre: la position fixe du réglage APRS (si elle est entrée), sinon le fix GPS. Si cela donne 0,0 (position fixe laissée à zéro, ou GPS sans fix encore), la radio n'envoie pas 0,0: elle envoie le fix GPS actuel, ou à défaut la dernière position gardée par la radio (le dernier fix GPS, ou une position tapée). C'est important car aprs.fi considère 0,0 comme invalide et vous laisse hors de la carte. Si la radio n'a jamais eu de position, la balise part quand même avec 0,0; obtenez un fix GPS une fois, ou entrez une position fixe, pour apparaître sur la carte.
+
+Le réglage APRS utilisé par la balise se choisit par canal: Menu > Canaux/Zones > Détails canal > la ligne APRS.
+
+[RÉGLAGES APRS]
+Menu > Canaux/Zones > Config. radio > Réglages APRS. Les réglages APRS s'ajoutent et se modifient sans le CPS (jusqu'à 8). "+ Nouveau APRS" est en haut; un nouveau réglage commence avec SSID 7, WIDE1-1, WIDE2-1 et le symbole piéton.
+- Nom: le nom du réglage (jusqu'à 8). Modifié avec Vert.
+- SSID: 0-15 avec Gauche/Droite. La ligne montre le résultat, par exemple TA8BMO-7.
+- Chemin 1 / Chemin 2: modifiés avec Vert, par exemple WIDE1-1. Chemin 2 peut rester vide; Chemin 1 est nécessaire.
+- Icône: avec Gauche/Droite - piéton, voiture, maison, moto, vélo, camion, bus, navire, avion, relais, I-Gate et d'autres.
+- Commentaire: modifié avec Vert, jusqu'à 23 caractères.
+- TX: la fréquence de la balise, tapée en chiffres, par exemple 144800. Gauche/Droite remet "Canal": la balise part sur le canal lui-même. Avec une fréquence réglée, la radio y va pour la balise, l'émet en FM sans ton, et revient; le canal garde ses tons et peut être un canal DMR. Si cette fréquence est occupée, elle attend et réessaie. Ce n'est pas utilisé en mode PTT.
+- Pos: GPS ou une position fixe avec Gauche/Droite. Vert prend la position actuelle de la radio (le dernier fix GPS) comme position fixe. Elle s'affiche avec 2 décimales et est gardée avec 4.
+- SAUVER: le réglage n'est écrit que par SAUVER; Rouge quitte sans sauver. Après la sauvegarde, la balise utilise tout de suite le nouveau réglage.
+- EFFACER: affiché à la fin du formulaire quand un réglage existant est ouvert; demande oui/non (en commençant sur non). Les canaux qui l'utilisaient restent sans APRS; les réglages suivants remontent d'une place, et les canaux qui les utilisent gardent le même réglage.
+Pendant la saisie de texte, Rouge efface le dernier caractère et, une fois vide, revient sans changement. Les chemins et l'indicatif passent en majuscules.
+
+[INDICATIF]
+Menu > Canaux/Zones > Config. radio > Indicatif. Change l'indicatif de la radio (lettres et chiffres, jusqu'à 8). L'APRS utilise ses 6 premiers caractères. Cela prend effet tout de suite.
+
+Envoyer des messages, WhatsApp et e-mail n'a pas besoin de position.
+
+@@ Chasse renard
+Un S-mètre qui aide à trouver un émetteur caché (le renard).
+
+Pour ouvrir: appui long sur * sur un canal analogique.
+
+À l'écran: la fréquence, la force du signal en direct (dBm et unités S), Pic: la plus haute valeur mesurée, une flèche qui montre si le signal monte ou descend, et une distance estimée.
+
+[UTILISATION]
+Tournez lentement une antenne directive. Sans une telle antenne, tenez la radio contre votre poitrine et tournez sur vous-même; votre corps bloque le signal. La direction où le signal est le plus fort est la direction du renard.
+
+[RÉGLAGES]
+Choisissez un réglage avec la flèche Haut/Bas:
+- Fréquence: tapez-la en kHz (145500 pour 145.500 MHz), appliquez avec Vert. De 130 à 470 MHz.
+- Puissance: tapez la puissance d'émission du renard en watts, appliquez avec Vert. L'estimation de distance en dépend.
+- Son: activer ou couper le guide sonore (bips) avec Vert.
+
+Autres touches:
+- #: remettre le pic à zéro
+- Rouge: effacer une valeur à moitié tapée; une fois vide, quitter. En quittant, la fréquence du canal est remise.
+
+La distance n'est qu'une estimation grossière; le relief et les obstacles la changent beaucoup. Deux valeurs sont affichées: terrain typique et terrain dégagé (meilleur cas).
+
+@@ Balayage spectre
+Appui long sur # sur l'écran VFO: le balayage du spectre démarre et les signaux de la bande s'affichent en graphique.
+
+Dans ce firmware le balayage s'arrête de lui-même quand il trouve de la parole:
+- Quand il trouve un signal, il s'arrête au moins 15 secondes et fait entendre l'audio
+- Il montre la fréquence et, s'il y en a un, le ton CTCSS
+- Il reprend 3 secondes après la fin de l'audio (il attend au plus 60 secondes)
+
+Pendant l'arrêt, appuyez sur * pour sauter cette fréquence et continuer. C'est utile par exemple pour sauter la sortie d'un relais et trouver la fréquence de la station qui parle vraiment.
+
+La liste des fréquences sautées est vidée quand vous quittez l'écran de balayage et y revenez.
+
+@@ Volume et écran
+[VOLUME TRÈS FAIBLE]
+Dans la moitié basse du bouton de volume, l'audio FM est baissé bien plus que d'habitude. La nuit, dans une pièce calme, vous pouvez faire en sorte que vous seul l'entendiez. Dans la moitié haute, le volume monte normalement. Bouton tout en bas, l'audio est coupé. Ce réglage concerne la FM analogique.
+
+[LUMINOSITÉ]
+Maintenez SK1 et tournez le bouton de volume: le volume ne change pas, la luminosité de l'écran oui (environ 3% par cran). Quand vous lâchez SK1, le volume reste où il était. Le réglage de luminosité est gardé.
+
+@@ Horloge et GPS
+L'horloge (HH:MM) s'affiche sur les écrans canal et VFO.
+
+Si le GPS est activé, l'horloge se règle d'elle-même dès qu'un fix satellite est obtenu. Un fix 2D suffit. Même si la radio est restée éteinte longtemps, ou si la batterie a été retirée et l'horloge remise à zéro, elle est corrigée dès que le GPS a un fix.
+
+Si aucun fuseau horaire n'est réglé, l'heure de Turquie (UTC+3) est utilisée. Pour un autre fuseau: Menu > Affichage > Affichage > Fuseau.
+
+Pour un fix GPS, attendez quelques minutes dans un endroit dégagé avec vue sur le ciel. À l'intérieur, il peut ne pas y avoir de fix.
+
+Le mode "Log" (journal de trace) du réglage GPS est coupé dans ce firmware; son espace flash appartient à l'enregistreur RX.
+
+@@ Canaux/Zones
+Menu > Canaux/Zones > Config. radio. Les canaux et les zones se créent, les zones se modifient, et l'indicatif, les réglages APRS (voir Balise APRS) et le code au démarrage se règlent sur la radio elle-même, sans ordinateur ni CPS. Les listes de ce menu commencent en haut.
+
+[NOUVELLE ZONE]
+Choisissez "Nouvelle zone" et appuyez sur Vert. Tapez le nom de la zone au clavier (jusqu'à 16 caractères). Rouge efface le dernier caractère; nom vide, Rouge revient. Vert crée la zone. Une seconde zone du même nom est refusée. La nouvelle zone est proposée d'abord pour le prochain nouveau canal.
+
+[NOUVEAU CANAL]
+Choisissez "Nouveau canal" et appuyez sur Vert. Passez d'une ligne à l'autre avec les flèches Haut/Bas. Vert passe à la ligne suivante:
+- Nom: tapez le nom du canal (jusqu'à 16 caractères). Rouge efface le dernier caractère.
+- RX: tapez la fréquence de réception en chiffres. Exemple: 14550000 pour 145.500 MHz. Après 8 chiffres elle est prise d'elle-même. Tapez moins et appuyez sur Vert, et le reste vaut 0 (145 + Vert = 145.00000). Rouge efface le dernier chiffre. Une fréquence que la radio ne peut pas utiliser est refusée.
+- TX: la fréquence d'émission. Laissée vide, elle est égale à RX (simplex). Pour un relais, tapez aussi TX.
+- Ton RX / Ton TX: choisissez avec le bouton des canaux ou les flèches Gauche/Droite. L'ordre est: Aucun, les tons CTCSS, les codes DCS, les codes DCS inversés.
+- BP: 25 kHz ou 12,5 kHz avec Gauche/Droite.
+- Zone: la zone où va le canal (Gauche/Droite). Avec "Tous les canaux", le canal n'est ajouté à aucune zone et n'apparaît que dans Tous les canaux.
+- SAUVER: Vert sauve le canal.
+
+Le nouveau canal est en FM analogique. La puissance et le squelch suivent les réglages généraux de la radio, et le 5 tons et l'APRS sont coupés. Tout cela peut être changé ensuite dans Détails canal. Un appui long sur Rouge ferme le formulaire sans sauver. Si la zone est pleine (80 canaux), le canal n'est pas sauvé.
+
+[EFFACER UN CANAL]
+Allez sur le canal à effacer. Dans Menu > Canaux/Zones > Détails canal, allez à la ligne "Effacer canal" en bas de la liste et appuyez sur Vert.
+- Si la radio a un code au démarrage (réglé dans le CPS), il est demandé d'abord. Tapez les chiffres et confirmez avec Vert. Rouge efface le dernier chiffre, et sans rien de tapé revient.
+- Puis la question "Effacer ce canal?" apparaît, avec NON choisi. Les flèches Gauche/Droite ou le bouton des canaux passent de OUI à NON; Vert confirme le choix.
+- OUI: le canal est effacé et retiré de toutes les zones. La radio revient à l'écran canal, sur le canal suivant.
+- NON, ou Rouge: rien n'est effacé.
+En mode VFO, et dans une zone vide, il n'y a pas de canal à effacer, la ligne ne fait donc rien.
+
+Important: un effacement ne peut pas être annulé. Gardez une copie des canaux importants sur l'ordinateur avec le CPS.
+
+[MODIFIER ZONES]
+Config. radio > Modifier zones. Choisissez d'abord une zone, puis:
+- Renommer: tapez le nouveau nom et sauvez avec Vert. Deux zones ne peuvent pas avoir le même nom.
+- Canaux: tous les canaux de la radio sont listés. Ceux de la zone commencent par [*]. Vert ajoute le canal sous le curseur à la zone, ou l'en retire. Un canal ajouté va à la fin de la zone. Rien n'est effacé - le canal quitte seulement la zone. Une zone contient jusqu'à 80 canaux.
+- Effacer zone: le code est demandé d'abord s'il y en a un, puis "Effacer cette zone?" (en commençant sur NON). Les canaux de la zone ne sont pas effacés; ils restent dans Tous les canaux et dans les autres zones. Si la radio était sur la zone effacée, elle passe à Tous les canaux.
+Tous les canaux ne peut pas être modifié et n'est pas dans la liste.
+
+[CODE AU DÉMARRAGE]
+Config. radio > Code démarrage. Règle, change ou retire le code demandé à la mise en marche de la radio.
+- S'il y en a déjà un, il est demandé d'abord.
+- Puis tapez le nouveau code (jusqu'à 6 chiffres) et appuyez sur Vert, tapez-le encore une fois et appuyez sur Vert. Si les deux concordent, il est sauvé.
+- Appuyer deux fois sur Vert sans taper de chiffre retire le code.
+N'oubliez pas un nouveau code: la radio le demande à la mise en marche. Le même code est demandé pour effacer des canaux et des zones.
+
+@@ Info Firmware
+Menu > Système > Info Firmware. Passez d'une page à l'autre avec la flèche Bas:
+- Page 1: version du firmware, date de compilation et processeur
+- Page 2: "Développé par TA8BMO - All Mode" et le drapeau turc
+- Page 3: les développeurs qui ont écrit OpenGD77 (Roger VK3KYY, Daniel F1RMB et d'autres)
+- Page 4: un message défilant qui raconte l'histoire de ce firmware, terminé par la photo de TA8BMO
+
+Quand la langue de la radio est le français, le message s'affiche en français.
+
+@@ Dépannage
+[APRS DÉCODE PEU]
+Regardez la valeur T% sur l'écran Journal APRS. Si elle est sous 90, le problème est la qualité du signal: essayez une antenne meilleure ou plus longue, ou un endroit plus dégagé. Gardez la largeur de bande du canal à 12,5 kHz.
+
+[L'HEURE EST FAUSSE]
+Vérifiez que le GPS est activé et a un fix à l'extérieur. Si l'heure est décalée d'heures entières, vérifiez le réglage du fuseau horaire.
+
+[POSITION DE BALISE FAUSSE]
+La radio n'a jamais eu de position: obtenez un fix GPS une fois, ou entrez une position fixe dans le réglage APRS. Une position fixe mal entrée est envoyée telle quelle. Voir le sujet "Balise APRS".
+
+[UNE FONCTION NE MARCHE PAS]
+Le 5 tons, le Morse et l'APRS ne marchent que sur les canaux FM analogiques; ils ne marchent pas sur les canaux DMR.
+
+[SÉCURITÉ]
+N'émettez pas (TX) quand le câble de programmation est branché.

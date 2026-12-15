@@ -56,10 +56,10 @@ static bool umReading = false; // false: the topic list; true: one topic's text
 
 // The language set is chosen by asking each time rather than storing the choice:
 // RAM is full to within a few bytes, and remembering it pushed the build over.
-// Turkish, English or Spanish, following the radio's language - the same rule as
+// Following the radio's language (seven sets) - the same rule as
 // the firmware info message.
-#define UM_TOPICS  LANG5(umTopicsTR, umTopicsEN, umTopicsES, umTopicsRU, umTopicsDE)
-#define UM_COUNT   LANG5(UM_TOPIC_COUNT_TR, UM_TOPIC_COUNT_EN, UM_TOPIC_COUNT_ES, UM_TOPIC_COUNT_RU, UM_TOPIC_COUNT_DE)
+#define UM_TOPICS  LANG7(umTopicsTR, umTopicsEN, umTopicsES, umTopicsRU, umTopicsDE, umTopicsFR, umTopicsPT)
+#define UM_COUNT   LANG7(UM_TOPIC_COUNT_TR, UM_TOPIC_COUNT_EN, UM_TOPIC_COUNT_ES, UM_TOPIC_COUNT_RU, UM_TOPIC_COUNT_DE, UM_TOPIC_COUNT_FR, UM_TOPIC_COUNT_PT)
 
 // Line n of the manual, unpacked into out. The text is one block per language
 // with a table of where each line starts, in the flash after the codec
@@ -67,8 +67,8 @@ static bool umReading = false; // false: the topic list; true: one topic's text
 // stands for two others, and those may be such bytes again.
 static void umLine(int n, char out[UM_LINE_CHARS + 1])
 {
-	const uint8_t *p = LANG5((umTextTR + umOffsTR[n]), (umTextEN + umOffsEN[n]), (umTextES + umOffsES[n]), (umTextRU + umOffsRU[n]), (umTextDE + umOffsDE[n]));
-	const uint8_t *pair = LANG5(umPairTR, umPairEN, umPairES, umPairRU, umPairDE);
+	const uint8_t *p = LANG7((umTextTR + umOffsTR[n]), (umTextEN + umOffsEN[n]), (umTextES + umOffsES[n]), (umTextRU + umOffsRU[n]), (umTextDE + umOffsDE[n]), (umTextFR + umOffsFR[n]), (umTextPT + umOffsPT[n]));
+	const uint8_t *pair = LANG7(umPairTR, umPairEN, umPairES, umPairRU, umPairDE, umPairFR, umPairPT);
 	uint8_t stack[UM_LINE_CHARS + 2]; // each byte on it is at least one character of the line
 	int sp = 0;
 	int len = 0;
@@ -102,7 +102,7 @@ static int umMaxScroll(int topic)
 static void umDrawList(void)
 {
 	displayClearBuf();
-	menuDisplayTitle(LANG5("KULLANIM KILAVUZU", "USER MANUAL", "MANUAL", "\xD0\xD3\xCA\xCE\xC2\xCE\xC4\xD1\xD2\xC2\xCE", "HANDBUCH"));
+	menuDisplayTitle(LANG7("KULLANIM KILAVUZU", "USER MANUAL", "MANUAL", "\xD0\xD3\xCA\xCE\xC2\xCE\xC4\xD1\xD2\xC2\xCE", "HANDBUCH", "MANUEL", "MANUAL"));
 
 	for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
 	{

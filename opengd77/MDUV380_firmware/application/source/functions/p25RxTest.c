@@ -1707,7 +1707,7 @@ static struct
 
 #define M17_DST_COUNT        5u
 #define M17_DST_CHANNEL      4u        // the channel's name: a reflector and its module ("M17-XXX A"), as it is named
-static const char *const m17DstNames[M17_DST_COUNT] = { "@ALL", "ECHO", "UNLINK", "INFO", LANG5C("Kanal ad\x93", "Ch. name", "Nombre canal", "\xC8\xEC\xFF \xEA\xE0\xED\xE0\xEB\xE0", "Kanalname") };
+static const char *const m17DstNames[M17_DST_COUNT] = { "@ALL", "ECHO", "UNLINK", "INFO", LANG7C("Kanal ad\x93", "Ch. name", "Nombre canal", "\xC8\xEC\xFF \xEA\xE0\xED\xE0\xEB\xE0", "Kanalname", "Nom canal", "Nome canal") };
 
 uint8_t m17Can(void)
 {
@@ -1800,12 +1800,12 @@ const char *dstarReflTypeText(uint8_t type)
 
 void dstarDstText(uint8_t i, char *buf, size_t len)
 {
-	static const char *const names[DSTAR_DST_COUNT] = { "CQCQCQ", LANG5C("Yank\x93", "Echo", "Eco", "\xDD\xF5\xEE", "Echo"), LANG5C("Bilgi", "Info", "Info", "\xC8\xED\xF4\xEE", "Info"), "", LANG5C("Ayr\x93l", "Unlink", "Desconec.", "\xCE\xF2\xEA\xEB\xFE\xF7.", "Trennen") };
+	static const char *const names[DSTAR_DST_COUNT] = { "CQCQCQ", LANG7C("Yank\x93", "Echo", "Eco", "\xDD\xF5\xEE", "Echo", "Echo", "Eco"), LANG7C("Bilgi", "Info", "Info", "\xC8\xED\xF4\xEE", "Info", "Info", "Info"), "", LANG7C("Ayr\x93l", "Unlink", "Desconec.", "\xCE\xF2\xEA\xEB\xFE\xF7.", "Trennen", "D\xE9""conn.", "Desconec.") };
 	const digDstar_t *d = &digModesGet()->ds;
 
 	if (i == DSTAR_DST_LINK)
 	{
-		snprintf(buf, len, LANG5("Ba\x98lan %s%03u%c", "Link %s%03u%c", "Enlazar %s%03u%c", "\xD1\xE2\xFF\xE7\xFC %s%03u%c", "Verb. %s%03u%c"), dstarReflTypeText(d->reflType), (unsigned)(d->reflNum % 1000u), (char)('A' + d->reflModule));
+		snprintf(buf, len, LANG7("Ba\x98lan %s%03u%c", "Link %s%03u%c", "Enlazar %s%03u%c", "\xD1\xE2\xFF\xE7\xFC %s%03u%c", "Verb. %s%03u%c", "Lier %s%03u%c", "Ligar %s%03u%c"), dstarReflTypeText(d->reflType), (unsigned)(d->reflNum % 1000u), (char)('A' + d->reflModule));
 	}
 	else
 	{
@@ -1976,15 +1976,15 @@ void digModeTargetText(char *buf, size_t len)
 				// All Mode: listening to a trunked system: what it is doing between the calls
 				if (p25TrunkEncNote(&p25t.trk, ticksGetMillis(), &encTg))
 				{
-					snprintf(buf, len, LANG5("TG %u \x96ifreli", "TG %u encrypted", "TG %u cifrado", "TG %u \xF8\xE8\xF4\xF0", "TG %u verschl."), (unsigned) encTg);
+					snprintf(buf, len, LANG7("TG %u \x96ifreli", "TG %u encrypted", "TG %u cifrado", "TG %u \xF8\xE8\xF4\xF0", "TG %u verschl.", "TG %u chiffr\xE9", "TG %u cifrado"), (unsigned) encTg);
 				}
 				else if (p25TrunkHasControl(&p25t.trk) == false)
 				{
-					snprintf(buf, len, "%s", LANG5("Trunk: aran\x93yor", "Trunk: scanning", "Trunk: buscando", "\xD2\xF0\xE0\xED\xEA: \xEF\xEE\xE8\xF1\xEA", "Trunk: suche"));
+					snprintf(buf, len, "%s", LANG7("Trunk: aran\x93yor", "Trunk: scanning", "Trunk: buscando", "\xD2\xF0\xE0\xED\xEA: \xEF\xEE\xE8\xF1\xEA", "Trunk: suche", "Trunk: cherche", "Trunk: buscando"));
 				}
 				else if (p25t.trk.mode == P25_TRUNK_ALL)
 				{
-					snprintf(buf, len, "%s", LANG5("Trunk: t\xFCm TG", "Trunk: all TGs", "Trunk: todos TG", "\xD2\xF0\xE0\xED\xEA: \xE2\xF1\xE5 TG", "Trunk: alle TG"));
+					snprintf(buf, len, "%s", LANG7("Trunk: t\xFCm TG", "Trunk: all TGs", "Trunk: todos TG", "\xD2\xF0\xE0\xED\xEA: \xE2\xF1\xE5 TG", "Trunk: alle TG", "Trunk: tous TG", "Trunk: todos TG"));
 				}
 				else if (digModeTg() != 0u)
 				{
@@ -1992,7 +1992,7 @@ void digModeTargetText(char *buf, size_t len)
 				}
 				else
 				{
-					snprintf(buf, len, "%s", LANG5("TG se\xE7 (#)", "Pick TG (#)", "Elegir TG (#)", "\xC2\xFB\xE1\xEE\xF0 TG (#)", "TG w\xE4hlen (#)"));
+					snprintf(buf, len, "%s", LANG7("TG se\xE7 (#)", "Pick TG (#)", "Elegir TG (#)", "\xC2\xFB\xE1\xEE\xF0 TG (#)", "TG w\xE4hlen (#)", "Choix TG (#)", "Selec. TG (#)"));
 				}
 				break;
 			}
@@ -2004,7 +2004,7 @@ void digModeTargetText(char *buf, size_t len)
 			}
 			else
 			{
-				snprintf(buf, len, "%s", LANG5("TG se\xE7 (#)", "Pick TG (#)", "Elegir TG (#)", "\xC2\xFB\xE1\xEE\xF0 TG (#)", "TG w\xE4hlen (#)"));
+				snprintf(buf, len, "%s", LANG7("TG se\xE7 (#)", "Pick TG (#)", "Elegir TG (#)", "\xC2\xFB\xE1\xEE\xF0 TG (#)", "TG w\xE4hlen (#)", "Choix TG (#)", "Selec. TG (#)"));
 			}
 			break;
 		case DIGMODE_YSF:
@@ -2014,7 +2014,7 @@ void digModeTargetText(char *buf, size_t len)
 			}
 			else
 			{
-				snprintf(buf, len, "%s", LANG5("Herkes", "All", "Todos", "\xC2\xF1\xE5", "Alle"));
+				snprintf(buf, len, "%s", LANG7("Herkes", "All", "Todos", "\xC2\xF1\xE5", "Alle", "Tous", "Todos"));
 			}
 			break;
 		case DIGMODE_M17:
@@ -2051,7 +2051,7 @@ bool digModeSetTarget(uint32_t tgOrPc, bool privateCall)
 	}
 	if ((kind == DIGMODE_YSF) || (kind == DIGMODE_M17) || (kind == DIGMODE_DSTAR))
 	{
-		digModeSay(LANG5("Bu modda TG yok", "No TG in mode", "Sin TG aqu\xED", "\xCD\xE5\xF2 TG \xE2 \xF0\xE5\xE6\xE8\xEC\xE5", "Hier kein TG"));
+		digModeSay(LANG7("Bu modda TG yok", "No TG in mode", "Sin TG aqu\xED", "\xCD\xE5\xF2 TG \xE2 \xF0\xE5\xE6\xE8\xEC\xE5", "Hier kein TG", "Pas de TG ici", "Sem TG aqui"));
 	}
 	else if (privateCall || ((tgOrPc >> 24) == PC_CALL_FLAG) || (tg == 0u) || (tg > DIGM_TG_MAX))
 	{
@@ -2093,7 +2093,7 @@ void digModeStepTarget(bool up)
 	}
 	else
 	{
-		digModeSay((digModeKind() == DIGMODE_YSF) ? LANG5("DG-ID i\xE7in #", "# for DG-ID", "# para DG-ID", "# \xE4\xEB\xFF DG-ID", "# f\xFCr DG-ID") : LANG5("TG i\xE7in #", "# for TG", "# para TG", "# \xE4\xEB\xFF TG", "# f\xFCr TG"));
+		digModeSay((digModeKind() == DIGMODE_YSF) ? LANG7("DG-ID i\xE7in #", "# for DG-ID", "# para DG-ID", "# \xE4\xEB\xFF DG-ID", "# f\xFCr DG-ID", "# pour DG-ID", "# para DG-ID") : LANG7("TG i\xE7in #", "# for TG", "# para TG", "# \xE4\xEB\xFF TG", "# f\xFCr TG", "# pour TG", "# para TG"));
 	}
 }
 
@@ -3898,7 +3898,7 @@ static bool mtxAddresses(uint8_t dst[M17_ADDR_BYTES], uint8_t src[M17_ADDR_BYTES
 	codeplugGetRadioName(buf);
 	if (mtxAddress(buf, true, src) == false)
 	{
-		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, LANG5("\xC7""a\x98r\x93 ad\x93 yok", "No callsign", "Sin indicativo", "\xCD\xE5\xF2 \xEF\xEE\xE7\xFB\xE2\xED\xEE\xE3\xEE", "Kein Rufzeichen"), true);
+		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, LANG7("\xC7""a\x98r\x93 ad\x93 yok", "No callsign", "Sin indicativo", "\xCD\xE5\xF2 \xEF\xEE\xE7\xFB\xE2\xED\xEE\xE3\xEE", "Kein Rufzeichen", "Sans indicatif", "Sem indicativo"), true);
 		return false;
 	}
 	if (i == M17_DST_CHANNEL)
@@ -3912,7 +3912,7 @@ static bool mtxAddresses(uint8_t dst[M17_ADDR_BYTES], uint8_t src[M17_ADDR_BYTES
 	}
 	if (mtxAddress(buf, false, dst) == false)
 	{
-		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, LANG5("Hedef ge\xE7""ersiz", "Bad destination", "Destino err\xF3neo", "\xCD\xE5\xE2\xE5\xF0\xED\xE0\xFF \xF6\xE5\xEB\xFC", "Ziel ung\xFCltig"), true);
+		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, LANG7("Hedef ge\xE7""ersiz", "Bad destination", "Destino err\xF3neo", "\xCD\xE5\xE2\xE5\xF0\xED\xE0\xFF \xF6\xE5\xEB\xFC", "Ziel ung\xFCltig", "Dest. erron\xE9""e", "Destino errado"), true);
 		return false;
 	}
 	return true;
@@ -4190,15 +4190,15 @@ static const char *ptxRefusal(void)
 
 	if (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0)
 	{
-		return LANG5("Sadece dinleme", "RX only", "Solo RX", "\xD2\xEE\xEB\xFC\xEA\xEE \xEF\xF0\xE8\xB8\xEC", "Nur RX");
+		return LANG7("Sadece dinleme", "RX only", "Solo RX", "\xD2\xEE\xEB\xFC\xEA\xEE \xEF\xF0\xE8\xB8\xEC", "Nur RX", "RX seul", "S\xF3 RX");
 	}
 	if ((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) && (trxCheckFrequencyInAmateurBand(currentChannelData->txFreq) == false))
 	{
-		return LANG5("Bant d\x93\x96\x93", "Out of band", "Fuera de banda", "\xC2\xED\xE5 \xE4\xE8\xE0\xEF\xE0\xE7\xEE\xED\xE0", "Ausser Band");
+		return LANG7("Bant d\x93\x96\x93", "Out of band", "Fuera de banda", "\xC2\xED\xE5 \xE4\xE8\xE0\xEF\xE0\xE7\xEE\xED\xE0", "Ausser Band", "Hors bande", "Fora da banda");
 	}
 	if (p25mP25 && (digModesP25Trunk() != P25_TRUNK_OFF))
 	{
-		return LANG5("Trunk: dinleme", "Trunk: RX only", "Trunk: solo RX", "\xD2\xF0\xE0\xED\xEA: \xEF\xF0\xE8\xB8\xEC", "Trunk: nur RX");              // never on a trunked system
+		return LANG7("Trunk: dinleme", "Trunk: RX only", "Trunk: solo RX", "\xD2\xF0\xE0\xED\xEA: \xEF\xF0\xE8\xB8\xEC", "Trunk: nur RX", "Trunk: RX seul", "Trunk: s\xF3 RX");              // never on a trunked system
 	}
 	switch (digModeKind())
 	{
@@ -4206,14 +4206,14 @@ static const char *ptxRefusal(void)
 		{
 			char call[DSTAR_CALL_MAX + 1u];
 
-			return ((dtxCallsign(call) == false) ? LANG5("\xC7""a\x98r\x93 ad\x93 yok", "No callsign", "Sin indicativo", "\xCD\xE5\xF2 \xEF\xEE\xE7\xFB\xE2\xED\xEE\xE3\xEE", "Kein Rufzeichen") : NULL);
+			return ((dtxCallsign(call) == false) ? LANG7("\xC7""a\x98r\x93 ad\x93 yok", "No callsign", "Sin indicativo", "\xCD\xE5\xF2 \xEF\xEE\xE7\xFB\xE2\xED\xEE\xE3\xEE", "Kein Rufzeichen", "Sans indicatif", "Sem indicativo") : NULL);
 		}
 		case DIGMODE_P25:
-			return ((digModeTg() == 0u) ? LANG5("TG se\xE7ilmedi", "No TG selected", "TG no elegido", "TG \xED\xE5 \xE2\xFB\xE1\xF0\xE0\xED\xE0", "Keine TG") : (((trxDMRID & 0xFFFFFFu) == 0u) ? LANG5("DMR ID yok", "No DMR ID", "Sin DMR ID", "\xCD\xE5\xF2 DMR ID", "Keine DMR-ID") : NULL));
+			return ((digModeTg() == 0u) ? LANG7("TG se\xE7ilmedi", "No TG selected", "TG no elegido", "TG \xED\xE5 \xE2\xFB\xE1\xF0\xE0\xED\xE0", "Keine TG", "TG non choisi", "Nenhum TG") : (((trxDMRID & 0xFFFFFFu) == 0u) ? LANG7("DMR ID yok", "No DMR ID", "Sin DMR ID", "\xCD\xE5\xF2 DMR ID", "Keine DMR-ID", "Sans DMR ID", "Sem DMR ID") : NULL));
 		case DIGMODE_NXDN:
-			return ((digModeTg() == 0u) ? LANG5("TG se\xE7ilmedi", "No TG selected", "TG no elegido", "TG \xED\xE5 \xE2\xFB\xE1\xF0\xE0\xED\xE0", "Keine TG") : ((nxdnOwnId() == 0u) ? LANG5("NXDN ID yok", "No NXDN ID", "Sin NXDN ID", "\xCD\xE5\xF2 NXDN ID", "Keine NXDN-ID") : NULL));
+			return ((digModeTg() == 0u) ? LANG7("TG se\xE7ilmedi", "No TG selected", "TG no elegido", "TG \xED\xE5 \xE2\xFB\xE1\xF0\xE0\xED\xE0", "Keine TG", "TG non choisi", "Nenhum TG") : ((nxdnOwnId() == 0u) ? LANG7("NXDN ID yok", "No NXDN ID", "Sin NXDN ID", "\xCD\xE5\xF2 NXDN ID", "Keine NXDN-ID", "Sans NXDN ID", "Sem NXDN ID") : NULL));
 		case DIGMODE_YSF:
-			return ((ytxCallsign(cs) == false) ? LANG5("\xC7""a\x98r\x93 ad\x93 yok", "No callsign", "Sin indicativo", "\xCD\xE5\xF2 \xEF\xEE\xE7\xFB\xE2\xED\xEE\xE3\xEE", "Kein Rufzeichen") : NULL);
+			return ((ytxCallsign(cs) == false) ? LANG7("\xC7""a\x98r\x93 ad\x93 yok", "No callsign", "Sin indicativo", "\xCD\xE5\xF2 \xEF\xEE\xE7\xFB\xE2\xED\xEE\xE3\xEE", "Kein Rufzeichen", "Sans indicatif", "Sem indicativo") : NULL);
 		default:
 			return NULL;
 	}

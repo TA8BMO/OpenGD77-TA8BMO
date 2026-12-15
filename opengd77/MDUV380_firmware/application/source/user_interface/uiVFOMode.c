@@ -589,7 +589,7 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 		char high[8];
 		int idx = uiDataGlobal.FreqEnter.index;
 
-		uiChannelModeNsPrint(0, (NS_NAME_Y + 4), LANG5("SINIR G\x94R\x94\x95", "LIMITS", "L\xCDMITES", "\xC3\xD0\xC0\xCD\xC8\xD6\xDB", "GRENZEN"),
+		uiChannelModeNsPrint(0, (NS_NAME_Y + 4), LANG7("SINIR G\x94R\x94\x95", "LIMITS", "L\xCDMITES", "\xC3\xD0\xC0\xCD\xC8\xD6\xDB", "GRENZEN", "LIMITES", "LIMITES"),
 				FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xFFC857U, 0x8A5A00U);
 		uiChannelModeNsFrequency(currentChannelData->rxFreq, 0x4FD8FFU, 0x0068A0U);
 
@@ -610,7 +610,7 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 	}
 	else if (entering)
 	{
-		snprintf(buf, sizeof(buf), "%s %s", (txFocus ? "TX" : "RX"), LANG5("G\x94R\x94\x95", "ENTRY", "ENTRADA", "\xC2\xC2\xCE\xC4", "EINGABE"));
+		snprintf(buf, sizeof(buf), "%s %s", (txFocus ? "TX" : "RX"), LANG7("G\x94R\x94\x95", "ENTRY", "ENTRADA", "\xC2\xC2\xCE\xC4", "EINGABE", "SAISIE", "ENTRADA"));
 		uiChannelModeNsPrint(0, (NS_NAME_Y + 4), buf, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xFFC857U, 0x8A5A00U);
 
 		snprintf(buf, sizeof(buf), "%c%c%c.%c%c%c%c%c",
@@ -632,10 +632,10 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 	{
 
 		// The keys, as uiVFOMode's handleEvent() has them: Down takes the last digit back.
-		uiChannelModeNsPrint(0, ((scanMode ? uiChannelModeNsInfoY() : NS_INFO_Y) + (scanMode ? 14 : 6)), LANG5("Ye\x96il:tamam K\x93rm\x93z\x93:iptal", "Green:OK  Red:cancel", "Verde:OK  Rojo:cancelar",
-				"\xC7\xE5\xEB:OK  \xCA\xF0\xE0\xF1:\xEE\xF2\xEC\xE5\xED\xE0", "Gr\xFCn:OK  Rot:Abbruch"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
-		uiChannelModeNsPrint(0, ((scanMode ? uiChannelModeNsInfoY() : NS_INFO_Y) + (scanMode ? 24 : 16)), LANG5("A\x96""a\x98\x93: sil", "Down: delete", "Abajo: borrar",
-				"\xC2\xED\xE8\xE7: \xF3\xE4\xE0\xEB\xE8\xF2\xFC", "Ab: l\xF6schen"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
+		uiChannelModeNsPrint(0, ((scanMode ? uiChannelModeNsInfoY() : NS_INFO_Y) + (scanMode ? 14 : 6)), LANG7("Ye\x96il:tamam K\x93rm\x93z\x93:iptal", "Green:OK  Red:cancel", "Verde:OK  Rojo:cancelar",
+				"\xC7\xE5\xEB:OK  \xCA\xF0\xE0\xF1:\xEE\xF2\xEC\xE5\xED\xE0", "Gr\xFCn:OK  Rot:Abbruch", "Vert:OK  Rouge:annuler", "Verde:OK Verm.:cancelar"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
+		uiChannelModeNsPrint(0, ((scanMode ? uiChannelModeNsInfoY() : NS_INFO_Y) + (scanMode ? 24 : 16)), LANG7("A\x96""a\x98\x93: sil", "Down: delete", "Abajo: borrar",
+				"\xC2\xED\xE8\xE7: \xF3\xE4\xE0\xEB\xE8\xF2\xFC", "Ab: l\xF6schen", "Bas: effacer", "Baixo: apagar"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
 
 		uiChannelModeNsFooter();
 		displayThemeResetToDefault();
@@ -650,7 +650,7 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 		char low[8];
 		char high[8];
 
-		snprintf(buf, sizeof(buf), "%s %s", LANG5("TARAMA", "SCAN", "ESCANEO", "\xD1\xCA\xC0\xCD", "SCAN"), step);
+		snprintf(buf, sizeof(buf), "%s %s", LANG7("TARAMA", "SCAN", "ESCANEO", "\xD1\xCA\xC0\xCD", "SCAN", "SCAN", "BUSCA"), step);
 		if (uiDataGlobal.Scan.active)
 		{
 			uiChannelModeNsPrint(0, (NS_NAME_Y + 4), buf, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xFFC857U, 0x8A5A00U);
@@ -669,7 +669,7 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 		return;
 	}
 
-	snprintf(buf, sizeof(buf), "%s %s", LANG5("ADIM", "STEP", "PASO", "\xD8\xC0\xC3", "RASTER"), step);
+	snprintf(buf, sizeof(buf), "%s %s", LANG7("ADIM", "STEP", "PASO", "\xD8\xC0\xC3", "RASTER", "PAS", "PASSO"), step);
 	uiChannelModeNsPrint(0, (NS_NAME_Y + 4), buf, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0x9AA6BDU, 0x404858U);
 
 	if (trxTransmissionEnabled)
@@ -3974,11 +3974,11 @@ static void sweepListenDrawInfo(void)
 	}
 	else if (sweepListenToneDone)
 	{
-		snprintf(buf, SCREEN_LINE_BUFFER_SIZE, LANG5("Ton yok", "No tone", "Sin tono", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Ton"));
+		snprintf(buf, SCREEN_LINE_BUFFER_SIZE, LANG7("Ton yok", "No tone", "Sin tono", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Ton", "Sans ton", "Sem tom"));
 	}
 	else
 	{
-		snprintf(buf, SCREEN_LINE_BUFFER_SIZE, LANG5("Ton araniyor", "Finding tone", "Buscando tono", "\xCF\xEE\xE8\xF1\xEA \xF2\xEE\xED\xE0", "Tonsuche"));
+		snprintf(buf, SCREEN_LINE_BUFFER_SIZE, LANG7("Ton araniyor", "Finding tone", "Buscando tono", "\xCF\xEE\xE8\xF1\xEA \xF2\xEE\xED\xE0", "Tonsuche", "Recherche ton", "Buscando tom"));
 	}
 	displayPrintCentered((VFO_SWEEP_GRAPH_START_Y + 19), buf, FONT_SIZE_3);
 

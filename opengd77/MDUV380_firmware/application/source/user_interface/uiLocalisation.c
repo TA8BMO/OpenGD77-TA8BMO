@@ -41,6 +41,12 @@
 #elif (LANGUAGE_BUILD_ONLY == 4)
 #include "user_interface/languages/german.h"
 #define LANGUAGE_ONLY_TABLE germanLanguage
+#elif (LANGUAGE_BUILD_ONLY == 5)
+#include "user_interface/languages/french.h"
+#define LANGUAGE_ONLY_TABLE frenchLanguage
+#elif (LANGUAGE_BUILD_ONLY == 6)
+#include "user_interface/languages/portugues_brazil.h" // Portuguese (Brazil)
+#define LANGUAGE_ONLY_TABLE portuguesBrazilLanguage
 #else
 #include "user_interface/languages/english.h"
 #define LANGUAGE_ONLY_TABLE englishLanguage

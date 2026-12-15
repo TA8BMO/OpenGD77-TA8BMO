@@ -559,12 +559,12 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 					case CH_DETAILS_FIVE_TONE_REPLY:
 						if (tmpChannel.chMode == RADIO_MODE_ANALOG)
 						{
-							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, LANG5("5T Cevap:%s", "5T Reply:%s", "5T Resp.:%s", "5T \xCE\xF2\xE2\xE5\xF2:%s", "5T Antw.:%s"),
+							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, LANG7("5T Cevap:%s", "5T Reply:%s", "5T Resp.:%s", "5T \xCE\xF2\xE2\xE5\xF2:%s", "5T Antw.:%s", "5T R\xE9p.:%s", "5T Resp.:%s"),
 									(codeplugChannelGetFiveToneReply(&tmpChannel) ? currentLanguage->on : currentLanguage->off));
 						}
 						else
 						{
-							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, LANG5("5T Cevap:%s", "5T Reply:%s", "5T Resp.:%s", "5T \xCE\xF2\xE2\xE5\xF2:%s", "5T Antw.:%s"), currentLanguage->n_a);
+							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, LANG7("5T Cevap:%s", "5T Reply:%s", "5T Resp.:%s", "5T \xCE\xF2\xE2\xE5\xF2:%s", "5T Antw.:%s", "5T R\xE9p.:%s", "5T Resp.:%s"), currentLanguage->n_a);
 						}
 						break;
 					case CH_DETAILS_RXFREQ:
@@ -772,7 +772,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 
 							if (state == TONE_PROBE_WAITING)
 							{
-								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s %d/%d", LANG5("Mesgul", "Busy", "Ocupado", "Занят", "Belegt"), tried, count);
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s %d/%d", LANG7("Mesgul", "Busy", "Ocupado", "Занят", "Belegt", "Occup\xE9", "Ocupado"), tried, count);
 							}
 							else if (state == TONE_PROBE_RUNNING)
 							{
@@ -780,20 +780,20 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 							}
 							else if (state == TONE_PROBE_FOUND)
 							{
-								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s>", LANG5("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton"), toneText);
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s>", LANG7("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton", "Ton entr\xE9""e", "Tom entr."), toneText);
 							}
 							else if (state == TONE_PROBE_NOT_FOUND)
 							{
-								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG5("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton"), currentLanguage->none);
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG7("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton", "Ton entr\xE9""e", "Tom entr."), currentLanguage->none);
 							}
 							else
 							{
-								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG5("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton"), currentLanguage->off);
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG7("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton", "Ton entr\xE9""e", "Tom entr."), currentLanguage->off);
 							}
 						}
 						else
 						{
-							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG5("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton"), currentLanguage->n_a);
+							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG7("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton", "Ton entr\xE9""e", "Tom entr."), currentLanguage->n_a);
 						}
 						break;
 					case CH_DETAILS_DELETE:
@@ -1976,7 +1976,7 @@ static void toneProbeRight(void)
 		TxCSSType = codeplugGetCSSType(tone);
 		TxCSSIndex = cssGetToneIndex(tone, TxCSSType);
 		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000,
-				LANG5("TX CSS, Yesil:kaydet", "TX CSS, Green:keep", "TX CSS, Verde:guardar", "TX CSS, \xC7\xE5\xEB:\xF1\xEE\xF5\xF0.", "TX CSS, Gr\xFCn:speich."), false);
+				LANG7("TX CSS, Yesil:kaydet", "TX CSS, Green:keep", "TX CSS, Verde:guardar", "TX CSS, \xC7\xE5\xEB:\xF1\xEE\xF5\xF0.", "TX CSS, Gr\xFCn:speich.", "TX CSS, Vert:garder", "TX CSS, Verde:manter"), false);
 		return;
 	}
 

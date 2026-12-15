@@ -1,5 +1,5 @@
 #!/bin/bash
-# All Mode release: one firmware per model (10W, 5W) and per menu language (TR EN ES RU DE).
+# All Mode release: one firmware per model (10W, 5W) and per menu language (TR EN ES RU DE FR PT).
 # Usage (Git Bash):  bash tools/derle_tum_diller.sh <version> <output folder>
 # Writes application/include/user_interface/languageBuild.h for each language, touches
 # uiLocalisation.h so every file that depends on the language is rebuilt, and removes
@@ -15,7 +15,7 @@ mkdir -p "$OUT"
 fail=0
 # Which source these files come from: the commit, and whether files were changed since (dirty).
 { echo "version $VER"; echo "commit $(git rev-parse HEAD)"; git diff --quiet HEAD -- . && echo "tree clean" || echo "tree DIRTY (uncommitted changes)"; echo "built $(date '+%Y-%m-%d %H:%M')"; } > "$OUT/BUILD_INFO.txt"
-for pair in ${ONLY_LANGS:-0:EN 1:TR 2:ES 3:RU 4:DE}; do
+for pair in ${ONLY_LANGS:-0:EN 1:TR 2:ES 3:RU 4:DE 5:FR 6:PT}; do
   n=${pair%%:*}; code=${pair##*:}
   printf '// Written by tools/derle_tum_diller.sh: the menu language of this build.\n#define LANGUAGE_BUILD_ONLY %s\n' "$n" > "$H"
   touch "$L"
@@ -30,6 +30,7 @@ for pair in ${ONLY_LANGS:-0:EN 1:TR 2:ES 3:RU 4:DE}; do
       if ! cp $d/OpenMDUV380.bin "$OUT/OpenMDUV380_TA8BMO_${VER}_MD-UV390_${model}_${code}.bin"; then
         echo "$model $code: HATA (kopyalanamadi)"; fail=1; continue
       fi
+      mkdir -p "$OUT/elf" && cp $d/MDUV380_firmware.elf "$OUT/elf/${model}_${code}.elf" # for the simulator, not for the release
       echo "$model $code: tamam, kodun alt sonu 0x$et (sınır 0x0807537c), $(stat -c %s $d/OpenMDUV380.bin) bayt"
       rm -f "$OUT/build_${model}_${code}.log"
     fi

@@ -1501,7 +1501,7 @@ static void aprsPublish(const uint8_t *frame, int len)
 		{
 			char note[20];
 
-			snprintf(note, sizeof(note), "%s %s", LANG5("Mesaj", "Msg", "Msj de", "\xD1\xEE\xEE\xE1\xF9.", "Nachr."), entry.from);
+			snprintf(note, sizeof(note), "%s %s", LANG7("Mesaj", "Msg", "Msj de", "\xD1\xEE\xEE\xE1\xF9.", "Nachr.", "Msg de", "Msg de"), entry.from);
 			displayLightTrigger(false);
 			uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, APRS_MESSAGE_NOTE_MS, note, true);
 			soundSetMelody(MELODY_PRIVATE_CALL);

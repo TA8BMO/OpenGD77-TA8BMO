@@ -324,7 +324,7 @@ static void updateScreen(bool isFirstRun)
 #endif
 				case GENERAL_OPTIONS_FIVE_TONE_STANDARD:
 					// Not in the language tables: read out with voicePromptsAppendString() below.
-					leftSide = LANG5("5-Ton", "5-Tone", "5 tonos", "5-\xF2\xEE\xED", "5-Ton");
+					leftSide = LANG7("5-Ton", "5-Tone", "5 tonos", "5-\xF2\xEE\xED", "5-Ton", "5 tons", "5 tons");
 					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", fiveToneStandardName(fiveToneStandardIndex()));
 					break;
 			}

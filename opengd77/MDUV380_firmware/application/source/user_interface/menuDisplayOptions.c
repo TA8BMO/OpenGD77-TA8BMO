@@ -308,24 +308,24 @@ static void updateScreen(bool isFirstRun)
 				case DISPLAY_CLASSIC_SCREEN:
 					// Not in the language tables: the value goes in rightSideVar, and the
 					// label is read out with voicePromptsAppendString() below, as text.
-					leftSide = LANG5("Ekran", "Screen", "Pantalla", "\xDD\xEA\xF0\xE0\xED", "Anzeige");
+					leftSide = LANG7("Ekran", "Screen", "Pantalla", "\xDD\xEA\xF0\xE0\xED", "Anzeige", "\xC9""cran", "Tela");
 					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", (settingsIsOptionBitSet(BIT_CLASSIC_SCREEN) ?
-							LANG5("Klasik", "Classic", "Cl\xE1sico", "\xCE\xE1\xFB\xF7\xED\xFB\xE9", "Klassisch") :
-							LANG5("Renkli", "Colour", "Color", "\xD6\xE2\xE5\xF2\xED\xEE\xE9", "Farbig")));
+							LANG7("Klasik", "Classic", "Cl\xE1sico", "\xCE\xE1\xFB\xF7\xED\xFB\xE9", "Klassisch", "Classique", "Cl\xE1ssico") :
+							LANG7("Renkli", "Colour", "Color", "\xD6\xE2\xE5\xF2\xED\xEE\xE9", "Farbig", "Couleur", "Cor")));
 					break;
 
 				case DISPLAY_MENU_LOOK: // the texts are handled like those of the entry above
-					leftSide = LANG5("Men\374", "Menu", "Men\372", "\xCC\xE5\xED\xFE", "Men\374");
-					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", settingsIsOptionBitSet(BIT_MENU_LOOK_KEYPAD) ? LANG5("Tu\x96lar", "Keypad", "Teclado", "\xCA\xEB\xE0\xE2\xE8\xF8\xE8", "Tasten") : (settingsIsOptionBitSet(BIT_MENU_LOOK_SCALE) ?
-							LANG5("Skala", "Scale", "Escala", "\xD8\xEA\xE0\xEB\xE0", "Skala") :
-							LANG5("Kadran", "Dial", "Dial", "\xC4\xE8\xF1\xEA", "Drehrad")));
+					leftSide = LANG7("Men\374", "Menu", "Men\372", "\xCC\xE5\xED\xFE", "Men\374", "Menu", "Menu");
+					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", settingsIsOptionBitSet(BIT_MENU_LOOK_KEYPAD) ? LANG7("Tu\x96lar", "Keypad", "Teclado", "\xCA\xEB\xE0\xE2\xE8\xF8\xE8", "Tasten", "Clavier", "Teclado") : (settingsIsOptionBitSet(BIT_MENU_LOOK_SCALE) ?
+							LANG7("Skala", "Scale", "Escala", "\xD8\xEA\xE0\xEB\xE0", "Skala", "Jauge", "Escala") :
+							LANG7("Kadran", "Dial", "Dial", "\xC4\xE8\xF1\xEA", "Drehrad", "Cadran", "Dial")));
 					break;
 
 				case DISPLAY_PASSWORD_LOOK:
-					leftSide = LANG5("Parola", "Password", "Clave", "\xCF\xE0\xF0\xEE\xEB\xFC", "Passwort");
+					leftSide = LANG7("Parola", "Password", "Clave", "\xCF\xE0\xF0\xEE\xEB\xFC", "Passwort", "Code PIN", "Senha");
 					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", (settingsIsOptionBitSet(BIT_PIN_LOOK_BOXES) ?
-							LANG5("Kutular", "Boxes", "Cajas", "\xCA\xEB\xE5\xF2\xEA\xE8", "Felder") :
-							LANG5("Kilit", "Lock", "Bloqueo", "\xC7\xE0\xEC\xEE\xEA", "Schloss")));
+							LANG7("Kutular", "Boxes", "Cajas", "\xCA\xEB\xE5\xF2\xEA\xE8", "Felder", "Cases", "Caixas") :
+							LANG7("Kilit", "Lock", "Bloqueo", "\xC7\xE0\xEC\xEE\xEA", "Schloss", "Verrou", "Cadeado")));
 					break;
 			}
 

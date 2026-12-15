@@ -1827,7 +1827,7 @@ static void abDrawLastCall(uint8_t side, int16_t y)
 	char buf[SCREEN_LINE_BUFFER_SIZE];
 	const abSide_t *s = &ab.side[side];
 
-	snprintf(buf, sizeof(buf), "%s %s", LANG5("Son:", "Last:", "\xDAlt:", "\xCF\xEE\xF1\xEB:", "Zul:"), s->lastCall);
+	snprintf(buf, sizeof(buf), "%s %s", LANG7("Son:", "Last:", "\xDAlt:", "\xCF\xEE\xF1\xEB:", "Zul:", "Dern:", "\xDAlt:"), s->lastCall);
 	abText(AB_TEXT_X, y, buf, FONT_SIZE_1, AB_GREEN);
 	if (s->lastAt[0] != 0)
 	{
@@ -1991,7 +1991,7 @@ static bool abNotice(uint8_t side, char *buf, size_t len, uint32_t *colour)
 	}
 	if ((side != ab.sel) && abNeedsSelectedReceiver())
 	{
-		snprintf(buf, len, "%s", LANG5("Bu modda dinlenmez", "Not in this mode", "No en este modo", "\xCD\xE5 \xE2 \xFD\xF2\xEE\xEC \xF0\xE5\xE6\xE8\xEC\xE5", "Nicht in dem Modus"));
+		snprintf(buf, len, "%s", LANG7("Bu modda dinlenmez", "Not in this mode", "No en este modo", "\xCD\xE5 \xE2 \xFD\xF2\xEE\xEC \xF0\xE5\xE6\xE8\xEC\xE5", "Nicht in dem Modus", "Pas dans ce mode", "N\xE3o neste modo"));
 		*colour = 0x7C879BU;
 		return true;
 	}
@@ -2002,15 +2002,15 @@ static const char *abSkipText(uint8_t side)
 {
 	if (ab.side[side].skipReason == 3)
 	{
-		return LANG5("Ba\x96ka TG", "Other TG", "Otro TG", "\xC4\xF0\xF3\xE3\xE0\xFF TG", "Andere TG");
+		return LANG7("Ba\x96ka TG", "Other TG", "Otro TG", "\xC4\xF0\xF3\xE3\xE0\xFF TG", "Andere TG", "Autre TG", "Outro TG");
 	}
 	if (ab.side[side].skipReason == 4)
 	{
-		return LANG5("DMR sessiz", "DMR silent", "DMR sin voz", "DMR \xF2\xE8\xF5\xEE", "DMR stumm");
+		return LANG7("DMR sessiz", "DMR silent", "DMR sin voz", "DMR \xF2\xE8\xF5\xEE", "DMR stumm", "DMR muet", "DMR sem voz");
 	}
 	return ((ab.side[side].skipReason == 1) ?
-			LANG5("Ton uymuyor", "Wrong tone", "Otro tono", "\xC4\xF0\xF3\xE3\xEE\xE9 \xF2\xEE\xED", "Falscher Ton") :
-			LANG5("Bo\x96 sinyal", "No audio", "Sin audio", "\xCD\xE5\xF2 \xE7\xE2\xF3\xEA\xE0", "Kein Ton"));
+			LANG7("Ton uymuyor", "Wrong tone", "Otro tono", "\xC4\xF0\xF3\xE3\xEE\xE9 \xF2\xEE\xED", "Falscher Ton", "Autre ton", "Outro tom") :
+			LANG7("Bo\x96 sinyal", "No audio", "Sin audio", "\xCD\xE5\xF2 \xE7\xE2\xF3\xEA\xE0", "Kein Ton", "Sans audio", "Sem \xE1udio"));
 }
 
 // The zone and channel, or what there is to say instead. True when it was the
@@ -2046,11 +2046,11 @@ AB_HI_CODE static bool abStatusLine(uint8_t side, int role, int16_t y)
 	{
 		if (side == ab.sel)
 		{
-			abText(AB_TEXT_X, y, ((uiDataGlobal.Scan.state == SCAN_STATE_PAUSED) ? LANG5("Durdu", "Paused", "Pausa", "\317\340\363\347\340", "Pause") : LANG5("Taran\223yor", "Scanning", "Buscando", "\321\352\340\355", "Suchlauf")), FONT_SIZE_1, AB_AMBER);
+			abText(AB_TEXT_X, y, ((uiDataGlobal.Scan.state == SCAN_STATE_PAUSED) ? LANG7("Durdu", "Paused", "Pausa", "\317\340\363\347\340", "Pause", "Pause", "Pausa") : LANG7("Taran\223yor", "Scanning", "Buscando", "\321\352\340\355", "Suchlauf", "Recherche", "Buscando")), FONT_SIZE_1, AB_AMBER);
 		}
 		else
 		{
-			abText(AB_TEXT_X, y, LANG5("Taramada dinlenmez", "Not during a scan", "No durante escaneo", "\315\345 \357\360\350 \361\352\340\355\345", "Nicht beim Scan"), FONT_SIZE_1, AB_DIM);
+			abText(AB_TEXT_X, y, LANG7("Taramada dinlenmez", "Not during a scan", "No durante escaneo", "\315\345 \357\360\350 \361\352\340\355\345", "Nicht beim Scan", "Pas pendant scan", "N\xE3o durante scan"), FONT_SIZE_1, AB_DIM);
 		}
 		return false;
 	}
@@ -2062,12 +2062,12 @@ AB_HI_CODE static bool abStatusLine(uint8_t side, int role, int16_t y)
 			char digits[12];
 
 			snprintf(digits, sizeof(digits), "%d", typed);
-			snprintf(buf, sizeof(buf), "%s %.3s%s%s_", LANG5("Frekans", "Freq.", "Frec.", "\xD7\xE0\xF1\xF2\xEE\xF2\xE0", "Frequenz"), digits,
+			snprintf(buf, sizeof(buf), "%s %.3s%s%s_", LANG7("Frekans", "Freq.", "Frec.", "\xD7\xE0\xF1\xF2\xEE\xF2\xE0", "Frequenz", "Fr\xE9q.", "Freq."), digits,
 					((strlen(digits) > 3) ? "." : ""), ((strlen(digits) > 3) ? (digits + 3) : ""));
 		}
 		else
 		{
-			snprintf(buf, sizeof(buf), "%s %d_", LANG5("Kanal no:", "Channel:", "Canal:", "\xCA\xE0\xED\xE0\xEB:", "Kanal:"), typed);
+			snprintf(buf, sizeof(buf), "%s %d_", LANG7("Kanal no:", "Channel:", "Canal:", "\xCA\xE0\xED\xE0\xEB:", "Kanal:", "Canal:", "Canal:"), typed);
 		}
 		abText(AB_TEXT_X, y, buf, FONT_SIZE_1, AB_AMBER);
 		return false;
@@ -2098,7 +2098,7 @@ AB_HI_CODE static bool abStatusLine(uint8_t side, int role, int16_t y)
 
 	if (s->heardAt[0] != 0)
 	{
-		snprintf(buf, sizeof(buf), "%s %s", LANG5("Duyuldu", "Heard", "O\xED""do", "\xD1\xEB\xFB\xF8\xED\xEE", "Geh\xF6rt"), s->heardAt);
+		snprintf(buf, sizeof(buf), "%s %s", LANG7("Duyuldu", "Heard", "O\xED""do", "\xD1\xEB\xFB\xF8\xED\xEE", "Geh\xF6rt", "Entendu", "Ouvido"), s->heardAt);
 		abText(AB_TEXT_X, y, buf, FONT_SIZE_1, AB_AMBER);
 		return false;
 	}
@@ -2293,14 +2293,14 @@ AB_HI_CODE static void abVfoStatus(uint8_t side, int role, int16_t y, bool big)
 		}
 		else
 		{
-			abText(AB_TEXT_X, y, LANG5("Taramada dinlenmez", "Not during a scan", "No durante escaneo", "\xCD\xE5 \xEF\xF0\xE8 \xF1\xEA\xE0\xED\xE5", "Nicht beim Scan"), FONT_SIZE_1, AB_DIM);
+			abText(AB_TEXT_X, y, LANG7("Taramada dinlenmez", "Not during a scan", "No durante escaneo", "\xCD\xE5 \xEF\xF0\xE8 \xF1\xEA\xE0\xED\xE5", "Nicht beim Scan", "Pas pendant scan", "N\xE3o durante scan"), FONT_SIZE_1, AB_DIM);
 		}
 		return;
 	}
 
 	if (abVfoTyping(side))
 	{
-		abText(AB_TEXT_X, y, LANG5("Ye\x96il: tamam", "Green: OK", "Verde: OK", "\xC7\xE5\xEB\xB8\xED\xE0\xFF: OK", "Gr\xFCn: OK"), FONT_SIZE_1, AB_AMBER);
+		abText(AB_TEXT_X, y, LANG7("Ye\x96il: tamam", "Green: OK", "Verde: OK", "\xC7\xE5\xEB\xB8\xED\xE0\xFF: OK", "Gr\xFCn: OK", "Vert: OK", "Verde: OK"), FONT_SIZE_1, AB_AMBER);
 		if (abVfoTxFocus(side))
 		{
 			abTextRight(y, "TX", AB_VIOLET);
@@ -2310,7 +2310,7 @@ AB_HI_CODE static void abVfoStatus(uint8_t side, int role, int16_t y, bool big)
 
 	if (abVfoTxFocus(side))
 	{
-		abText(AB_TEXT_X, y, LANG5("TX ayar\x93", "Set TX", "Ajuste TX", "\xC2\xE2\xEE\xE4 TX", "TX setzen"), FONT_SIZE_1, AB_VIOLET);
+		abText(AB_TEXT_X, y, LANG7("TX ayar\x93", "Set TX", "Ajuste TX", "\xC2\xE2\xEE\xE4 TX", "TX setzen", "R\xE9gl. TX", "Ajuste TX"), FONT_SIZE_1, AB_VIOLET);
 		abKHzText(abFrequency(side, false), left, sizeof(left));
 		snprintf(right, sizeof(right), "RX %.10s", left);
 		abTextRight(y, right, AB_GREY);
@@ -2343,7 +2343,7 @@ AB_HI_CODE static void abVfoStatus(uint8_t side, int role, int16_t y, bool big)
 
 	if (s->heardAt[0] != 0)
 	{
-		snprintf(left, sizeof(left), "%s %s", LANG5("Duyuldu", "Heard", "O\xED""do", "\xD1\xEB\xFB\xF8\xED\xEE", "Geh\xF6rt"), s->heardAt);
+		snprintf(left, sizeof(left), "%s %s", LANG7("Duyuldu", "Heard", "O\xED""do", "\xD1\xEB\xFB\xF8\xED\xEE", "Geh\xF6rt", "Entendu", "Ouvido"), s->heardAt);
 		abText(AB_TEXT_X, y, left, FONT_SIZE_1, AB_AMBER);
 		return;
 	}
@@ -2390,14 +2390,14 @@ static void abVfoMiddle(uint8_t side, int16_t y)
 
 	if (abVfoTyping(side))
 	{
-		abText(AB_TEXT_X, y, LANG5("A\x96""a\x98\x93: sil", "Down: delete", "Abajo: borrar", "\xC2\xED\xE8\xE7: \xF3\xE4\xE0\xEB\xE8\xF2\xFC", "Ab: l\xF6schen"), FONT_SIZE_1, AB_GREY);
+		abText(AB_TEXT_X, y, LANG7("A\x96""a\x98\x93: sil", "Down: delete", "Abajo: borrar", "\xC2\xED\xE8\xE7: \xF3\xE4\xE0\xEB\xE8\xF2\xFC", "Ab: l\xF6schen", "Bas: effacer", "Baixo: apagar"), FONT_SIZE_1, AB_GREY);
 	}
 	else if (abVfoTxFocus(side))
 	{
 		char shift[12];
 
 		abShiftText(side, shift, sizeof(shift));
-		snprintf(buf, sizeof(buf), "%s %s", LANG5("Fark", "Shift", "Desp.", "\xD1\xE4\xE2\xE8\xE3", "Ablage"), ((shift[0] != 0) ? shift : "0"));
+		snprintf(buf, sizeof(buf), "%s %s", LANG7("Fark", "Shift", "Desp.", "\xD1\xE4\xE2\xE8\xE3", "Ablage", "D\xE9""cal", "Desl."), ((shift[0] != 0) ? shift : "0"));
 		abText(AB_TEXT_X, y, buf, FONT_SIZE_2, AB_GREY);
 	}
 	else
@@ -2517,12 +2517,12 @@ static void abSplitWho(const char *who, char *call, size_t callLen, char *name, 
 
 static const char *abShiftWord(void)
 {
-	return LANG5("Kayd\x93rma", "Shift", "Despl.", "\xD1\xE4\xE2\xE8\xE3", "Ablage");
+	return LANG7("Kayd\x93rma", "Shift", "Despl.", "\xD1\xE4\xE2\xE8\xE3", "Ablage", "D\xE9""cal.", "Deslc.");
 }
 
 static const char *abSimplexWord(void)
 {
-	return LANG5("Simpleks", "Simplex", "S\xEDmplex", "\xD1\xE8\xEC\xEF\xEB\xE5\xEA\xF1", "Simplex");
+	return LANG7("Simpleks", "Simplex", "S\xEDmplex", "\xD1\xE8\xEC\xEF\xEB\xE5\xEA\xF1", "Simplex", "Simplex", "Simplex");
 }
 
 // FM: the tone that is sent and the one that opens the squelch.
@@ -2543,12 +2543,12 @@ static void abToneLine(const struct_codeplugChannel_t *ch, char *buf, size_t len
 	*colour = 0x7FE3FFU;
 	if ((tx[0] == 0) && (rx[0] == 0))
 	{
-		snprintf(buf, len, "%s", LANG5("Tonsuz", "No tone", "Sin tono", "\xC1\xE5\xE7 \xF2\xEE\xED\xE0", "Kein Ton"));
+		snprintf(buf, len, "%s", LANG7("Tonsuz", "No tone", "Sin tono", "\xC1\xE5\xE7 \xF2\xEE\xED\xE0", "Kein Ton", "Sans ton", "Sem tom"));
 		*colour = AB_DIM;
 	}
 	else if ((tx[0] != 0) && (rx[0] != 0) && (strcmp((tx + 1), (rx + 1)) == 0))
 	{
-		snprintf(buf, len, "%s %s", LANG5("Ton", "Tone", "Tono", "\xD2\xEE\xED", "Ton"), (tx + 1));
+		snprintf(buf, len, "%s %s", LANG7("Ton", "Tone", "Tono", "\xD2\xEE\xED", "Ton", "Ton", "Tom"), (tx + 1));
 	}
 	else if ((tx[0] != 0) && (rx[0] != 0))
 	{
@@ -2788,7 +2788,7 @@ static void abDrawSmall(uint8_t side, int16_t y)
 
 	if ((side != ab.sel) && abNeedsSelectedReceiver() && (abProgrammedMode(side) == 0))
 	{
-		abTextRight((y + 18), LANG5("Dinlenmez", "Not heard", "No se oye", "\xCD\xE5 \xF1\xEB\xFB\xF8\xED\xEE", "Stumm"), AB_DIM);
+		abTextRight((y + 18), LANG7("Dinlenmez", "Not heard", "No se oye", "\xCD\xE5 \xF1\xEB\xFB\xF8\xED\xEE", "Stumm", "Non re\xE7u", "Sem sinal"), AB_DIM);
 	}
 	else if (abToneText(side, buf, sizeof(buf)))
 	{
@@ -2936,7 +2936,7 @@ static void abDrawTx(uint8_t side, int16_t y, int seconds)
 	abText(AB_TEXT_X, (y + 37), buf, FONT_SIZE_4, 0xFFFFFFU);
 	if (total != 0)
 	{
-		abTextRight((y + 42), LANG5("Kalan", "Left", "Queda", "\xCE\xF1\xF2.", "Rest"), AB_GREY);
+		abTextRight((y + 42), LANG7("Kalan", "Left", "Queda", "\xCE\xF1\xF2.", "Rest", "Reste", "Resta"), AB_GREY);
 		snprintf(buf, sizeof(buf), "%d:%02d", (seconds / 60), (seconds % 60));
 		abTextRight((y + 53), buf, AB_WHITE);
 	}
@@ -2963,7 +2963,7 @@ static void abFooter(void)
 		char value[10];
 
 		uiVFOModeStepText(value, sizeof(value));
-		snprintf(buf, sizeof(buf), "%s %s", LANG5("Ad\x93m", "Step", "Paso", "\xD8\xE0\xE3", "Raster"), value);
+		snprintf(buf, sizeof(buf), "%s %s", LANG7("Ad\x93m", "Step", "Paso", "\xD8\xE0\xE3", "Raster", "Pas", "Passo"), value);
 	}
 	else
 	{
@@ -3012,7 +3012,7 @@ AB_HI_CODE void uiAbDrawHeader(void)
 	}
 	else if ((abRangeScan() || (ab.vfo == false)) && uiDataGlobal.Scan.active)
 	{
-		abText(3, 2, LANG5("TARA", "SCAN", "BUSCA", "\xD1\xCA\xC0\xCD", "SCAN"), FONT_SIZE_2, AB_AMBER);
+		abText(3, 2, LANG7("TARA", "SCAN", "BUSCA", "\xD1\xCA\xC0\xCD", "SCAN", "SCAN", "BUSCA"), FONT_SIZE_2, AB_AMBER);
 	}
 	else
 	{
@@ -3344,13 +3344,13 @@ static const char *abMenuLabel(int item)
 		case AB_MENU_ENABLED:
 			return "A/B";
 		case AB_MENU_LAYOUT:
-			return LANG5("Ekran", "Screen", "Vista", "\xDD\xEA\xF0\xE0\xED", "Bild");
+			return LANG7("Ekran", "Screen", "Vista", "\xDD\xEA\xF0\xE0\xED", "Bild", "Vue", "Tela");
 		case AB_MENU_B_SIDE:
-			return LANG5("B taraf\x93", "B side", "Lado B", "C\xF2\xEE\xF0\xEE\xED\xE0 B", "Seite B");
+			return LANG7("B taraf\x93", "B side", "Lado B", "C\xF2\xEE\xF0\xEE\xED\xE0 B", "Seite B", "C\xF4t\xE9 B", "Lado B");
 		case AB_MENU_PTT:
 			return "PTT";
 		default:
-			return LANG5("Bekleme", "Wait", "Espera", "\xCE\xE6\xE8\xE4\xE0\xED\xE8\xE5", "Warten");
+			return LANG7("Bekleme", "Wait", "Espera", "\xCE\xE6\xE8\xE4\xE0\xED\xE8\xE5", "Warten", "Attente", "Espera");
 	}
 }
 
@@ -3363,19 +3363,19 @@ static void abMenuValue(int item, char *buf, size_t len)
 			break;
 		case AB_MENU_LAYOUT:
 			snprintf(buf, len, "%s", (abEdit.layout ?
-					LANG5("B\xFCy\xFCk+k\xFC\xE7\xFCk", "Big+small", "Grande+peq.", "\xCA\xF0\xF3\xEF\xED+\xEC\xE5\xEB\xEA", "Gro\xDF+klein") :
-					LANG5("\x94ki e\x96it", "Two equal", "Dos iguales", "\xC4\xE2\xE0 \xF0\xE0\xE2\xED\xFB\xF5", "Zwei gleich")));
+					LANG7("B\xFCy\xFCk+k\xFC\xE7\xFCk", "Big+small", "Grande+peq.", "\xCA\xF0\xF3\xEF\xED+\xEC\xE5\xEB\xEA", "Gro\xDF+klein", "Grand+petit", "Grande+peq.") :
+					LANG7("\x94ki e\x96it", "Two equal", "Dos iguales", "\xC4\xE2\xE0 \xF0\xE0\xE2\xED\xFB\xF5", "Zwei gleich", "Deux \xE9gaux", "Dois iguais")));
 			break;
 		case AB_MENU_B_SIDE:
-			snprintf(buf, len, "%s", (abEdit.bIsVfo ? "VFO" : LANG5("Kanal", "Channel", "Canal", "\xCA\xE0\xED\xE0\xEB", "Kanal")));
+			snprintf(buf, len, "%s", (abEdit.bIsVfo ? "VFO" : LANG7("Kanal", "Channel", "Canal", "\xCA\xE0\xED\xE0\xEB", "Kanal", "Canal", "Canal")));
 			break;
 		case AB_MENU_PTT:
 			snprintf(buf, len, "%s", (abEdit.pttLastHeard ?
-					LANG5("Son duyulan", "Last heard", "\xDAltimo o\xED""do", "\xCF\xEE\xF1\xEB\xE5\xE4.", "Zul. geh\xF6rt") :
-					LANG5("Se\xE7ili", "Selected", "Elegido", "\xC2\xFB\xE1\xF0\xE0\xED\xED\xE0\xFF", "Gew\xE4hlte")));
+					LANG7("Son duyulan", "Last heard", "\xDAltimo o\xED""do", "\xCF\xEE\xF1\xEB\xE5\xE4.", "Zul. geh\xF6rt", "Dern. re\xE7u", "\xDAlt. ouvido") :
+					LANG7("Se\xE7ili", "Selected", "Elegido", "\xC2\xFB\xE1\xF0\xE0\xED\xED\xE0\xFF", "Gew\xE4hlte", "Choisi", "Selec.")));
 			break;
 		default:
-			snprintf(buf, len, "%u %s", (unsigned) AB_HANG_SECONDS[abEdit.hang], LANG5("sn", "s", "s", "\xF1", "s"));
+			snprintf(buf, len, "%u %s", (unsigned) AB_HANG_SECONDS[abEdit.hang], LANG7("sn", "s", "s", "\xF1", "s", "s", "s"));
 			break;
 	}
 }
@@ -3386,7 +3386,7 @@ AB_HI_CODE static void abMenuDraw(bool isFirstRun)
 	char buf[SCREEN_LINE_BUFFER_SIZE * 2];
 
 	displayClearBuf();
-	menuDisplayTitle(LANG5("A/B Dinleme", "A/B Listening", "Escucha A/B", "\xCF\xF0\xE8\xB8\xEC A/B", "A/B Empfang"));
+	menuDisplayTitle(LANG7("A/B Dinleme", "A/B Listening", "Escucha A/B", "\xCF\xF0\xE8\xB8\xEC A/B", "A/B Empfang", "\xC9""coute A/B", "Escuta A/B"));
 
 	for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
 	{

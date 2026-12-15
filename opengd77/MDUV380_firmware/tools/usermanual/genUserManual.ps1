@@ -138,6 +138,13 @@ function ConvertTo-CLiteral([string]$s)
 			0x0451 { $esc = 'B8' }  # yo
 		}
 
+		# French and Portuguese: the rest of Latin-1's letters sit at their own places in the font too.
+		# The font has no AE/ae, thorn, multiply or divide signs (0xC6, 0xE6, 0xDE, 0xFE, 0xD7, 0xF7).
+		if ((-not $esc) -and ($code -ge 0x00C0) -and ($code -le 0x00FF) -and (@(0xC6, 0xE6, 0xDE, 0xFE, 0xD7, 0xF7) -notcontains $code))
+		{
+			$esc = '{0:X2}' -f $code
+		}
+
 		if (($code -ge 0x0410) -and ($code -le 0x044F))
 		{
 			$esc = '{0:X2}' -f ($code - 0x0410 + 0xC0)  # A..ya
@@ -373,7 +380,9 @@ $langs = @(
 	@{ Sfx = 'EN'; Src = (Join-Path $PSScriptRoot 'kilavuz_en.txt') },
 	@{ Sfx = 'ES'; Src = (Join-Path $PSScriptRoot 'kilavuz_es.txt') },
 	@{ Sfx = 'RU'; Src = (Join-Path $PSScriptRoot 'kilavuz_ru.txt') },
-	@{ Sfx = 'DE'; Src = (Join-Path $PSScriptRoot 'kilavuz_de.txt') }
+	@{ Sfx = 'DE'; Src = (Join-Path $PSScriptRoot 'kilavuz_de.txt') },
+	@{ Sfx = 'FR'; Src = (Join-Path $PSScriptRoot 'kilavuz_fr.txt') },
+	@{ Sfx = 'PT'; Src = (Join-Path $PSScriptRoot 'kilavuz_pt.txt') }
 )
 
 $sb = New-Object System.Text.StringBuilder

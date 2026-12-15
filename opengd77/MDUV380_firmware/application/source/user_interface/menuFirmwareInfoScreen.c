@@ -210,6 +210,64 @@ static const char * const heartfeltDE[] =
 		"TA8BMO",
 };
 static const int heartfeltDELines = (sizeof(heartfeltDE) / sizeof(heartfeltDE[0]));
+static const char * const heartfeltFR[] =
+{
+		"Ce firmware est le fruit",
+		"de mois de passion, de",
+		"nuits blanches, et de ne",
+		"jamais abandonner.",
+		"",
+		"Nous avons fait ce que",
+		"tous disaient impossible",
+		"sans mat\xE9riel sur cette",
+		"radio: elle d\xE9""code seule",
+		"l'audio FM -- 5 tons,",
+		"Morse et APRS, sans",
+		"mat\xE9riel ajout\xE9, par le",
+		"seul logiciel.",
+		"",
+		"Une premi\xE8re mondiale.",
+		"Personne ne l'avait fait",
+		"sur cette radio.",
+		"",
+		"Un r\xEAve devenu r\xE9""alit\xE9,",
+		"ligne apr\xE8s ligne, par",
+		"pure pers\xE9v\xE9rance.",
+		"",
+		"Avec amour pour la",
+		"radio amateur,",
+		"TA8BMO",
+};
+static const int heartfeltFRLines = (sizeof(heartfeltFR) / sizeof(heartfeltFR[0]));
+static const char * const heartfeltPT[] =
+{
+		"Este firmware \xE9 fruto de",
+		"meses de paix\xE3o, noites",
+		"sem dormir e de nunca",
+		"desistir.",
+		"",
+		"Conseguimos o que todos",
+		"diziam ser imposs\xEDvel",
+		"sem hardware neste",
+		"r\xE1""dio: agora ele",
+		"decodifica sozinho o",
+		"\xE1udio FM -- 5 tons, Morse",
+		"e APRS, sem hardware",
+		"extra, s\xF3 com software.",
+		"",
+		"Uma estreia mundial.",
+		"Ningu\xE9m tinha feito isso",
+		"neste r\xE1""dio antes.",
+		"",
+		"Um sonho realizado, linha",
+		"por linha, por pura",
+		"persist\xEAncia.",
+		"",
+		"Com amor pelo",
+		"radioamadorismo,",
+		"TA8BMO",
+};
+static const int heartfeltPTLines = (sizeof(heartfeltPT) / sizeof(heartfeltPT[0]));
 
 // Top of the scrolling column, in pixels. Reset to the bottom of the screen when
 // the page is entered so the text always starts from the bottom.
@@ -506,8 +564,8 @@ static void displayCredits(bool playVP, uint32_t pageNumber)
 		// Page 3: my little message, rolling up like film credits, with my photo
 		// at the very end. No title bar here, so the text gets the whole screen
 		// and reads as one piece.
-		const char * const *lines = LANG5(heartfeltTR, heartfeltEN, heartfeltES, heartfeltRU, heartfeltDE);
-		int nLines = LANG5(heartfeltTRLines, heartfeltENLines, heartfeltESLines, heartfeltRULines, heartfeltDELines);
+		const char * const *lines = LANG7(heartfeltTR, heartfeltEN, heartfeltES, heartfeltRU, heartfeltDE, heartfeltFR, heartfeltPT);
+		int nLines = LANG7(heartfeltTRLines, heartfeltENLines, heartfeltESLines, heartfeltRULines, heartfeltDELines, heartfeltFRLines, heartfeltPTLines);
 		const int lineH = 9;
 		const int photoGap = 12;                          // blank space between text and photo
 		int photoTop = (heartfeltScrollY + (nLines * lineH) + photoGap);

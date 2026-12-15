@@ -321,6 +321,27 @@ const stringsTable_t frenchLanguage =
 .auto_lock				= "Verr. auto", // MaxLen 16 (with ':' + .off or 0.5..15 (.5 step) + 'min')
 .trackball				= "Trackball", // MaxLen 16 (with ':' + .on or .off)
 .dmr_force_dmo				= "Force DMO", // MaxLen 16 (with ':' + .n_a or .on or .off)
+.games = "Jeux", // MaxLen 16
+.aprsLog = "Journaux", // MaxLen 16
+.userManual = "Manuel", // MaxLen 16
+.channelZone = "Config. radio", // MaxLen 16
+.fiveToneContacts = "Contacts 5T", // MaxLen 16
+.p25Test = "Test P25", // MaxLen 16
+.digitalModes = "Modes numériques", // MaxLen 16
+.abListen = "Écoute A/B", // MaxLen 16
+.grpChannel = "Canaux/Zones", // MaxLen 16
+.grpTools = "Outils", // MaxLen 16
+.grpAprs = "APRS", // MaxLen 16
+.grpGps = "GPS et heure", // MaxLen 16
+.grpSound = "Son", // MaxLen 16
+.grpDisplay = "Affichage", // MaxLen 16
+.grpRadio = "Radio", // MaxLen 16
+.grpSystem = "Système", // MaxLen 16
+.logBook = "APRS/Appel/Morse", // MaxLen 16
+.toolFiveTone = "Appel 5 tons", // MaxLen 16
+.toolDmrFinder = "Chercheur DMR", // MaxLen 16
+.toolMorse = "Morse", // MaxLen 16
+.toolFoxHunt = "Chasse renard", // MaxLen 16
 };
 /********************************************************************
  *

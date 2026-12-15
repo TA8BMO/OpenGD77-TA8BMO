@@ -903,7 +903,7 @@ static void selCallShowScreen(bool sending)
 
 	displayClearBuf();
 	displayThemeResetToDefault();
-	displayPrintCentered(4, LANG5("Secmeli Cagri", "Selective Call", "Llamada selectiva", "\xD1\xE5\xEB\xE5\xEA\xF2. \xE2\xFB\xE7\xEE\xE2", "Selektivruf"), FONT_SIZE_3);
+	displayPrintCentered(4, LANG7("Secmeli Cagri", "Selective Call", "Llamada selectiva", "\xD1\xE5\xEB\xE5\xEA\xF2. \xE2\xFB\xE7\xEE\xE2", "Selektivruf", "Appel s\xE9lectif", "Chamada seletiva"), FONT_SIZE_3);
 
 	for (int i = 0; i < 5; i++)
 	{
@@ -918,12 +918,12 @@ static void selCallShowScreen(bool sending)
 
 	if (sending)
 	{
-		displayPrintCentered((DISPLAY_SIZE_Y - 20), LANG5("Gonderiliyor...", "Sending...", "Enviando...", "\xCF\xE5\xF0\xE5\xE4\xE0\xF7\xE0...", "Sende..."), FONT_SIZE_1);
+		displayPrintCentered((DISPLAY_SIZE_Y - 20), LANG7("Gonderiliyor...", "Sending...", "Enviando...", "\xCF\xE5\xF0\xE5\xE4\xE0\xF7\xE0...", "Sende...", "Envoi...", "Enviando..."), FONT_SIZE_1);
 	}
 	else
 	{
-		displayPrintCentered((DISPLAY_SIZE_Y - 26), LANG5("YESIL = Gonder", "GREEN = Send", "VERDE = Enviar", "\xC7\xC5\xCB = \xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC", "GR\xDCN = Senden"), FONT_SIZE_1);
-		displayPrintCentered((DISPLAY_SIZE_Y - 14), LANG5("KIRMIZI = Sil / Cikis", "RED = Delete / Exit", "ROJO = Borrar / Salir", "\xCA\xD0\xC0\xD1 = \xD3\xE4\xE0\xEB / \xC2\xFB\xF5\xEE\xE4", "ROT = L\xF6sch / Ende"), FONT_SIZE_1);
+		displayPrintCentered((DISPLAY_SIZE_Y - 26), LANG7("YESIL = Gonder", "GREEN = Send", "VERDE = Enviar", "\xC7\xC5\xCB = \xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC", "GR\xDCN = Senden", "VERT = Envoyer", "VERDE = Enviar"), FONT_SIZE_1);
+		displayPrintCentered((DISPLAY_SIZE_Y - 14), LANG7("KIRMIZI = Sil / Cikis", "RED = Delete / Exit", "ROJO = Borrar / Salir", "\xCA\xD0\xC0\xD1 = \xD3\xE4\xE0\xEB / \xC2\xFB\xF5\xEE\xE4", "ROT = L\xF6sch / Ende", "ROUGE=Effacer/Sortir", "VERM. = Apagar / Sair"), FONT_SIZE_1);
 	}
 	if (uiUtilityNewScreen())
 	{
@@ -1466,19 +1466,19 @@ static void morseShowScreen(bool sending, char preview)
 
 	displayClearBuf();
 	displayThemeResetToDefault();
-	displayPrintCentered(6, LANG5("Mors Gonder", "Send Morse", "Enviar Morse", "\xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC CW", "Morse senden"), FONT_SIZE_3);
+	displayPrintCentered(6, LANG7("Mors Gonder", "Send Morse", "Enviar Morse", "\xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC CW", "Morse senden", "Envoi Morse", "Enviar Morse"), FONT_SIZE_3);
 	displayPrintCentered(34, line, FONT_SIZE_1);
 
 	if (sending)
 	{
-		displayPrintCentered((DISPLAY_SIZE_Y - 20), LANG5("Gonderiliyor...", "Sending...", "Enviando...", "\xCF\xE5\xF0\xE5\xE4\xE0\xF7\xE0...", "Sende..."), FONT_SIZE_1);
+		displayPrintCentered((DISPLAY_SIZE_Y - 20), LANG7("Gonderiliyor...", "Sending...", "Enviando...", "\xCF\xE5\xF0\xE5\xE4\xE0\xF7\xE0...", "Sende...", "Envoi...", "Enviando..."), FONT_SIZE_1);
 	}
 	else
 	{
 		char info[24];
 
 		// Speed, and whatever is part-keyed on the PTT right now.
-		snprintf(info, sizeof(info), LANG5("Hiz: %u WPM", "Speed: %u WPM", "Vel.: %u WPM", "\xD1\xEA\xEE\xF0.: %u WPM", "Tempo: %u WPM"), (unsigned int) morseWpm);
+		snprintf(info, sizeof(info), LANG7("Hiz: %u WPM", "Speed: %u WPM", "Vel.: %u WPM", "\xD1\xEA\xEE\xF0.: %u WPM", "Tempo: %u WPM", "Vit.: %u WPM", "Vel.: %u WPM"), (unsigned int) morseWpm);
 		displayPrintCentered(50, info, FONT_SIZE_1);
 
 		{
@@ -1492,10 +1492,10 @@ static void morseShowScreen(bool sending, char preview)
 			}
 		}
 
-		displayPrintCentered((DISPLAY_SIZE_Y - 40), LANG5("PTT = mors yaz", "PTT = key Morse", "PTT = manipular", "PTT = \xEA\xEB\xFE\xF7 \xCC\xEE\xF0\xE7\xE5", "PTT = Morsetaste"), FONT_SIZE_1);
-		displayPrintCentered((DISPLAY_SIZE_Y - 30), LANG5("Yukari/Asagi = Hiz", "Up/Down = Speed", "Arriba/Abajo = Vel.", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7 = \xD1\xEA\xEE\xF0.", "Hoch/Runter = Tempo"), FONT_SIZE_1);
-		displayPrintCentered((DISPLAY_SIZE_Y - 20), LANG5("YESIL = Gonder", "GREEN = Send", "VERDE = Enviar", "\xC7\xC5\xCB = \xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC", "GR\xDCN = Senden"), FONT_SIZE_1);
-		displayPrintCentered((DISPLAY_SIZE_Y - 10), LANG5("KIRMIZI = Sil / Basili = Cikis", "RED = Delete / Hold = Exit", "ROJO=Borrar / Largo=Salir", "\xCA\xD0\xC0\xD1=\xD3\xE4\xE0\xEB / \xC4\xEE\xEB\xE3\xEE=\xC2\xFB\xF5\xEE\xE4", "ROT=L\xF6sch / Lang=Ende"), FONT_SIZE_1);
+		displayPrintCentered((DISPLAY_SIZE_Y - 40), LANG7("PTT = mors yaz", "PTT = key Morse", "PTT = manipular", "PTT = \xEA\xEB\xFE\xF7 \xCC\xEE\xF0\xE7\xE5", "PTT = Morsetaste", "PTT = manipuler", "PTT = manipular"), FONT_SIZE_1);
+		displayPrintCentered((DISPLAY_SIZE_Y - 30), LANG7("Yukari/Asagi = Hiz", "Up/Down = Speed", "Arriba/Abajo = Vel.", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7 = \xD1\xEA\xEE\xF0.", "Hoch/Runter = Tempo", "Haut/Bas = Vitesse", "Cima/Baixo = Vel."), FONT_SIZE_1);
+		displayPrintCentered((DISPLAY_SIZE_Y - 20), LANG7("YESIL = Gonder", "GREEN = Send", "VERDE = Enviar", "\xC7\xC5\xCB = \xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC", "GR\xDCN = Senden", "VERT = Envoyer", "VERDE = Enviar"), FONT_SIZE_1);
+		displayPrintCentered((DISPLAY_SIZE_Y - 10), LANG7("KIRMIZI = Sil / Basili = Cikis", "RED = Delete / Hold = Exit", "ROJO=Borrar / Largo=Salir", "\xCA\xD0\xC0\xD1=\xD3\xE4\xE0\xEB / \xC4\xEE\xEB\xE3\xEE=\xC2\xFB\xF5\xEE\xE4", "ROT=L\xF6sch / Lang=Ende", "ROUGE=Effacer / Long=Sortir", "VERM.=Apagar / Longo=Sair"), FONT_SIZE_1);
 	}
 	if (uiUtilityNewScreen())
 	{
@@ -1678,14 +1678,14 @@ static void morseLogShowScreen(void)
 	int y;
 
 	displayClearBuf();
-	menuDisplayTitle(LANG5("MORS KAYIT", "MORSE LOG", "REGISTRO MORSE", "\xC6\xD3\xD0\xCD\xC0\xCB CW", "MORSE LOG"));
+	menuDisplayTitle(LANG7("MORS KAYIT", "MORSE LOG", "REGISTRO MORSE", "\xC6\xD3\xD0\xCD\xC0\xCB CW", "MORSE LOG", "JOURNAL MORSE", "REGISTRO MORSE"));
 
 	if (morseLogConfirmClear)
 	{
-		displayPrintCentered(40, LANG5("TUM KAYITLAR", "DELETE ALL", "BORRAR TODOS", "\xD3\xC4\xC0\xCB\xC8\xD2\xDC \xC2\xD1\xC5", "ALLE L\xD6SCHEN"), FONT_SIZE_3);
-		displayPrintCentered(58, LANG5("SILINSIN MI?", "ENTRIES?", "LOS REGISTROS?", "\xC7\xC0\xCF\xC8\xD1\xC8?", "EINTR\xC4GE?"), FONT_SIZE_3);
-		displayPrintCentered(90, LANG5("# Evet", "# Yes", "# S\xED", "# \xC4\xE0", "# Ja"), FONT_SIZE_3);
-		displayPrintCentered(108, LANG5("Kirmizi Hayir", "Red No", "Rojo No", "\xCA\xF0\xE0\xF1 \xCD\xE5\xF2", "Rot Nein"), FONT_SIZE_3);
+		displayPrintCentered(40, LANG7("TUM KAYITLAR", "DELETE ALL", "BORRAR TODOS", "\xD3\xC4\xC0\xCB\xC8\xD2\xDC \xC2\xD1\xC5", "ALLE L\xD6SCHEN", "EFFACER LES", "APAGAR TODOS"), FONT_SIZE_3);
+		displayPrintCentered(58, LANG7("SILINSIN MI?", "ENTRIES?", "LOS REGISTROS?", "\xC7\xC0\xCF\xC8\xD1\xC8?", "EINTR\xC4GE?", "ENTR\xC9""ES?", "OS REGISTROS?"), FONT_SIZE_3);
+		displayPrintCentered(90, LANG7("# Evet", "# Yes", "# S\xED", "# \xC4\xE0", "# Ja", "# Oui", "# Sim"), FONT_SIZE_3);
+		displayPrintCentered(108, LANG7("Kirmizi Hayir", "Red No", "Rojo No", "\xCA\xF0\xE0\xF1 \xCD\xE5\xF2", "Rot Nein", "Rouge Non", "Verm. N\xE3o"), FONT_SIZE_3);
 		displayRender();
 		return;
 	}
@@ -1693,16 +1693,16 @@ static void morseLogShowScreen(void)
 	// Whatever is being copied right now, before it has been committed.
 	if (live[0] != 0)
 	{
-		displayPrintAt(2, 18, LANG5("Simdi:", "Now:", "Ahora:", "\xD1\xE5\xE9\xF7\xE0\xF1:", "Jetzt:"), FONT_SIZE_1);
+		displayPrintAt(2, 18, LANG7("Simdi:", "Now:", "Ahora:", "\xD1\xE5\xE9\xF7\xE0\xF1:", "Jetzt:", "Maint.:", "Agora:"), FONT_SIZE_1);
 		snprintf(buf, sizeof(buf), "%.*s", APRS_LINE_CHARS, live);
 		displayPrintAt(2, 27, buf, FONT_SIZE_1);
 	}
 
 	if (count == 0)
 	{
-		displayPrintCentered(60, LANG5("Kayit yok", "No entries", "Sin registros", "\xCD\xE5\xF2 \xE7\xE0\xEF\xE8\xF1\xE5\xE9", "Keine Eintr\xE4ge"), FONT_SIZE_3);
-		displayPrintAt(2, 108, LANG5("* Mors gonder", "* Send Morse", "* Enviar Morse", "* \xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC CW", "* Morse senden"), FONT_SIZE_1);
-		displayPrintAt(2, 117, LANG5("Kirmizi Cikis", "Red Exit", "Rojo Salir", "\xCA\xF0\xE0\xF1 \xC2\xFB\xF5\xEE\xE4", "Rot Ende"), FONT_SIZE_1);
+		displayPrintCentered(60, LANG7("Kayit yok", "No entries", "Sin registros", "\xCD\xE5\xF2 \xE7\xE0\xEF\xE8\xF1\xE5\xE9", "Keine Eintr\xE4ge", "Aucune entr\xE9""e", "Sem registros"), FONT_SIZE_3);
+		displayPrintAt(2, 108, LANG7("* Mors gonder", "* Send Morse", "* Enviar Morse", "* \xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC CW", "* Morse senden", "* Envoi Morse", "* Enviar Morse"), FONT_SIZE_1);
+		displayPrintAt(2, 117, LANG7("Kirmizi Cikis", "Red Exit", "Rojo Salir", "\xCA\xF0\xE0\xF1 \xC2\xFB\xF5\xEE\xE4", "Rot Ende", "Rouge Sortir", "Verm. Sair"), FONT_SIZE_1);
 		displayRender();
 		return;
 	}
@@ -1712,7 +1712,7 @@ static void morseLogShowScreen(void)
 		morseLogIndex = (count - 1);
 	}
 
-	snprintf(buf, sizeof(buf), LANG5("Kayit %d / %d", "Entry %d / %d", "Registro %d / %d", "\xC7\xE0\xEF\xE8\xF1\xFC %d / %d", "Eintrag %d / %d"), (morseLogIndex + 1), count);
+	snprintf(buf, sizeof(buf), LANG7("Kayit %d / %d", "Entry %d / %d", "Registro %d / %d", "\xC7\xE0\xEF\xE8\xF1\xFC %d / %d", "Eintrag %d / %d", "Entr\xE9""e %d / %d", "Registro %d / %d"), (morseLogIndex + 1), count);
 	displayPrintAt(2, 40, buf, FONT_SIZE_1);
 
 	// 26 characters fit on a line in the small font, so wrap across three.
@@ -1731,9 +1731,9 @@ static void morseLogShowScreen(void)
 		}
 	}
 
-	displayPrintAt(2, 99, LANG5("Yuk/Asa kayitlar", "Up/Down entries", "Arr/Aba registros", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7 \xE7\xE0\xEF\xE8\xF1\xE8", "Hoch/Runter Eintr\xE4ge"), FONT_SIZE_1);
-	displayPrintAt(2, 108, LANG5("# Hepsini sil  * Gonder", "# Delete all  * Send", "# Borrar todo  * Enviar", "# \xD3\xE4\xE0\xEB. \xE2\xF1\xE5  * \xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC", "# Alle l\xF6sch  * Senden"), FONT_SIZE_1);
-	displayPrintAt(2, 117, LANG5("Kirmizi Cikis", "Red Exit", "Rojo Salir", "\xCA\xF0\xE0\xF1 \xC2\xFB\xF5\xEE\xE4", "Rot Ende"), FONT_SIZE_1);
+	displayPrintAt(2, 99, LANG7("Yuk/Asa kayitlar", "Up/Down entries", "Arr/Aba registros", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7 \xE7\xE0\xEF\xE8\xF1\xE8", "Hoch/Runter Eintr\xE4ge", "Haut/Bas entr\xE9""es", "Cima/Baixo regist."), FONT_SIZE_1);
+	displayPrintAt(2, 108, LANG7("# Hepsini sil  * Gonder", "# Delete all  * Send", "# Borrar todo  * Enviar", "# \xD3\xE4\xE0\xEB. \xE2\xF1\xE5  * \xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC", "# Alle l\xF6sch  * Senden", "# Tout effacer * Envoi", "# Apagar tudo  * Enviar"), FONT_SIZE_1);
+	displayPrintAt(2, 117, LANG7("Kirmizi Cikis", "Red Exit", "Rojo Salir", "\xCA\xF0\xE0\xF1 \xC2\xFB\xF5\xEE\xE4", "Rot Ende", "Rouge Sortir", "Verm. Sair"), FONT_SIZE_1);
 	displayRender();
 }
 
@@ -1845,29 +1845,29 @@ static const char *aprsSymbolName(char code)
 {
 	switch (code)
 	{
-		case APRS_SYMBOL_FLAG: return LANG5("Bayrak", "Flag", "Bandera", "\xD4\xEB\xE0\xE3", "Flagge");
+		case APRS_SYMBOL_FLAG: return LANG7("Bayrak", "Flag", "Bandera", "\xD4\xEB\xE0\xE3", "Flagge", "Drapeau", "Fl\xE2mula");
 		case '#': return "Digipeater";
 		case '&': return "Gateway";
 		case 'I': return "IGate";
-		case '-': return LANG5("Ev", "House", "Casa", "\xC4\xEE\xEC", "Haus");
-		case '>': return LANG5("Araba", "Car", "Coche", "\xC0\xE2\xF2\xEE", "Auto");
-		case 'k': return LANG5("Kamyon", "Truck", "Cami\xF3n", "\xC3\xF0\xF3\xE7\xEE\xE2\xE8\xEA", "LKW");
-		case 'u': return LANG5("Kamyonet", "Pickup", "Furgoneta", "\xCF\xE8\xEA\xE0\xEF", "Pickup");
-		case 'v': return LANG5("Minib\xFC""s", "Van", "Minib\xFAs", "\xCC\xE8\xEA\xF0\xEE\xE0\xE2\xF2\xEE\xE1\xF3\xF1", "Transporter");
-		case '<': return LANG5("Motosiklet", "Motorcycle", "Moto", "\xCC\xEE\xF2\xEE\xF6\xE8\xEA\xEB", "Motorrad");
+		case '-': return LANG7("Ev", "House", "Casa", "\xC4\xEE\xEC", "Haus", "Logis", "Casa");
+		case '>': return LANG7("Araba", "Car", "Coche", "\xC0\xE2\xF2\xEE", "Auto", "Auto", "Carro");
+		case 'k': return LANG7("Kamyon", "Truck", "Cami\xF3n", "\xC3\xF0\xF3\xE7\xEE\xE2\xE8\xEA", "LKW", "Camion", "Caminh\xE3o");
+		case 'u': return LANG7("Kamyonet", "Pickup", "Furgoneta", "\xCF\xE8\xEA\xE0\xEF", "Pickup", "Pick-up", "Picape");
+		case 'v': return LANG7("Minib\xFC""s", "Van", "Minib\xFAs", "\xCC\xE8\xEA\xF0\xEE\xE0\xE2\xF2\xEE\xE1\xF3\xF1", "Transporter", "Fourgon", "Van");
+		case '<': return LANG7("Motosiklet", "Motorcycle", "Moto", "\xCC\xEE\xF2\xEE\xF6\xE8\xEA\xEB", "Motorrad", "Moto", "Moto");
 		case 'j': return "Jeep";
-		case 'b': return LANG5("Bisiklet", "Bicycle", "Bicicleta", "\xC2\xE5\xEB\xEE\xF1\xE8\xEF\xE5\xE4", "Fahrrad");
-		case '[': return LANG5("Yaya", "Person", "Persona", "\xD7\xE5\xEB\xEE\xE2\xE5\xEA", "Person");
-		case '_': return LANG5("Hava ist.", "Weather", "Meteo", "\xCC\xE5\xF2\xE5\xEE", "Wetter");
-		case 'r': return LANG5("R\xF6""le", "Repeater", "Repetidor", "\xD0\xE5\xF2\xF0\xE0\xED\xF1\xEB\xFF\xF2\xEE\xF0", "Repeater");
-		case 'Y': return LANG5("Tekne", "Boat", "Barca", "\xCB\xEE\xE4\xEA\xE0", "Boot");
-		case 's': return LANG5("Gemi", "Ship", "Barco", "\xCA\xEE\xF0\xE0\xE1\xEB\xFC", "Schiff");
-		case '^': return LANG5("U\xE7""ak", "Aircraft", "Avi\xF3n", "\xD1\xE0\xEC\xEE\xEB\xB8\xF2", "Flugzeug");
-		case 'O': return LANG5("Balon", "Balloon", "Globo", "\xD8\xE0\xF0", "Ballon");
-		case 'a': return LANG5("Ambulans", "Ambulance", "Ambulancia", "\xD1\xEA\xEE\xF0\xE0\xFF", "Krankenwagen");
-		case 'f': return LANG5("\x94""tfaiye", "Fire brigade", "Bomberos", "\xCF\xEE\xE6\xE0\xF0\xED\xFB\xE5", "Feuerwehr");
-		case 'P': return LANG5("Polis", "Police", "Polic\xED""a", "\xCF\xEE\xEB\xE8\xF6\xE8\xFF", "Polizei");
-		case '$': return LANG5("Telefon", "Phone", "Tel\xE9""fono", "\xD2\xE5\xEB\xE5\xF4\xEE\xED", "Telefon");
+		case 'b': return LANG7("Bisiklet", "Bicycle", "Bicicleta", "\xC2\xE5\xEB\xEE\xF1\xE8\xEF\xE5\xE4", "Fahrrad", "V\xE9lo", "Bicicleta");
+		case '[': return LANG7("Yaya", "Person", "Persona", "\xD7\xE5\xEB\xEE\xE2\xE5\xEA", "Person", "Pi\xE9ton", "Pessoa");
+		case '_': return LANG7("Hava ist.", "Weather", "Meteo", "\xCC\xE5\xF2\xE5\xEE", "Wetter", "M\xE9t\xE9o", "Meteo");
+		case 'r': return LANG7("R\xF6""le", "Repeater", "Repetidor", "\xD0\xE5\xF2\xF0\xE0\xED\xF1\xEB\xFF\xF2\xEE\xF0", "Repeater", "Relais", "Repetidora");
+		case 'Y': return LANG7("Tekne", "Boat", "Barca", "\xCB\xEE\xE4\xEA\xE0", "Boot", "Canot", "Barco");
+		case 's': return LANG7("Gemi", "Ship", "Barco", "\xCA\xEE\xF0\xE0\xE1\xEB\xFC", "Schiff", "Navire", "Navio");
+		case '^': return LANG7("U\xE7""ak", "Aircraft", "Avi\xF3n", "\xD1\xE0\xEC\xEE\xEB\xB8\xF2", "Flugzeug", "Avion", "Avi\xE3o");
+		case 'O': return LANG7("Balon", "Balloon", "Globo", "\xD8\xE0\xF0", "Ballon", "Ballon", "Bal\xE3o");
+		case 'a': return LANG7("Ambulans", "Ambulance", "Ambulancia", "\xD1\xEA\xEE\xF0\xE0\xFF", "Krankenwagen", "Ambulance", "Ambul\xE2ncia");
+		case 'f': return LANG7("\x94""tfaiye", "Fire brigade", "Bomberos", "\xCF\xEE\xE6\xE0\xF0\xED\xFB\xE5", "Feuerwehr", "Pompiers", "Bombeiros");
+		case 'P': return LANG7("Polis", "Police", "Polic\xED""a", "\xCF\xEE\xEB\xE8\xF6\xE8\xFF", "Polizei", "Police", "Pol\xED""cia");
+		case '$': return LANG7("Telefon", "Phone", "Tel\xE9""fono", "\xD2\xE5\xEB\xE5\xF4\xEE\xED", "Telefon", "T\xE9l.", "Telefone");
 		default:  return NULL;
 	}
 }
@@ -2102,7 +2102,7 @@ static bool aprsLogOwnPosition(double *lat, double *lon)
 	return false;
 }
 
-#define APRS_TR(tr, en, es, ru, de) LANG5((tr), (en), (es), (ru), (de)) // Turkish, English, Spanish, Russian, German
+#define APRS_TR(tr, en, es, ru, de, fr, pt) LANG7((tr), (en), (es), (ru), (de), (fr), (pt)) // Turkish, English, Spanish, Russian, German, French, Portuguese
 
 // What can be said about where a station is.
 typedef enum
@@ -2209,8 +2209,10 @@ static const char *aprsLogCompassPoint(int degrees)
 	static const char * const pointsES[8] = { "N", "NE", "E", "SE", "S", "SO", "O", "NO" };
 	static const char * const pointsRU[8] = { "\xD1", "\xD1\xC2", "\xC2", "\xDE\xC2", "\xDE", "\xDE\xC7", "\xC7", "\xD1\xC7" };
 	static const char * const pointsDE[8] = { "N", "NO", "O", "SO", "S", "SW", "W", "NW" };
+	static const char * const pointsFR[8] = { "N", "NE", "E", "SE", "S", "SO", "O", "NO" };
+	static const char * const pointsPT[8] = { "N", "NE", "L", "SE", "S", "SO", "O", "NO" };
 
-	return APRS_TR(pointsTR, pointsEN, pointsES, pointsRU, pointsDE)[((degrees + 22) / 45) % 8];
+	return APRS_TR(pointsTR, pointsEN, pointsES, pointsRU, pointsDE, pointsFR, pointsPT)[((degrees + 22) / 45) % 8];
 }
 
 // For the DMR screens: "2450km KD" from a station's position (as DMR GPS
@@ -2546,8 +2548,8 @@ static void aprsLogDrawBenchScores(void)
 
 	// One row: the signal as this radio actually delivers it, space tone 5dB down.
 	// See BT_TILTS for why the flat row went and this one stayed.
-	aprsLogDrawBenchRow(0, LANG5("E\x98""ik", "Thr.", "Umbral", "\xCF\xEE\xF0\xEE\xE3", "Schw."), 110);
-	displayPrintAt(2, 119, LANG5("SK2 tekrar", "SK2 again", "SK2 repetir", "SK2 \xEF\xEE\xE2\xF2\xEE\xF0", "SK2 erneut"), FONT_SIZE_1);
+	aprsLogDrawBenchRow(0, LANG7("E\x98""ik", "Thr.", "Umbral", "\xCF\xEE\xF0\xEE\xE3", "Schw.", "Seuil", "Limiar"), 110);
+	displayPrintAt(2, 119, LANG7("SK2 tekrar", "SK2 again", "SK2 repetir", "SK2 \xEF\xEE\xE2\xF2\xEE\xF0", "SK2 erneut", "SK2 encore", "SK2 de novo"), FONT_SIZE_1);
 }
 
 // How long ago a packet was heard, short enough to share a line with the symbol.
@@ -2555,19 +2557,19 @@ static void aprsLogAgeText(char *out, size_t len, uint16_t minutes)
 {
 	if (minutes == 0)
 	{
-		snprintf(out, len, "%s", APRS_TR("\x96imdi", "now", "ahora", "\xF1\xE5\xE9\xF7\xE0\xF1", "jetzt"));
+		snprintf(out, len, "%s", APRS_TR("\x96imdi", "now", "ahora", "\xF1\xE5\xE9\xF7\xE0\xF1", "jetzt", "maint.", "agora"));
 	}
 	else if (minutes < 60)
 	{
-		snprintf(out, len, APRS_TR("%u dk", "%u min", "%u min", "%u \xEC\xE8\xED", "%u Min"), (unsigned) minutes);
+		snprintf(out, len, APRS_TR("%u dk", "%u min", "%u min", "%u \xEC\xE8\xED", "%u Min", "%u min", "%u min"), (unsigned) minutes);
 	}
 	else if (minutes < 1440)
 	{
-		snprintf(out, len, APRS_TR("%u sa", "%u h", "%u h", "%u \xF7", "%u Std"), (unsigned) (minutes / 60));
+		snprintf(out, len, APRS_TR("%u sa", "%u h", "%u h", "%u \xF7", "%u Std", "%u h", "%u h"), (unsigned) (minutes / 60));
 	}
 	else
 	{
-		snprintf(out, len, APRS_TR("%u g\xFCn", "%u d", "%u d", "%u \xE4", "%u T"), (unsigned) (minutes / 1440));
+		snprintf(out, len, APRS_TR("%u g\xFCn", "%u d", "%u d", "%u \xE4", "%u T", "%u j", "%u d"), (unsigned) (minutes / 1440));
 	}
 }
 
@@ -2582,7 +2584,7 @@ static void aprsLogDrawList(int count)
 	const int rows = ((MENU_END_ITERATION_VALUE - MENU_START_ITERATION_VALUE) + 1);
 	int top = ((aprsLogIndex < rows) ? 0 : ((aprsLogIndex - rows) + 1));
 
-	snprintf(buf, sizeof(buf), APRS_TR("APRS  %d istasyon", "APRS  %d stations", "APRS  %d estaciones", "APRS  %d \xF1\xF2\xE0\xED\xF6\xE8\xE9", "APRS  %d Stationen"), count);
+	snprintf(buf, sizeof(buf), APRS_TR("APRS  %d istasyon", "APRS  %d stations", "APRS  %d estaciones", "APRS  %d \xF1\xF2\xE0\xED\xF6\xE8\xE9", "APRS  %d Stationen", "APRS  %d stations", "APRS  %d esta\xE7\xF5""es"), count);
 	menuDisplayTitle(buf);
 
 	menuDataGlobal.currentItemIndex = aprsLogIndex; // what menuDisplayEntry highlights
@@ -2611,7 +2613,7 @@ static void aprsLogDrawList(int count)
 		}
 		else if (aprsDecodeIsMessageForMe(entry))
 		{
-			snprintf(dist, sizeof(dist), "%s", APRS_TR("Mesaj", "Msg", "Msj", "\xD1\xEE\xEE\xE1", "Nachr"));
+			snprintf(dist, sizeof(dist), "%s", APRS_TR("Mesaj", "Msg", "Msj", "\xD1\xEE\xEE\xE1", "Nachr", "Msg", "Msg"));
 		}
 		else
 		{
@@ -2666,11 +2668,11 @@ static void aprsLogDrawCard(int count)
 	// The title says how it got here: through which digipeater, or direct.
 	if (via[0] != 0)
 	{
-		snprintf(buf, sizeof(buf), APRS_TR("%d/%d Digi %s", "%d/%d via %s", "%d/%d v\xED""a %s", "%d/%d \xF7\xE5\xF0\xE5\xE7 %s", "%d/%d via %s"), (aprsLogIndex + 1), count, via);
+		snprintf(buf, sizeof(buf), APRS_TR("%d/%d Digi %s", "%d/%d via %s", "%d/%d v\xED""a %s", "%d/%d \xF7\xE5\xF0\xE5\xE7 %s", "%d/%d via %s", "%d/%d via %s", "%d/%d via %s"), (aprsLogIndex + 1), count, via);
 	}
 	else
 	{
-		snprintf(buf, sizeof(buf), APRS_TR("%d/%d Direkt", "%d/%d Direct", "%d/%d Directo", "%d/%d \xCF\xF0\xFF\xEC\xEE", "%d/%d Direkt"), (aprsLogIndex + 1), count);
+		snprintf(buf, sizeof(buf), APRS_TR("%d/%d Direkt", "%d/%d Direct", "%d/%d Directo", "%d/%d \xCF\xF0\xFF\xEC\xEE", "%d/%d Direkt", "%d/%d Direct", "%d/%d Direto"), (aprsLogIndex + 1), count);
 	}
 	menuDisplayTitle(buf);
 
@@ -2702,7 +2704,7 @@ static void aprsLogDrawCard(int count)
 	if (aprsDecodeIsMessageForMe(entry))
 	{
 		displayThemeApply(THEME_ITEM_FG_RSSI_BAR_S9P, THEME_ITEM_BG);
-		displayPrintAt(4, y, APRS_TR(">> SANA MESAJ", ">> FOR YOU", ">> PARA TI", ">> \xC2\xC0\xCC", ">> F\xDCR DICH"), FONT_SIZE_3);
+		displayPrintAt(4, y, APRS_TR(">> SANA MESAJ", ">> FOR YOU", ">> PARA TI", ">> \xC2\xC0\xCC", ">> F\xDCR DICH", ">> POUR VOUS", ">> PARA VOC\xCA"), FONT_SIZE_3);
 		displayThemeResetToDefault();
 		text = aprsDecodeGetMessageText(entry);
 		y = 64;
@@ -2718,7 +2720,7 @@ static void aprsLogDrawCard(int count)
 		// The compass: north at the top, the arrow pointing at the station.
 		displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
 		displayDrawCircle(134, 62, 21, true);
-		displayPrintAt(132, 43, APRS_TR("K", "N", "N", "\xD1", "N"), FONT_SIZE_1);
+		displayPrintAt(132, 43, APRS_TR("K", "N", "N", "\xD1", "N", "N", "N"), FONT_SIZE_1);
 		displayThemeApply(THEME_ITEM_FG_CHANNEL_CONTACT_INFO, THEME_ITEM_BG);
 		aprsDrawArrow(134, 62, 15, st.degrees, false);
 		displayThemeResetToDefault();
@@ -2726,8 +2728,8 @@ static void aprsLogDrawCard(int count)
 	}
 	else if (st.state == APRS_POS_ZERO)
 	{
-		displayPrintAt(4, 46, APRS_TR("Konum yok", "No position", "Sin posici\xF3n", "\xCD\xE5\xF2 \xEF\xEE\xE7\xE8\xF6\xE8\xE8", "Keine Position"), FONT_SIZE_3);
-		displayPrintAt(4, 64, APRS_TR("G\xF6nderenin GPS'i yoktu", "The sender had no GPS fix", "El emisor no ten\xED""a GPS", "\xD3 \xEE\xF2\xEF\xF0\xE0\xE2\xE8\xF2\xE5\xEB\xFF \xED\xE5\xF2 GPS", "Sender hatte kein GPS"), FONT_SIZE_1);
+		displayPrintAt(4, 46, APRS_TR("Konum yok", "No position", "Sin posici\xF3n", "\xCD\xE5\xF2 \xEF\xEE\xE7\xE8\xF6\xE8\xE8", "Keine Position", "Sans position", "Sem posi\xE7\xE3o"), FONT_SIZE_3);
+		displayPrintAt(4, 64, APRS_TR("G\xF6nderenin GPS'i yoktu", "The sender had no GPS fix", "El emisor no ten\xED""a GPS", "\xD3 \xEE\xF2\xEF\xF0\xE0\xE2\xE8\xF2\xE5\xEB\xFF \xED\xE5\xF2 GPS", "Sender hatte kein GPS", "L'\xE9metteur sans GPS", "O emissor n\xE3o tinha GPS"), FONT_SIZE_1);
 		y = 76;
 	}
 	else if (st.state == APRS_POS_NONE)
@@ -2737,12 +2739,12 @@ static void aprsLogDrawCard(int count)
 			char to[10];
 
 			snprintf(to, sizeof(to), "%.9s", (info + 1));
-			snprintf(buf, sizeof(buf), APRS_TR("Mesaj -> %s", "Message -> %s", "Mensaje -> %s", "\xD1\xEE\xEE\xE1\xF9. -> %s", "Nachricht -> %s"), to);
+			snprintf(buf, sizeof(buf), APRS_TR("Mesaj -> %s", "Message -> %s", "Mensaje -> %s", "\xD1\xEE\xEE\xE1\xF9. -> %s", "Nachricht -> %s", "Message -> %s", "Mensagem -> %s"), to);
 			text = (info + (((int) strlen(info) > 11) ? 11 : (int) strlen(info)));
 		}
 		else if (info[0] == '>')
 		{
-			snprintf(buf, sizeof(buf), "%s", APRS_TR("Durum", "Status", "Estado", "\xD1\xF2\xE0\xF2\xF3\xF1", "Status"));
+			snprintf(buf, sizeof(buf), "%s", APRS_TR("Durum", "Status", "Estado", "\xD1\xF2\xE0\xF2\xF3\xF1", "Status", "\xC9tat", "Status"));
 			text = (info + 1);
 		}
 		else
@@ -2763,13 +2765,13 @@ static void aprsLogDrawCard(int count)
 	if (((st.state == APRS_POS_OK) || (st.state == APRS_POS_NO_OWN)) && (aprsDecodeIsMessageForMe(entry) == false))
 	{
 		snprintf(buf, sizeof(buf), "%d.%04d%c %d.%04d%c",
-				st.latDeg, st.latFrac, ((st.latHemi == 'S') ? APRS_TR('G', 'S', 'S', '\xDE', 'S') : APRS_TR('K', 'N', 'N', '\xD1', 'N')),
-				st.lonDeg, st.lonFrac, ((st.lonHemi == 'W') ? APRS_TR('B', 'W', 'O', '\xC7', 'W') : APRS_TR('D', 'E', 'E', '\xC2', 'O')));
+				st.latDeg, st.latFrac, ((st.latHemi == 'S') ? APRS_TR('G', 'S', 'S', '\xDE', 'S', 'S', 'S') : APRS_TR('K', 'N', 'N', '\xD1', 'N', 'N', 'N')),
+				st.lonDeg, st.lonFrac, ((st.lonHemi == 'W') ? APRS_TR('B', 'W', 'O', '\xC7', 'W', 'O', 'O') : APRS_TR('D', 'E', 'E', '\xC2', 'O', 'E', 'L')));
 		displayPrintAt(4, ((st.state == APRS_POS_OK) ? 84 : 46), buf, FONT_SIZE_1);
 
 		if (st.state == APRS_POS_NO_OWN)
 		{
-			displayPrintAt(4, 58, APRS_TR("Senin konumun yok", "Your position is unknown", "No s\xE9 tu posici\xF3n", "\xC2\xE0\xF8\xE0 \xEF\xEE\xE7\xE8\xF6\xE8\xFF \xED\xE5\xE8\xE7\xE2\xE5\xF1\xF2\xED\xE0", "Deine Position unbekannt"), FONT_SIZE_1);
+			displayPrintAt(4, 58, APRS_TR("Senin konumun yok", "Your position is unknown", "No s\xE9 tu posici\xF3n", "\xC2\xE0\xF8\xE0 \xEF\xEE\xE7\xE8\xF6\xE8\xFF \xED\xE5\xE8\xE7\xE2\xE5\xF1\xF2\xED\xE0", "Deine Position unbekannt", "Position inconnue", "Posi\xE7\xE3o desconhecida"), FONT_SIZE_1);
 			y = 70;
 		}
 		else
@@ -2800,7 +2802,7 @@ static void aprsLogDrawCard(int count)
 	else
 	{
 		displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
-		displayPrintAt(2, 119, APRS_TR("*:mesaj #:sil K\x93rm\x93z\x93:geri", "*:msg  #:clear  Red:back", "*:msj #:borrar Rojo:atr\xE1s", "*:\xF1\xEE\xEE\xE1 #:\xF1\xF2\xE5\xF0 \xCA\xF0\xE0\xF1:\xED\xE0\xE7\xE0\xE4", "*:Nachr #:l\xF6schen Rot:zur."), FONT_SIZE_1);
+		displayPrintAt(2, 119, APRS_TR("*:mesaj #:sil K\x93rm\x93z\x93:geri", "*:msg  #:clear  Red:back", "*:msj #:borrar Rojo:atr\xE1s", "*:\xF1\xEE\xEE\xE1 #:\xF1\xF2\xE5\xF0 \xCA\xF0\xE0\xF1:\xED\xE0\xE7\xE0\xE4", "*:Nachr #:l\xF6schen Rot:zur.", "*:msg #:effacer Rouge:ret.", "*:msg #:apagar Verm:voltar"), FONT_SIZE_1);
 		displayThemeResetToDefault();
 	}
 }
@@ -2817,8 +2819,8 @@ static void aprsLogShowScreen(void)
 		aprsCardOpen = false;
 		aprsSelCall[0] = 0;
 		menuDisplayTitle("APRS");
-		displayPrintCentered(50, APRS_TR("Paket yok", "No packets", "Sin paquetes", "\xCD\xE5\xF2 \xEF\xE0\xEA\xE5\xF2\xEE\xE2", "Keine Pakete"), FONT_SIZE_3);
-		snprintf(buf, sizeof(buf), APRS_TR("Sinyal %%%d", "Signal %%%d", "Se\xF1""al %%%d", "\xD1\xE8\xE3\xED\xE0\xEB %%%d", "Signal %%%d"), aprsDecodeGetTonePeakPct());
+		displayPrintCentered(50, APRS_TR("Paket yok", "No packets", "Sin paquetes", "\xCD\xE5\xF2 \xEF\xE0\xEA\xE5\xF2\xEE\xE2", "Keine Pakete", "Aucun paquet", "Sem pacotes"), FONT_SIZE_3);
+		snprintf(buf, sizeof(buf), APRS_TR("Sinyal %%%d", "Signal %%%d", "Se\xF1""al %%%d", "\xD1\xE8\xE3\xED\xE0\xEB %%%d", "Signal %%%d", "Signal %%%d", "Sinal %%%d"), aprsDecodeGetTonePeakPct());
 		displayPrintCentered(74, buf, FONT_SIZE_1);
 
 		if (aprsBenchRun)
@@ -2828,7 +2830,7 @@ static void aprsLogShowScreen(void)
 		else
 		{
 			displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
-			displayPrintAt(2, 119, APRS_TR("*:mesaj    K\x93rm\x93z\x93:geri", "*:message    Red:back", "*:mensaje   Rojo:atr\xE1s", "*:\xF1\xEE\xEE\xE1\xF9.   \xCA\xF0\xE0\xF1:\xED\xE0\xE7\xE0\xE4", "*:Nachricht  Rot:zur\xFC""ck"), FONT_SIZE_1);
+			displayPrintAt(2, 119, APRS_TR("*:mesaj    K\x93rm\x93z\x93:geri", "*:message    Red:back", "*:mensaje   Rojo:atr\xE1s", "*:\xF1\xEE\xEE\xE1\xF9.   \xCA\xF0\xE0\xF1:\xED\xE0\xE7\xE0\xE4", "*:Nachricht  Rot:zur\xFC""ck", "*:message  Rouge:retour", "*:mensagem Verm.:voltar"), FONT_SIZE_1);
 			displayThemeResetToDefault();
 		}
 		displayRender();
@@ -2905,7 +2907,7 @@ enum
 
 static uint8_t logMode = LOG_MODE_HUB;
 
-#define LOG_TR(tr, en, es, ru, de) LANG5((tr), (en), (es), (ru), (de)) // Turkish, English, Spanish, Russian, German
+#define LOG_TR(tr, en, es, ru, de, fr, pt) LANG7((tr), (en), (es), (ru), (de), (fr), (pt)) // Turkish, English, Spanish, Russian, German, French, Portuguese
 
 // A list drawn from the top, as in Radio Setup: first item on the first row,
 // scrolling only once the cursor reaches the bottom.
@@ -2954,9 +2956,11 @@ static void logDrawHub(void)
 	static const char * const labelsES[LOG_ITEM_COUNT] = { "Registro APRS", "Llamadas", "Registro Morse", "Grabador RX" };
 	static const char * const labelsRU[LOG_ITEM_COUNT] = { "\xC6\xF3\xF0\xED\xE0\xEB APRS", "\xC6\xF3\xF0\xED\xE0\xEB \xE2\xFB\xE7\xEE\xE2\xEE\xE2", "\xC6\xF3\xF0\xED\xE0\xEB CW", "\xC7\xE0\xEF\xE8\xF1\xFC \xEF\xF0\xE8\xB8\xEC\xE0" };
 	static const char * const labelsDE[LOG_ITEM_COUNT] = { "APRS Log", "Anruf-Log", "Morse Log", "RX Recorder" };
+	static const char * const labelsFR[LOG_ITEM_COUNT] = { "Journal APRS", "Appels", "Journal Morse", "Enreg. RX" };
+	static const char * const labelsPT[LOG_ITEM_COUNT] = { "Registro APRS", "Chamadas", "Registro Morse", "Gravador RX" };
 
 	displayClearBuf();
-	menuDisplayTitle(LOG_TR("KAYITLAR", "LOGS", "REGISTROS", "\xC6\xD3\xD0\xCD\xC0\xCB\xDB", "LOGS"));
+	menuDisplayTitle(LOG_TR("KAYITLAR", "LOGS", "REGISTROS", "\xC6\xD3\xD0\xCD\xC0\xCB\xDB", "LOGS", "JOURNAUX", "REGISTROS"));
 
 	for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
 	{
@@ -2967,7 +2971,7 @@ static void logDrawHub(void)
 			break;
 		}
 
-		menuDisplayEntry(i, mNum, LOG_TR(labelsTR[mNum], labelsEN[mNum], labelsES[mNum], labelsRU[mNum], labelsDE[mNum]), -1, THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
+		menuDisplayEntry(i, mNum, LOG_TR(labelsTR[mNum], labelsEN[mNum], labelsES[mNum], labelsRU[mNum], labelsDE[mNum], labelsFR[mNum], labelsPT[mNum]), -1, THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
 	}
 
 	displayRender();
@@ -2989,11 +2993,11 @@ static void logDrawCalls(void)
 	char name[17];
 
 	displayClearBuf();
-	menuDisplayTitle(LOG_TR("\xC7""a\x98r\x93 Kayd\x93", "Call Log", "Llamadas", "\xC2\xFB\xE7\xEE\xE2\xFB", "Anruf-Log"));
+	menuDisplayTitle(LOG_TR("\xC7""a\x98r\x93 Kayd\x93", "Call Log", "Llamadas", "\xC2\xFB\xE7\xEE\xE2\xFB", "Anruf-Log", "Appels", "Chamadas"));
 
 	if (count == 0)
 	{
-		displayPrintCentered(50, LOG_TR("Kay\x93t yok", "No calls", "Sin llamadas", "\xCD\xE5\xF2 \xE2\xFB\xE7\xEE\xE2\xEE\xE2", "Keine Anrufe"), FONT_SIZE_3);
+		displayPrintCentered(50, LOG_TR("Kay\x93t yok", "No calls", "Sin llamadas", "\xCD\xE5\xF2 \xE2\xFB\xE7\xEE\xE2\xEE\xE2", "Keine Anrufe", "Aucun appel", "Sem chamadas"), FONT_SIZE_3);
 	}
 
 	for (int i = MENU_START_ITERATION_VALUE; (i <= MENU_END_ITERATION_VALUE) && (count > 0); i++)
@@ -3036,10 +3040,10 @@ static void logDrawCallDetail(void)
 	}
 
 	displayClearBuf();
-	snprintf(buf, sizeof(buf), "%s %d/%d", LOG_TR("\xC7""a\x98r\x93", "Call", "Llamada", "\xC2\xFB\xE7\xEE\xE2", "Anruf"), (n + 1), count);
+	snprintf(buf, sizeof(buf), "%s %d/%d", LOG_TR("\xC7""a\x98r\x93", "Call", "Llamada", "\xC2\xFB\xE7\xEE\xE2", "Anruf", "Appel", "Chamada"), (n + 1), count);
 	menuDisplayTitle(buf);
 
-	snprintf(buf, sizeof(buf), "%s  %u.%04u MHz", ((entry.type == CALL_LOG_TYPE_5T) ? LOG_TR("5-Ton", "5-Tone", "5-Tonos", "5-\xD2\xEE\xED", "5-Ton") : "DTMF"),
+	snprintf(buf, sizeof(buf), "%s  %u.%04u MHz", ((entry.type == CALL_LOG_TYPE_5T) ? LOG_TR("5-Ton", "5-Tone", "5-Tonos", "5-\xD2\xEE\xED", "5-Ton", "5 tons", "5 tons") : "DTMF"),
 			(unsigned) (entry.rxFreq / 100000U), (unsigned) ((entry.rxFreq % 100000U) / 10U));
 	displayPrintCentered(20, buf, FONT_SIZE_1);
 
@@ -3049,8 +3053,8 @@ static void logDrawCallDetail(void)
 	logFormatTime(entry.time, buf, sizeof(buf), true);
 	displayPrintCentered(76, buf, FONT_SIZE_3);
 
-	displayPrintAt(4, 106, LOG_TR("Yukar\x93/A\x96""a\x98\x93: \xF6nceki/sonraki", "Up/Down: newer/older", "Arriba/Abajo: nueva/vieja", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7: \xED\xEE\xE2./\xF1\xF2\xE0\xF0.", "Hoch/Runter: neu/alt"), FONT_SIZE_1);
-	displayPrintAt(4, 116, LOG_TR("K\x93rm\x93z\x93: Geri", "Red: back", "Rojo: atr\xE1s", "\xCA\xF0\xE0\xF1: \xED\xE0\xE7\xE0\xE4", "Rot: zur\xFC""ck"), FONT_SIZE_1);
+	displayPrintAt(4, 106, LOG_TR("Yukar\x93/A\x96""a\x98\x93: \xF6nceki/sonraki", "Up/Down: newer/older", "Arriba/Abajo: nueva/vieja", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7: \xED\xEE\xE2./\xF1\xF2\xE0\xF0.", "Hoch/Runter: neu/alt", "Haut/Bas: r\xE9""cent/ancien", "Cima/Baixo: nova/antiga"), FONT_SIZE_1);
+	displayPrintAt(4, 116, LOG_TR("K\x93rm\x93z\x93: Geri", "Red: back", "Rojo: atr\xE1s", "\xCA\xF0\xE0\xF1: \xED\xE0\xE7\xE0\xE4", "Rot: zur\xFC""ck", "Rouge: retour", "Verm.: voltar"), FONT_SIZE_1);
 	displayRender();
 }
 
@@ -3189,12 +3193,12 @@ static void logRecTitle(const char *idle)
 
 		info.frames = 0;
 		(void) voiceRecorderGet(voiceRecorderPlayingIndex(), &info);
-		snprintf(buf, sizeof(buf), LOG_TR("\xC7""al\x93yor %u/%u sn", "Playing %u/%u s", "Sonando %u/%u s", "\xC8\xE3\xF0\xE0\xE5\xF2 %u/%u \xF1", "Spielt %u/%u s"),
+		snprintf(buf, sizeof(buf), LOG_TR("\xC7""al\x93yor %u/%u sn", "Playing %u/%u s", "Sonando %u/%u s", "\xC8\xE3\xF0\xE0\xE5\xF2 %u/%u \xF1", "Spielt %u/%u s", "Lecture %u/%u s", "Tocando %u/%u s"),
 				(unsigned)(voiceRecorderPlayedFrames() / 50U), (unsigned)(info.frames / 50U));
 	}
 	else if (voiceRecorderIsRecording())
 	{
-		snprintf(buf, sizeof(buf), "%s", LOG_TR("KAYDED\x94L\x94YOR...", "RECORDING...", "GRABANDO...", "\xC7\xC0\xCF\xC8\xD1\xDC...", "AUFNAHME..."));
+		snprintf(buf, sizeof(buf), "%s", LOG_TR("KAYDED\x94L\x94YOR...", "RECORDING...", "GRABANDO...", "\xC7\xC0\xCF\xC8\xD1\xDC...", "AUFNAHME...", "ENREG. EN COURS", "GRAVANDO..."));
 	}
 	else if (voiceRecorderDroppedFrames() > 0)
 	{
@@ -3214,19 +3218,19 @@ static void logDrawRecorderConfirm(void)
 {
 	char label[24];
 
-	menuDisplayTitle(LOG_TR("D\x94NLEME KAYDI", "RX RECORDER", "GRABADOR RX", "\xC7\xC0\xCF\xC8\xD1\xDC \xCF\xD0\xC8\xA8\xCC\xC0", "RX RECORDER"));
+	menuDisplayTitle(LOG_TR("D\x94NLEME KAYDI", "RX RECORDER", "GRABADOR RX", "\xC7\xC0\xCF\xC8\xD1\xDC \xCF\xD0\xC8\xA8\xCC\xC0", "RX RECORDER", "ENREG. RX", "GRAVADOR RX"));
 
 	if (logRecConfirm == LOG_REC_CONFIRM_ALL)
 	{
-		displayPrintCentered(40, LOG_TR("T\xFCm kay\x93tlar", "Delete every", "Borrar todo", "\xD3\xE4\xE0\xEB\xE8\xF2\xFC \xE2\xF1\xE5", "Alle"), FONT_SIZE_3);
+		displayPrintCentered(40, LOG_TR("T\xFCm kay\x93tlar", "Delete every", "Borrar todo", "\xD3\xE4\xE0\xEB\xE8\xF2\xFC \xE2\xF1\xE5", "Alle", "Effacer tous", "Apagar tudo"), FONT_SIZE_3);
 	}
 	else
 	{
 		logRecFolderLabel(logRecOpenName, logRecOpenFreq, label, sizeof(label));
 		displayPrintCentered(40, label, FONT_SIZE_3);
 	}
-	displayPrintCentered(58, LOG_TR("silinsin mi?", "recording?", "lo grabado?", "\xE7\xE0\xEF\xE8\xF1\xE8?", "l\xF6schen?"), FONT_SIZE_3);
-	displayPrintCentered(96, LOG_TR("Ye\x96il: evet  K\x93rm\x93z\x93: hay\x93r", "Green: yes  Red: no", "Verde: s\xED  Rojo: no", "\xC7\xE5\xEB: \xE4\xE0  \xCA\xF0\xE0\xF1: \xED\xE5\xF2", "Gr\xFCn: ja  Rot: nein"), FONT_SIZE_1);
+	displayPrintCentered(58, LOG_TR("silinsin mi?", "recording?", "lo grabado?", "\xE7\xE0\xEF\xE8\xF1\xE8?", "l\xF6schen?", "les enreg.?", "o gravado?"), FONT_SIZE_3);
+	displayPrintCentered(96, LOG_TR("Ye\x96il: evet  K\x93rm\x93z\x93: hay\x93r", "Green: yes  Red: no", "Verde: s\xED  Rojo: no", "\xC7\xE5\xEB: \xE4\xE0  \xCA\xF0\xE0\xF1: \xED\xE5\xF2", "Gr\xFCn: ja  Rot: nein", "Vert: oui  Rouge: non", "Verde: sim  Verm.: n\xE3o"), FONT_SIZE_1);
 }
 
 // Top level: the switch, then the folders.
@@ -3255,7 +3259,7 @@ static void logDrawRecorder(void)
 		menuDataGlobal.currentItemIndex = (total - 1); // the oldest went to make room
 	}
 
-	snprintf(buf, sizeof(buf), LOG_TR("D\x94NLEME KAYDI (%d)", "RX RECORDER (%d)", "GRABADOR RX (%d)", "\xC7\xC0\xCF\xC8\xD1\xDC \xCF\xD0\xC8\xA8\xCC\xC0 (%d)", "RX RECORDER (%d)"), logRecEntries);
+	snprintf(buf, sizeof(buf), LOG_TR("D\x94NLEME KAYDI (%d)", "RX RECORDER (%d)", "GRABADOR RX (%d)", "\xC7\xC0\xCF\xC8\xD1\xDC \xCF\xD0\xC8\xA8\xCC\xC0 (%d)", "RX RECORDER (%d)", "ENREG. RX (%d)", "GRAVADOR RX (%d)"), logRecEntries);
 	logRecTitle(buf);
 
 	for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
@@ -3271,20 +3275,20 @@ static void logDrawRecorder(void)
 		{
 			if (status == VOICE_RECORDER_STATUS_OK)
 			{
-				snprintf(buf, sizeof(buf), "%s: %s", LOG_TR("Kay\x93t", "Record", "Grabar", "\xC7\xE0\xEF\xE8\xF1\xFC", "Aufnahme"),
-						(voiceRecorderGetEnabled() ? LOG_TR("A\xE7\x93k", "On", "S\xED", "\xC2\xEA\xEB", "An") : LOG_TR("Kapal\x93", "Off", "No", "\xC2\xFB\xEA\xEB", "Aus")));
+				snprintf(buf, sizeof(buf), "%s: %s", LOG_TR("Kay\x93t", "Record", "Grabar", "\xC7\xE0\xEF\xE8\xF1\xFC", "Aufnahme", "Enreg.", "Gravar"),
+						(voiceRecorderGetEnabled() ? LOG_TR("A\xE7\x93k", "On", "S\xED", "\xC2\xEA\xEB", "An", "Oui", "Sim") : LOG_TR("Kapal\x93", "Off", "No", "\xC2\xFB\xEA\xEB", "Aus", "Non", "N\xE3o")));
 			}
 			else if (status == VOICE_RECORDER_STATUS_NO_FLASH)
 			{
-				snprintf(buf, sizeof(buf), "%s", LOG_TR("Flash uygun de\x98il", "Unsuitable flash", "Flash no apta", "Flash \xED\xE5 \xEF\xEE\xE4\xF5\xEE\xE4\xE8\xF2", "Flash falsch"));
+				snprintf(buf, sizeof(buf), "%s", LOG_TR("Flash uygun de\x98il", "Unsuitable flash", "Flash no apta", "Flash \xED\xE5 \xEF\xEE\xE4\xF5\xEE\xE4\xE8\xF2", "Flash falsch", "Flash inadapt\xE9""e", "Flash inadequada"));
 			}
 			else if (status == VOICE_RECORDER_STATUS_DMRID_OVERLAP)
 			{
-				snprintf(buf, sizeof(buf), "%s", LOG_TR("DMR ID DB b\xFCy\xFCk", "DMR ID DB too big", "BD DMR ID grande", "\xC1\xE0\xE7\xE0 DMR ID \xE2\xE5\xEB\xE8\xEA\xE0", "DMR ID DB zu gross"));
+				snprintf(buf, sizeof(buf), "%s", LOG_TR("DMR ID DB b\xFCy\xFCk", "DMR ID DB too big", "BD DMR ID grande", "\xC1\xE0\xE7\xE0 DMR ID \xE2\xE5\xEB\xE8\xEA\xE0", "DMR ID DB zu gross", "Base DMR ID pleine", "Base DMR ID grande"));
 			}
 			else
 			{
-				snprintf(buf, sizeof(buf), "%s", LOG_TR("Haz\x93rlan\x93yor...", "Starting...", "Preparando...", "\xCF\xEE\xE4\xE3\xEE\xF2\xEE\xE2\xEA\xE0...", "Startet..."));
+				snprintf(buf, sizeof(buf), "%s", LOG_TR("Haz\x93rlan\x93yor...", "Starting...", "Preparando...", "\xCF\xEE\xE4\xE3\xEE\xF2\xEE\xE2\xEA\xE0...", "Startet...", "D\xE9marrage...", "Preparando..."));
 			}
 			menuDisplayEntry(i, mNum, buf, -1, THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
 		}
@@ -3350,7 +3354,7 @@ static void logDrawRecorderFolder(void)
 
 	if (count == 0)
 	{
-		displayPrintCentered(50, LOG_TR("Kay\x93t yok", "No recordings", "Sin grabaciones", "\xCD\xE5\xF2 \xE7\xE0\xEF\xE8\xF1\xE5\xE9", "Keine Aufnahmen"), FONT_SIZE_3);
+		displayPrintCentered(50, LOG_TR("Kay\x93t yok", "No recordings", "Sin grabaciones", "\xCD\xE5\xF2 \xE7\xE0\xEF\xE8\xF1\xE5\xE9", "Keine Aufnahmen", "Aucun enreg.", "Sem grava\xE7\xF5""es"), FONT_SIZE_3);
 	}
 
 	for (int i = MENU_START_ITERATION_VALUE; (i <= MENU_END_ITERATION_VALUE) && (count > 0); i++)
@@ -3996,7 +4000,7 @@ static void aprsMsgShowScreen(char preview)
 	int y;
 
 	displayClearBuf();
-	menuDisplayTitle(LANG5("MESAJ G\xD6""NDER", "SEND MESSAGE", "ENVIAR MENSAJE", "\xCE\xD2\xCF\xD0\xC0\xC2\xC8\xD2\xDC \xD1\xCE\xCE\xC1\xD9.", "NACHRICHT SEND."));
+	menuDisplayTitle(LANG7("MESAJ G\xD6""NDER", "SEND MESSAGE", "ENVIAR MENSAJE", "\xCE\xD2\xCF\xD0\xC0\xC2\xC8\xD2\xDC \xD1\xCE\xCE\xC1\xD9.", "NACHRICHT SEND.", "ENVOYER MESSAGE", "ENVIAR MENSAGEM"));
 
 	// Both fields are drawn from a working copy that already has the character
 	// being cycled on the end. Multi-tap is unusable without it: the operator
@@ -4037,7 +4041,7 @@ static void aprsMsgShowScreen(char preview)
 
 		// Addressee
 		displayThemeApply((aprsMsgFieldIsText ? THEME_ITEM_FG_MENU_ITEM : THEME_ITEM_FG_CHANNEL_NAME), THEME_ITEM_BG);
-		snprintf(buf, sizeof(buf), LANG5("Kime: %s", "To: %s", "Para: %s", "\xCA\xEE\xEC\xF3: %s", "An: %s"), toShown);
+		snprintf(buf, sizeof(buf), LANG7("Kime: %s", "To: %s", "Para: %s", "\xCA\xEE\xEC\xF3: %s", "An: %s", "\xC0: %s", "Para: %s"), toShown);
 		displayPrintAt(2, 20, buf, FONT_SIZE_1);
 		if (aprsMsgFieldIsText == false)
 		{
@@ -4046,7 +4050,7 @@ static void aprsMsgShowScreen(char preview)
 
 		// Message, wrapped
 		displayThemeApply((aprsMsgFieldIsText ? THEME_ITEM_FG_CHANNEL_NAME : THEME_ITEM_FG_MENU_ITEM), THEME_ITEM_BG);
-		displayPrintAt(2, 36, LANG5("Mesaj:", "Message:", "Mensaje:", "\xD1\xEE\xEE\xE1\xF9\xE5\xED\xE8\xE5:", "Nachricht:"), FONT_SIZE_1);
+		displayPrintAt(2, 36, LANG7("Mesaj:", "Message:", "Mensaje:", "\xD1\xEE\xEE\xE1\xF9\xE5\xED\xE8\xE5:", "Nachricht:", "Message:", "Mensagem:"), FONT_SIZE_1);
 		y = 47;
 
 		// Stop on the length, not on finding a terminator at the start of a line.
@@ -4081,23 +4085,23 @@ static void aprsMsgShowScreen(char preview)
 			THEME_ITEM_BG);
 	if (aprsMsgPositionIsAvailable())
 	{
-		snprintf(buf, sizeof(buf), LANG5("Konum: %s", "Position: %s", "Posici\xF3n: %s", "\xCF\xEE\xE7\xE8\xF6\xE8\xFF: %s", "Position: %s"), (aprsMsgIncludePosition ? LANG5("EKLE", "ADD", "S\xCD", "\xC4\xC0", "JA") : LANG5("ekleme", "no", "no", "\xED\xE5\xF2", "nein")));
+		snprintf(buf, sizeof(buf), LANG7("Konum: %s", "Position: %s", "Posici\xF3n: %s", "\xCF\xEE\xE7\xE8\xF6\xE8\xFF: %s", "Position: %s", "Position: %s", "Posi\xE7\xE3o: %s"), (aprsMsgIncludePosition ? LANG7("EKLE", "ADD", "S\xCD", "\xC4\xC0", "JA", "OUI", "SIM") : LANG7("ekleme", "no", "no", "\xED\xE5\xF2", "nein", "non", "n\xE3o")));
 	}
 	else
 	{
-		snprintf(buf, sizeof(buf), LANG5("Konum: yok (GPS)", "Position: none (GPS)", "Posici\xF3n: no (GPS)", "\xCF\xEE\xE7\xE8\xF6\xE8\xFF: \xED\xE5\xF2 (GPS)", "Position: keine (GPS)"));
+		snprintf(buf, sizeof(buf), LANG7("Konum: yok (GPS)", "Position: none (GPS)", "Posici\xF3n: no (GPS)", "\xCF\xEE\xE7\xE8\xF6\xE8\xFF: \xED\xE5\xF2 (GPS)", "Position: keine (GPS)", "Position: non (GPS)", "Posi\xE7\xE3o: n\xE3o (GPS)"));
 	}
 	displayPrintAt(2, 82, buf, FONT_SIZE_1);
 	displayThemeResetToDefault();
 
-	snprintf(buf, sizeof(buf), LANG5("%d/%d karakter   %d g\xF6""nd.", "%d/%d chars   %d sent", "%d/%d caract.  %d env.", "%d/%d \xF1\xE8\xEC\xE2.  %d \xEE\xF2\xEF\xF0.", "%d/%d Zei.   %d ges."),
+	snprintf(buf, sizeof(buf), LANG7("%d/%d karakter   %d g\xF6""nd.", "%d/%d chars   %d sent", "%d/%d caract.  %d env.", "%d/%d \xF1\xE8\xEC\xE2.  %d \xEE\xF2\xEF\xF0.", "%d/%d Zei.   %d ges.", "%d/%d car.   %d env.", "%d/%d carac.  %d env."),
 			aprsMsgTextLen, APRS_MSG_TEXT_MAX, aprsMsgSentCount);
 	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
 	displayPrintAt(2, 94, buf, FONT_SIZE_1);
 	displayThemeResetToDefault();
 
-	displayPrintAt(2, 106, LANG5("Yukar\x93""/A\x96""a\x98""\x93"" alan  SK2 konum", "Up/Down field  SK2 pos.", "Arr/Abajo campo  SK2 pos.", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7 \xEF\xEE\xEB\xE5 SK2 \xEF\xEE\xE7", "Hoch/Runter Feld SK2 Pos"), FONT_SIZE_1);
-	displayPrintAt(2, 115, LANG5("Ye\x96""il G\xF6""nder  K\x93""rm\x93""z\x93"" sil", "Green send  Red delete", "Verde enviar  Rojo borrar", "\xC7\xE5\xEB \xEE\xF2\xEF\xF0.  \xCA\xF0\xE0\xF1 \xF3\xE4\xE0\xEB.", "Gr\xFCn send  Rot l\xF6sch"), FONT_SIZE_1);
+	displayPrintAt(2, 106, LANG7("Yukar\x93""/A\x96""a\x98""\x93"" alan  SK2 konum", "Up/Down field  SK2 pos.", "Arr/Abajo campo  SK2 pos.", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7 \xEF\xEE\xEB\xE5 SK2 \xEF\xEE\xE7", "Hoch/Runter Feld SK2 Pos", "Haut/Bas champ  SK2 pos.", "Cima/Baixo campo SK2 pos."), FONT_SIZE_1);
+	displayPrintAt(2, 115, LANG7("Ye\x96""il G\xF6""nder  K\x93""rm\x93""z\x93"" sil", "Green send  Red delete", "Verde enviar  Rojo borrar", "\xC7\xE5\xEB \xEE\xF2\xEF\xF0.  \xCA\xF0\xE0\xF1 \xF3\xE4\xE0\xEB.", "Gr\xFCn send  Rot l\xF6sch", "Vert envoi  Rouge effacer", "Verde enviar Verm. apagar"), FONT_SIZE_1);
 	displayRender();
 }
 
@@ -4396,7 +4400,7 @@ static void waShowScreen(char preview)
 
 	// Number, as typed.
 	displayThemeApply((waFieldIsText ? THEME_ITEM_FG_MENU_ITEM : THEME_ITEM_FG_CHANNEL_NAME), THEME_ITEM_BG);
-	snprintf(buf, sizeof(buf), LANG5("Numara: %s", "Number: %s", "N\xFAmero: %s", "\xCD\xEE\xEC\xE5\xF0: %s", "Nummer: %s"), waNum);
+	snprintf(buf, sizeof(buf), LANG7("Numara: %s", "Number: %s", "N\xFAmero: %s", "\xCD\xEE\xEC\xE5\xF0: %s", "Nummer: %s", "Num\xE9ro: %s", "N\xFAmero: %s"), waNum);
 	displayPrintAt(2, 20, buf, FONT_SIZE_1);
 	if (waFieldIsText == false)
 	{
@@ -4410,7 +4414,7 @@ static void waShowScreen(char preview)
 
 	// Message, wrapped.
 	displayThemeApply((waFieldIsText ? THEME_ITEM_FG_CHANNEL_NAME : THEME_ITEM_FG_MENU_ITEM), THEME_ITEM_BG);
-	displayPrintAt(2, 36, LANG5("Mesaj:", "Message:", "Mensaje:", "\xD1\xEE\xEE\xE1\xF9\xE5\xED\xE8\xE5:", "Nachricht:"), FONT_SIZE_1);
+	displayPrintAt(2, 36, LANG7("Mesaj:", "Message:", "Mensaje:", "\xD1\xEE\xEE\xE1\xF9\xE5\xED\xE8\xE5:", "Nachricht:", "Message:", "Mensagem:"), FONT_SIZE_1);
 	y = 47;
 
 	// Stop on the length. Testing for a terminator every 26 characters looks past
@@ -4433,18 +4437,18 @@ static void waShowScreen(char preview)
 	// on the message it goes back to counting characters.
 	if (waFieldIsText == false)
 	{
-		snprintf(buf, sizeof(buf), LANG5("Yabanc\x93"" no: 1'e 2 kez = +", "Foreign no: 1 twice = +", "Extranjero: 1 dos veces=+", "\xC8\xED\xEE\xF1\xF2\xF0. \xED\xEE\xEC: 1 \xE4\xE2\xE0\xE6\xE4\xFB=+", "Ausland: 1 zweimal = +"));
+		snprintf(buf, sizeof(buf), LANG7("Yabanc\x93"" no: 1'e 2 kez = +", "Foreign no: 1 twice = +", "Extranjero: 1 dos veces=+", "\xC8\xED\xEE\xF1\xF2\xF0. \xED\xEE\xEC: 1 \xE4\xE2\xE0\xE6\xE4\xFB=+", "Ausland: 1 zweimal = +", "\xC9tranger: 1 deux fois=+", "Exterior: 1 duas vezes=+"));
 	}
 	else
 	{
-		snprintf(buf, sizeof(buf), LANG5("%d/%d karakter   %d g\xF6""nd.", "%d/%d chars   %d sent", "%d/%d caract.  %d env.", "%d/%d \xF1\xE8\xEC\xE2.  %d \xEE\xF2\xEF\xF0.", "%d/%d Zei.   %d ges."), waTextLen, WA_TEXT_MAX, waSentCount);
+		snprintf(buf, sizeof(buf), LANG7("%d/%d karakter   %d g\xF6""nd.", "%d/%d chars   %d sent", "%d/%d caract.  %d env.", "%d/%d \xF1\xE8\xEC\xE2.  %d \xEE\xF2\xEF\xF0.", "%d/%d Zei.   %d ges.", "%d/%d car.   %d env.", "%d/%d carac.  %d env."), waTextLen, WA_TEXT_MAX, waSentCount);
 	}
 	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
 	displayPrintAt(2, 94, buf, FONT_SIZE_1);
 	displayThemeResetToDefault();
 
-	displayPrintAt(2, 106, LANG5("Yukar\x93""/A\x96""a\x98""\x93"" alan", "Up/Down: field", "Arriba/Abajo: campo", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7: \xEF\xEE\xEB\xE5", "Hoch/Runter: Feld"), FONT_SIZE_1);
-	displayPrintAt(2, 115, LANG5("Ye\x96""il G\xF6""nder  K\x93""rm\x93""z\x93"" sil", "Green send  Red delete", "Verde enviar  Rojo borrar", "\xC7\xE5\xEB \xEE\xF2\xEF\xF0.  \xCA\xF0\xE0\xF1 \xF3\xE4\xE0\xEB.", "Gr\xFCn send  Rot l\xF6sch"), FONT_SIZE_1);
+	displayPrintAt(2, 106, LANG7("Yukar\x93""/A\x96""a\x98""\x93"" alan", "Up/Down: field", "Arriba/Abajo: campo", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7: \xEF\xEE\xEB\xE5", "Hoch/Runter: Feld", "Haut/Bas: champ", "Cima/Baixo: campo"), FONT_SIZE_1);
+	displayPrintAt(2, 115, LANG7("Ye\x96""il G\xF6""nder  K\x93""rm\x93""z\x93"" sil", "Green send  Red delete", "Verde enviar  Rojo borrar", "\xC7\xE5\xEB \xEE\xF2\xEF\xF0.  \xCA\xF0\xE0\xF1 \xF3\xE4\xE0\xEB.", "Gr\xFCn send  Rot l\xF6sch", "Vert envoi  Rouge effacer", "Verde enviar Verm. apagar"), FONT_SIZE_1);
 	displayRender();
 }
 
@@ -4701,7 +4705,7 @@ static void emailShowScreen(char preview)
 	char textShown[EMAIL_TEXT_MAX + 2];
 
 	displayClearBuf();
-	menuDisplayTitle(LANG5("E-POSTA", "E-MAIL", "CORREO", "E-MAIL", "E-MAIL"));
+	menuDisplayTitle(LANG7("E-POSTA", "E-MAIL", "CORREO", "E-MAIL", "E-MAIL", "E-MAIL", "E-MAIL"));
 
 	snprintf(addrShown, sizeof(addrShown), "%s", emailAddr);
 	snprintf(textShown, sizeof(textShown), "%s", emailText);
@@ -4723,7 +4727,7 @@ static void emailShowScreen(char preview)
 	}
 
 	displayThemeApply((emailFieldIsText ? THEME_ITEM_FG_MENU_ITEM : THEME_ITEM_FG_CHANNEL_NAME), THEME_ITEM_BG);
-	displayPrintAt(2, 20, LANG5("E-posta:", "E-mail:", "Correo:", "E-mail:", "E-Mail:"), FONT_SIZE_1);
+	displayPrintAt(2, 20, LANG7("E-posta:", "E-mail:", "Correo:", "E-mail:", "E-Mail:", "E-mail:", "E-mail:"), FONT_SIZE_1);
 	emailDrawWrapped(addrShown, 31, 49);
 	if (emailFieldIsText == false)
 	{
@@ -4732,18 +4736,18 @@ static void emailShowScreen(char preview)
 	displayThemeResetToDefault();
 
 	displayThemeApply((emailFieldIsText ? THEME_ITEM_FG_CHANNEL_NAME : THEME_ITEM_FG_MENU_ITEM), THEME_ITEM_BG);
-	displayPrintAt(2, 53, LANG5("Mesaj:", "Message:", "Mensaje:", "\xD1\xEE\xEE\xE1\xF9\xE5\xED\xE8\xE5:", "Nachricht:"), FONT_SIZE_1);
+	displayPrintAt(2, 53, LANG7("Mesaj:", "Message:", "Mensaje:", "\xD1\xEE\xEE\xE1\xF9\xE5\xED\xE8\xE5:", "Nachricht:", "Message:", "Mensagem:"), FONT_SIZE_1);
 	emailDrawWrapped(textShown, 64, 92);
 	displayThemeResetToDefault();
 
-	snprintf(buf, sizeof(buf), LANG5("%d/%d karakter   %d g\xF6""nd.", "%d/%d chars   %d sent", "%d/%d caract.  %d env.", "%d/%d \xF1\xE8\xEC\xE2.  %d \xEE\xF2\xEF\xF0.", "%d/%d Zei.   %d ges."),
+	snprintf(buf, sizeof(buf), LANG7("%d/%d karakter   %d g\xF6""nd.", "%d/%d chars   %d sent", "%d/%d caract.  %d env.", "%d/%d \xF1\xE8\xEC\xE2.  %d \xEE\xF2\xEF\xF0.", "%d/%d Zei.   %d ges.", "%d/%d car.   %d env.", "%d/%d carac.  %d env."),
 			emailTextLen, emailTextRoom(), emailSentCount);
 	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
 	displayPrintAt(2, 94, buf, FONT_SIZE_1);
 	displayThemeResetToDefault();
 
-	displayPrintAt(2, 106, LANG5("Yukar\x93""/A\x96""a\x98""\x93"" alan", "Up/Down: field", "Arriba/Abajo: campo", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7: \xEF\xEE\xEB\xE5", "Hoch/Runter: Feld"), FONT_SIZE_1);
-	displayPrintAt(2, 115, LANG5("Ye\x96""il G\xF6""nder  K\x93""rm\x93""z\x93"" sil", "Green send  Red delete", "Verde enviar  Rojo borrar", "\xC7\xE5\xEB \xEE\xF2\xEF\xF0.  \xCA\xF0\xE0\xF1 \xF3\xE4\xE0\xEB.", "Gr\xFCn send  Rot l\xF6sch"), FONT_SIZE_1);
+	displayPrintAt(2, 106, LANG7("Yukar\x93""/A\x96""a\x98""\x93"" alan", "Up/Down: field", "Arriba/Abajo: campo", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7: \xEF\xEE\xEB\xE5", "Hoch/Runter: Feld", "Haut/Bas: champ", "Cima/Baixo: campo"), FONT_SIZE_1);
+	displayPrintAt(2, 115, LANG7("Ye\x96""il G\xF6""nder  K\x93""rm\x93""z\x93"" sil", "Green send  Red delete", "Verde enviar  Rojo borrar", "\xC7\xE5\xEB \xEE\xF2\xEF\xF0.  \xCA\xF0\xE0\xF1 \xF3\xE4\xE0\xEB.", "Gr\xFCn send  Rot l\xF6sch", "Vert envoi  Rouge effacer", "Verde enviar Verm. apagar"), FONT_SIZE_1);
 	displayRender();
 }
 
@@ -4949,10 +4953,10 @@ static void morseTrainShowScreen(char preview)
 	int y;
 
 	displayClearBuf();
-	menuDisplayTitle(LANG5("MORS ANTRENMAN", "MORSE PRACTICE", "PR\xC1""CTICA MORSE", "\xD2\xD0\xC5\xCD\xC0\xC6\xA8\xD0 CW", "MORSE \xDC""BUNG"));
+	menuDisplayTitle(LANG7("MORS ANTRENMAN", "MORSE PRACTICE", "PR\xC1""CTICA MORSE", "\xD2\xD0\xC5\xCD\xC0\xC6\xA8\xD0 CW", "MORSE \xDC""BUNG", "PRATIQUE MORSE", "PR\xC1TICA MORSE"));
 
 	snprintf(buf, sizeof(buf), "%s  %u WPM",
-			(morseTrainFollowMode ? LANG5("Takip", "Follow", "Seguir", "\xCF\xEE\xE2\xF2\xEE\xF0", "Folgen") : LANG5("Serbest", "Free", "Libre", "\xD1\xE2\xEE\xE1\xEE\xE4\xED\xEE", "Frei")), (unsigned int) morseWpm);
+			(morseTrainFollowMode ? LANG7("Takip", "Follow", "Seguir", "\xCF\xEE\xE2\xF2\xEE\xF0", "Folgen", "Suivre", "Seguir") : LANG7("Serbest", "Free", "Libre", "\xD1\xE2\xEE\xE1\xEE\xE4\xED\xEE", "Frei", "Libre", "Livre")), (unsigned int) morseWpm);
 	displayThemeApply(THEME_ITEM_FG_CHANNEL_CONTACT_INFO, THEME_ITEM_BG);
 	displayPrintAt(2, 17, buf, FONT_SIZE_1);
 	displayThemeResetToDefault();
