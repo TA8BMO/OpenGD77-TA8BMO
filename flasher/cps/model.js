@@ -66,6 +66,7 @@ function toBcdBytes(n, count) { // number -> big-endian BCD bytes
 }
 
 // Frequencies: 32-bit little-endian BCD in 10 Hz units.
+const VFO_BOOT_TYPE = 0x54410001; // firmware CODEPLUG_CUSTOM_DATA_TYPE_VFO_BOOT
 function readFreq(b, at) {
   const v = bcdDigits([b[at + 3], b[at + 2], b[at + 1], b[at]]);
   return (v === null) ? null : v * 10; // Hz
@@ -372,6 +373,7 @@ class Codeplug {
       bootLine2: readName(image, M.BOOT_LINE_2, 16),
       vfo: [M.VFO_A, M.VFO_B].map(at => ({rxHz: readFreq(image, at + 16), txHz: readFreq(image, at + 20)})),
     };
+    this.vfoBoot = this.readVfoBoot();
     this.aprsProfiles = new Map();
     this.aprsRemoved = new Set();
     this.aprsDirty = false;
@@ -444,6 +446,36 @@ class Codeplug {
   setCustomData(type, data) {
     this.customData.set(type, new Uint8Array(data));
     this.customDirty = true;
+  }
+  // True when a block of this type and length still fits, counting the one it would replace.
+  customDataFits(type, length) {
+    const used = [...this.customData.entries()].filter(([t]) => t !== type).reduce((n, [, d]) => n + 8 + d.length, 12);
+    return used + 8 + length <= M.CUSTOM_LEN;
+  }
+  // How each VFO starts (firmware settings.c): last frequency, or a fixed one. 20-byte block,
+  // version 1, flags bit 0 = A fixed, bit 1 = B fixed, then A RX, A TX, B RX, B TX in 10 Hz units.
+  readVfoBoot() {
+    const out = this.radio.vfo.map(v => ({ fixed: false, rxHz: v.rxHz, txHz: v.txHz }));
+    const rec = this.customData.get(VFO_BOOT_TYPE);
+    if (rec && rec.length === 20 && rec[0] === 1) {
+      const dv = new DataView(rec.buffer, rec.byteOffset, 20);
+      for (let i = 0; i < 2; i++) {
+        if (rec[1] & (1 << i)) out[i] = { fixed: true, rxHz: dv.getUint32(4 + i * 8, true) * 10, txHz: dv.getUint32(8 + i * 8, true) * 10 };
+      }
+    }
+    return out;
+  }
+  setVfoBoot(list) {
+    this.vfoBoot = list.map(v => ({ ...v }));
+    if (!list.some(v => v.fixed) && !this.customData.has(VFO_BOOT_TYPE)) return; // nothing to keep: add no block
+    const rec = new Uint8Array(20), dv = new DataView(rec.buffer);
+    rec[0] = 1;
+    list.forEach((v, i) => {
+      if (v.fixed) rec[1] |= 1 << i;
+      dv.setUint32(4 + i * 8, Math.round(v.rxHz / 10), true);
+      dv.setUint32(8 + i * 8, Math.round(v.txHz / 10), true);
+    });
+    this.setCustomData(VFO_BOOT_TYPE, rec);
   }
   newAprsProfile() {
     const number = this.aprsProfiles.size + 1;

@@ -46,14 +46,24 @@ Object.assign(CPS_TEXT.tr, {
   csvDone: '✓ İçe aktarıldı: {files}.', csvProblems: '{n} satırda sorun var (atlandı ya da eksik kaldı):', csvNone: 'Tanınan CSV dosyası yok (Channels.csv, Contacts.csv, TG_Lists.csv, Zones.csv).',
   csvRefused: 'İçe aktarılmadı, kodplug değişmedi:', csvBadHeader: 'başlık satırı "{h}" ile başlamıyor (resmî CPS biçimi değil)', csvEmpty: 'dosyada satır yok', csvNoValid: 'geçerli satır yok',
   csvConfirmHead: 'CSV dosyaları tabloların yerine geçecek:', csvModeLoss: '{n} All Mode kanalı DMR/FM\'e dönecek (CSV bu ayarları taşımaz, kanal adı ya da frekansı değişti): {list}', csvCancelled: 'İptal edildi, kodplug değişmedi.',
+  fAprsDmrHint: 'DMR kanalında beacon, profilin kendi frekansından FM olarak gider.', fAprsDmrNone: 'DMR kanalında APRS için profilde ayrı bir gönderme frekansı olmalı (APRS sekmesi).',
+  pAmbiguous: 'bu adda birden çok kayıt var, hangisi olduğu belli değil', pFreq: 'frekans MHz olarak 100–600 arasında olmalı (örnek 145.50000)',
+  csvMissing: 'gerekli sütunlar yok: {h}', csvDupColumn: '"{h}" sütunu iki kez var',
+  csvBlocked: 'İçe aktarılmadı, kodplug değişmedi. Önce bu satırları düzeltin:',
+  csvIgnored: 'Bu sütunlar okunmayacak: {list}', csvChanged: '• Değişen ya da yeni kanal: {n}',
+  csvLostZone: '• Silinecek zon üyeliği: {n}', csvLostTgl: '• Silinecek TG listesi üyeliği: {n}', csvLostContact: '• Kişi bağlantısı kopacak kanal: {n}', csvLostTglLink: '• TG listesi bağlantısı kopacak kanal: {n}',
+  csvUndo: 'İçe aktarmayı geri al', csvUndone: 'İçe aktarma geri alındı, kodplug eski hâline döndü.',
   pColumns: 'sütun eksik', pValue: 'geçersiz değer', pFull: 'tablo dolu', pContact: 'kişi bulunamadı', pTgList: 'TG listesi bulunamadı',
-  pChannel: 'kanal bulunamadı', pTone: 'ton/susturma anlaşılmadı', line: 'satır',
+  pChannel: 'kanal bulunamadı', pTone: 'bant genişliği, ton ya da susturma anlaşılmadı', line: 'satır',
   tabRadio: 'Telsiz ayarları', bootSection: 'Açılış ekranı', vfoSection: 'VFO başlangıç frekansları',
   tabAprs: 'APRS', aprsProfile: 'APRS profili', aprsPosition: 'Beacon ve konum', aprsNew: 'Yeni profil', aprsDelete: 'Profili sil', aprsName: 'Profil adı', aprsSsid: 'Gönderici SSID', aprsPath1: 'Yol 1', aprsPath2: 'Yol 2', aprsSymbol: 'Sembol', aprsComment: 'Yorum', aprsTx: 'Beacon TX frekansı (MHz, boş = kanal)', aprsLatitude: 'Enlem', aprsLongitude: 'Boylam', aprsFixed: 'Bu sabit konumu kullan', aprsAmbiguity: 'Konum hassasiyeti', aprsNoProfiles: 'Henüz APRS profili yok.', aprsSaved: 'APRS profili codeplug’a kaydedildi.', aprsInvalid: 'Ad, SSID, yol, sembol, frekans veya koordinat değerlerini kontrol edin.', fAprsProfile: 'APRS profili',
   bootPicture: 'Görsel', bootText: 'Yazı', bootLine1: '1. satır', bootLine2: '2. satır',
   passwordEnabled: 'Açılış parolası', password: 'Parola (1–6 rakam)', radioSettingsHint: 'Görsel için 128×64 resim seçin. Melodi .bin dosyası 512 bayt olmalı.',
   vfoA: 'VFO A', vfoB: 'VFO B', rxStart: 'RX frekansı (MHz)', txStart: 'TX frekansı (MHz)',
-  radioSettingsSaved: 'Ayarlar codeplug’a kaydedildi.',
+  radioSettingsSaved: 'Değişiklikler uygulandı. Kalıcı olması için dosyayı kaydedin ya da telsize yazın.',
+  vfoBootMode: 'Açılışta', vfoBootLast: 'Son frekanstan devam et', vfoBootFixed: 'Her açılışta bu frekans',
+  vfoBootHint: 'Son frekans: telsiz kapandığı frekansta açılır. Sabit: telsiz her açılışta buradaki frekansta açılır; kullanırken istediğiniz gibi değiştirebilirsiniz.',
+  mediaNoSpace: 'Codeplug’ın özel veri alanında yer kalmadı; dosya eklenmedi.',
   imageUpload: 'Açılış görseli yükle (128 × 64)', melodyUpload: 'Açılış melodisi yükle (.bin, 512 bayt)', mediaSaved: 'Dosya codeplug’a eklendi.', mediaInvalid: 'Görsel okunamadı. Melodi dosyası 512 bayt olmalı.', radioSettingsInvalid: 'Parola 1–6 rakam olmalı. Frekansı 100–600 MHz arasında girin.',
   leaveWarning: 'Kaydedilmemiş değişiklikler var.',
 });
@@ -101,13 +111,23 @@ Object.assign(CPS_TEXT.en, {
   csvDone: '✓ Imported: {files}.', csvProblems: '{n} lines had problems (skipped or left incomplete):', csvNone: 'No known CSV file (Channels.csv, Contacts.csv, TG_Lists.csv, Zones.csv).',
   csvRefused: 'Not imported, the codeplug is unchanged:', csvBadHeader: 'the header row does not start with "{h}" (not the official CPS layout)', csvEmpty: 'the file has no rows', csvNoValid: 'no valid row',
   csvConfirmHead: 'The CSV files will replace these tables:', csvModeLoss: '{n} All Mode channels will become DMR/FM (the CSV does not carry these settings, and the name or frequency changed): {list}', csvCancelled: 'Cancelled, the codeplug is unchanged.',
+  fAprsDmrHint: 'On a DMR channel the beacon goes out in FM on the profile’s own frequency.', fAprsDmrNone: 'For APRS on a DMR channel, a profile needs its own transmit frequency (APRS tab).',
+  pAmbiguous: 'more than one entry has this name, so it is unclear which one is meant', pFreq: 'the frequency must be in MHz between 100 and 600 (for example 145.50000)',
+  csvMissing: 'required columns are missing: {h}', csvDupColumn: 'the column "{h}" appears twice',
+  csvBlocked: 'Not imported, the codeplug is unchanged. Fix these lines first:',
+  csvIgnored: 'These columns will not be read: {list}', csvChanged: '• Changed or new channels: {n}',
+  csvLostZone: '• Zone memberships removed: {n}', csvLostTgl: '• TG list memberships removed: {n}', csvLostContact: '• Channels losing their contact: {n}', csvLostTglLink: '• Channels losing their TG list: {n}',
+  csvUndo: 'Undo the import', csvUndone: 'Import undone, the codeplug is back as it was.',
   pColumns: 'missing columns', pValue: 'invalid value', pFull: 'table full', pContact: 'contact not found', pTgList: 'TG list not found',
-  pChannel: 'channel not found', pTone: 'tone/squelch not understood', line: 'line',
+  pChannel: 'channel not found', pTone: 'bandwidth, tone or squelch not understood', line: 'line',
   tabRadio: 'Radio settings', bootSection: 'Boot screen', vfoSection: 'VFO start frequencies',
   bootPicture: 'Picture', bootText: 'Text', bootLine1: 'Line 1', bootLine2: 'Line 2',
   passwordEnabled: 'Power-on password', password: 'Password (1–6 digits)', radioSettingsHint: 'Pick a 128×64 picture for the boot image. A melody .bin file must be 512 bytes.',
   vfoA: 'VFO A', vfoB: 'VFO B', rxStart: 'RX frequency (MHz)', txStart: 'TX frequency (MHz)',
-  radioSettingsSaved: 'Settings saved to the codeplug.',
+  radioSettingsSaved: 'Changes applied. Save the file or write to the radio to keep them.',
+  vfoBootMode: 'At power-on', vfoBootLast: 'Continue from the last frequency', vfoBootFixed: 'Always start on this frequency',
+  vfoBootHint: 'Last frequency: the radio starts where it was switched off. Fixed: the radio starts on the frequency set here every time; you can still change it while using the radio.',
+  mediaNoSpace: 'The codeplug’s custom data area is full; the file was not added.',
   imageUpload: 'Upload boot picture (128 × 64)', melodyUpload: 'Upload boot melody (.bin, 512 bytes)', mediaSaved: 'File added to the codeplug.', mediaInvalid: 'The picture could not be read. A melody file must be 512 bytes.', radioSettingsInvalid: 'The password must be 1–6 digits. Enter frequencies between 100 and 600 MHz.',
   leaveWarning: 'There are unsaved changes.',
 });
@@ -239,14 +259,16 @@ function renderRadioSettings() {
   const boot=select([[0,t('bootPicture')],[1,t('bootText')]],radio.bootType);
   const line1=el('input',{maxlength:'16',value:radio.bootLine1});
   const line2=el('input',{maxlength:'16',value:radio.bootLine2});
-  const freqs=radio.vfo.map((v,i)=>el('section',{class:'radio-vfo'},el('h4',{text:t(i?'vfoB':'vfoA')}),
+  const freqs=ed.cp.vfoBoot.map((v,i)=>el('section',{class:'radio-vfo'},el('h4',{text:t(i?'vfoB':'vfoA')}),
+    field('vfoBootMode',(s=>{s.dataset.vfoBoot=String(i);return s;})(select([[0,t('vfoBootLast')],[1,t('vfoBootFixed')]],v.fixed?1:0))),
     field('rxStart',el('input',{type:'number',min:'100',max:'600',step:'0.00001',value:(v.rxHz/1e6).toFixed(5),'data-vfo-rx':String(i)})),
     field('txStart',el('input',{type:'number',min:'100',max:'600',step:'0.00001',value:(v.txHz/1e6).toFixed(5),'data-vfo-tx':String(i)}))));
   const status=el('p',{class:'banner',hidden:true});
   const imageInput=el('input',{type:'file',accept:'image/*'});
   const melodyInput=el('input',{type:'file',accept:'.bin,application/octet-stream'});
-  imageInput.addEventListener('change',async()=>{try{const bitmap=await createImageBitmap(imageInput.files[0]);const canvas=document.createElement('canvas');canvas.width=128;canvas.height=64;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0,128,64);const pixels=ctx.getImageData(0,0,128,64).data;const data=new Uint8Array(1024);for(let y=0;y<64;y++)for(let x=0;x<128;x++)if((pixels[(y*128+x)*4]*.299+pixels[(y*128+x)*4+1]*.587+pixels[(y*128+x)*4+2]*.114)<128)data[(y>>3)*128+x]|=1<<(y&7);ed.cp.setCustomData(1,data);ed.cp.settingsDirty=true;status.className='banner ok';status.textContent=t('mediaSaved');status.hidden=false;markDirty();}catch(e){status.className='banner error';status.textContent=t('mediaInvalid');status.hidden=false;}});
-  melodyInput.addEventListener('change',async()=>{const data=new Uint8Array(await melodyInput.files[0].arrayBuffer());if(data.length!==512){status.className='banner error';status.textContent=t('mediaInvalid');status.hidden=false;return;}ed.cp.setCustomData(2,data);ed.cp.settingsDirty=true;status.className='banner ok';status.textContent=t('mediaSaved');status.hidden=false;markDirty();});
+  const noSpace=(type,len)=>{if(ed.cp.customDataFits(type,len))return false;status.className='banner error';status.textContent=t('mediaNoSpace');status.hidden=false;return true;};
+  imageInput.addEventListener('change',async()=>{if(noSpace(1,1024)){imageInput.value='';return;}try{const bitmap=await createImageBitmap(imageInput.files[0]);const canvas=document.createElement('canvas');canvas.width=128;canvas.height=64;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0,128,64);const pixels=ctx.getImageData(0,0,128,64).data;const data=new Uint8Array(1024);for(let y=0;y<64;y++)for(let x=0;x<128;x++)if((pixels[(y*128+x)*4]*.299+pixels[(y*128+x)*4+1]*.587+pixels[(y*128+x)*4+2]*.114)<128)data[(y>>3)*128+x]|=1<<(y&7);ed.cp.setCustomData(1,data);ed.cp.settingsDirty=true;status.className='banner ok';status.textContent=t('mediaSaved');status.hidden=false;markDirty();}catch(e){status.className='banner error';status.textContent=t('mediaInvalid');status.hidden=false;}});
+  melodyInput.addEventListener('change',async()=>{const data=new Uint8Array(await melodyInput.files[0].arrayBuffer());if(data.length!==512){status.className='banner error';status.textContent=t('mediaInvalid');status.hidden=false;return;}if(noSpace(2,512)){melodyInput.value='';return;}ed.cp.setCustomData(2,data);ed.cp.settingsDirty=true;status.className='banner ok';status.textContent=t('mediaSaved');status.hidden=false;markDirty();});
   const save=el('button',{type:'button',class:'primary',text:t('edApply')});
   save.addEventListener('click',()=>{
     const password=pin.value.trim();
@@ -258,12 +280,15 @@ function renderRadioSettings() {
     radio.bootType=Number(boot.value); radio.bootLine1=line1.value; radio.bootLine2=line2.value;
     document.querySelectorAll('[data-vfo-rx]').forEach((input,i)=>radio.vfo[i].rxHz=Math.round(Number(input.value)*1e6));
     document.querySelectorAll('[data-vfo-tx]').forEach((input,i)=>radio.vfo[i].txHz=Math.round(Number(input.value)*1e6));
+    const vfoStart=[...document.querySelectorAll('[data-vfo-boot]')].map((input,i)=>({fixed:input.value==='1',rxHz:radio.vfo[i].rxHz,txHz:radio.vfo[i].txHz}));
+    if(vfoStart.some(v=>v.fixed)&&!ed.cp.customDataFits(0x54410001,20)){status.className='banner error';status.textContent=t('mediaNoSpace');status.hidden=false;return;}
+    ed.cp.setVfoBoot(vfoStart);
     ed.cp.settingsDirty=true; status.className='banner ok'; status.textContent=t('radioSettingsSaved'); status.hidden=false; markDirty();
   });
   return el('div',{class:'radio-grid'},
     el('section',{class:'radio-card'},el('h3',{text:t('bootSection')}),field('bootText',boot),field('bootLine1',line1),field('bootLine2',line2),
       el('label',{class:'check'},enabled,el('span',{text:t('passwordEnabled')})),field('password',pin),el('p',{class:'hint',text:t('radioSettingsHint')}),field('imageUpload',imageInput),field('melodyUpload',melodyInput)),
-    el('section',{class:'radio-card'},el('h3',{text:t('vfoSection')}),...freqs),
+    el('section',{class:'radio-card'},el('h3',{text:t('vfoSection')}),el('p',{class:'hint',text:t('vfoBootHint')}),...freqs),
     el('footer',{class:'radio-actions'},status,save));
 }
 
@@ -371,7 +396,10 @@ function editorRender() {
   $('edFilename').textContent = cps.imageName;
   $('edSaveBtn').replaceChildren(icon('download'), t('edSave'));
   $('edAddBtn').replaceChildren(icon('add'), t('new_' + ed.tab));
-  $('edAddBtn').disabled = ed.tab === 'aprs' && ed.cp.aprsProfiles.size >= M.APRS_MAX;
+  $('edAddBtn').disabled = ed.cp.legacyZones || (ed.tab === 'aprs' && ed.cp.aprsProfiles.size >= M.APRS_MAX);
+  // Old 16-channel zone layout: the Web CPS cannot write it, so the whole codeplug is shown read-only.
+  for (const id of ['edImportBtn', 'edCallsign', 'edDmrId']) { const x = $(id); if (x) x.disabled = ed.cp.legacyZones; }
+  $('edRadioSettings').inert = ed.cp.legacyZones;
   updateOptions('edMode', t('allModes'), CHANNEL_MODES.map((name, i) => [i, i ? name : t('analog')]));
   updateOptions('edZone', t('allZones'), [...ed.cp.zones.values()].map(z => [z.number, z.name]));
   updateExpand();
@@ -409,36 +437,56 @@ async function exportCsv() {
 async function importCsv(fileList) {
   const files = [];
   for (const f of fileList) files.push({ name: f.name, text: await f.text() });
-  const problems = [], fatal = [];
+  const problems = [], fatal = [], ignored = [];
   // Imported into a copy: the codeplug on screen changes only after every file checked out and the user agreed.
   const trial = new Codeplug(ed.cp.toImage());
-  const done = importCsvFiles(trial, files, problems, fatal);
+  const done = importCsvFiles(trial, files, problems, fatal, ignored);
   const box = $('csvStatus');
   if (fatal.length) {
-    banner(box, 'error', t('csvRefused') + '\n' + fatal.map(([f, kind, v]) => '• ' + f + ': ' + t({ header: 'csvBadHeader', empty: 'csvEmpty', noValid: 'csvNoValid' }[kind], { h: v })).join('\n'));
+    const kinds = { header: 'csvBadHeader', empty: 'csvEmpty', noValid: 'csvNoValid', missing: 'csvMissing', dupColumn: 'csvDupColumn' };
+    banner(box, 'error', t('csvRefused') + '\n' + fatal.map(([f, kind, v]) => '• ' + f + ': ' + t(kinds[kind], { h: v })).join('\n'));
     return;
   }
   if (!done.length) { banner(box, 'error', t('csvNone')); return; }
+  // Any invalid or ambiguous line stops the import: nothing is half-imported.
+  if (problems.length) {
+    const what = { columns: 'pColumns', value: 'pValue', full: 'pFull', contact: 'pContact', tgList: 'pTgList', channel: 'pChannel',
+      tone: 'pTone', aprs: 'pAprs', ambiguous: 'pAmbiguous', freq: 'pFreq' };
+    banner(box, 'error', t('csvBlocked') + '\n' + problems.slice(0, 25)
+      .map(([f, line, kind, v]) => '• ' + f + ' ' + t('line') + ' ' + line + ': ' + t(what[kind]) + (v ? ' (' + v + ')' : '')).join('\n')
+      + (problems.length > 25 ? '\n… (' + problems.length + ')' : ''));
+    return;
+  }
   const lines = [t('csvConfirmHead')];
   for (const [k, label] of [['channels', 'tabChannels'], ['zones', 'tabZones'], ['contacts', 'tabContacts'], ['tgLists', 'tabTgLists']]) {
     if (ed.cp[k].size !== trial[k].size || done.some((f) => ({ channels: /channels/i, zones: /zones/i, contacts: /contacts/i, tgLists: /tg.?lists?/i })[k].test(f))) {
       lines.push('• ' + t(label) + ': ' + ed.cp[k].size + ' → ' + trial[k].size);
     }
   }
+  // What the totals do not show: changed channels and links that would be lost.
+  const key = (c) => [c.name, c.rxHz, c.txHz, c.mode, c.digital, c.contact, c.tgList, c.colorCode, c.ts2, c.rxTone, c.txTone, c.power].join('|');
+  const changed = [...trial.channels.values()].filter((c) => !ed.cp.channels.has(c.number) || key(ed.cp.channels.get(c.number)) !== key(c)).length;
+  if (changed) lines.push(t('csvChanged', { n: changed }));
+  const sum = (cp, k, f) => [...cp[k].values()].reduce((n, v) => n + f(v), 0);
+  const zoneLost = sum(ed.cp, 'zones', (z) => z.channels.length) - sum(trial, 'zones', (z) => z.channels.length);
+  const tglLost = sum(ed.cp, 'tgLists', (x) => x.contacts.length) - sum(trial, 'tgLists', (x) => x.contacts.length);
+  const linkLost = (f) => [...ed.cp.channels.values()].filter((c) => f(c) && trial.channels.has(c.number) && !f(trial.channels.get(c.number))).length;
+  const contactLost = linkLost((c) => c.contact), tglLinkLost = linkLost((c) => c.tgList);
+  if (zoneLost > 0) lines.push(t('csvLostZone', { n: zoneLost }));
+  if (tglLost > 0) lines.push(t('csvLostTgl', { n: tglLost }));
+  if (contactLost > 0) lines.push(t('csvLostContact', { n: contactLost }));
+  if (tglLinkLost > 0) lines.push(t('csvLostTglLink', { n: tglLinkLost }));
   // All Mode settings (P25, YSF, NXDN, M17, D-STAR) are not in the CSV layout: name the channels that lose theirs.
   const lost = [...ed.cp.channels.values()].filter((c) => c.mode >= 2 && !((trial.channels.get(c.number) || {}).mode >= 2));
   if (lost.length) lines.push(t('csvModeLoss', { n: lost.length, list: lost.slice(0, 8).map((c) => c.number + ' ' + c.name).join(', ') + (lost.length > 8 ? ', …' : '') }));
-  if (problems.length) lines.push(t('csvProblems', { n: problems.length }));
+  for (const [f, names] of ignored) lines.push(f + ': ' + t('csvIgnored', { list: names.join(', ') }));
   if (!window.confirm(lines.join('\n'))) { banner(box, '', t('csvCancelled')); return; }
+  const before = ed.cp;
   ed.cp = trial;
-  let msg = t('csvDone', { files: done.join(', ') });
-  if (problems.length) {
-    const what = { columns: 'pColumns', value: 'pValue', full: 'pFull', contact: 'pContact', tgList: 'pTgList', channel: 'pChannel', tone: 'pTone', aprs: 'pAprs' };
-    msg += '\n' + t('csvProblems', { n: problems.length }) + '\n' + problems.slice(0, 20)
-      .map(([f, line, kind, v]) => '• ' + f + ' ' + t('line') + ' ' + line + ': ' + t(what[kind]) + (v ? ' (' + v + ')' : '')).join('\n')
-      + (problems.length > 20 ? '\n…' : '');
-  }
-  banner(box, problems.length ? 'warn' : 'ok', msg);
+  banner(box, 'ok', t('csvDone', { files: done.join(', ') }));
+  const undo = el('button', { type: 'button', class: 'secondary', text: t('csvUndo') });
+  undo.addEventListener('click', () => { ed.cp = before; banner(box, '', t('csvUndone')); editorRender(); });
+  box.append(document.createElement('br'), undo);
   editorRender();
 }
 
@@ -582,6 +630,7 @@ function openDialog(title, body, onOk, onDelete) {
   const dlg = $('editDialog');
   const insert = ed.insert;
   ed.insert = null;
+  if (ed.cp.legacyZones) { onDelete = null; } // view only, see editorRender
   dlg.innerHTML = '';
   dlg.setAttribute('aria-labelledby', 'edDialogTitle');
   const err = el('p', { class: 'banner error', hidden: true });
@@ -595,9 +644,10 @@ function openDialog(title, body, onOk, onDelete) {
         onclick: () => { if (onDelete()) { dlg.close(); editorRender(); } } }) : null,
       el('span', { class: 'grow' }),
       el('button', { type: 'button', class: 'secondary', text: t('cancel'), onclick: () => dlg.close() }),
-      el('button', { type: 'submit', class: 'primary', text: t('ok') })));
+      ed.cp.legacyZones ? null : el('button', { type: 'submit', class: 'primary', text: t('ok') })));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (ed.cp.legacyZones) { dlg.close(); return; }
     const problem = onOk();
     if (problem) { err.hidden = false; err.textContent = problem; err.scrollIntoView({block:'center'}); return; }
     if (insert) insert();
@@ -688,6 +738,11 @@ function channelDialog(ch) {
   const contact = select([[0, t('none')], ...[...ed.cp.contacts.values()].sort((a, b) => a.number - b.number).map((c) => [c.number, c.name + ' (' + c.id + ')'])], ch.contact);
   const aprs = select([[0, t('none')], ...[...ed.cp.aprsProfiles.values()].map(p => [p.number, p.name])],
     ed.cp.aprsProfiles.has(ch.aprsConfigIndex) ? ch.aprsConfigIndex : 0);
+  // On a DMR channel the beacon goes out in FM on the profile's own frequency (firmware aprs.c),
+  // so only profiles that have one are offered there.
+  const qsyProfiles = [...ed.cp.aprsProfiles.values()].filter(p => p.txHz > 0);
+  const aprsDmr = select([[0, t('none')], ...qsyProfiles.map(p => [p.number, p.name + ' (' + (p.txHz / 1e6).toFixed(4) + ' MHz)'])],
+    qsyProfiles.some(p => p.number === ch.aprsConfigIndex) ? ch.aprsConfigIndex : 0);
   const tgl = select([[0, t('none')], ...[...ed.cp.tgLists.values()].sort((a, b) => a.number - b.number).map((l) => [l.number, l.name])], ch.tgList);
   const rxOnly = check('fRxOnly', ch.rxOnly), vox = check('fVox', ch.vox), zoneSkip = check('fZoneSkip', ch.zoneSkip),
     allSkip = check('fAllSkip', ch.allSkip), noBeep = check('fNoBeep', ch.noBeep), noEco = check('fNoEco', ch.noEco);
@@ -696,6 +751,7 @@ function channelDialog(ch) {
   const analogPart = el('div', { class: 'grid2' }, field('fBw', bw), field('fSql', sql),
     field('fRxTone', rxTone, t('fToneHint')), field('fTxTone', txTone), field('fAprsProfile', aprs));
   const digitalPart = el('div', { class: 'grid2' }, field('fCc', cc), field('fTs', ts), field('fContact', contact), field('fTgList', tgl),
+    field('fAprsProfile', aprsDmr, t(qsyProfiles.length ? 'fAprsDmrHint' : 'fAprsDmrNone')),
     noBeep.node, noEco.node);
   const showMode = () => {
     const selected = Number(mode.value);
@@ -741,7 +797,7 @@ function channelDialog(ch) {
     });
     if (selected === 1) {
       Object.assign(ch, { colorCode: +cc.value, ts2: ts.value === '2', contact: +contact.value, tgList: +tgl.value,
-        noBeep: noBeep.box.checked, noEco: noEco.box.checked });
+        noBeep: noBeep.box.checked, noEco: noEco.box.checked, aprsConfigIndex: Number(aprsDmr.value) });
     } else if (selected === 0) {
       Object.assign(ch, { wide: bw.value === '1', rxTone: rt, txTone: tt, sql: +sql.value, aprsConfigIndex: Number(aprs.value) });
     }

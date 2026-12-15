@@ -96,7 +96,8 @@ The `.bin` files are also on the
 **[ta8bmo.github.io/OpenGD77-TA8BMO/cps.html](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)**:
 read and write the codeplug in the browser, edit channels, zones and contacts,
 import contacts from RadioID, use CSV. It downloads a backup before every write
-and never touches the calibration.
+and never touches the calibration. In **Radio settings** you choose how each VFO
+starts: where it was left at power-off, or always on a frequency you set.
 
 ## Phone app (TA8BMO Link)
 
@@ -249,6 +250,8 @@ dokunur. Aynı araçta **2** eski sürücüyü geri getirir. Linux ve macOS'ta g
 **[ta8bmo.github.io/OpenGD77-TA8BMO/cps.html](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)**:
 kodplug tarayıcıda okunur ve yazılır; kanallar, zonlar ve kişiler düzenlenir, kişiler
 RadioID'den alınır, CSV desteklenir. Her yazmadan önce yedek indirir, kalibrasyona dokunmaz.
+**Telsiz ayarları** sekmesinde her VFO'nun nasıl açılacağı seçilir: kapandığı frekansta ya da
+her açılışta sizin yazdığınız frekansta.
 
 ### Telefon uygulaması (TA8BMO Link)
 

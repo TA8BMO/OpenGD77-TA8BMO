@@ -146,3 +146,6 @@ body:has(#editor.expanded),body:has(#editDialog[open]) { overflow:hidden; }
 #editor .radio-actions .banner { margin:0 auto 0 0; }
 #editor .radio-grid .hint { margin:8px 0 16px; line-height:1.5; }
 @media(max-width:760px) { #editor .radio-grid { grid-template-columns:1fr; } #editor .radio-actions { grid-column:auto; align-items:stretch; flex-direction:column; } #editor .radio-actions .banner { margin:0; } }
+
+/* Locked while the radio is being read or written */
+#editor.locked { opacity: .55; pointer-events: none; }

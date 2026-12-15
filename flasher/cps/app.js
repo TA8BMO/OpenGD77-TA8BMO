@@ -33,12 +33,15 @@ const CPS_TEXT = {
     openHint: 'Bir .g77 dosyası seçin; özeti gösterilir ve düzenleyicide açılır. Dosya bilgisayarınızdan çıkmaz.',
     openBtn: 'Dosya seç',
     badFile: 'Bu dosya 128 KB\'lık bir OpenGD77 kodplug dosyası değil ({n} bayt).',
+    fileBroken: 'Kodplug okunamadı; dosya bozuk olabilir. Telsize yazılmaz.',
+    fileBadChannel: 'Bir kanalın frekansı geçersiz (100–600 MHz dışında ya da boş). Telsize yazılmaz; kanalı düzeltin.',
+    fileBadContact: 'Bir kişinin DMR ID\'si geçersiz. Telsize yazılmaz; kişiyi düzeltin.',
     fileNotMduv: 'Bu dosya MD-UV380/390 kodplug\'ı olarak tanınmadı (MD-760P imzası yok). Açılabilir ve kaydedilebilir ama telsize yazılmaz.',
     fileBlank: 'Bu dosya boş (bütün baytlar aynı). Açılmadı.',
     restoreOtherLink: 'Geri yükleme yalnızca yedeğin alındığı bağlantıda yapılır. Yedek dosyası İndirilenler\'de: "Dosya aç" ile açıp yazabilirsiniz.',
     backupInFile: 'Yazmadan önce alınan yedek İndirilenler\'de: {name}. Geri dönmek için "Dosya aç" ile açıp telsize yazın.',
     legacyZonesWrite: 'Bu kodplug eski 16 kanallı bölge biçiminde. Web CPS bu biçimi yazmaz: önce resmî OpenGD77 CPS\'te açıp kaydedin.',
-    legacyZonesOpen: 'Eski 16 kanallı bölge biçimi: bölgeler yalnızca gösteriliyor, telsize yazma kapalı.',
+    legacyZonesOpen: 'Eski 16 kanallı bölge biçimi: kodplug yalnızca görüntüleniyor, düzenleme ve telsize yazma kapalı. Önce resmî OpenGD77 CPS ile açıp kaydedin.',
     writeNoChannels: 'Bu kodplug\'da hiç kanal yok. Yine de telsize yazılsın mı?',
     err_noWebSerial: 'Bu tarayıcı Web Serial desteklemiyor. Chrome veya Edge kullanın.',
     err_noPortChosen: 'Telsiz seçilmedi. Listede görünmüyorsa: telsiz açık mı, kablo takılı mı, telsiz yükleme modunda değil mi?',
@@ -66,6 +69,7 @@ const CPS_TEXT = {
     wWriting: 'Yazılıyor… %{p}',
     wVerifying: 'Doğrulanıyor… %{p}',
     wBackupSaved: 'Yedek indirildi: {name}',
+    wBackupKept: 'Önceki deneme yarım kaldığı için ilk yedek korunuyor: {name}',
     wRetried: '({n} sektör telsiz reddettiği için baştan gönderildi.)',
     writeDone: '✓ Yazıldı ve doğrulandı. Telsiz kaydedip yeniden başlıyor; bağlantı kapanacak. Yedeğiniz: {name}',
     modeMismatch: 'Kanal {n} için mod veya ayarlar uyuşmuyor. İşlem durduruldu.',
@@ -105,12 +109,15 @@ const CPS_TEXT = {
     openHint: 'Pick a .g77 file to see its summary and open it in the editor. The file does not leave your computer.',
     openBtn: 'Choose file',
     badFile: 'This is not a 128 KB OpenGD77 codeplug file ({n} bytes).',
+    fileBroken: 'The codeplug could not be read; the file may be damaged. It is not written to the radio.',
+    fileBadChannel: 'A channel has an invalid frequency (empty or outside 100–600 MHz). It is not written to the radio; fix the channel.',
+    fileBadContact: 'A contact has an invalid DMR ID. It is not written to the radio; fix the contact.',
     fileNotMduv: 'This file is not recognised as an MD-UV380/390 codeplug (no MD-760P signature). It can be opened and saved, but not written to a radio.',
     fileBlank: 'This file is blank (every byte the same). Not opened.',
     restoreOtherLink: 'A backup is restored only over the connection it was read on. The backup file is in Downloads: open it with "Open file" and write it.',
     backupInFile: 'The backup taken before writing is in Downloads: {name}. To go back, open it with "Open file" and write it to the radio.',
     legacyZonesWrite: 'This codeplug uses the old 16-channel zone layout. The Web CPS does not write it: open and save it in the official OpenGD77 CPS first.',
-    legacyZonesOpen: 'Old 16-channel zone layout: zones are shown only, writing to the radio is off.',
+    legacyZonesOpen: 'Old 16-channel zone layout: the codeplug is shown read-only; editing and writing to the radio are off. Open and save it in the official OpenGD77 CPS first.',
     writeNoChannels: 'This codeplug has no channels. Write it to the radio anyway?',
     err_noWebSerial: 'This browser has no Web Serial. Use Chrome or Edge.',
     err_noPortChosen: 'No radio chosen. If it is not in the list: is it on, is the cable in, is it out of loader mode?',
@@ -138,6 +145,7 @@ const CPS_TEXT = {
     wWriting: 'Writing… {p}%',
     wVerifying: 'Verifying… {p}%',
     wBackupSaved: 'Backup downloaded: {name}',
+    wBackupKept: 'An earlier attempt did not finish, so the first backup is kept: {name}',
     wRetried: '({n} sectors were sent again after the radio refused them.)',
     writeDone: '✓ Written and verified. The radio saves and restarts; the connection will close. Your backup: {name}',
     modeMismatch: 'Mode or settings mismatch on channel {n}. Operation stopped.',
@@ -202,6 +210,10 @@ function renderInfo() {
 }
 
 function setConnected(on) {
+  // While reading or writing, the editor and file opening are locked: the result loaded at the
+  // end can then never overwrite edits made meanwhile.
+  for (const id of ['editor', 'openBtn', 'fileInput', 'saveBtn']) { const e = $(id); if (e) e.inert = cps.busy; }
+  $('editor')?.classList.toggle('locked', cps.busy);
   $('connectBtn').hidden = on;
   $('disconnectBtn').hidden = !on;
   $('disconnectBtn').disabled = cps.busy;
@@ -313,7 +325,7 @@ async function writeRadio(restore) {
   if (restore && (!cps.backup || cps.backupLink !== cps.link)) { forgetBackup(); banner(status, 'error', t('restoreOtherLink')); return; }
   const image = restore ? cps.backup : editorCodeplug?.toImage();
   if (!image) { banner(status, 'error', t('writeNeedsCodeplug')); return; }
-  const problem = codeplugProblem(image);
+  const problem = codeplugProblem(image, !restore);
   if (problem) { banner(status, 'error', t(problem, { n: image.length })); return; }
   if (!restore && editorCodeplug && editorCodeplug.legacyZones) { banner(status, 'error', t('legacyZonesWrite')); return; }
   if (!restore && editorCodeplug && !editorCodeplug.channels.size && !window.confirm(t('writeNoChannels'))) return;
@@ -335,7 +347,11 @@ async function writeRadio(restore) {
     await link.command(3);
     await link.command(6, 4); // red LED
     await link.command(6, 2); // radio saves its current settings/VFOs into the codeplug first (as the official CPS)
-    if (!restore) {
+    if (!restore && cps.backup && cps.backupLink === link) {
+      // An earlier write on this link failed: the radio may now hold a half-written codeplug.
+      // The first backup stays the one to go back to; it is not replaced by a new read.
+      banner(status, '', t('wBackupKept', { name: cps.backupName }));
+    } else if (!restore) {
       // A fresh backup of what is in the radio right now, downloaded before anything is written.
       const backup = await readCodeplug(link, progressTo('wBackup'));
       cps.backup = backup;

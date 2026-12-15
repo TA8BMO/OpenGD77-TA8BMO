@@ -104,13 +104,22 @@ async function verifyVfos(link, written) {
 }
 
 // What a .g77 file must look like before it is written to a radio. Returns a text key, or '' when fine.
-function codeplugProblem(image) {
+// deep: also decode it and check every channel in use (both frequencies 100-600 MHz) and every
+// contact (DMR ID 1-16777215). A backup read from the radio is restored without the deep check.
+function codeplugProblem(image, deep = true) {
   if (image.length !== CODEPLUG_SIZE) return 'badFile';
   const first = image[0x80];
   let same = true;
   for (let i = 0x80; i < CODEPLUG_SIZE && same; i++) same = image[i] === first;
   if (same) return 'fileBlank';
   for (let i = 0; i < 7; i++) if (image[i] !== 'MD-760P'.charCodeAt(i)) return 'fileNotMduv';
+  if (deep && typeof Codeplug === 'function') {
+    let cp;
+    try { cp = new Codeplug(image); } catch (e) { return 'fileBroken'; }
+    const okHz = (hz) => hz >= 100e6 && hz <= 600e6;
+    for (const ch of cp.channels.values()) if (!okHz(ch.rxHz) || !okHz(ch.txHz)) return 'fileBadChannel';
+    for (const c of cp.contacts.values()) if (!(c.id >= 1 && c.id <= 16777215)) return 'fileBadContact';
+  }
   return '';
 }
 
