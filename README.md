@@ -47,6 +47,13 @@ and use your radio from your phone.
 Each channel keeps its own mode and settings. Set the mode on the radio
 (Channel Details) or in the Web CPS.
 
+## What's new in v2.0.1
+
+- **M17:** voice decoding needs far less processor time, and a decoder that falls behind can
+  no longer lock up the radio. Not tried with a real M17 signal yet: reports are welcome
+- **Voice prompts:** menu names without a recording are silent instead of playing a wrong sound
+- **Safe Pwr-On:** the radio now shows "Hold SK1 at start" before it switches off again
+
 ## What's new in v2.0
 
 - **All Mode:** P25, YSF, NXDN, M17 and D-STAR next to DMR and FM, set per channel
@@ -166,7 +173,8 @@ countries. Check what applies where you live.
 
 The OpenGD77 license applies: see [license.txt](opengd77/license.txt).
 **Commercial use is not allowed.** If you pass on a binary, pass on the license
-texts with it. The `opengd77` folder in this repository holds the source of v1.2.
+texts with it. The `opengd77` folder in this repository holds the source of v1.2. The source
+of v2.0 and later is not published at the moment.
 
 ## Support
 
@@ -208,6 +216,13 @@ menü dili yüklerken seçilir, kodplug web'den düzenlenir, telsiz telefondan k
 
 Her kanal kendi modunu ve ayarlarını saklar. Mod telsizde (Kanal Ayrıntıları) ya da
 Web CPS'te seçilir.
+
+### v2.0.1'de yeni
+
+- **M17:** ses çözme işlemciyi çok daha az yoruyor, geride kalan çözücü artık telsizi
+  kilitleyemiyor. Gerçek M17 sinyaliyle henüz denenmedi: geri bildirim bekliyorum
+- **Sesli okuma:** ses kaydı olmayan menü adları yanlış ses çalmak yerine sessiz geçiyor
+- **Güvenli açılış (Safe Pwr-On):** telsiz kapanmadan önce "SK1 basılı açın" yazıyor
 
 ### v2.0'da yeni
 
