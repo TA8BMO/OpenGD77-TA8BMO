@@ -479,6 +479,55 @@ DSTAR_CODE void dstar_tx_init(dstar_tx_t *t, const char *ur, const char *rpt1, c
 	nameFill((uint8_t *) t->text, text, DSTAR_TEXT_CHARS);
 }
 
+// A letter (as a capital) or a digit, else 0
+static DSTAR_CODE char callChar(char c)
+{
+	if ((c >= 'a') && (c <= 'z'))
+	{
+		return (char)(c - 'a' + 'A');
+	}
+	return ((((c >= 'A') && (c <= 'Z')) || ((c >= '0') && (c <= '9'))) ? c : 0);
+}
+
+DSTAR_CODE bool dstar_rpt_call(const char *text, bool inName, char out[8])
+{
+	const char *p = text;
+
+	while (*p != 0)
+	{
+		uint8_t n = 0;
+		bool digit = false;
+		bool letter = false;       // the last character is one
+		char c;
+
+		for (; (c = callChar(*p)) != 0; p++)
+		{
+			letter = (c >= 'A');
+			digit |= (letter == false);
+			if (n < 7u)
+			{
+				out[n] = c;
+			}
+			if (n < 8u)
+			{
+				n++;               // 8: too long
+			}
+		}
+		if ((n <= 7u) && (inName ? ((n >= 4u) && digit && letter) : ((n >= 3u) && (*p == 0))))
+		{
+			out[n] = 0;
+			return true;
+		}
+		if ((inName == false) || (*p == 0))
+		{
+			break;
+		}
+		p++;                       // past what is between two words
+	}
+	out[0] = 0;
+	return false;
+}
+
 DSTAR_CODE void dstar_tx_start(const dstar_tx_t *t, uint8_t out[DSTAR_TX_START_BYTES])
 {
 	uint8_t *air = &out[DSTAR_TX_START_BYTES - (DSTAR_HEADER_SYMS / 4u)];

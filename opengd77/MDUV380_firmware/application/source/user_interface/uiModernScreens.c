@@ -647,7 +647,7 @@ UM_CODE void umInfoPage(int page, const char *typed, bool raw, bool blink)
 			if (nonVolatileSettings.locationLat == SETTINGS_UNITIALISED_LOCATION_LAT)
 			{
 				umCentre(102, 34, currentLanguage->not_set, FONT_SIZE_3, UM_WHITE);
-				umCentre(80, 88, UM_T("Rakamlarla yaz ya da GPS a\347", "Type it, or use the GPS"), FONT_SIZE_1, UM_GREY);
+				umCentre(80, 88, UM_T("Rakamla yaz ya da GPS a\347", "Type it, or use the GPS"), FONT_SIZE_1, UM_GREY);
 				break;
 			}
 			buildLocationAndMaidenheadStrings(buf, locator, true);

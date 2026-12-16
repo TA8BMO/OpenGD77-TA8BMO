@@ -28,16 +28,18 @@ const record = header.match(/typedef struct\s*\{\s*char name\[16\];\s*uint32_t r
 fs.writeFileSync(path.join(out,'channel_record.h'),record[0]);
 const details=read('user_interface/menuChannelDetails');
 const save = extract(details, 'saveChanges');
+const detailsPlain = details.replace(/UM_CODE __attribute__\(\(noinline\)\) /g, '').replace(/\r/g, '');
 const shortcut = channel.match(/uint8_t mode = codeplugChannelDigitalMode\(currentChannelData\);[^]*?digModeChannelSetMode\(currentChannelData, \(mode \+ 1u\) % 7u\);/);
 if (!shortcut) throw Error('Memory channel shortcut missing');
 const parts = [
   extract(cp,'codeplugChannelDigitalMode'),
   extract(cp,'codeplugChannelClearDigitalMode'),
-  ...['digModeChannelEncode','digModeChannelSetMode','digModeChannelPrepare','digModeChannelStart'].map(n=>extract(dig,n)),
+  ...['digModeVfoMode','digModeVfoSetMode','digModeStopUnless','digModeChannelEncode','digModeChannelSetMode','digModeChannelPrepare','digModeChannelStart'].map(n=>extract(dig,n)),
   ...['abDigitalOn','abProgrammedMode','abLeaveManualDigital','abNeedsSelectedReceiver','abTransmitting','abMayRun'].map(n=>extract(ab,n)),
-  'static void abCapture(void){Side *s=&ab.side[ab.sel];s->ch=channelScreenChannelData;'+capture[0]+'}',
-  'static void uiChannelModeLoadChannelData(bool found,bool announce){assert(found);digModeChannelPrepare(currentChannelData,ab.sel+1);digModeChannelStart();}',
-  '#define DETAILS_MODE_P25 2',
+  'static void abCapture(void){Side *s=&ab.side[ab.sel];s->ch=channelScreenChannelData;if(abIsVfo(ab.sel))return;'+capture[0]+'}',
+  'static void uiChannelModeLoadChannelData(bool found,bool announce){assert(found);int n=abIsVfo(ab.sel)?-1:ab.sel+1;uiDataGlobal.currentSelectedChannelNumber=n;if(codeplugChannelDigitalMode(currentChannelData)==0)digModeStopUnless(abIsVfo(ab.sel)?digModeVfoMode(currentChannelData):0);digModeChannelPrepare(currentChannelData,n);digModeChannelStart();}',
+  details.match(/enum \{ DETAILS_MODE_FM[^\n]*/)[0].trim(),
+  ...['detailsOnVfo','detailsVfoKeepMode','menuChannelDetailsRememberMode','menuChannelDetailsApplyMode','menuChannelDetailsRestoreVfoMode'].map(n=>extract(detailsPlain,n)),
   save,
   'static void switchMode(void){'+shortcut[0]+' uiChannelModeLoadChannelData(true,false);}',
   extract(ab,'abSelect'), extract(ab,'uiAbToggle'),

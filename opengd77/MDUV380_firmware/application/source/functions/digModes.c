@@ -27,6 +27,7 @@
 #include <stddef.h>
 #include "functions/digModes.h"
 #include "functions/p25Trunk.h"
+#include "functions/rfDstar.h"
 #include "hardware/EEPROM.h"
 
 extern bool spiFlashInitHasFailed;   // applicationMain.c
@@ -35,6 +36,8 @@ extern bool spiFlashInitHasFailed;   // applicationMain.c
 // software writes neither the settings nor this
 #define DIGM_ADDRESS         0x6100
 #define DIGM_MAGIC           0x314D4754u   // "TGM1": another one when digModes_t changes
+#define DIGM_RPT_ADDRESS     0x6120        // digDstarRpt_t; the next one in use is the Morse log, 0x6400
+#define DIGM_RPT_MAGIC       0x31525444u   // "DTR1"
 #define DIGM_DST_MAGIC       0x31534454u   // "TDS1": the same for digDstar_t
 
 // In CCM, not cleared at start-up: digModesLoad() runs before anything reads it
@@ -42,8 +45,12 @@ __attribute__((section(".ccmnoload"))) static digModes_t dm;
 __attribute__((section(".ccmnoload"))) static bool dmDirty;
 __attribute__((section(".ccmnoload"))) static digModes_t channelSettings;
 static bool usingChannelSettings;
+__attribute__((section(".ccmnoload"))) static digDstarRpt_t rpt;
+__attribute__((section(".ccmnoload"))) static bool rptDirty;
 
 _Static_assert((offsetof(digModes_t, ds) == 16u) && (sizeof(digDstar_t) == 12u) && (sizeof(digModes_t) == 28u), "digModes_t: not the size the flash has");
+
+_Static_assert((sizeof(digDstarRpt_t) == 16u) && ((DIGM_ADDRESS + sizeof(digModes_t)) <= DIGM_RPT_ADDRESS), "digDstarRpt_t: not the size or the place the flash has");
 
 static uint16_t digmCrcOf(const uint8_t *p, uint32_t n)
 {
@@ -85,6 +92,57 @@ static void digmDsDefaults(void)
 	dm.ds.reflModule = 2u;
 }
 
+static bool digmRptValid(const digDstarRpt_t *r)
+{
+	return ((r->magic == DIGM_RPT_MAGIC) && (r->crc == digmCrcOf((const uint8_t *) r, offsetof(digDstarRpt_t, crc))) &&
+			(r->mode < DIGM_RPT_MODES) && (r->call[sizeof(r->call) - 1u] == 0));
+}
+
+static void digmRptDefaults(void)
+{
+	memset(&rpt, 0, sizeof(rpt));      // DIGM_RPT_OWN: as it was before there was a choice
+	rpt.magic = DIGM_RPT_MAGIC;
+}
+
+const digDstarRpt_t *digModesDstarRpt(void)
+{
+	return &rpt;
+}
+
+int digModesDstarRptPick(const char *channelName, bool shift, char out[8])
+{
+	if ((rpt.mode == DIGM_RPT_NAME) && dstar_rpt_call(channelName, true, out))
+	{
+		return 1;
+	}
+	if ((rpt.mode == DIGM_RPT_OWN) || (shift == false))
+	{
+		return 0;
+	}
+	return (((rpt.mode == DIGM_RPT_CALL) && dstar_rpt_call(rpt.call, false, out)) ? 1 : -1);
+}
+
+void digModesSetDstarRpt(uint32_t mode, const char *call)
+{
+	digDstarRpt_t next = rpt;
+
+	if (mode >= DIGM_RPT_MODES)
+	{
+		return;
+	}
+	next.mode = (uint8_t) mode;
+	memset(next.call, 0, sizeof(next.call));
+	for (uint8_t i = 0; (i < (sizeof(next.call) - 1u)) && (call[i] != 0); i++)
+	{
+		next.call[i] = call[i];
+	}
+	if (memcmp(&next, &rpt, offsetof(digDstarRpt_t, crc)) != 0)
+	{
+		rpt = next;
+		rptDirty = true;
+	}
+}
+
 static bool digmValid(const digModes_t *r)
 {
 	return ((r->magic == DIGM_MAGIC) && (r->crc == digmCrc(r)) &&
@@ -105,7 +163,9 @@ void digModesDefaults(void)
 {
 	digmDefaults();
 	digmDsDefaults();
+	digmRptDefaults();
 	dmDirty = true;
+	rptDirty = true;
 }
 
 void digModesLoad(void)
@@ -120,6 +180,11 @@ void digModesLoad(void)
 	{
 		digmDsDefaults();
 	}
+	if ((EEPROM_Read(DIGM_RPT_ADDRESS, (uint8_t *) &rpt, (int) sizeof(rpt)) == false) || (digmRptValid(&rpt) == false))
+	{
+		digmRptDefaults();
+	}
+	rptDirty = false;
 	dmDirty = false;               // the defaults are not written until something is set
 }
 
@@ -134,6 +199,15 @@ bool digModesSave(void)
 			return false;
 		}
 		dmDirty = false;
+	}
+	if (rptDirty && (spiFlashInitHasFailed == false))
+	{
+		rpt.crc = digmCrcOf((const uint8_t *) &rpt, offsetof(digDstarRpt_t, crc));
+		if (EEPROM_Write(DIGM_RPT_ADDRESS, (uint8_t *) &rpt, (int) sizeof(rpt)) == false)
+		{
+			return false;
+		}
+		rptDirty = false;
 	}
 	return true;
 }

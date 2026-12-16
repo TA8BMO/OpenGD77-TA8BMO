@@ -70,6 +70,27 @@ typedef struct
 	digDstar_t ds;
 } digModes_t;
 
+// D-STAR: whose callsign the header's repeater fields carry. A real repeater (and a hotspot of another station) takes
+// only its own; a record of its own after digModes_t, so that one stays as it is
+#define DIGM_RPT_OWN         0u        // the radio's: one's own hotspot
+#define DIGM_RPT_NAME        1u        // the one in the channel's name
+#define DIGM_RPT_CALL        2u        // call, on a frequency with a shift; without one the radio's own
+#define DIGM_RPT_MODES       3u
+
+typedef struct
+{
+	uint32_t magic;
+	char call[8];                      // up to 7 capitals and digits, then zeros
+	uint8_t mode;                      // DIGM_RPT_*
+	uint8_t spare;                     // 0
+	uint16_t crc;
+} digDstarRpt_t;
+
+const digDstarRpt_t *digModesDstarRpt(void);
+// For a transmission on a channel of this name, with a shift or without: 1 out is the repeater's callsign, 0 the radio's
+// own goes out, -1 there is none to send
+int digModesDstarRptPick(const char *channelName, bool shift, char out[8]);
+void digModesSetDstarRpt(uint32_t mode, const char *call);   // not a mode there is: not taken
 void digModesLoad(void);                   // at start-up, with the settings
 void digModesDefaults(void);               // with the settings' reset; saved by the digModesSave() after it
 bool digModesSave(void);                   // into the flash, when something changed since

@@ -88,46 +88,74 @@ UM_CODE __attribute__((noinline)) static void detailsModeStep(int inc)
 	tmpChannel.chMode = ((m == DETAILS_MODE_FM) ? RADIO_MODE_ANALOG : RADIO_MODE_DIGITAL);
 }
 
-UM_CODE __attribute__((noinline)) void menuChannelDetailsRememberMode(void)
+// The VFO in use: on the VFO screen, or as side B of the channel screen.
+UM_CODE __attribute__((noinline)) static bool detailsOnVfo(void)
 {
-	if (codeplugChannelDigitalMode(currentChannelData) == 0)
+	return (uiDataGlobal.currentSelectedChannelNumber == CH_DETAILS_VFO_CHANNEL);
+}
+
+UM_CODE __attribute__((noinline)) static void detailsVfoKeepMode(int m)
+{
+	uint8_t mode = ((m >= DETAILS_MODE_P25) ? (uint8_t) m : 0);
+
+	if (digModeVfoMode(currentChannelData) != mode)
 	{
-		digModesSetBootMode((uint32_t) detailsModeRunning()); // FM, DMR: 0
+		digModeVfoSetMode(currentChannelData, mode);
+		settingsSetVFODirty();
+		uiAbVfoStore();
 	}
 }
 
+UM_CODE __attribute__((noinline)) void menuChannelDetailsRememberMode(void)
+{
+	if (detailsOnVfo())
+	{
+		detailsVfoKeepMode(detailsModeRunning());
+	}
+}
+
+// The channel or VFO screen has loaded its channel: the digital mode that goes with it. A channel's own was started by
+// the channel loader; a VFO has the one it was left in, and not what the other VFO or the channel before it was using.
 UM_CODE __attribute__((noinline)) void menuChannelDetailsApplyMode(void)
 {
-	static bool booted = false;
-	bool atBoot = false;
-	int m = detailsModePending;
+	int m = detailsModePending; // chosen in Channel Details just now, else -1
+	int want = 0;
 	bool on = false;
 
 	detailsModePending = -1;
 	if (codeplugChannelDigitalMode(currentChannelData) != 0)
 	{
-		booted = true; // The channel loader has already started the saved mode.
-		return;
+		return; // The channel loader has already started the saved mode.
 	}
-	if (booted == false)
+	if (detailsOnVfo())
 	{
-		// The first channel / VFO screen after power-on: the digital mode chosen last
-		booted = true;
-		if (m < 0)
+		if (m >= 0)
 		{
-			m = digModesBootMode();
-			atBoot = true;
+			detailsVfoKeepMode(m);
+		}
+		else if ((digModesBootMode() != 0) && (currentChannelData->chMode == RADIO_MODE_DIGITAL))
+		{
+			detailsVfoKeepMode(digModesBootMode()); // up to the first v2.0.1 there was one mode for both VFOs
+		}
+		digModesSetBootMode(0);
+		want = digModeVfoMode(currentChannelData);
+	}
+	if (p25ModeIsOn())
+	{
+		if (detailsModeRunning() == want)
+		{
+			return;
+		}
+		if (trxGetMode() == RADIO_MODE_DIGITAL) // on FM it ends by itself
+		{
+			p25ModeStop();
 		}
 	}
-	if ((m >= 0) && (m < DETAILS_MODE_P25) && (atBoot == false))
-	{
-		digModesSetBootMode(0); // FM or DMR chosen in Channel Details
-	}
-	if ((m < DETAILS_MODE_P25) || (trxGetMode() != RADIO_MODE_DIGITAL))
+	if ((want < DETAILS_MODE_P25) || (trxGetMode() != RADIO_MODE_DIGITAL))
 	{
 		return;
 	}
-	switch (m)
+	switch (want)
 	{
 		case DETAILS_MODE_P25:   on = p25ModeStart();   break;
 		case DETAILS_MODE_C4FM:  on = c4fmModeStart();  break;
@@ -138,15 +166,28 @@ UM_CODE __attribute__((noinline)) void menuChannelDetailsApplyMode(void)
 	if (on)
 	{
 		lastHeardClearLastID();
-		if (atBoot == false)
-		{
-			digModesSetBootMode((uint32_t) m);
-		}
 	}
-	else if (atBoot == false)
+	else if (m >= 0)
 	{
 		soundSetMelody(MELODY_ERROR_BEEP); // stays on DMR
 	}
+}
+
+// Called while nothing happens: the monitor, the spectrum, a DTMF call or a busy decoder can leave the VFO on DMR. The
+// channel screen does the same for a channel with a mode of its own.
+UM_CODE __attribute__((noinline)) bool menuChannelDetailsRestoreVfoMode(void)
+{
+	static uint32_t lastTry = 0;
+
+	if ((detailsOnVfo() == false) || p25ModeIsOn() || uiDataGlobal.Scan.active || uiDataGlobal.Scan.toneActive || monitorModeData.isEnabled ||
+			uiDataGlobal.DTMFContactList.isKeying || trxTransmissionEnabled || trxIsTransmitting || (settingsUsbMode == USB_MODE_HOTSPOT) ||
+			(trxGetMode() != RADIO_MODE_DIGITAL) || (digModeVfoMode(currentChannelData) == 0) || ((ticksGetMillis() - lastTry) < 750U))
+	{
+		return false;
+	}
+	lastTry = ticksGetMillis();
+	menuChannelDetailsApplyMode();
+	return p25ModeIsOn();
 }
 
 static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate);
@@ -1976,7 +2017,7 @@ static void toneProbeRight(void)
 		TxCSSType = codeplugGetCSSType(tone);
 		TxCSSIndex = cssGetToneIndex(tone, TxCSSType);
 		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000,
-				LANG7("TX CSS, Yesil:kaydet", "TX CSS, Green:keep", "TX CSS, Verde:guardar", "TX CSS, \xC7\xE5\xEB:\xF1\xEE\xF5\xF0.", "TX CSS, Gr\xFCn:speich.", "TX CSS, Vert:garder", "TX CSS, Verde:manter"), false);
+				LANG7("TX CSS Ye\x96il:kaydet", "TX CSS Green:keep", "TX CSS Verde:guarda", "TX CSS \xC7\xE5\xEB:\xF1\xEE\xF5\xF0.", "TX CSS Gr\xFCn:speich.", "TX CSS Vert:garder", "TX CSS Verde:manter"), false);
 		return;
 	}
 

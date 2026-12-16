@@ -2060,6 +2060,7 @@ void codeplugGetVFO_ChannelData(struct_codeplugChannel_t *vfoBuf, Channel_t VFON
 	vfoBuf->rxTone = codeplugCSSToInt(vfoBuf->rxTone);
 	vfoBuf->NOT_IN_CODEPLUG_flag = ((VFONumber == CHANNEL_VFO_A) ? 0x01 : ((VFONumber == CHANNEL_VFO_B) ? 0x03 : 0x00));
 	vfoBuf->NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 = -1;
+	codeplugChannelClearDigitalMode(vfoBuf); // left by a P25 ... D-STAR channel copied to the VFO: only a channel can have it
 
 	if (vfoBuf->sql > 21U)
 	{
@@ -2095,9 +2096,41 @@ void codeplugConvertChannelInternalToCodeplug(struct_codeplugChannel_t *codeplug
 	codeplugChannel->rxTone = codeplugIntToCSS(internalChannel->rxTone);
 }
 
+// Whether the zone in this slot makes sense in a layout with that many channels per zone.
+__attribute__((section(".hiconst.channelMode"), noinline))
+static bool codeplugZoneSlotLooksValid(int slot, int channelsPerZone)
+{
+	struct_codeplugZone_t zone;
+	int size = (16 + ((int)sizeof(uint16_t) * channelsPerZone));
+
+	if (EEPROM_Read(CODEPLUG_ADDR_EX_ZONE_LIST + (slot * size), (uint8_t *)&zone, size) == false)
+	{
+		return false;
+	}
+
+	if (((uint8_t)zone.name[0] < 0x20) || ((uint8_t)zone.name[0] == 0xFF))
+	{
+		return false;
+	}
+
+	for (int i = 0; i < channelsPerZone; i++)
+	{
+		if (zone.channels[i] > CODEPLUG_CHANNELS_MAX)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+__attribute__((section(".hiconst.channelMode"), noinline))
 void codeplugInitChannelsPerZone(void)
 {
 	uint8_t buf[16];
+	uint8_t used[CODEPLUG_EX_ZONE_INUSE_PACKED_DATA_SIZE];
+	int valid16 = 0;
+	int valid80 = 0;
+
 	// 0x806F is the last byte of the name of the second Zone if 16 channels per zone
 	// And because the CPS terminates the zone name with 0xFF, this will be 0xFF if its a 16 channel per zone schema
 	// If the zone has 80 channels per zone this address will be the upper byte of the channel number and because the max channels is 1024
@@ -2105,9 +2138,34 @@ void codeplugInitChannelsPerZone(void)
 
 	// Note. I tried to read just 1 byte but it crashed. So I am now reading 16 bytes and checking the last one
 	EEPROM_Read(0x8060, (uint8_t *)buf, 16);
-	if ((buf[15] >= 0x00) && (buf[15] <= 0x04))
+	if (buf[15] <= 0x04)
 	{
 		codeplugChannelsPerZone = 80;// Must be the new 80 channel per zone format
+		return;
+	}
+
+	// TA8BMO: with the first zone not in use the byte says nothing: in the 80 channel format it is then whatever the
+	// deleted zone left there (0xFF from the Web CPS up to v2.0.1), and every zone was read from the wrong place.
+	// The zones that are in use tell which format it is, and with none at all it is the one the CPS uses (a table with
+	// every in-use bit set and no zone in it, see codeplugZonesInitCache(), is one with none).
+	if ((EEPROM_Read(CODEPLUG_ADDR_EX_ZONE_INUSE_PACKED_DATA, used, sizeof(used)) == false) ||
+			(((used[0] & 0x01) != 0) && codeplugZoneSlotLooksValid(0, 16)))
+	{
+		return;
+	}
+
+	for (int s = 1; s < (int)CODEPLUG_ZONES_MAX; s++)
+	{
+		if (((used[s / 8] >> (s % 8)) & 0x01) != 0)
+		{
+			valid16 += (codeplugZoneSlotLooksValid(s, 16) ? 1 : 0);
+			valid80 += (codeplugZoneSlotLooksValid(s, 80) ? 1 : 0);
+		}
+	}
+
+	if ((valid80 > valid16) || ((valid80 == 0) && (valid16 == 0)))
+	{
+		codeplugChannelsPerZone = 80;
 	}
 }
 

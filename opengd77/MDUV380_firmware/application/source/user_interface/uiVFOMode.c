@@ -249,6 +249,7 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 		}
 #endif
 
+		digModeStopUnless(digModeVfoMode(currentChannelData)); // the other VFO's mode does not come along
 		digModeChannelPrepare(NULL, 0); // Leaving a programmed channel restores the global All Mode settings.
 		radioSetTRxDevice(RADIO_DEVICE_PRIMARY);
 		trxSetFrequency(currentChannelData->rxFreq, currentChannelData->txFreq, (((currentChannelData->chMode == RADIO_MODE_DIGITAL) && codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_FORCE_DMO)) ? DMR_MODE_DMO : DMR_MODE_AUTO));
@@ -332,6 +333,11 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 
 		if (ev->events == NO_EVENT)
 		{
+			if (menuChannelDetailsRestoreVfoMode())
+			{
+				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // Redraw will happen just below
+			}
+
 			// We are entering digits, so update the screen as we have a cursor to blink
 			if ((uiDataGlobal.FreqEnter.index > 0) && ((ev->time - curm) > 300))
 			{
@@ -2059,7 +2065,7 @@ static void handleEvent(uiEvent_t *ev)
 				}
 
 #if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S) || defined(PLATFORM_DM1801A) || defined(PLATFORM_MD9600) || defined(PLATFORM_MDUV380) || defined(PLATFORM_MD380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
-				if (uiAbKeysActive())
+				if (uiAbKeysActive() && (uiAbOtherIsDigital() == false))
 				{
 					if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0)
 					{
@@ -2070,7 +2076,7 @@ static void handleEvent(uiEvent_t *ev)
 				}
 				if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0)
 				{
-					// No A/B screen: VFO A <-> B, as a long Red did before
+					// No A/B screen, or a VFO in P25 ... D-STAR: the VFO screen starts again on the other one, in its own mode
 					settingsSet(nonVolatileSettings.currentVFONumber, (1 - nonVolatileSettings.currentVFONumber));
 					currentChannelData = &settingsVFOChannel[nonVolatileSettings.currentVFONumber];
 					uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
@@ -2984,6 +2990,8 @@ static bool validateNewChannel(void)
 			memset(&tempChannel.name, 0xFF, sizeof(tempChannel.name));
 			memcpy(&tempChannel.name, nameBuf, strlen(nameBuf));
 
+			digModeVfoSetMode(&tempChannel, 0); // the VFO's mark means nothing on a channel
+
 			// change the TS on the new channel to whatever the radio is currently set to.
 			codeplugChannelSetFlag(&tempChannel, CHANNEL_FLAG_TIMESLOT_TWO, ((currentTS != 0) ? 1 : 0));
 
@@ -3032,6 +3040,7 @@ static bool validateNewChannel(void)
 			channelScreenChannelData.rxFreq = 0; // NOT SURE IF THIS IS NECESSARY... Flag to the Channel screen that the channel data is now invalid and needs to be reloaded
 			uiDataGlobal.VoicePrompts.inhibitInitial = true;
 			tsSetManualOverride(((Channel_t) CHANNEL_CHANNEL), (currentTS + 1)); //copy current TS
+			uiChannelModeSetTsOwner(newChannelIndex); // it belongs to the channel just saved
 
 			// Just override TG/PC blindly, if not already set
 			if (nonVolatileSettings.overrideTG == 0)
@@ -3445,6 +3454,14 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 					return;
 
 				case VFO_SCREEN_QUICK_MENU_DUAL_SCAN:
+					// P25 ... D-STAR keep the receiver to themselves, as on the A/B screen: nothing can take turns with them
+					if ((digModeVfoMode(&settingsVFOChannel[CHANNEL_VFO_A]) != 0) || (digModeVfoMode(&settingsVFOChannel[CHANNEL_VFO_B]) != 0))
+					{
+						uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000,
+								LANG7("Bu modda olmaz", "Not in this mode", "No en este modo", "\xCD\xE5 \xE2 \xFD\xF2\xEE\xEC \xF0\xE5\xE6\xE8\xEC\xE5", "Nicht in dem Modus", "Pas dans ce mode", "N\xE3o neste modo"), true);
+						menuQuickVFOExitStatus |= MENU_STATUS_ERROR;
+						return;
+					}
 					uiDataGlobal.Scan.active = true;
 					uiDataGlobal.Scan.stepTimeMilliseconds = settingsGetScanStepTimeMilliseconds();
 					uiDataGlobal.Scan.dwellTime = 135;// for Dual Watch, use a larger step time than normally scanning, and which does not synchronise with the DMR 30ms timeslots
@@ -4489,7 +4506,7 @@ static void scanning(void)
 
 		if (trxGetMode() == RADIO_MODE_DIGITAL)
 		{
-			if(uiDataGlobal.Scan.stepTimeMilliseconds > 150)				// if >150ms use DMR Slow mode
+			if((uiDataGlobal.Scan.stepTimeMilliseconds > 150) && (p25ModeIsOn() == false))	// if >150ms use DMR Slow mode (P25 ... D-STAR: by the carrier, the DMR engine sees nothing)
 			{
 				//DMR Slow MOde
 				if (((nonVolatileSettings.dmrCcTsFilter & DMR_TS_FILTER_PATTERN)
@@ -5276,6 +5293,7 @@ menuStatus_t menuCloseCall(uiEvent_t *ev, bool isFirstRun)
 
 			currentChannelData->rxFreq = ns.hitFreq;
 			currentChannelData->txFreq = ns.hitFreq;
+			digModeVfoSetMode(currentChannelData, 0); // FM or DMR was found
 			if (dmr && (uiDataGlobal.dmrDisabled == false))
 			{
 				currentChannelData->chMode = RADIO_MODE_DIGITAL;

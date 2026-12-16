@@ -3,7 +3,9 @@
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry), MIT licence:
 // LICENSE.RadioFoundry next to this file. Only the include paths are changed, air_softmodem_rx_fit (the board's tap description) is left out,
 // (TA8BMO) two-level patterns have a tolerance of their own (Q_MAX_2), and (for M17's 8-symbol syncs) while locked, commit() takes no sync well under the lock's level or off a
-// symbol grid two syncs agreed on.
+// symbol grid two syncs agreed on. (TA8BMO) search() takes the patterns' levels from a table made at the open and reads
+// no more of the line than the longest pattern needs: M17's syncs have so few large steps that the gate lets about every
+// other sample through, and the search took more of the processor than all the rest of the receiver. Same results.
 // The soft modem's receiver (air_softmodem.h, docs/spec/air-interface.md 6).
 //
 // Input samples -> minus the tap's offset -> polyphase interpolator to five samples per symbol -> integrate and
@@ -66,6 +68,16 @@ static const int16_t interp[PHASES][TAPS] = {
 	{     42,   -189,   -130,  14382,   3021,   -884,    143,     -1 },
 	{     70,   -394,    735,  14707,   1791,   -630,    105,      0 },
 };
+
+// (TA8BMO) What search() needs of each pattern, worked out once at the open: its levels from the last symbol back, their
+// sum, and nsyms x the sum of their squares less the square of their sum. Not in the receiver's state: that memory is
+// shared and full, and there is one receiver
+static struct {
+	int8_t e[AIR_SYNCS_MAX][AIR_SYNC_SYMS_MAX];
+	int16_t s1[AIR_SYNCS_MAX];
+	int32_t det[AIR_SYNCS_MAX];
+	uint8_t longest;		// the longest pattern's symbols
+} pat;
 
 static uint32_t gcd32(uint32_t a, uint32_t b)
 {
@@ -138,6 +150,7 @@ bool air_softmodem_rx_open(air_softmodem_t *m, const air_profile_t *p, uint32_t 
 	if ((p->levels != 2 && p->levels != 4) || !rate_ok(p, rate_hz, &step, &den))
 		return false;
 	memset(m, 0, sizeof *m);
+	pat.longest = 0;
 	m->p = p;
 	m->out = out;
 	m->ctx = ctx;
@@ -171,9 +184,14 @@ bool air_softmodem_rx_open(air_softmodem_t *m, const air_profile_t *p, uint32_t 
 
 			s1 = (int16_t)(s1 + e);
 			s2 = (int16_t)(s2 + e * e);
+			pat.e[i][s->nsyms - 1 - k] = e;
 		}
 		if (s->nsyms * s2 - s1 * s1 <= 0)
 			continue;	// one level only: nothing to fit
+		pat.s1[i] = s1;
+		pat.det[i] = s->nsyms * s2 - s1 * s1;
+		if (s->nsyms > pat.longest)
+			pat.longest = s->nsyms;
 		m->valid |= (uint8_t)(1u << i);
 		// The gate's bits: bit j is the step from the symbol j + 1 back to the symbol j back
 		for (unsigned j = 0; j + 1 < s->nsyms && j < 16; j++) {
@@ -336,6 +354,7 @@ static void commit(air_softmodem_t *m, uint8_t back, uint16_t q_next)
 
 // Fit the symbol-spaced samples that end `back` samples before the line's newest to every pattern; returns the
 // least error (past Q_MAX too: the sides of a peak place its bottom), Q_NONE when no pattern's slope is there
+__attribute__((optimize("O2", "unroll-loops")))
 static uint16_t search(const air_softmodem_t *m, unsigned back, uint8_t *which, int16_t *lvl, int16_t *off)
 {
 	int8_t x[AIR_SYNC_SYMS_MAX];
@@ -349,7 +368,7 @@ static uint16_t search(const air_softmodem_t *m, unsigned back, uint8_t *which, 
 	// x[k]: the sample k symbols back
 	if (at < 0)
 		at += LINE;
-	for (unsigned k = 0; k < AIR_SYNC_SYMS_MAX; k++) {
+	for (unsigned k = 0, kn = pat.longest; k < kn; k++) {
 		x[k] = m->line[at];
 		at -= SPS;
 		if (at < 0)
@@ -357,7 +376,8 @@ static uint16_t search(const air_softmodem_t *m, unsigned back, uint8_t *which, 
 	}
 	for (unsigned i = 0; valid >> i; i++) {
 		const air_sync_t *s = &p->sync[i];
-		int32_t n = s->nsyms, sxe = 0, s1 = 0, s2 = 0, det, num, a, b, r, a2;
+		const int8_t *e = pat.e[i];
+		int32_t n = s->nsyms, sxe = 0, s1 = pat.s1[i], det = pat.det[i], num, a, b, r, a2;
 		uint32_t q;
 
 		if (!(valid >> i & 1))
@@ -368,14 +388,8 @@ static uint16_t search(const air_softmodem_t *m, unsigned back, uint8_t *which, 
 				sx += x[k];
 			summed = s->nsyms;
 		}
-		for (int k = 0; k < n; k++) {
-			int e = air_sym_level(air_sym_get(s->syms, (uint16_t)k));
-
-			sxe += x[n - 1 - k] * e;
-			s1 += e;
-			s2 += e * e;
-		}
-		det = n * s2 - s1 * s1;
+		for (int k = 0; k < n; k++)
+			sxe += x[k] * e[k];
 		num = n * sxe - s1 * sx;
 		// Most samples stop here: no slope of the pattern's sign and size
 		if (num * 256 < lvl_min * det)

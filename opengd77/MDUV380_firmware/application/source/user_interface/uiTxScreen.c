@@ -1495,7 +1495,7 @@ static void morseShowScreen(bool sending, char preview)
 		displayPrintCentered((DISPLAY_SIZE_Y - 40), LANG7("PTT = mors yaz", "PTT = key Morse", "PTT = manipular", "PTT = \xEA\xEB\xFE\xF7 \xCC\xEE\xF0\xE7\xE5", "PTT = Morsetaste", "PTT = manipuler", "PTT = manipular"), FONT_SIZE_1);
 		displayPrintCentered((DISPLAY_SIZE_Y - 30), LANG7("Yukari/Asagi = Hiz", "Up/Down = Speed", "Arriba/Abajo = Vel.", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7 = \xD1\xEA\xEE\xF0.", "Hoch/Runter = Tempo", "Haut/Bas = Vitesse", "Cima/Baixo = Vel."), FONT_SIZE_1);
 		displayPrintCentered((DISPLAY_SIZE_Y - 20), LANG7("YESIL = Gonder", "GREEN = Send", "VERDE = Enviar", "\xC7\xC5\xCB = \xCF\xE5\xF0\xE5\xE4\xE0\xF2\xFC", "GR\xDCN = Senden", "VERT = Envoyer", "VERDE = Enviar"), FONT_SIZE_1);
-		displayPrintCentered((DISPLAY_SIZE_Y - 10), LANG7("KIRMIZI = Sil / Basili = Cikis", "RED = Delete / Hold = Exit", "ROJO=Borrar / Largo=Salir", "\xCA\xD0\xC0\xD1=\xD3\xE4\xE0\xEB / \xC4\xEE\xEB\xE3\xEE=\xC2\xFB\xF5\xEE\xE4", "ROT=L\xF6sch / Lang=Ende", "ROUGE=Effacer / Long=Sortir", "VERM.=Apagar / Longo=Sair"), FONT_SIZE_1);
+		displayPrintCentered((DISPLAY_SIZE_Y - 10), LANG7("KIRMIZI=Sil / Basili=Cikis", "RED = Delete / Hold = Exit", "ROJO=Borrar / Largo=Salir", "\xCA\xD0\xC0\xD1=\xD3\xE4\xE0\xEB / \xC4\xEE\xEB\xE3\xEE=\xC2\xFB\xF5\xEE\xE4", "ROT=L\xF6sch / Lang=Ende", "ROUGE=Effacer/Long=Sortir", "VERM.=Apagar / Longo=Sair"), FONT_SIZE_1);
 	}
 	if (uiUtilityNewScreen())
 	{
@@ -3053,7 +3053,7 @@ static void logDrawCallDetail(void)
 	logFormatTime(entry.time, buf, sizeof(buf), true);
 	displayPrintCentered(76, buf, FONT_SIZE_3);
 
-	displayPrintAt(4, 106, LOG_TR("Yukar\x93/A\x96""a\x98\x93: \xF6nceki/sonraki", "Up/Down: newer/older", "Arriba/Abajo: nueva/vieja", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7: \xED\xEE\xE2./\xF1\xF2\xE0\xF0.", "Hoch/Runter: neu/alt", "Haut/Bas: r\xE9""cent/ancien", "Cima/Baixo: nova/antiga"), FONT_SIZE_1);
+	displayPrintAt(4, 106, LOG_TR("Yuk./A\x96""a\x98\x93: \xF6nceki/sonraki", "Up/Down: newer/older", "Arriba/Abajo: nueva/vieja", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7: \xED\xEE\xE2./\xF1\xF2\xE0\xF0.", "Hoch/Runter: neu/alt", "Haut/Bas: r\xE9""cent/ancien", "Cima/Baixo: nova/antiga"), FONT_SIZE_1);
 	displayPrintAt(4, 116, LOG_TR("K\x93rm\x93z\x93: Geri", "Red: back", "Rojo: atr\xE1s", "\xCA\xF0\xE0\xF1: \xED\xE0\xE7\xE0\xE4", "Rot: zur\xFC""ck", "Rouge: retour", "Verm.: voltar"), FONT_SIZE_1);
 	displayRender();
 }
@@ -3230,7 +3230,7 @@ static void logDrawRecorderConfirm(void)
 		displayPrintCentered(40, label, FONT_SIZE_3);
 	}
 	displayPrintCentered(58, LOG_TR("silinsin mi?", "recording?", "lo grabado?", "\xE7\xE0\xEF\xE8\xF1\xE8?", "l\xF6schen?", "les enreg.?", "o gravado?"), FONT_SIZE_3);
-	displayPrintCentered(96, LOG_TR("Ye\x96il: evet  K\x93rm\x93z\x93: hay\x93r", "Green: yes  Red: no", "Verde: s\xED  Rojo: no", "\xC7\xE5\xEB: \xE4\xE0  \xCA\xF0\xE0\xF1: \xED\xE5\xF2", "Gr\xFCn: ja  Rot: nein", "Vert: oui  Rouge: non", "Verde: sim  Verm.: n\xE3o"), FONT_SIZE_1);
+	displayPrintCentered(96, LOG_TR("Ye\x96il:evet  K\x93rm\x93z\x93:hay\x93r", "Green: yes  Red: no", "Verde: s\xED  Rojo: no", "\xC7\xE5\xEB: \xE4\xE0  \xCA\xF0\xE0\xF1: \xED\xE5\xF2", "Gr\xFCn: ja  Rot: nein", "Vert: oui  Rouge: non", "Verde: sim  Verm.: n\xE3o"), FONT_SIZE_1);
 }
 
 // Top level: the switch, then the folders.
@@ -4094,13 +4094,13 @@ static void aprsMsgShowScreen(char preview)
 	displayPrintAt(2, 82, buf, FONT_SIZE_1);
 	displayThemeResetToDefault();
 
-	snprintf(buf, sizeof(buf), LANG7("%d/%d karakter   %d g\xF6""nd.", "%d/%d chars   %d sent", "%d/%d caract.  %d env.", "%d/%d \xF1\xE8\xEC\xE2.  %d \xEE\xF2\xEF\xF0.", "%d/%d Zei.   %d ges.", "%d/%d car.   %d env.", "%d/%d carac.  %d env."),
+	snprintf(buf, sizeof(buf), LANG7("%d/%d karakter  %d g\xF6""nd.", "%d/%d chars   %d sent", "%d/%d caract.  %d env.", "%d/%d \xF1\xE8\xEC\xE2.  %d \xEE\xF2\xEF\xF0.", "%d/%d Zei.   %d ges.", "%d/%d car.   %d env.", "%d/%d carac.  %d env."),
 			aprsMsgTextLen, APRS_MSG_TEXT_MAX, aprsMsgSentCount);
 	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
 	displayPrintAt(2, 94, buf, FONT_SIZE_1);
 	displayThemeResetToDefault();
 
-	displayPrintAt(2, 106, LANG7("Yukar\x93""/A\x96""a\x98""\x93"" alan  SK2 konum", "Up/Down field  SK2 pos.", "Arr/Abajo campo  SK2 pos.", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7 \xEF\xEE\xEB\xE5 SK2 \xEF\xEE\xE7", "Hoch/Runter Feld SK2 Pos", "Haut/Bas champ  SK2 pos.", "Cima/Baixo campo SK2 pos."), FONT_SIZE_1);
+	displayPrintAt(2, 106, LANG7("Yuk./A\x96""a\x98""\x93"" alan  SK2 konum", "Up/Down field  SK2 pos.", "Arr/Abajo campo  SK2 pos.", "\xC2\xE2\xE5\xF0\xF5/\xC2\xED\xE8\xE7 \xEF\xEE\xEB\xE5 SK2 \xEF\xEE\xE7", "Hoch/Runter Feld SK2 Pos", "Haut/Bas champ  SK2 pos.", "Cima/Baixo campo SK2 pos."), FONT_SIZE_1);
 	displayPrintAt(2, 115, LANG7("Ye\x96""il G\xF6""nder  K\x93""rm\x93""z\x93"" sil", "Green send  Red delete", "Verde enviar  Rojo borrar", "\xC7\xE5\xEB \xEE\xF2\xEF\xF0.  \xCA\xF0\xE0\xF1 \xF3\xE4\xE0\xEB.", "Gr\xFCn send  Rot l\xF6sch", "Vert envoi  Rouge effacer", "Verde enviar Verm. apagar"), FONT_SIZE_1);
 	displayRender();
 }
@@ -4441,7 +4441,7 @@ static void waShowScreen(char preview)
 	}
 	else
 	{
-		snprintf(buf, sizeof(buf), LANG7("%d/%d karakter   %d g\xF6""nd.", "%d/%d chars   %d sent", "%d/%d caract.  %d env.", "%d/%d \xF1\xE8\xEC\xE2.  %d \xEE\xF2\xEF\xF0.", "%d/%d Zei.   %d ges.", "%d/%d car.   %d env.", "%d/%d carac.  %d env."), waTextLen, WA_TEXT_MAX, waSentCount);
+		snprintf(buf, sizeof(buf), LANG7("%d/%d karakter  %d g\xF6""nd.", "%d/%d chars   %d sent", "%d/%d caract.  %d env.", "%d/%d \xF1\xE8\xEC\xE2.  %d \xEE\xF2\xEF\xF0.", "%d/%d Zei.   %d ges.", "%d/%d car.   %d env.", "%d/%d carac.  %d env."), waTextLen, WA_TEXT_MAX, waSentCount);
 	}
 	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
 	displayPrintAt(2, 94, buf, FONT_SIZE_1);
@@ -4740,7 +4740,7 @@ static void emailShowScreen(char preview)
 	emailDrawWrapped(textShown, 64, 92);
 	displayThemeResetToDefault();
 
-	snprintf(buf, sizeof(buf), LANG7("%d/%d karakter   %d g\xF6""nd.", "%d/%d chars   %d sent", "%d/%d caract.  %d env.", "%d/%d \xF1\xE8\xEC\xE2.  %d \xEE\xF2\xEF\xF0.", "%d/%d Zei.   %d ges.", "%d/%d car.   %d env.", "%d/%d carac.  %d env."),
+	snprintf(buf, sizeof(buf), LANG7("%d/%d karakter  %d g\xF6""nd.", "%d/%d chars   %d sent", "%d/%d caract.  %d env.", "%d/%d \xF1\xE8\xEC\xE2.  %d \xEE\xF2\xEF\xF0.", "%d/%d Zei.   %d ges.", "%d/%d car.   %d env.", "%d/%d carac.  %d env."),
 			emailTextLen, emailTextRoom(), emailSentCount);
 	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
 	displayPrintAt(2, 94, buf, FONT_SIZE_1);

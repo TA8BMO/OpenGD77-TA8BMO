@@ -40,7 +40,7 @@ static struct {
 static struct {uint8_t txPowerLevel; uint16_t UNUSED_2;} nonVolatileSettings;
 static struct {
   int currentSelectedChannelNumber; bool reverseRepeaterChannel, talkaround, displayChannelSettings; int rxBeepState;
-  struct {bool active,toneActive;} Scan;
+  struct {bool active,toneActive;} Scan; struct {bool isKeying;} DTMFContactList;
 } uiDataGlobal;
 static struct {bool isEnabled;} monitorModeData;
 static bool trxTransmissionEnabled,trxIsTransmitting;
@@ -50,8 +50,11 @@ static struct_codeplugChannel_t *currentChannelData=&channelScreenChannelData;
 static int beeps, vfoSelections, goneVfo, manualStops;
 static bool manualP25InUse;
 #define RX_BEEP_UNSET 0
+static unsigned int now; static unsigned int ticksGetMillis(void){return now;}
 
 
+static bool bIsVfo;
+static bool abIsVfo(uint8_t side){return !ab.vfo && side==1 && bIsVfo;}
 static uint8_t currentMode; static bool p25ModeIsOn(void){return currentMode!=0;}
 static void p25ModeStop(void){currentMode=0;manualP25InUse=false;manualStops++;}
 static struct_codeplugChannel_t *abChannel(uint8_t side){
@@ -68,7 +71,7 @@ static uint8_t trxGetMode(void){return currentChannelData->chMode;}
 static void uiChannelModeSaveSquelch(void){}
 static void menuPrivateCallClear(void){}
 
-static bool abApply(uint8_t side){ab.sel=side;channelScreenChannelData=ab.side[side].ch;return true;}
+static bool abApply(uint8_t side){ab.sel=side;uiDataGlobal.currentSelectedChannelNumber=abIsVfo(side)?-1:side+1;channelScreenChannelData=ab.side[side].ch;return true;}
 static void abSelectVfo(uint8_t side,bool announce){(void)side;(void)announce;vfoSelections++;}
 static void trxSetPowerFromLevel(uint8_t power){(void)power;}
 static bool abAudio(void){return false;}
@@ -172,8 +175,14 @@ static bool codeplugChannelSaveDataForIndex(int index, struct_codeplugChannel_t 
 static void codeplugChannelSetFlag(struct_codeplugChannel_t *ch, int flag, int value) {
   if(value) ch->flag4 |= flag; else ch->flag4 &= ~flag;
 }
-static void uiAbVfoStore(void) {}
-static void settingsSetVFODirty(void) {}
+static struct_codeplugChannel_t vfo[2];
+static void uiAbVfoStore(void) {if(abIsVfo(ab.sel))memcpy(&vfo[0].rxFreq,&channelScreenChannelData.rxFreq,40);}
+static int vfoDirty, bootMode;
+static void settingsSetVFODirty(void) {vfoDirty++;}
+static int digModesBootMode(void) {return bootMode;}
+static void digModesSetBootMode(uint32_t m) {bootMode=m;}
+// As the real one, seen by the mode only
+static int detailsModeRunning(void) {return currentMode ? currentMode+1 : (currentChannelData->chMode==RADIO_MODE_DIGITAL);}
 static void settingsSaveIfNeeded(bool save) {(void)save;}
 static void aprsBeaconingInvalidateFixedPosition(void) {}
 static void aprsBeaconingResetTimers(void) {}
@@ -185,6 +194,65 @@ static struct_codeplugChannel_t fromWeb(int m) {
  memcpy(&ch,rows[m],56);
  ch.chMode=ch.chMode?RADIO_MODE_DIGITAL:RADIO_MODE_ANALOG;
  return ch;
+}
+// The VFO screen starting on a VFO, in the order of uiVFOMode.c
+static void vfoStart(int v){
+ currentChannelData=&vfo[v];
+ digModeStopUnless(digModeVfoMode(currentChannelData));
+ digModeChannelPrepare(NULL,0);
+ uiDataGlobal.currentSelectedChannelNumber=CH_DETAILS_VFO_CHANNEL;
+ menuChannelDetailsApplyMode();
+}
+static void vfoChoose(int m){ // SK2+* up to mode m
+ currentChannelData->chMode=m?RADIO_MODE_DIGITAL:RADIO_MODE_ANALOG;
+ currentMode=m>1?m-1:0;
+ menuChannelDetailsRememberMode();
+}
+static void vfoModes(void){
+ detailsModePending=-1;
+ for(int a=0;a<7;a++)for(int b=0;b<7;b++){
+  memset(&ab,0,sizeof ab);ab.vfo=true;memset(vfo,0,sizeof vfo);
+  vfo[0].NOT_IN_CODEPLUG_flag=1;vfo[1].NOT_IN_CODEPLUG_flag=3;vfo[0]._UNUSED_2=vfo[1]._UNUSED_2=1;
+  currentMode=0;vfoStart(0);vfoChoose(a);vfoStart(1);vfoChoose(b);
+  for(int i=0;i<20;i++){
+   int m=(i%2)?b:a;vfoStart(i%2);
+   assert(currentMode==(m>1?m-1:0));
+   assert(codeplugChannelDigitalMode(currentChannelData)==0);
+   if(i==10){currentMode=0;i-=1;vfoStart(1);assert(currentMode==(b>1?b-1:0));i+=1;} // power cycle: nothing running, the same VFO data
+  }
+  assert((vfo[0]._UNUSED_2&3)==1&&(vfo[1]._UNUSED_2&3)==1);
+  // To a channel without a mode and back
+  currentChannelData=&channelScreenChannelData;ab.vfo=false;bIsVfo=false;channelScreenChannelData=fromWeb(1);
+  uiChannelModeLoadChannelData(true,false);menuChannelDetailsApplyMode();assert(currentMode==0);
+ }
+ // Side B of the channel screen as the VFO, against every kind of channel on A
+ for(int a=0;a<7;a++)for(int b=0;b<7;b++){
+  memset(&ab,0,sizeof ab);bIsVfo=true;ab.side[0].valid=ab.side[1].valid=true;currentMode=0;
+  struct_codeplugChannel_t v=fromWeb(b?1:0);digModeVfoSetMode(&v,b);ab.side[1].ch=v;
+  currentChannelData=&channelScreenChannelData;channelScreenChannelData=fromWeb(a);
+  uiChannelModeLoadChannelData(true,false);menuChannelDetailsApplyMode();
+  assert(currentMode==(a>1?a-1:0));
+  for(int i=0;i<20;i++){shortRed();int m=(i%2)?a:b;assert(ab.sel==1-i%2);assert(currentMode==(m>1?m-1:0));
+   if(m>=2)assert(!abMayRun());}
+  shortRed();vfoChoose(4);assert(digModeVfoMode(&channelScreenChannelData)==4);
+  shortRed();assert(currentMode==(a>1?a-1:0));shortRed();assert(currentMode==3);
+ }
+ // The single mode of earlier firmware goes to the VFO in use at power-on, once
+ memset(&ab,0,sizeof ab);ab.vfo=true;bIsVfo=false;memset(vfo,0,sizeof vfo);vfo[0].chMode=vfo[1].chMode=RADIO_MODE_DIGITAL;
+ currentMode=0;bootMode=2;vfoStart(1);assert(currentMode==1&&bootMode==0);vfoStart(0);assert(currentMode==0);vfoStart(1);assert(currentMode==1);
+ // Chosen in Channel Details
+ p25ModeStop();detailsModePending=3;vfoStart(1);assert(currentMode==2&&digModeVfoMode(&vfo[1])==3&&detailsModePending==-1);
+ // The monitor, the spectrum ... left the VFO on DMR: back by itself once nothing else has the receiver, and only then
+ for(int m=0;m<7;m++)for(int on=0;on<2;on++){
+  currentMode=0;vfoStart(0);vfoChoose(1);vfoStart(1);vfoChoose(m);currentMode=0;now+=5000;
+  bool *busy[]={&uiDataGlobal.Scan.active,&uiDataGlobal.Scan.toneActive,&monitorModeData.isEnabled,&uiDataGlobal.DTMFContactList.isKeying,&trxTransmissionEnabled,&trxIsTransmitting};
+  for(unsigned i=0;i<sizeof busy/sizeof *busy;i++){*busy[i]=true;now+=5000;assert(!menuChannelDetailsRestoreVfoMode()&&currentMode==0);*busy[i]=false;}
+  settingsUsbMode=USB_MODE_HOTSPOT;assert(!menuChannelDetailsRestoreVfoMode()&&currentMode==0);settingsUsbMode=0;
+  assert(menuChannelDetailsRestoreVfoMode()==(m>1)&&currentMode==(m>1?m-1:0));
+  assert(!menuChannelDetailsRestoreVfoMode());
+  if(on){vfoChoose(1);now+=5000;assert(!menuChannelDetailsRestoreVfoMode()&&currentMode==0);} // DMR chosen by the user stays DMR
+ }
+ currentChannelData=&channelScreenChannelData;ab.vfo=false;
 }
 int main(void){
  uiDataGlobal.currentSelectedChannelNumber=1;
@@ -261,5 +329,7 @@ int main(void){
    trxTransmissionEnabled=true;shortRed();assert(ab.sel==0);trxTransmissionEnabled=false;
  }
  assert(goneVfo==0);
- puts("PASS 49 persistent menu changes, 7 shortcut steps, failed writes, SK2 and quickkeys, 980 A/B switches, 5 manual modes, Web CPS byte agreement");
+ vfoModes();
+ assert(goneVfo==0);
+ puts("PASS 49 persistent menu changes, 7 shortcut steps, failed writes, SK2 and quickkeys, 980 A/B switches, 5 manual modes, 49 VFO A/B pairs and 49 with side B as the VFO, the mode back after the monitor or a scan, Web CPS byte agreement");
 }

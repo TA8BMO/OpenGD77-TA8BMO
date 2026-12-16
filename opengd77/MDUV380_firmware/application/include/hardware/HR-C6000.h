@@ -100,6 +100,7 @@ uint32_t HRC6000GetReceivedTgOrPcId(void);
 uint32_t HRC6000GetReceivedSrcId(void);
 void HRC6000ClearTimecodeSynchronisation(void);
 void HRC6000ClearColorCodeSynchronisation(void);
+void HRC6000PresetColorCode(void); // TA8BMO A/B: the same, but the channel's own colour code is taken as found
 void HRC6000SetTalkerAlias(const char *text);
 void HRC6000SetTalkerAliasLocation(uint32_t Lat, uint32_t Lon);
 bool HRC6000IRQHandlerIsRunning(void);

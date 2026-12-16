@@ -1251,7 +1251,7 @@ static void czRedraw(char preview)
 			break;
 		case CZ_MODE_FT_DELETE:
 			czDrawConfirmBox(CZ("K\x94\x95\x94Y\x94 S\x94L", "DELETE CONTACT", "BORRAR CONTACTO", "\xD3\xC4\xC0\xCB. \xCA\xCE\xCD\xD2\xC0\xCA\xD2", "KONTAKT L\xD6SCHEN", "EFFACER CONTACT", "APAGAR CONTATO"), cz.name,
-					CZ("Ki\x96iyi silmek", "Delete this", "Borrar", "\xD3\xE4\xE0\xEB\xE8\xF2\xFC", "Diesen Kanal", "Effacer", "Apagar"), CZ("istiyor musun?", "contact?", "este contacto?", "\xFD\xF2\xEE\xF2 \xEA\xEE\xED\xF2\xE0\xEA\xF2?", "Kontakt l\xF6schen?", "ce contact?", "este contato?"), NULL);
+					CZ("Ki\x96iyi silmek", "Delete this", "Borrar", "\xD3\xE4\xE0\xEB\xE8\xF2\xFC", "Diesen", "Effacer", "Apagar"), CZ("istiyor musun?", "contact?", "este contacto?", "\xFD\xF2\xEE\xF2 \xEA\xEE\xED\xF2\xE0\xEA\xF2?", "Kontakt l\xF6schen?", "ce contact?", "este contato?"), NULL);
 			break;
 		case CZ_MODE_ZONE_PICK:
 			czDrawZonePick();
@@ -1267,7 +1267,7 @@ static void czRedraw(char preview)
 			char name[CZ_NAME_MAX + 1];
 
 			czZoneName(cz.zoneEdit, name);
-			czDrawConfirmBox(CZ("ZONU S\x94L", "DELETE ZONE", "BORRAR ZONA", "\xD3\xC4\xC0\xCB\xC8\xD2\xDC \xC7\xCE\xCD\xD3", "ZONE L\xD6SCHEN", "EFFACER ZONE", "APAGAR ZONA"), name, CZ("Zonu silmek", "Delete this", "Borrar", "\xD3\xE4\xE0\xEB\xE8\xF2\xFC", "Diesen Kanal", "Effacer", "Apagar"), CZ("istiyor musun?", "zone?", "esta zona?", "\xFD\xF2\xF3 \xE7\xEE\xED\xF3?", "diese Zone?", "cette zone?", "esta zona?"),
+			czDrawConfirmBox(CZ("ZONU S\x94L", "DELETE ZONE", "BORRAR ZONA", "\xD3\xC4\xC0\xCB\xC8\xD2\xDC \xC7\xCE\xCD\xD3", "ZONE L\xD6SCHEN", "EFFACER ZONE", "APAGAR ZONA"), name, CZ("Zonu silmek", "Delete this", "Borrar", "\xD3\xE4\xE0\xEB\xE8\xF2\xFC", "L\xF6schen:", "Effacer", "Apagar"), CZ("istiyor musun?", "zone?", "esta zona?", "\xFD\xF2\xF3 \xE7\xEE\xED\xF3?", "diese Zone?", "cette zone?", "esta zona?"),
 					CZ("Kanallar silinmez", "Its channels are kept", "Los canales se quedan", "\xCA\xE0\xED\xE0\xEB\xFB \xEE\xF1\xF2\xE0\xED\xF3\xF2\xF1\xFF", "Kan\xE4le bleiben", "Ses canaux restent", "Os canais ficam"));
 		}
 			break;
@@ -1289,8 +1289,8 @@ static void czRedraw(char preview)
 			char name[9];
 
 			czFieldToString(cz.aprs.name, 8, name);
-			czDrawConfirmBox(CZ("APRS S\x94L", "DELETE APRS", "BORRAR APRS", "\xD3\xC4\xC0\xCB\xC8\xD2\xDC APRS", "APRS L\xD6SCHEN", "EFFACER APRS", "APAGAR APRS"), name, CZ("Ayar\x93 silmek", "Delete this", "Borrar", "\xD3\xE4\xE0\xEB\xE8\xF2\xFC", "Diesen Kanal", "Effacer", "Apagar"), CZ("istiyor musun?", "setting?", "este ajuste?", "\xFD\xF2\xF3 \xED\xE0\xF1\xF2\xF0\xEE\xE9\xEA\xF3?", "Einstellung?", "ce r\xE9glage?", "este ajuste?"),
-					CZ("Kullanan kanalda APRS kapan\x93r", "Channels using it: no APRS", "Canales que lo usan: sin APRS", "\xCA\xE0\xED\xE0\xEB\xFB \xF1 \xED\xE5\xE9: \xE1\xE5\xE7 APRS", "Kan\xE4le damit: kein APRS", "Canaux li\xE9s: sans APRS", "Canais que usam: sem APRS"));
+			czDrawConfirmBox(CZ("APRS S\x94L", "DELETE APRS", "BORRAR APRS", "\xD3\xC4\xC0\xCB\xC8\xD2\xDC APRS", "APRS L\xD6SCHEN", "EFFACER APRS", "APAGAR APRS"), name, CZ("Ayar\x93 silmek", "Delete this", "Borrar", "\xD3\xE4\xE0\xEB\xE8\xF2\xFC", "L\xF6schen:", "Effacer", "Apagar"), CZ("istiyor musun?", "setting?", "este ajuste?", "\xFD\xF2\xF3 \xED\xE0\xF1\xF2\xF0\xEE\xE9\xEA\xF3?", "Einstellung?", "ce r\xE9glage?", "este ajuste?"),
+					CZ("Kanallarda APRS kapan\x93r", "Channels using it: no APRS", "Sus canales: sin APRS", "\xCA\xE0\xED\xE0\xEB\xFB \xF1 \xED\xE5\xE9: \xE1\xE5\xE7 APRS", "Kan\xE4le damit: kein APRS", "Canaux li\xE9s: sans APRS", "Canais que usam: sem APRS"));
 		}
 			break;
 		default:

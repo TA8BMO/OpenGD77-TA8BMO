@@ -184,36 +184,38 @@ static uint16_t viterbi(const int8_t *de, uint16_t nBits, bool lsf, uint8_t *out
 	uint16_t k = 0;
 	uint16_t j = 0;
 
+	uint8_t g0[16];            // per state: the code bits of the step into it, from each of the two states before it
+	uint8_t g1[16];            // (bit 0 G1's, bit 1 G2's), worked out once and not at each of the steps
+
 	for (uint8_t s = 0; s < 16u; s++)
 	{
+		const uint8_t b = (uint8_t)(s & 1u);
+
 		m[s] = ((s == 0u) ? 0 : -100000);
+		g0[s] = (uint8_t)((outG1((uint8_t)(s >> 1), b) ? 1u : 0u) | (outG2((uint8_t)(s >> 1), b) ? 2u : 0u));
+		g1[s] = (uint8_t)((outG1((uint8_t)((s >> 1) | 8u), b) ? 1u : 0u) | (outG2((uint8_t)((s >> 1) | 8u), b) ? 2u : 0u));
 	}
 	for (uint16_t t = 0; t < steps; t++)
 	{
 		int32_t l1 = (kept(lsf, k) ? de[j++] : 0);
 		int32_t l2 = (kept(lsf, (uint16_t)(k + 1u)) ? de[j++] : 0);
-		uint16_t d = 0;
+		const int32_t step[4] = { l1 + l2, l2 - l1, l1 - l2, -l1 - l2 };
+		uint32_t d = 0;
 
 		k = (uint16_t)(k + 2u);
-		for (uint8_t s = 0; s < 16u; s++)
+		for (uint32_t s = 0; s < 16u; s++)
 		{
-			const uint8_t b = (uint8_t)(s & 1u);
-			const uint8_t p0 = (uint8_t)(s >> 1);
-			const uint8_t p1 = (uint8_t)(p0 | 8u);
-			int32_t c0 = m[p0] + (outG1(p0, b) ? -l1 : l1) + (outG2(p0, b) ? -l2 : l2);
-			int32_t c1 = m[p1] + (outG1(p1, b) ? -l1 : l1) + (outG2(p1, b) ? -l2 : l2);
+			int32_t c0 = m[s >> 1] + step[g0[s]];
+			int32_t c1 = m[(s >> 1) + 8u] + step[g1[s]];
 
 			if (c1 > c0)
 			{
-				n[s] = c1;
-				d |= (uint16_t)(1u << s);
+				c0 = c1;
+				d |= (1u << s);
 			}
-			else
-			{
-				n[s] = c0;
-			}
+			n[s] = c0;
 		}
-		dec[t] = d;
+		dec[t] = (uint16_t) d;
 		memcpy(m, n, sizeof(m));
 	}
 

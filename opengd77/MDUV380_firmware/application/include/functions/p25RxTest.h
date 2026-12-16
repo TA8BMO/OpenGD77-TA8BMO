@@ -79,6 +79,9 @@ bool digModeCallIsOther(uint32_t tgOrPc);           // a call on this one is not
 void digModeStepTarget(bool up);                    // the left and right keys
 void digModeChannelPrepare(const struct_codeplugChannel_t *channel, int channelNumber);
 void digModeChannelStart(void);
+uint8_t digModeVfoMode(const struct_codeplugChannel_t *vfo); // the digital mode this VFO was left in (2 P25 ... 6 D-STAR), 0: FM or DMR
+void digModeVfoSetMode(struct_codeplugChannel_t *vfo, uint8_t mode);
+void digModeStopUnless(uint8_t mode); // before a channel or VFO is loaded: the digital mode now on goes, unless it is this one
 void digModeChannelSetMode(struct_codeplugChannel_t *ch, uint8_t mode);
 void digModeChannelEncode(struct_codeplugChannel_t *ch, uint8_t mode);
 void p25ModeStop(void);           // back to DMR receive

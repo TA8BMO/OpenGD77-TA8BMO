@@ -303,6 +303,12 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 			}
 		}
 
+		if ((ev->events == NO_EVENT) && menuChannelDetailsRestoreVfoMode()) // side B as the VFO
+		{
+			uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+			uiChannelModeUpdateScreen(0);
+		}
+
 		if ((sqlSaveChannel > 0) && ((ticksGetMillis() - sqlSaveMs) > SQL_SAVE_DELAY_MS))
 		{
 			uiChannelModeSaveSquelch();
@@ -634,6 +640,26 @@ void uiChannelModeSaveSquelch(void)
 	sqlSaveChannel = -1;
 }
 
+// The timeslot set by hand (* key, contact list) belongs to the channel it was set on: another channel starts with the
+// timeslot of its own (GitHub issue #10). Not touched by menus, the VFO screen, PTT or a power cycle.
+#define TS_OWNER_UNKNOWN  -2 // since power on (-1 is CH_DETAILS_VFO_CHANNEL)
+static int tsOwnerChannelNumber = TS_OWNER_UNKNOWN;
+
+void uiChannelModeSetTsOwner(int channelNumber)
+{
+	tsOwnerChannelNumber = channelNumber;
+}
+
+static void tsDropOverrideOfOtherChannel(int channelNumber)
+{
+	if ((tsOwnerChannelNumber != TS_OWNER_UNKNOWN) && (tsOwnerChannelNumber != channelNumber))
+	{
+		tsSetManualOverride(CHANNEL_CHANNEL, TS_NO_OVERRIDE);
+		tsSetContactHasBeenOverriden(CHANNEL_CHANNEL, false);
+	}
+	tsOwnerChannelNumber = channelNumber;
+}
+
 void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePromptAnnouncement)
 {
 	bool rxGroupValid = true;
@@ -646,6 +672,7 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 	int previousSelectedChannelNumber = uiDataGlobal.currentSelectedChannelNumber;
 
 	uiDataGlobal.currentSelectedChannelNumber = (uiAbSelectedIsVfo() ? CH_DETAILS_VFO_CHANNEL : codeplugGetLastUsedChannelNumberInCurrentZone());
+	tsDropOverrideOfOtherChannel(uiDataGlobal.currentSelectedChannelNumber);
 
 	if (!useChannelDataInMemory)
 	{
@@ -674,6 +701,11 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 		}
 	}
 
+	if (codeplugChannelDigitalMode(currentChannelData) == 0)
+	{
+		// FM or DMR: what the VFO had on does not come along. Side B as the VFO keeps its own.
+		digModeStopUnless(uiAbSelectedIsVfo() ? digModeVfoMode(currentChannelData) : 0);
+	}
 	digModeChannelPrepare(currentChannelData, uiDataGlobal.currentSelectedChannelNumber);
 	HRC6000ClearActiveDMRID();
 
@@ -3442,6 +3474,7 @@ static bool validateOverwriteChannel(void)
 
 		uiVFOLoadContact(&vfoContact);
 		memcpy(&currentChannelData->rxFreq, &settingsVFOChannel[nonVolatileSettings.currentVFONumber].rxFreq, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE - 16);// Don't copy the name of the vfo, which are in the first 16 bytes
+		digModeVfoSetMode(currentChannelData, 0); // the VFO's mark means nothing on a channel
 		// Find out which TS was in use.
 		if ((nonVolatileSettings.overrideTG == 0) && (vfoContact.reserve1 & CODEPLUG_CONTACT_FLAG_NO_TS_OVERRIDE) == 0x00)
 		{
@@ -3703,6 +3736,8 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 					int8_t currentTS = trxGetDMRTimeSlot();
 
 					memcpy(&settingsVFOChannel[nonVolatileSettings.currentVFONumber].rxFreq, &currentChannelData->rxFreq, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE - 16);// Don't copy the name of channel, which are in the first 16 bytes
+					codeplugChannelClearDigitalMode(&settingsVFOChannel[nonVolatileSettings.currentVFONumber]);
+					digModeVfoSetMode(&settingsVFOChannel[nonVolatileSettings.currentVFONumber], codeplugChannelDigitalMode(currentChannelData)); // a P25 channel gives a P25 VFO
 					settingsVFOChannel[nonVolatileSettings.currentVFONumber].rxTone = currentChannelData->rxTone;
 					settingsVFOChannel[nonVolatileSettings.currentVFONumber].txTone = currentChannelData->txTone;
 

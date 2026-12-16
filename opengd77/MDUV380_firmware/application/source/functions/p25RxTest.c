@@ -563,9 +563,35 @@ static void nxdnvDecode(const uint8_t *vch, int16_t *pcm)
 // M17: one Codec2 3200 frame (8 bytes, half a stream frame's payload) to 160 samples
 _Static_assert(C2_FRAME_BYTES <= P25_IMBE_BYTES, "a Codec2 frame must fit the voice queue");
 _Static_assert(C2_FRAME_SAMPLES == MBE_FRAME_LEN, "a Codec2 3200 frame must be the voice ring's 20 ms");
+#define M17_REPEATS          3u       // a lost voice frame: the last good one again, half as loud each time, then silence
+static uint8_t m17vLast[C2_FRAME_BYTES];
+static uint8_t m17vRepeat = M17_REPEATS;   // how often it was repeated (M17_REPEATS: nothing to repeat)
+
+// c2 NULL: a frame that was lost on the air, or is not here in time
 static void m17vDecode(const uint8_t *c2, int16_t *pcm)
 {
-	c2_decode(&pv.c2, pcm, c2, pv.m17Scratch);
+	if (c2 != NULL)
+	{
+		memcpy(m17vLast, c2, C2_FRAME_BYTES);
+		m17vRepeat = 0;
+	}
+	else if (m17vRepeat >= M17_REPEATS)
+	{
+		memset(pcm, 0, MBE_FRAME_LEN * sizeof(int16_t));
+		return;
+	}
+	else
+	{
+		m17vRepeat++;
+	}
+	c2_decode(&pv.c2, pcm, m17vLast, pv.m17Scratch);
+	if (m17vRepeat != 0u)
+	{
+		for (uint16_t i = 0; i < MBE_FRAME_LEN; i++)
+		{
+			pcm[i] = (int16_t)(pcm[i] / (1 << m17vRepeat));
+		}
+	}
 }
 
 // The next 160 samples into pcm: silence first, then the queue; false once the call is over
@@ -583,7 +609,11 @@ static bool p25vNextFrame(int16_t *pcm)
 
 		if (p25mM17)
 		{
-			m17vDecode(pv.q[i], pcm);
+			if (pv.qErrs[i] != 0u)
+			{
+				pv.bad++;
+			}
+			m17vDecode(((pv.qErrs[i] != 0u) ? NULL : pv.q[i]), pcm);
 		}
 		else if (p25mDstar)
 		{
@@ -629,6 +659,14 @@ static bool p25vNextFrame(int16_t *pcm)
 	{
 		(void) mbe2400_dec_frame(&pvMem24, NULL, NULL, pcm);
 	}
+	else if (p25mM17)
+	{
+		if (p25t.m.ended)
+		{
+			m17vRepeat = M17_REPEATS;   // the call is over: nothing is missing
+		}
+		m17vDecode(NULL, pcm);
+	}
 	else if (p25mP25 == false)
 	{
 		memset(pcm, 0, MBE_FRAME_LEN * sizeof(int16_t));
@@ -663,6 +701,7 @@ static void p25vService(void)
 		else if (p25mM17)
 		{
 			c2_dec_init(&pv.c2);          // Codec2 the same
+			m17vRepeat = M17_REPEATS;
 		}
 		pv.wr = pv.rd = 0;
 		pv.lead = P25V_LEAD;
@@ -1460,7 +1499,17 @@ static void m17RxFrame(const air_frame_t *f, void *ctx)
 
 			if (errs > M17_ERRS_BAD)
 			{
-				p25t.m.skipped++;      // as good as random: nothing of it is played (the queue conceals it)
+				p25t.m.skipped++;      // as good as random: nothing of it is played
+				// Its place in a call is kept, so that what follows is not played early and the queue does not run
+				// dry a little more with each one: m17vDecode conceals the two voice frames
+				for (uint8_t v = 0; (p25t.m.ended == false) && (p25t.m.mute == false) && pv.playing && (v < 2u); v++)
+				{
+					if ((uint8_t)(pv.qHead - pv.qTail) < P25V_QUEUE)
+					{
+						pv.qErrs[pv.qHead % P25V_QUEUE] = 1u;
+						pv.qHead++;
+					}
+				}
 				break;
 			}
 			p25t.m.ended = false;
@@ -2261,6 +2310,37 @@ void digModeChannelEncode(struct_codeplugChannel_t *ch, uint8_t mode)
 	ch->artsInterval = extra >> 8;
 	ch->encrypt = option;
 	ch->VFOoffsetFreq = value;
+}
+
+// Each VFO keeps the digital mode it was left in, saved with the VFO. The tag is 0x60 and not a channel's 0xA0, so a
+// channel made from a VFO, or the VFO taken for a channel (A/B), is never read as a channel with settings of its own.
+__attribute__((section(".hiconst.channelMode"), noinline))
+uint8_t digModeVfoMode(const struct_codeplugChannel_t *vfo)
+{
+	uint8_t mode = (vfo->_UNUSED_2 >> 2) & 7u;
+	return ((vfo->chMode == RADIO_MODE_DIGITAL) && ((vfo->_UNUSED_2 & 0xE0u) == 0x60u) && (mode >= 2u) && (mode <= 6u)) ? mode : 0u;
+}
+
+__attribute__((section(".hiconst.channelMode"), noinline))
+void digModeVfoSetMode(struct_codeplugChannel_t *vfo, uint8_t mode)
+{
+	if ((mode >= 2u) && (mode <= 6u))
+	{
+		vfo->_UNUSED_2 = (vfo->_UNUSED_2 & 3u) | 0x60u | (mode << 2);
+	}
+	else if ((vfo->_UNUSED_2 & 0xE0u) == 0x60u)
+	{
+		vfo->_UNUSED_2 &= 3u;
+	}
+}
+
+__attribute__((section(".hiconst.channelMode"), noinline))
+void digModeStopUnless(uint8_t mode)
+{
+	if (p25ModeIsOn() && (((uint8_t)digModeKind() + 1u) != mode))
+	{
+		p25ModeStop();
+	}
 }
 
 // Mode numbers match Channel Details and Web CPS.
@@ -4057,6 +4137,19 @@ static bool dtxCallsign(char call[DSTAR_CALL_MAX + 1u])
 	return (n >= 3u);
 }
 
+// The callsign for the header's repeater fields (Dijital Modlar: DST Role). A repeater that answers only to its own
+// callsign threw ours away (GitHub issue #14); one's own hotspot has the radio's. False: none to send
+static bool dtxRepeater(char out[DSTAR_CALL_MAX + 1u])
+{
+	char name[17];
+	int pick;
+
+	memset(name, 0, sizeof(name));
+	codeplugUtilConvertBufToString(currentChannelData->name, name, 16);
+	pick = digModesDstarRptPick(name, (currentRadioDevice->currentRxFrequency != currentRadioDevice->currentTxFrequency), out);
+	return ((pick != 0) ? (pick > 0) : dtxCallsign(out));
+}
+
 static void dtxVoice(const uint8_t *voice)
 {
 	uint8_t fr[DSTAR_TX_FRAME_BYTES];
@@ -4086,6 +4179,7 @@ static void dtxVoiceFromPcm(const int16_t *raw)
 static void dtxBegin(void)
 {
 	char call[DSTAR_CALL_MAX + 1u];
+	char rpt[DSTAR_CALL_MAX + 1u];
 	char rpt1[9];
 	char rpt2[9];
 	char ur[9];
@@ -4098,9 +4192,10 @@ static void dtxBegin(void)
 	ptxMem24.buf = pv.buf;
 	mbe2400_enc_init(&ptxMem24);
 
-	(void) dtxCallsign(call);              // ptxRefusal() has checked it
-	snprintf(rpt1, sizeof(rpt1), "%-7s%c", call, (char)('A' + d->module));
-	snprintf(rpt2, sizeof(rpt2), "%-7s%c", call, 'G');
+	(void) dtxCallsign(call);              // ptxRefusal() has checked both
+	(void) dtxRepeater(rpt);
+	snprintf(rpt1, sizeof(rpt1), "%-7s%c", rpt, (char)('A' + d->module));
+	snprintf(rpt2, sizeof(rpt2), "%-7s%c", rpt, 'G');
 	switch (dstarDst)
 	{
 		case DSTAR_DST_ECHO:
@@ -4213,7 +4308,8 @@ static const char *ptxRefusal(void)
 		{
 			char call[DSTAR_CALL_MAX + 1u];
 
-			return ((dtxCallsign(call) == false) ? LANG7("\xC7""a\x98r\x93 ad\x93 yok", "No callsign", "Sin indicativo", "\xCD\xE5\xF2 \xEF\xEE\xE7\xFB\xE2\xED\xEE\xE3\xEE", "Kein Rufzeichen", "Sans indicatif", "Sem indicativo") : NULL);
+			return ((dtxCallsign(call) == false) ? LANG7("\xC7""a\x98r\x93 ad\x93 yok", "No callsign", "Sin indicativo", "\xCD\xE5\xF2 \xEF\xEE\xE7\xFB\xE2\xED\xEE\xE3\xEE", "Kein Rufzeichen", "Sans indicatif", "Sem indicativo") :
+					((dtxRepeater(call) == false) ? LANG7("R\xF6le ad\x93 yok", "No repeater call", "Sin repetidor", "\xCD\xE5\xF2 \xF0\xE5\xEF\xE8\xF2\xE5\xF0\xE0", "Kein Relaisname", "Sans relais", "Sem repetidor") : NULL));
 		}
 		case DIGMODE_P25:
 			return ((digModeTg() == 0u) ? LANG7("TG se\xE7ilmedi", "No TG selected", "TG no elegido", "TG \xED\xE5 \xE2\xFB\xE1\xF0\xE0\xED\xE0", "Keine TG", "TG non choisi", "Nenhum TG") : (((trxDMRID & 0xFFFFFFu) == 0u) ? LANG7("DMR ID yok", "No DMR ID", "Sin DMR ID", "\xCD\xE5\xF2 DMR ID", "Keine DMR-ID", "Sans DMR ID", "Sem DMR ID") : NULL));

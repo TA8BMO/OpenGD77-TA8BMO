@@ -129,6 +129,10 @@ typedef struct
 // The names filled up with spaces: ur, rpt1 and rpt2 8 characters, my 8 and suffix 4. Through a repeater or a hotspot:
 // rpt1 its callsign and module, rpt2 its gateway (the callsign and G)
 void dstar_tx_init(dstar_tx_t *t, const char *ur, const char *rpt1, const char *rpt2, const char *my, const char *suffix, const char *text);
+// A repeater's callsign in capitals, out of a text. inName: a channel's name, of which the first word that looks like a
+// callsign is taken (4 to 7 letters and digits, a digit among them, a letter last: "R70" is none); else the whole text
+// (3 to 7 letters and digits). False: there is none, and out is empty
+bool dstar_rpt_call(const char *text, bool inName, char out[8]);
 void dstar_tx_start(const dstar_tx_t *t, uint8_t out[DSTAR_TX_START_BYTES]);
 void dstar_tx_frame(dstar_tx_t *t, const uint8_t voice[DSTAR_VOICE_BYTES], uint8_t out[DSTAR_TX_FRAME_BYTES]);
 void dstar_tx_end(uint8_t out[DSTAR_TX_END_BYTES]);

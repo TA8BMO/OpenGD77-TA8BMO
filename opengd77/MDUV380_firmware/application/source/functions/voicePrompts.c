@@ -371,6 +371,12 @@ void voicePromptsAppendLanguageString(const char *languageStringAdd)
 		return;
 	}
 
+	// A text that is not in the language table (this firmware's own ones are in the code) has no sound either
+	if ((languageStringAdd < currentLanguage->LANGUAGE_NAME) || (languageStringAdd >= (currentLanguage->LANGUAGE_NAME + sizeof(stringsTable_t))))
+	{
+		return;
+	}
+
 	int prompt = NUM_VOICE_PROMPTS +
 			((languageStringAdd - currentLanguage->LANGUAGE_NAME)
 #if ! defined(HAS_COLOURS)

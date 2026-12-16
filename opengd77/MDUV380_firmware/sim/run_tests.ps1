@@ -80,6 +80,7 @@ if (-not $SkipHost)
         'test_codec2' = @("$Sim\host\test_codec2.c", "$Sim\host\sim_common.c", "$src\rfCodec2.c", "$src\rfCodec2Tab.c")
         'test_m17'   = @("$Sim\host\test_m17.c", "$Sim\host\sim_common.c", "$Sim\host\sim_c4fm.c", "$src\allModeTestFrames.c") + $objs
         'test_dstar' = @("$Sim\host\test_dstar.c", "$Sim\host\sim_common.c") + $objs
+        'test_dstar_rpt' = @("$Sim\host\test_dstar_rpt.c", "$Sim\host\sim_common.c", "$src\digModes.c") + $objs
     }
 
     $env:SIM_OUT = $Out
@@ -101,6 +102,26 @@ if (-not $SkipHost)
         Write-Line ''
     }
 
+    # The header line: every combination of its texts, none over another
+    $nodeH = Get-Command node -ErrorAction SilentlyContinue
+    if ($nodeH)
+    {
+        $output = & $nodeH.Source (Join-Path $Sim 'host\header_layout.cjs') $gcc 2>&1
+        $rc = $LASTEXITCODE
+        foreach ($l in $output) { Write-Line ([string]$l) }
+        if ($rc -ne 0) { Write-Line '[FAIL] header_layout'; $failures++ }
+    }
+    else { Write-Line '[FAIL] header_layout: node not found'; $failures++ }
+
+    # Every text in every language against the room it is drawn in
+    if ($nodeH)
+    {
+        $output = & $nodeH.Source (Join-Path $Sim 'host\text_width.cjs') 2>&1
+        $rc = $LASTEXITCODE
+        foreach ($l in $output) { Write-Line ([string]$l) }
+        if ($rc -ne 0) { Write-Line '[FAIL] text_width'; $failures++ }
+    }
+
     # Channel modes: the firmware's channel code and the Web CPS model must agree byte for byte.
     # Needs node and the Web CPS folder ($env:SIM_WEBCPS, default the web flasher checkout).
     $webcps = [Environment]::GetEnvironmentVariable('SIM_WEBCPS')
@@ -112,6 +133,11 @@ if (-not $SkipHost)
         $rc = $LASTEXITCODE
         foreach ($l in $output) { Write-Line ([string]$l) }
         if ($rc -ne 0) { Write-Line '[FAIL] channel_modes'; $failures++ }
+        # How both tell the two zone layouts apart
+        $output = & $node.Source (Join-Path $Sim 'host\zone_layout.cjs') $gcc $webcps 2>&1
+        $rc = $LASTEXITCODE
+        foreach ($l in $output) { Write-Line ([string]$l) }
+        if ($rc -ne 0) { Write-Line '[FAIL] zone_layout'; $failures++ }
     }
     else
     {

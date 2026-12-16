@@ -60,6 +60,7 @@ enum
 	DIGITAL_MENU_DST_NUM,
 	DIGITAL_MENU_DST_REFLMOD,
 	DIGITAL_MENU_P25_TRUNK,    // at the end: the quick keys keep an item's place in the list
+	DIGITAL_MENU_DST_RPT,      // D-STAR: the callsign for the repeater fields, typed in letters
 	NUM_DIGITAL_MENU_ITEMS
 };
 
@@ -67,7 +68,7 @@ static const char *const itemNames[NUM_DIGITAL_MENU_ITEMS] =
 {
 	"P25 TG", "P25 NAC", "NXDN TG", "NXDN ID", "NXDN RAN", LANG7C("NXDN Frk", "NXDN Freq", "NXDN Frec", "NXDN \xD7\xE0\xF1\xF2", "NXDN Frq", "NXDN Fr\xE9q", "NXDN Freq"), LANG7C("NXDN Tara", "NXDN Scan", "NXDN Barr.", "NXDN \xD1\xEA\xE0\xED", "NXDN Scan", "NXDN Scan", "NXDN Varr."), "YSF DG-ID", LANG7C("M17 Hedef", "M17 Dest", "M17 Dest.", "M17 \xD6\xE5\xEB\xFC", "M17 Ziel", "M17 Dest", "M17 Dest"), "M17 CAN",
 	LANG7C("DST Mod\xFCl", "DST Module", "DST M\xF3""dulo", "DST \xCC\xEE\xE4\xF3\xEB\xFC", "DST Modul", "DST Module", "DST M\xF3""dulo"), "DST Refl.", "DST Refl.No", "DST Refl.Mod",
-	"P25 Trunk"
+	"P25 Trunk", LANG7C("DST R\xF6le", "DST Rptr", "DST Repet.", "DST \xD0\xE5\xEF.", "DST Relais", "DST Relais", "DST Repet.")
 };
 
 #define TARGET_DIGITS        5u
@@ -79,6 +80,8 @@ __attribute__((section(".ccmnoload"))) static struct
 {
 	menuStatus_t exitCode;
 	digModes_t saved;                 // as it was when the menu opened
+	digDstarRpt_t savedRpt;
+	char letter;                      // DST Role: the letter the keypad is still at, 0: none
 	digModeKind_t kind;               // the # screen: the mode it was opened in
 	uint8_t dst;                      // M17: the one shown
 	char digits[TARGET_DIGITS + 1u];
@@ -277,6 +280,18 @@ static void itemValue(int item, char *buf, size_t len)
 		case DIGITAL_MENU_DST_REFLMOD:
 			snprintf(buf, len, "%c", (char)('A' + digModesGet()->ds.reflModule));
 			return;
+		case DIGITAL_MENU_DST_RPT:
+			if (digModesDstarRpt()->mode == DIGM_RPT_CALL)
+			{
+				char next[2] = { ((item == menuDataGlobal.currentItemIndex) ? dmm.letter : 0), 0 };
+
+				snprintf(buf, len, "%s%s%s", digModesDstarRpt()->call, next, (((item == menuDataGlobal.currentItemIndex) && (next[0] == 0)) ? "_" : ""));
+			}
+			else
+			{
+				snprintf(buf, len, "%s", ((digModesDstarRpt()->mode == DIGM_RPT_NAME) ? LANG7("Kanal ad\x93", "Ch. name", "Nombre can.", "\xC8\xEC\xFF \xEA\xE0\xED.", "Kanalname", "Nom canal", "Nome canal") : "Hotspot"));
+			}
+			return;
 		case DIGITAL_MENU_P25_TRUNK:
 			snprintf(buf, len, "%s", ((digModesP25Trunk() == P25_TRUNK_OFF) ? LANG7("Kapal\x93", "Off", "No", "\xC2\xFB\xEA\xEB", "Aus", "Non", "Desl.") :
 					((digModesP25Trunk() == P25_TRUNK_TG) ? LANG7("Se\xE7ili", "Selected", "Elegido", "\xC2\xFB\xE1\xF0\xE0\xED\xED\xE0\xFF", "Gew\xE4hlt", "Choisi", "Selec.") : LANG7("T\xFCm TG", "All TGs", "Todos TG", "\xC2\xF1\xE5 TG", "Alle TG", "Tous TG", "Todos TG"))));
@@ -290,6 +305,66 @@ static void itemValue(int item, char *buf, size_t len)
 	{
 		snprintf(buf, len, "%u", (unsigned) v);
 	}
+}
+
+// DST Role: a typed one is kept while another choice is shown
+static void rptStep(bool up)
+{
+	const digDstarRpt_t *r = digModesDstarRpt();
+	char call[sizeof(r->call)];
+	size_t n;
+
+	memcpy(call, r->call, sizeof(call));
+	n = strlen(call);
+	if (up)
+	{
+		digModesSetDstarRpt(((r->mode == DIGM_RPT_OWN) ? DIGM_RPT_NAME : (((r->mode == DIGM_RPT_NAME) && (n != 0u)) ? DIGM_RPT_CALL : DIGM_RPT_OWN)), call);
+	}
+	else if (r->mode != DIGM_RPT_CALL)
+	{
+		digModesSetDstarRpt(DIGM_RPT_OWN, call);
+	}
+	else
+	{
+		if (n != 0u)
+		{
+			call[--n] = 0;
+		}
+		digModesSetDstarRpt(((n != 0u) ? DIGM_RPT_CALL : DIGM_RPT_OWN), call);
+	}
+}
+
+// A letter or a digit from the keypad, as a capital. preview: it can still change. False: not one, nothing done
+static bool rptType(char c, bool preview)
+{
+	const digDstarRpt_t *r = digModesDstarRpt();
+	char call[sizeof(r->call)];
+	size_t n;
+
+	c = (char)(((c >= 'a') && (c <= 'z')) ? (c - 'a' + 'A') : c);
+	if ((((c >= 'A') && (c <= 'Z')) || ((c >= '0') && (c <= '9'))) == false)
+	{
+		dmm.letter = 0;
+		return false;
+	}
+	memset(call, 0, sizeof(call));
+	if (r->mode == DIGM_RPT_CALL)
+	{
+		memcpy(call, r->call, sizeof(call));      // else a new one starts
+	}
+	n = strlen(call);
+	if (n >= (sizeof(call) - 1u))
+	{
+		dmm.letter = 0;
+		return false;
+	}
+	dmm.letter = (preview ? c : 0);
+	if (preview == false)
+	{
+		call[n] = c;
+	}
+	digModesSetDstarRpt(DIGM_RPT_CALL, call);
+	return true;
 }
 
 static void itemStep(int item, bool up)
@@ -313,6 +388,12 @@ static void itemStep(int item, bool up)
 			break;
 		case DIGITAL_MENU_DST_REFLMOD:
 			digModesSetDstarReflModule((digModesGet()->ds.reflModule + (up ? 1u : 25u)) % 26u);
+			break;
+		case DIGITAL_MENU_DST_RPT:
+			if (dmm.letter == 0)       // else the keypad is still to send it: a moment later
+			{
+				rptStep(up);
+			}
 			break;
 		case DIGITAL_MENU_P25_TRUNK:
 			digModesSetP25Trunk((digModesP25Trunk() + (up ? 1u : (P25_TRUNK_MODES - 1u))) % P25_TRUNK_MODES);
@@ -348,6 +429,8 @@ menuStatus_t menuDigitalModes(uiEvent_t *ev, bool isFirstRun)
 			memcpy(&originalNonVolatileSettings, &nonVolatileSettings, sizeof(settingsStruct_t));
 		}
 		dmm.saved = *digModesGet();
+		dmm.savedRpt = *digModesDstarRpt();
+		dmm.letter = 0;
 		dmm.exitCode = MENU_STATUS_SUCCESS;
 
 		voicePromptsInit();
@@ -435,6 +518,7 @@ static void updateScreen(bool isFirstRun)
 	}
 
 	displayRender();
+	keypadAlphaEnable = (menuDataGlobal.currentItemIndex == DIGITAL_MENU_DST_RPT);   // the others take plain digits
 }
 
 static void applySettings(void)
@@ -487,6 +571,16 @@ static void handleEvent(uiEvent_t *ev)
 		{
 			menuDataGlobal.menuOptionsTimeout = 1000;
 		}
+	}
+
+	if ((ev->events & KEY_EVENT) && (menuDataGlobal.currentItemIndex == DIGITAL_MENU_DST_RPT) && (menuDataGlobal.menuOptionsSetQuickkey == 0) &&
+			(menuDataGlobal.menuOptionsTimeout == 0) && ((dmm.letter != 0) || (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0)) && (ev->keys.key >= ' ') && (ev->keys.key < 127) &&
+			((ev->keys.event & (KEY_MOD_PREVIEW | KEY_MOD_PRESS)) != 0))
+	{
+		menuDataGlobal.newOptionSelected = false;
+		(void) rptType((char) ev->keys.key, ((ev->keys.event & KEY_MOD_PREVIEW) != 0));
+		updateScreen(false);
+		return;
 	}
 
 	if ((ev->events & KEY_EVENT) && (menuDataGlobal.menuOptionsSetQuickkey == 0) && (menuDataGlobal.menuOptionsTimeout == 0))
@@ -566,11 +660,13 @@ static void handleEvent(uiEvent_t *ev)
 
 static void exitCallback(void *data)
 {
+	keypadAlphaEnable = false;
 	if (originalNonVolatileSettings.magicNumber != 0xDEADBEEF)
 	{
 		// Restore original settings.
 		memcpy(&nonVolatileSettings, &originalNonVolatileSettings, sizeof(settingsStruct_t));
 		digModesPut(&dmm.saved);
+		digModesSetDstarRpt(dmm.savedRpt.mode, dmm.savedRpt.call);
 		settingsSaveIfNeeded(true);
 
 		resetOriginalSettingsData();

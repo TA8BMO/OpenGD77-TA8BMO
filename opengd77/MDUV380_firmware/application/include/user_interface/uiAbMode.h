@@ -49,6 +49,7 @@ bool uiAbSelectedIsVfo(void);
 void uiAbTick(bool hasSignal);
 void uiAbKeyEvent(const keyboardCode_t *keys, uint32_t buttons, bool pttPressed);
 void uiAbToggle(void);
+bool uiAbOtherIsDigital(void); // the other side is left in P25 ... D-STAR: going to it has to start that mode
 void uiAbSelectCurrent(void);
 void uiAbGoSelected(void);
 uint32_t uiAbWatchedRxFreq(void);

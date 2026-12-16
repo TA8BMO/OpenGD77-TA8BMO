@@ -2773,14 +2773,31 @@ void HRC6000ClearTimecodeSynchronisation(void)
 	hrc.timeCode = -1;
 }
 
+static bool ccPreset = false; // the colour code is held without having been found, see below
+
 void HRC6000ClearColorCodeSynchronisation(void)
 {
 	if (hrc.transmissionEnabled == false)
 	{
+		ccPreset = false;
 		hrc.ccHold = ((nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN) != 0);
 		hrc.lastRxColorCode = 0xFF;
 		hrc.lastRxColorCodeCount = 0;
 		hrc.ccHoldTimer = 0;
+	}
+}
+
+// TA8BMO A/B: start with the channel's own colour code held. With the colour code filter off it is otherwise looked
+// for after every retune, and a call caught in the middle stays silent until it is found (8 frames and more).
+// hrc6000NoteDmrSeen() goes back to looking for it when the frames carry another one.
+void HRC6000PresetColorCode(void)
+{
+	HRC6000ClearColorCodeSynchronisation();
+	if ((hrc.transmissionEnabled == false) && (hrc.ccHold == false))
+	{
+		hrc.lastRxColorCodeCount = CC_PROBE_LOCKED;
+		hrc.ccHold = true;
+		ccPreset = true;
 	}
 }
 
@@ -2842,6 +2859,11 @@ static inline void hrc6000NoteDmrSeen(uint8_t cc)
 	}
 	dmrSeenCC = cc;
 	dmrSeenTime = m;
+
+	if (ccPreset && (dmrSeenCount >= 2U) && (slotState == DMR_STATE_IDLE) && (cc != trxGetDMRColourCode()))
+	{
+		HRC6000ClearColorCodeSynchronisation();
+	}
 }
 
 void HRC6000DmrSeenReset(void)

@@ -534,6 +534,7 @@ void uiChannelModeDrawRxDecodeMarkers(void);
 #define NS_DMR_NAME_Y   90 // DMR: the name, under it
 #define NS_DMR_METER_Y 108 // DMR: the S-meter, one 8 row line
 bool uiChannelModeNewScreenActive(void);
+void uiChannelModeSetTsOwner(int channelNumber); // the timeslot set with the * key belongs to this channel (A/B swaps sides)
 void uiChannelModeSaveSquelch(void); // writes a squelch set with Up/Down that is still waiting to be saved
 int16_t uiChannelModeNsInfoY(void);    // NS_INFO_Y, or NS_DMR_INFO_Y in DMR
 int16_t uiChannelModeNsFreqMidY(void); // the middle of the frequency line, for the VFO's marker
@@ -559,6 +560,7 @@ menuStatus_t menuCredits(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuChannelDetails(uiEvent_t *event, bool isFirstRun);
 void menuChannelDetailsApplyMode(void); // the digital mode chosen in Channel Details, once the channel is loaded
 void menuChannelDetailsRememberMode(void); // the mode now on, for the next power-on
+bool menuChannelDetailsRestoreVfoMode(void); // idle: true when the VFO's digital mode had been lost and is on again
 menuStatus_t menuHotspotMode(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuLockScreen(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuContactList(uiEvent_t *event, bool isFirstRun);

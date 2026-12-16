@@ -60,8 +60,20 @@ enum
 #if defined(PLATFORM_MDUV380) && !defined(PLATFORM_VARIANT_UV380_PLUS_10W)
 	RADIO_OPTIONS_MENU_FORCE_10W,
 #endif
+	// TA8BMO: the master power level, until now only on SK2 + Up/Down (GitHub issue #16). Last, so the quick keys stored
+	// for the items above keep theirs
+	RADIO_OPTIONS_MENU_TX_POWER,
 	NUM_RADIO_OPTIONS_MENU_ITEMS
 };
+
+// The master level is what a channel without a level of its own transmits with
+static void applyMasterPower(void)
+{
+	if (currentChannelData->libreDMR_Power == 0)
+	{
+		trxSetPowerFromLevel(nonVolatileSettings.txPowerLevel);
+	}
+}
 
 menuStatus_t menuRadioOptions(uiEvent_t *ev, bool isFirstRun)
 {
@@ -222,6 +234,10 @@ static void updateScreen(bool isFirstRun)
 					rightSideUnitsStr = "W";
 					break;
 #endif
+				case RADIO_OPTIONS_MENU_TX_POWER:
+					leftSide = LANG7("G\xFC\xE7", "Power", "Potencia", "\xCC\xEE\xF9\xED\xEE\xF1\xF2\xFC", "Leistung", "Puissance", "Pot\xEAncia");
+					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s%s", getPowerLevel(nonVolatileSettings.txPowerLevel), getPowerLevelUnit(nonVolatileSettings.txPowerLevel));
+					break;
 			}
 
 			snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
@@ -237,7 +253,7 @@ static void updateScreen(bool isFirstRun)
 
 				if (!wasPlaying || (menuDataGlobal.newOptionSelected || (menuDataGlobal.menuOptionsTimeout > 0)))
 				{
-					voicePromptsAppendLanguageString(leftSide);
+					voicePromptsAppendLanguageString((mNum == RADIO_OPTIONS_MENU_TX_POWER) ? currentLanguage->channel_power : leftSide);
 				}
 
 				if ((rightSideVar[0] != 0) || ((rightSideVar[0] == 0) && (rightSideConst == NULL)))
@@ -476,6 +492,14 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 #endif
+				case RADIO_OPTIONS_MENU_TX_POWER:
+					// Up to the highest calibrated level: the user power above it stays on SK2 + long Up
+					if (nonVolatileSettings.txPowerLevel < (MAX_POWER_SETTING_NUM - 1))
+					{
+						settingsIncrement(nonVolatileSettings.txPowerLevel, 1);
+						applyMasterPower();
+					}
+					break;
 			}
 		}
 		else if (KEYCHECK_PRESS(ev->keys, KEY_LEFT)
@@ -582,6 +606,13 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 #endif
+				case RADIO_OPTIONS_MENU_TX_POWER:
+					if (nonVolatileSettings.txPowerLevel > 0)
+					{
+						settingsDecrement(nonVolatileSettings.txPowerLevel, 1);
+						applyMasterPower();
+					}
+					break;
 			}
 		}
 		else if ((ev->keys.event & KEY_MOD_PRESS) && (menuDataGlobal.menuOptionsTimeout > 0))
@@ -618,6 +649,7 @@ static void exitCallback(void *data)
 		// Restore original settings.
 		memcpy(&nonVolatileSettings, &originalNonVolatileSettings, sizeof(settingsStruct_t));
 		settingsSaveIfNeeded(true);
+		applyMasterPower();
 		trxUpdate_PA_DAC_Drive();
 
 		resetOriginalSettingsData();

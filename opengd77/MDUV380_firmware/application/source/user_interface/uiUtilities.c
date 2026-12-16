@@ -1951,7 +1951,8 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 	const int POWER_X_CENTER = 63;
 	const int COLOR_CODE_X_CENTER = 92;
 #endif
-	int16_t digModeEndX = 0; // All Mode: where P25's, C4FM's, NXDN's, M17's or D-STAR's texts end; DMR and FM: 0
+	int16_t digModeEndX = 0; // All Mode: where P25's, C4FM's, NXDN's, M17's or D-STAR's texts end, or FM's tone after APRS; else 0
+	int16_t aprsEndX = 0; // FM: where "APRS" ends, 0 when it is not shown
 	char buffer[SCREEN_LINE_BUFFER_SIZE];
 	static bool scanBlinkPhase = true;
 	static uint32_t blinkTime = 0;
@@ -2107,6 +2108,7 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 #endif
 					displayPrintCore(MODE_TEXT_X_OFFSET + (modePixelLen + 6), DISPLAY_Y_POS_HEADER, buffer,
 							(aprsSuspended ? FONT_SIZE_1 : FONT_SIZE_1_BOLD), TEXT_ALIGN_LEFT, false);
+					aprsEndX = (MODE_TEXT_X_OFFSET + (modePixelLen + 6) + (4 * 6));
 				}
 			}
 
@@ -2132,6 +2134,12 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 
 				int16_t cssPixLen = (strlen(buffer) * 6);
 				int16_t cssXPos = ((FILTER_TEXT_X_CENTER + (itemOffset * 1)) - (cssPixLen >> 1));
+				if (aprsEndX != 0)
+				{
+					// "APRS" has the tone's usual place: the tone goes after it, and the power moves if it has to (GitHub issue #12)
+					cssXPos = (aprsEndX + 4);
+					digModeEndX = (cssXPos + cssPixLen);
+				}
 				if (cssTextInverted)
 				{
 					// Inverted rectangle width is fixed size, large enough to fit 3 characters

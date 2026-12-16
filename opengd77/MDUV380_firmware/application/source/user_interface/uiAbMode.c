@@ -85,8 +85,12 @@
 // this long; a carrier that is not DMR still goes after AB_CHECK_DMR_MS.
 #define AB_CHECK_DMR_SYNC_MS 3000
 #define AB_CHECK_LOST_MS   120
+#define AB_CHECK_LOST_DMR_MS 400 // DMR: the voice sync comes every 360ms, and the squelch may flicker until then
 #define AB_END_FM_MS       300
 #define AB_END_DMR_MS      700
+// After a DMR transmission, however short "Wait" is: a hotspot or the network answers (unlink, parrot) after a few
+// seconds and often only briefly, too short to be found again while taking turns (GitHub issue #15)
+#define AB_REPLY_DMR_MS    5000
 
 #define AB_STORE_ADDR      0x6A10 // free space after the call log's clear mark (0x6A00..0x6A07), same 4K sector
 // The channel screen's bits of nonVolatileSettings.tsManualOverride, see
@@ -171,6 +175,7 @@ typedef struct
 	bool     running;
 	bool     stale;         // the other side has to be read again
 	bool     wasTx;
+	bool     replyDue;  // the side was just transmitted on in DMR: its answer is waited for
 	bool     needDraw;
 	bool     haveCaller;    // the DMR caller on screen belongs to the side being heard
 	bool     dmrSeen;       // DMR frames came in since the last retune
@@ -239,12 +244,12 @@ static bool abDigitalOn(void)
 
 static uint8_t abProgrammedMode(uint8_t side)
 {
-	return ab.vfo ? 0 : codeplugChannelDigitalMode(abChannel(side));
+	return ((ab.vfo || abIsVfo(side)) ? digModeVfoMode(abChannel(side)) : codeplugChannelDigitalMode(abChannel(side)));
 }
 
 static void abLeaveManualDigital(void)
 {
-	if (abDigitalOn() && (abProgrammedMode(ab.sel) == 0))
+	if (abDigitalOn() && (codeplugChannelDigitalMode(abChannel(ab.sel)) == 0)) // a VFO's own mode too: nothing else stops it
 	{
 		p25ModeStop();
 	}
@@ -855,6 +860,7 @@ static bool abApply(uint8_t side)
 		}
 		uiDataGlobal.currentSelectedChannelNumber = s->number;
 	}
+	uiChannelModeSetTsOwner(uiDataGlobal.currentSelectedChannelNumber); // tsBits above are this side's own
 
 	memcpy(&channelScreenChannelData, &s->ch, sizeof(channelScreenChannelData));
 	return found;
@@ -958,6 +964,7 @@ static void abSelect(uint8_t side, bool announce)
 		uiDataGlobal.rxBeepState = RX_BEEP_UNSET;
 		lastHeardClearLastID();
 		uiChannelModeLoadChannelData(found, announce);
+		menuChannelDetailsApplyMode(); // side B as the VFO: the mode it was left in
 		abState(AB_HOLD);
 	}
 
@@ -995,7 +1002,7 @@ static void abTune(uint8_t side)
 	else
 	{
 		trxSetDMRColourCode(ch->txColor);
-		HRC6000ClearColorCodeSynchronisation();
+		HRC6000PresetColorCode();
 		trxSetDMRTimeSlot(ab.side[side].live.ts, true);
 	}
 
@@ -1197,6 +1204,12 @@ void uiAbBeforeLoad(void)
 bool uiAbKeysActive(void)
 {
 	return (uiAbScreenActive() && (abDigitalOn() == false));
+}
+
+// The other side has a digital mode of its own (P25 ... D-STAR). Going to it has to start that mode.
+bool uiAbOtherIsDigital(void)
+{
+	return (abProgrammedMode(1 - ab.sel) != 0);
 }
 
 const struct_codeplugChannel_t *uiAbSelectedChannel(void)
@@ -1413,6 +1426,7 @@ void uiAbTick(bool hasSignal)
 		// After transmitting, wait for the answer where the transmission was.
 		ab.running = true;
 		abState(ab.wasTx ? AB_HANG : AB_HOLD);
+		ab.replyDue = (ab.wasTx && (currentChannelData->chMode == RADIO_MODE_DIGITAL));
 		ab.wasTx = false;
 		ab.needDraw = true;
 		return;
@@ -1436,6 +1450,7 @@ void uiAbTick(bool hasSignal)
 	if (audio && (ab.state != AB_LOCK))
 	{
 		ab.talkTime = now;
+		ab.replyDue = false;
 		abState(AB_LOCK);
 		ab.lastAudio = now;
 		ab.heardSide = (int8_t) ab.cur;
@@ -1452,7 +1467,11 @@ void uiAbTick(bool hasSignal)
 	switch (ab.state)
 	{
 		case AB_SEARCH:
-			if (((s->skipUntil == 0) || ((int32_t) (now - s->skipUntil) >= 0)) && (hasSignal || abCarrier(now)))
+		{
+			bool skipping = ((s->skipUntil != 0) && ((int32_t) (now - s->skipUntil) < 0));
+			bool carrier = (abCarrier(now) || hasSignal);
+
+			if (carrier && (skipping == false))
 			{
 				abState(AB_CHECK);
 				ab.lastAudio = now;
@@ -1468,9 +1487,16 @@ void uiAbTick(bool hasSignal)
 
 				if ((now - ab.t) >= dwell)
 				{
+					// The signal that was passed over has ended: the next one is somebody else's, and is
+					// listened to at once instead of losing its beginning to what is left of the pause.
+					if (skipping && (carrier == false) && (ab.looks == 0) && ((int32_t) (ab.lookTime - ab.t) > 0))
+					{
+						s->skipUntil = (now | 1U); // never 0
+					}
 					abHop();
 				}
 			}
+		}
 			break;
 
 		case AB_CHECK:
@@ -1490,7 +1516,7 @@ void uiAbTick(bool hasSignal)
 					ab.lastAudio = now; // here: when there was a signal at all
 				}
 
-				if ((now - ab.lastAudio) > AB_CHECK_LOST_MS)
+				if ((now - ab.lastAudio) > (fm ? AB_CHECK_LOST_MS : AB_CHECK_LOST_DMR_MS))
 				{
 					abHop(); // gone again
 				}
@@ -1527,7 +1553,8 @@ void uiAbTick(bool hasSignal)
 			break;
 
 		case AB_HANG:
-			if ((busy == false) && ((now - ab.t) > (AB_HANG_SECONDS[ab.set.hang] * 1000U)))
+			if ((busy == false) && ((now - ab.t) > (AB_HANG_SECONDS[ab.set.hang] * 1000U)) &&
+					((ab.replyDue == false) || ((now - ab.t) > AB_REPLY_DMR_MS)))
 			{
 				if ((ab.cur != ab.sel) && (uiChannelModeClockText(s->heardAt, sizeof(s->heardAt)) == false))
 				{
@@ -3012,7 +3039,7 @@ AB_HI_CODE void uiAbDrawHeader(void)
 	}
 	else if ((abRangeScan() || (ab.vfo == false)) && uiDataGlobal.Scan.active)
 	{
-		abText(3, 2, LANG7("TARA", "SCAN", "BUSCA", "\xD1\xCA\xC0\xCD", "SCAN", "SCAN", "BUSCA"), FONT_SIZE_2, AB_AMBER);
+		abText(3, 2, LANG7("TARA", "SCAN", "SCAN", "\xD1\xCA\xC0\xCD", "SCAN", "SCAN", "SCAN"), FONT_SIZE_2, AB_AMBER); // at most 4 letters: the GPS sign is next
 	}
 	else
 	{
@@ -3028,7 +3055,7 @@ AB_HI_CODE void uiAbDrawHeader(void)
 		uint8_t saved = abProgrammedMode(side);
 		if (saved && !abDigitalOn())
 		{
-			static const char *const unavailable[] = { "P25!", "YSF!", "NXDN!", "M17!", "DSTAR!" };
+			static const char *const unavailable[] = { "P25!", "YSF!", "NXDN!", "M17!", "DSTR!" }; // at most 5 letters: the power is next
 			mode = unavailable[saved - 2];
 			colour = AB_RED;
 		}
