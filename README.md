@@ -47,6 +47,31 @@ and use your radio from your phone.
 Each channel keeps its own mode and settings. Set the mode on the radio
 (Channel Details) or in the Web CPS.
 
+## What's new in v2.0.2
+
+A fix release, made from your reports. Thank you!
+
+- **M17:** the receiver needs about 40% less of the processor, and a lost voice frame fades out instead of
+  leaving a hole. This should cure the choppy audio; not tried with a real M17 signal yet
+- **D-STAR repeaters:** new setting **DST Rptr** (main menu > Radio > Digital Modes) for the repeater's callsign
+- **Timeslot:** one set by hand with the * key no longer carries over to other channels
+- **VFO:** VFO A and VFO B each keep their own mode
+- **A/B with DMR:** calls are picked up sooner, so less of their beginning is lost
+- **Power:** now also in main menu > Radio > Radio options. SK2 + Up/Down still works
+- **Web CPS:** deleting the first zone no longer makes the codeplug read-only, and codeplugs with the old
+  16-channel zones are converted and can be edited
+- **Screen:** APRS and CTCSS no longer overlap; long texts shortened in every menu language
+
+## Coming in v2.1
+
+- **A/B with all modes:** P25, YSF, NXDN, M17 and D-STAR channels in A/B dual watch, next to FM and DMR
+- **Automatic "ALL" mode:** hear any mode on one frequency, and transmit in the mode heard last
+- **Colour editor in the Web CPS:** choose the screen colours on your computer
+- **Optimisation:** less processor load and smoother operation
+
+This is the plan, not a promise of a date. Ideas are welcome in the
+[issues](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues).
+
 ## What's new in v2.0.1
 
 - **M17:** voice decoding needs far less processor time, and a decoder that falls behind can
@@ -123,8 +148,7 @@ The step-by-step setup, including Tailscale, is on the
 
 ## Known limitations
 
-- The 5W file is built from the same code but has not been tried on a 5W radio yet. Reports are welcome:
-  open an issue and say whether it works.
+- I develop on the 10W radio. The 5W file is built from the same code, and users report that it works on the 5W.
 - A/B dual watch works with FM and DMR. The other digital modes in A/B are planned for v2.1.
 - P25 Phase 2 (TDMA) is not supported. Encrypted calls are not played in any mode.
 - P25 trunk listening has only been tested against a simulated system.
@@ -151,6 +175,10 @@ and a USB port on the back of the PC without a hub.
 The USB connection dropped. The radio is safe: update mode is in the processor's
 ROM and is never erased. Move the cable to another port (or try another cable),
 enter update mode again and flash again.
+
+**How do I change the transmit power?**
+Hold SK2 and press Up or Down on the channel or VFO screen, or go to main menu > Radio > Radio options > Power
+(from v2.0.2). A channel with its own power in Channel Details keeps that one.
 
 **DMR has no voice.**
 The AMBE codec is missing. Flash with the web loader, which adds it for you.
@@ -216,6 +244,30 @@ menü dili yüklerken seçilir, kodplug web'den düzenlenir, telsiz telefondan k
 
 Her kanal kendi modunu ve ayarlarını saklar. Mod telsizde (Kanal Ayrıntıları) ya da
 Web CPS'te seçilir.
+
+### v2.0.2'de yeni
+
+Bildirimlerinizle hazırlanan bir düzeltme sürümü. Teşekkürler!
+
+- **M17:** alıcı işlemciyi yaklaşık %40 daha az yoruyor; kaybolan bir ses parçası boşluk bırakmak yerine
+  sönerek geçiyor. Kesik sesi düzeltmesi beklenir; gerçek M17 sinyaliyle henüz denenmedi
+- **D-STAR röleleri:** rölenin çağrı işareti için yeni ayar: **DST Röle** (ana menü > Telsiz > Dijital Modlar)
+- **Zaman dilimi:** * tuşuyla elle seçilen zaman dilimi artık başka kanallara taşınmıyor
+- **VFO:** VFO A ve VFO B kendi modunu ayrı ayrı saklıyor
+- **A/B ve DMR:** çağrılar daha erken yakalanıyor, başı daha az kesiliyor
+- **Güç:** artık ana menü > Telsiz > Radyo Seç. içinde de var. SK2 + Yukarı/Aşağı yine çalışır
+- **Web CPS:** ilk bölge silinince kodplug artık salt okunur olmuyor; eski 16 kanallı bölgeler yeni biçime
+  çevrilip düzenlenebiliyor
+- **Ekran:** APRS ve CTCSS yazıları üst üste binmiyor; uzun metinler bütün dillerde kısaltıldı
+
+### v2.1'de gelecekler
+
+- **A/B'de bütün modlar:** FM ve DMR'ın yanında P25, YSF, NXDN, M17 ve D-STAR kanalları
+- **Otomatik "ALL" modu:** tek frekansta her modu duyma, son duyulan modda gönderme
+- **Web CPS'te renk düzenleyici:** ekran renklerini bilgisayarda seçme
+- **Optimizasyon:** daha az işlemci yükü, daha akıcı çalışma
+
+Bu bir plandır, tarih sözü değildir.
 
 ### v2.0.1'de yeni
 
@@ -285,8 +337,7 @@ Tailscale dahil adım adım kurulum **[telefon sayfasında](https://ta8bmo.githu
 
 ### Bilinen sınırlamalar
 
-- 5W dosyası aynı koddan derlendi ama henüz 5W bir telsizde denenmedi. Deneyenler bir issue açıp
-  çalışıp çalışmadığını yazarsa sevinirim.
+- Geliştirmeyi 10W telsizde yapıyorum. 5W dosyası aynı koddan derleniyor; kullanıcılar 5W telsizde çalıştığını bildirdi.
 - A/B çift dinleme FM ve DMR ile çalışır. Diğer dijital modlar A/B'ye v2.1'de gelecek.
 - P25 Phase 2 (TDMA) yok. Şifreli çağrılar hiçbir modda çalınmaz.
 - P25 trunk dinleme yalnızca sanal bir sistemle denendi.
@@ -312,6 +363,10 @@ arkasındaki bir USB portuyla (çoklayıcı olmadan) kullanın.
 **Yükleyici silme sırasında "state null" diye duruyor.**
 USB bağlantısı koptu. Telsiz güvende: yükleme modu işlemcinin ROM'undadır, hiç silinmez.
 Kabloyu başka bir porta takın (ya da başka kablo deneyin), yeniden yükleme moduna alıp yükleyin.
+
+**Gönderme gücünü nasıl değiştiririm?**
+Kanal ya da VFO ekranında SK2 basılıyken Yukarı/Aşağı'ya basın ya da (v2.0.2'den itibaren) ana menü > Telsiz >
+Radyo Seç. içindeki Güç satırını kullanın. Kanal Ayrıntıları'nda kendi gücü olan kanal onu kullanmaya devam eder.
 
 **DMR'da ses yok.**
 AMBE codec eksik. Web yükleyiciyle yükleyin; codec'i kendisi ekler.

@@ -293,6 +293,26 @@ function encodeNamedList(raw, name, list, max) {
 // not shown, and their bytes are kept as they are.
 function hasName(b, at) { return b[at] >= 0x20 && b[at] !== 0xFF; }
 
+// True when the zones are in the old layout (16 channels each). Zone 1 in use: the firmware's own test is enough.
+// Zone 1 free: its bytes may be blank (0xFF), which looks like the old layout, so the zones that are in use decide.
+function zonesAreOld(image) {
+  if (image[0x806F] <= 4) return false;
+  const used = [];
+  for (let i = 0; i < 256; i++) if (image[M.ZONE_INUSE + (i >> 3)] & (1 << (i & 7))) used.push(i);
+  if (!used.length) return false;
+  if (used[0] === 0 && hasName(image, M.ZONE_LIST)) return true;
+  const good = (size, channels, max) => used.filter((i) => {
+    const at = M.ZONE_LIST + (i * size);
+    if (i >= max || !hasName(image, at)) return false;
+    for (let c = 0; c < channels; c++) {
+      if ((image[at + 16 + (c * 2)] | (image[at + 17 + (c * 2)] << 8)) > 1024) return false;
+    }
+    return true;
+  }).length;
+  const old = good(48, 16, 250);
+  return old > 0 && old >= good(M.ZONE_SIZE, M.ZONE_CH_MAX, M.ZONE_MAX);
+}
+
 function aprsFixed24ToDegrees(bytes) {
   const value = bytes[0] | (bytes[1] << 8) | ((bytes[2] & 0x7F) << 16);
   const degrees = (value >>> 15) & 0xFF;
@@ -405,19 +425,25 @@ class Codeplug {
     }
     // Same test as the firmware (codeplugInitChannelsPerZone): with 80 channels per zone, 0x806F is the high
     // byte of a channel number (0..4); with the old 16-channel layout it is the 0xFF end of zone 2's name.
-    // The old layout is shown only: toImage() leaves its bytes as they are and writing to a radio is refused.
     // With no zone in use there is nothing to misread, and zones added here use the 80-channel layout.
-    let anyZone = false;
-    for (let i = 0; i < 9; i++) if (image[M.ZONE_INUSE + i]) anyZone = true;
-    this.legacyZones = anyZone && image[0x806F] > 4;
-    const zoneSize = this.legacyZones ? 48 : M.ZONE_SIZE, zoneChannels = this.legacyZones ? 16 : M.ZONE_CH_MAX;
+    const oldZones = zonesAreOld(image);
+    const zoneSize = oldZones ? 48 : M.ZONE_SIZE, zoneChannels = oldZones ? 16 : M.ZONE_CH_MAX;
     this.zones = new Map();
-    for (let i = 0; i < M.ZONE_MAX; i++) {
+    let zonesPastEnd = false;
+    for (let i = 0; i < (oldZones ? 250 : M.ZONE_MAX); i++) {
       if (!(image[M.ZONE_INUSE + (i >> 3)] & (1 << (i & 7)))) continue;
       const at = M.ZONE_LIST + (i * zoneSize);
       if (!hasName(image, at)) continue;
+      if (i >= M.ZONE_MAX) { zonesPastEnd = true; continue; }
       const raw = image.slice(at, at + zoneSize);
       this.zones.set(i + 1, { number: i + 1, raw, name: readName(raw, 0, 16), channels: decodeNumberList(raw, zoneChannels), dirty: false });
+    }
+    // The old layout is turned into the 80-channel one here, in memory, and can then be edited and written like any
+    // other. Only a codeplug with a zone past number 68, which has no place in the new layout, stays read-only.
+    this.legacyZones = oldZones && zonesPastEnd;
+    this.zonesConverted = oldZones && !zonesPastEnd;
+    if (this.zonesConverted) {
+      for (const z of this.zones.values()) { z.raw = new Uint8Array(M.ZONE_SIZE); z.dirty = true; }
     }
     this.tgLists = new Map();
     for (let i = 0; i < M.TGL_MAX; i++) {
@@ -653,10 +679,19 @@ class Codeplug {
     }
     // Zones: slot bytes and the in-use bitmap (the old 16-channel layout is never rewritten)
     if (!this.legacyZones) {
-    for (const n of this.removed.zones) {
+    // A free slot: no name, and no channels (0). Never 0xFF in the channel numbers: the radio and this editor tell the
+    // zone layout from one of them (0x806F, in zone 1), and 0xFF there means the old layout.
+    const freeSlot = (n) => {
       const at = M.ZONE_LIST + ((n - 1) * M.ZONE_SIZE);
-      img.fill(0xFF, at, at + M.ZONE_SIZE);
+      img.fill(0xFF, at, at + 16);
+      img.fill(0x00, at + 16, at + M.ZONE_SIZE);
+    };
+    if (this.zonesConverted) {
+      img.fill(0x00, M.ZONE_INUSE, M.ZONE_INUSE + 32);
+      for (let n = 1; n <= M.ZONE_MAX; n++) freeSlot(n);
     }
+    for (const n of this.removed.zones) freeSlot(n);
+    if (!this.zones.has(1) && img[0x806F] > 4) freeSlot(1);
     for (const z of this.zones.values()) {
       if (z.dirty) encodeNamedList(z.raw, z.name, z.channels, M.ZONE_CH_MAX);
       img.set(z.raw, M.ZONE_LIST + ((z.number - 1) * M.ZONE_SIZE));

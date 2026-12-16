@@ -182,7 +182,7 @@ function editorLoad(image) {
   $('editor').hidden = false;
   $('edCallsign').value = ed.cp.callsign;
   $('edDmrId').value = ed.cp.dmrId || '';
-  banner($('csvStatus'), ed.cp.legacyZones ? 'warn' : '', ed.cp.legacyZones ? t('legacyZonesOpen') : '');
+  banner($('csvStatus'), ed.cp.legacyZones ? 'warn' : '', ed.cp.legacyZones ? t('legacyZonesOpen') : ed.cp.zonesConverted ? t('zonesConverted') : '');
   editorRender();
 }
 
