@@ -379,9 +379,11 @@ void voicePromptsAppendLanguageString(const char *languageStringAdd)
 #endif
 			) / LANGUAGE_TEXTS_LENGTH;
 
-	// The voice packs have no sound for the strings this firmware added (the main
-	// menu's group names and others): say nothing rather than a wrong number
-	if ((prompt + 1) < VOICE_PROMPTS_TOC_SIZE)
+	// The voice packs have no sound for the strings this firmware added, aprsLog and
+	// all after it (the main menu's group names and others). The first of them fall on
+	// the table's free slots, where the pack has something else ("Logs", "User Manual"
+	// and "Radio Setup" were said wrong), the rest past its end: say nothing for them
+	if ((languageStringAdd < currentLanguage->aprsLog) && ((prompt + 1) < VOICE_PROMPTS_TOC_SIZE))
 	{
 		voicePromptsAppendPrompt(prompt);
 	}

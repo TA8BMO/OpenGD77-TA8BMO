@@ -66,12 +66,24 @@
  *   - Arithmetic in float: the original's double constants are float ones (C2K), so that the Cortex-M4's FPU does all
  *     of it. Built with C2_HOST_EXACT the constants are the original's doubles again, and the PC test
  *     (sim/host/test_codec2.c) checks the bits and samples against the original library.
+ *   - The decoder's slow math (16 Dec 2026; not in the C2_HOST_EXACT build): the radio's Cortex-M4 runs at 72 MHz and
+ *     the decoder as it was took half of it. The post filter's 256 sqrtf + powf per 10 ms are one quick power each
+ *     (c2_pow02), and each harmonic's phase is kept as a unit vector in H instead of an angle, so its atan2f, cosf and
+ *     sinf are gone (C2_PHASOR); a voiced frame's excitation turns by a complex product, an unvoiced one's random
+ *     phase comes from the FFT's twiddle table. The two forward FFTs that only gave the power spectrum of the eleven
+ *     LPC coefficients are a cosine sum of their autocorrelation (lpc_power), and the filter's phase is worked out at
+ *     the harmonics alone. The butterflies of size one skip their multiplications by one, and this file is built
+ *     for speed (-O2).
  *   - On the radio the code and the tables are in the flash after the DMR vocoder (C2_HI_CODE, C2_HI_CONST).
  */
 #include <string.h>
 #include <math.h>
 
 #include "functions/rfCodec2.h"
+
+#if defined(__arm__)
+#pragma GCC optimize ("O2")
+#endif
 
 #ifdef C2_HOST_EXACT
 #define C2K(x)          x
@@ -104,6 +116,10 @@
 #define LSPD_BITS       5
 #define POW10F(x)       expf(2.302585092994046f * (x))
 #define CODEC2_RAND_MAX 32767
+
+#if !defined(C2_HOST_EXACT)
+#define C2_PHASOR       // the phases as unit vectors, the quick power: see the changes above
+#endif
 
 // nlp.c
 #define PE_FFT_SIZE     512
@@ -266,6 +282,33 @@ C2_HI_CODE static void kf_bfly4(COMP *Fout, uint32_t fstride, const c2_fft_t *f,
 	} while (--k);
 }
 
+// kf_bfly4 with m = 1: every twiddle is one
+C2_HI_CODE static void kf_bfly4_1(COMP *Fout, uint8_t inverse)
+{
+	COMP a, b, c, d;
+
+	C_SUB(b, Fout[0], Fout[2]);
+	C_ADD(a, Fout[0], Fout[2]);
+	C_ADD(c, Fout[1], Fout[3]);
+	C_SUB(d, Fout[1], Fout[3]);
+	C_ADD(Fout[0], a, c);
+	C_SUB(Fout[2], a, c);
+	if (inverse)
+	{
+		Fout[1].real = b.real - d.imag;
+		Fout[1].imag = b.imag + d.real;
+		Fout[3].real = b.real + d.imag;
+		Fout[3].imag = b.imag - d.real;
+	}
+	else
+	{
+		Fout[1].real = b.real + d.imag;
+		Fout[1].imag = b.imag - d.real;
+		Fout[3].real = b.real - d.imag;
+		Fout[3].imag = b.imag + d.real;
+	}
+}
+
 C2_HI_CODE static void kf_work(COMP *Fout, const COMP *in, uint32_t fstride, const uint16_t *factors, const c2_fft_t *f)
 {
 	COMP *Fout_beg = Fout;
@@ -290,7 +333,11 @@ C2_HI_CODE static void kf_work(COMP *Fout, const COMP *in, uint32_t fstride, con
 		} while ((Fout += m) != Fout_end);
 	}
 	Fout = Fout_beg;
-	if (p == 4u)
+	if ((p == 4u) && (m == 1u))
+	{
+		kf_bfly4_1(Fout, f->inverse);
+	}
+	else if (p == 4u)
 	{
 		kf_bfly4(Fout, fstride, f, m);
 	}
@@ -1201,21 +1248,117 @@ C2_HI_CODE static void lsp_to_lpc(const float *lsp, float *ak, int order)
 	}
 }
 
+#if defined(C2_PHASOR)
+// x to the power 0.2 (x >= 0), to about 0.01 %: log2 and 2^x from the float's own exponent and a short series
+C2_HI_CODE static inline float c2_pow02(float x)
+{
+	union { float f; uint32_t u; } v;
+	float m, z, z2, y, fr;
+	int32_t ip;
+
+	v.f = x;
+	if ((v.u - 0x00800000u) >= 0x7F000000u)
+	{
+		return 0.0f;               // zero, a denormal, or no number at all
+	}
+	ip = (int32_t)(v.u >> 23) - 127;
+	v.u = (v.u & 0x007FFFFFu) | 0x3F800000u;
+	m = v.f;
+	if (m > 1.41421356f)
+	{
+		m *= 0.5f;
+		ip++;
+	}
+	z = (m - 1.0f) / (m + 1.0f);
+	z2 = z * z;
+	y = 0.2f * ((float)ip + z * (2.88539008f + z2 * (0.96179669f + z2 * 0.57707802f)));
+	ip = (int32_t)y;
+	if (y < (float)ip)
+	{
+		ip--;
+	}
+	fr = y - (float)ip;
+	v.u = (uint32_t)(ip + 127) << 23;
+	return v.f * (1.0f + fr * (0.69314718f + fr * (0.24022651f + fr * (0.05550411f + fr * (0.00961813f + fr * 0.00133336f)))));
+}
+#endif
+
+#if defined(C2_PHASOR)
+// |A(w)|^2 of the LPC_ORD + 1 coefficients a at the 512-point FFT's bins 0 to 255: r0 + 2 sum rk cos(k w), r being a's
+// autocorrelation. The even and the odd k are summed apart (Clenshaw's recurrence in 2w): bin 256 - i has the same even
+// sum and the odd one negated. Never below zero, whatever the rounding does
+C2_HI_CODE static void lpc_power(const float a[LPC_ORD + 1], float P[FFT_ENC / 2])
+{
+	float r[LPC_ORD + 1];
+
+	_Static_assert(LPC_ORD == 10, "the sums below are written out for ten coefficients");
+	for (int k = 0; k <= LPC_ORD; k++)
+	{
+		r[k] = 0.0f;
+		for (int i = 0; i <= (LPC_ORD - k); i++)
+		{
+			r[k] += a[i] * a[i + k];
+		}
+		if (k != 0)
+		{
+			r[k] *= 2.0f;
+		}
+	}
+	for (int i = 0; i <= (FFT_ENC / 4); i++)
+	{
+		const float c1 = c2TabTw512[2 * i];
+		const float c2 = c2TabTw512[4 * i];
+		const float t = 2.0f * c2;
+		float b1, b2, e, o, v;
+
+		b1 = r[10];
+		b2 = r[8] + t * b1;
+		b1 = r[6] + t * b2 - b1;
+		b2 = r[4] + t * b1 - b2;
+		b1 = r[2] + t * b2 - b1;
+		e = r[0] + c2 * b1 - b2;
+		b1 = r[9];
+		b2 = r[7] + t * b1;
+		b1 = r[5] + t * b2 - b1;
+		b2 = r[3] + t * b1 - b2;
+		b1 = r[1] + t * b2 - b1;
+		o = c1 * (b1 - b2);
+		v = e + o;
+		P[i] = ((v > 0.0f) ? v : 0.0f);
+		if (i != 0)
+		{
+			v = e - o;
+			P[(FFT_ENC / 2) - i] = ((v > 0.0f) ? v : 0.0f);
+		}
+	}
+}
+#endif
+
 // lpc_post_filter, pf on, bass boost on: x and then Rw in sc->d.buf, Ww in sc->d.Ww
 C2_HI_CODE static void lpc_post_filter(c2_scratch_t *sc, float Pw[], const float ak[], int order, float beta, float gamma, float E)
 {
+	float e_before, e_after, gain;
+#if defined(C2_PHASOR)
+	float x[LPC_ORD + 1];
+	float *Wp = sc->d.buf;
+
+	_Static_assert(LPCPF_BETA == 0.2f, "c2_pow02 is the power 0.2");
+	(void) beta;
+#else
 	float *x = sc->d.buf;
 	COMP *Ww = sc->d.Ww;
 	float *Rw = sc->d.buf;
-	float e_before, e_after, gain;
 	float Pfw;
+#endif
 	float coeff;
 	int i;
 
+#if !defined(C2_PHASOR)
 	for (i = 0; i < FFT_ENC; i++)
 	{
 		x[i] = 0.0f;
 	}
+#endif
 	x[0] = ak[0];
 	coeff = gamma;
 	for (i = 1; i <= order; i++)
@@ -1223,6 +1366,9 @@ C2_HI_CODE static void lpc_post_filter(c2_scratch_t *sc, float Pw[], const float
 		x[i] = ak[i] * coeff;
 		coeff *= gamma;
 	}
+#if defined(C2_PHASOR)
+	lpc_power(x, Wp);
+#else
 	c2_fftr(x, Ww);
 	for (i = 0; i < FFT_ENC / 2; i++)
 	{
@@ -1232,6 +1378,7 @@ C2_HI_CODE static void lpc_post_filter(c2_scratch_t *sc, float Pw[], const float
 	{
 		Rw[i] = sqrtf(Ww[i].real * Pw[i]);
 	}
+#endif
 	e_before = C2K(1E-4);
 	for (i = 0; i < FFT_ENC / 2; i++)
 	{
@@ -1240,8 +1387,12 @@ C2_HI_CODE static void lpc_post_filter(c2_scratch_t *sc, float Pw[], const float
 	e_after = C2K(1E-4);
 	for (i = 0; i < FFT_ENC / 2; i++)
 	{
+#if defined(C2_PHASOR)
+		Pw[i] *= c2_pow02(Wp[i] * Pw[i]);   // (sqrt(x)^beta)^2 = x^beta, and beta is 0.2
+#else
 		Pfw = powf(Rw[i], beta);
 		Pw[i] *= Pfw * Pfw;
+#endif
 		e_after += Pw[i];
 	}
 	gain = e_before / e_after;
@@ -1259,8 +1410,10 @@ C2_HI_CODE static void lpc_post_filter(c2_scratch_t *sc, float Pw[], const float
 // aks_to_M2 with pf and bass boost on (the decoder's settings); Aw is left for sample_phase
 C2_HI_CODE static void aks_to_M2(c2_scratch_t *sc, const float ak[], int order, MODEL *model, float E)
 {
+#if !defined(C2_PHASOR)
 	float *a = sc->d.buf;
 	COMP *Aw = sc->d.Aw;
+#endif
 	float *Pw = sc->d.p.Pw;
 	int i, m;
 	int am, bm;
@@ -1268,6 +1421,13 @@ C2_HI_CODE static void aks_to_M2(c2_scratch_t *sc, const float ak[], int order, 
 	float Em;
 
 	r = TWO_PI / (FFT_ENC);
+#if defined(C2_PHASOR)
+	lpc_power(ak, Pw);
+	for (i = 0; i < FFT_ENC / 2; i++)
+	{
+		Pw[i] = 1.0f / (Pw[i] + 1E-6f);
+	}
+#else
 	for (i = 0; i < FFT_ENC; i++)
 	{
 		a[i] = 0.0f;
@@ -1281,6 +1441,7 @@ C2_HI_CODE static void aks_to_M2(c2_scratch_t *sc, const float ak[], int order, 
 	{
 		Pw[i] = C2K(1.0) / (Aw[i].real * Aw[i].real + Aw[i].imag * Aw[i].imag + C2K(1E-6));
 	}
+#endif
 	lpc_post_filter(sc, Pw, ak, order, LPCPF_BETA, LPCPF_GAMMA, E);
 	for (m = 1; m <= model->L; m++)
 	{
@@ -1307,6 +1468,32 @@ C2_HI_CODE static void apply_lpc_correction(MODEL *model)
 	}
 }
 
+#if defined(C2_PHASOR)
+// The same without the spectrum: the conjugate of A at each harmonic's bin, by Horner's rule
+C2_HI_CODE static void sample_phase(const MODEL *model, COMP H[], const float ak[LPC_ORD + 1])
+{
+	const float r = TWO_PI / (FFT_ENC);
+
+	for (int m = 1; m <= model->L; m++)
+	{
+		int b = (int)(m * model->Wo / r + 0.5f);
+		const float wr = c2TabTw512[2 * b];
+		const float wi = -c2TabTw512[2 * b + 1];
+		float hr = ak[LPC_ORD];
+		float hi = 0.0f;
+
+		for (int i = LPC_ORD - 1; i >= 0; i--)
+		{
+			float t = hr * wr - hi * wi + ak[i];
+
+			hi = hr * wi + hi * wr;
+			hr = t;
+		}
+		H[m].real = hr;
+		H[m].imag = hi;
+	}
+}
+#else
 C2_HI_CODE static void sample_phase(const MODEL *model, COMP H[], const COMP A[])
 {
 	int m, b;
@@ -1320,7 +1507,58 @@ C2_HI_CODE static void sample_phase(const MODEL *model, COMP H[], const COMP A[]
 		H[m].imag = -A[b].imag;
 	}
 }
+#endif
 
+#if defined(C2_PHASOR)
+// A random phase as a unit vector: codec2_rand's 15 bits are a whole turn, the twiddle table has 512 steps of one
+C2_HI_CODE static inline COMP rand_phasor(c2_dec_t *s)
+{
+	uint32_t i = 2u * (((uint32_t)codec2_rand(s) >> 6) & 511u);
+	COMP t;
+
+	t.real = c2TabTw512[i];
+	t.imag = -c2TabTw512[i + 1u];
+	return t;
+}
+
+// H: in, the LPC filter at each harmonic; out, each harmonic's phase as a unit vector
+C2_HI_CODE static void phase_synth_zero_order(c2_dec_t *s, int n_samp, const MODEL *model, float *ex_phase, COMP H[])
+{
+	COMP Ex = { 1.0f, 0.0f };
+	COMP step, t;
+	float g;
+
+	ex_phase[0] += (model->Wo) * n_samp;
+	ex_phase[0] -= TWO_PI * floorf(ex_phase[0] / TWO_PI + C2K(0.5));
+	step.real = cosf(ex_phase[0]);
+	step.imag = sinf(ex_phase[0]);
+	for (int m = 1; m <= model->L; m++)
+	{
+		if (model->voiced)
+		{
+			C_MUL(t, Ex, step);          // e^(j m phase): at most 80 steps, the rounding does not add up
+			Ex = t;
+		}
+		else
+		{
+			Ex = rand_phasor(s);
+		}
+		C_MUL(t, H[m], Ex);
+		g = t.real * t.real + t.imag * t.imag;
+		if (g > 1E-24f)
+		{
+			g = 1.0f / sqrtf(g);
+			H[m].real = t.real * g;
+			H[m].imag = t.imag * g;
+		}
+		else
+		{
+			H[m].real = 1.0f;
+			H[m].imag = 0.0f;
+		}
+	}
+}
+#else
 C2_HI_CODE static void phase_synth_zero_order(c2_dec_t *s, int n_samp, MODEL *model, float *ex_phase, const COMP H[])
 {
 	int m;
@@ -1348,12 +1586,14 @@ C2_HI_CODE static void phase_synth_zero_order(c2_dec_t *s, int n_samp, MODEL *mo
 		model->phi[m] = atan2f(A_.imag, A_.real + C2K(1E-12));
 	}
 }
+#endif
 
-C2_HI_CODE static void postfilter(c2_dec_t *s, MODEL *model, float *bg_est)
+C2_HI_CODE static void postfilter(c2_dec_t *s, MODEL *model, float *bg_est, COMP H[])
 {
 	int m;
 	float e, thresh;
 
+	(void) H;
 	e = C2K(1E-12);
 	for (m = 1; m <= model->L; m++)
 	{
@@ -1371,19 +1611,24 @@ C2_HI_CODE static void postfilter(c2_dec_t *s, MODEL *model, float *bg_est)
 		{
 			if (model->A[m] < thresh)
 			{
+#if defined(C2_PHASOR)
+				H[m] = rand_phasor(s);
+#else
 				model->phi[m] = (TWO_PI / CODEC2_RAND_MAX) * (float)codec2_rand(s);
+#endif
 			}
 		}
 	}
 }
 
 // synthesise with shift on: Sw_ in sc->d.Ww, sw_ in sc->d.buf
-C2_HI_CODE static void synthesise(c2_scratch_t *sc, int n_samp, float Sn_[], const MODEL *model, const float Pn[])
+C2_HI_CODE static void synthesise(c2_scratch_t *sc, int n_samp, float Sn_[], const MODEL *model, const float Pn[], const COMP H[])
 {
 	int i, l, j, b;
 	COMP *Sw_ = sc->d.Ww;
 	float *sw_ = sc->d.buf;
 
+	(void) H;
 	for (i = 0; i < n_samp - 1; i++)
 	{
 		Sn_[i] = Sn_[i + n_samp];
@@ -1401,8 +1646,13 @@ C2_HI_CODE static void synthesise(c2_scratch_t *sc, int n_samp, float Sn_[], con
 		{
 			b = (FFT_DEC / 2) - 1;
 		}
+#if defined(C2_PHASOR)
+		Sw_[b].real = model->A[l] * H[l].real;
+		Sw_[b].imag = model->A[l] * H[l].imag;
+#else
 		Sw_[b].real = model->A[l] * cosf(model->phi[l]);
 		Sw_[b].imag = model->A[l] * sinf(model->phi[l]);
+#endif
 	}
 	c2_fftri(Sw_, sw_);
 	for (i = 0; i < n_samp - 1; i++)
@@ -1439,14 +1689,19 @@ C2_HI_CODE static void ear_protection(float in_out[], int n)
 	}
 }
 
-C2_HI_CODE static void synthesise_one_frame(c2_dec_t *s, c2_scratch_t *sc, int16_t speech[], MODEL *model)
+C2_HI_CODE static void synthesise_one_frame(c2_dec_t *s, c2_scratch_t *sc, int16_t speech[], MODEL *model, const float ak[])
 {
 	COMP *H = sc->d.p.H;   // Pw is done with: aks_to_M2 has run
 
+#if defined(C2_PHASOR)
+	sample_phase(model, H, ak);
+#else
+	(void) ak;
 	sample_phase(model, H, sc->d.Aw);
+#endif
 	phase_synth_zero_order(s, N_SAMP, model, &s->exPhase, H);
-	postfilter(s, model, &s->bgEst);
-	synthesise(sc, N_SAMP, s->Sn_, model, c2TabPn);
+	postfilter(s, model, &s->bgEst, H);
+	synthesise(sc, N_SAMP, s->Sn_, model, c2TabPn, H);
 	ear_protection(s->Sn_, N_SAMP);
 	for (int i = 0; i < N_SAMP; i++)
 	{
@@ -1545,7 +1800,7 @@ C2_HI_CODE void c2_decode(c2_dec_t *s, int16_t pcm[C2_FRAME_SAMPLES], const uint
 		lsp_to_lpc(&lsps[f][0], ak, LPC_ORD);
 		aks_to_M2(sc, ak, LPC_ORD, model, e[f]);
 		apply_lpc_correction(model);
-		synthesise_one_frame(s, sc, &pcm[N_SAMP * f], model);
+		synthesise_one_frame(s, sc, &pcm[N_SAMP * f], model, ak);
 	}
 	s->prevWo = Wo1;
 	s->prevVoiced = voiced[1];

@@ -216,6 +216,7 @@ static volatile bool p25tTx = false;
 #define DIG_M17              3u
 #define DIG_DSTAR            4u        // MBE at 2400 bit/s
 static volatile bool p25mOn = false;        // the mode is on
+static volatile bool p25mSvcRun;            // the service may run (below)
 static volatile uint8_t p25mKind = DIG_P25;
 #define p25mP25              (p25mKind == DIG_P25)
 #define p25mYsf              (p25mKind == DIG_YSF)
@@ -228,6 +229,7 @@ static void p25TxSlotISR(void);
 static bool p25TxRun(void);
 
 // The FM copy (the capture section below)
+#define CAP_RING           4u        // halves ISR -> task (a power of two)
 static void capChipOn(void);
 static void capChipOff(void);
 static bool capTake(int16_t *dst, uint32_t *sampleIdx);
@@ -670,7 +672,10 @@ static void p25vService(void)
 		enableAudioAmp(AUDIO_AMP_MODE_RF);
 	}
 
-	while ((pv.ending == false) && ((P25V_RING - (pv.wr - pv.rd)) >= MBE_FRAME_LEN))
+	// At most a ring's worth a call: a decoder slower than the speaker takes the samples must not keep the task here.
+	// Nor when the main loop waits for the service to stop (p25mSvcPause)
+	for (uint8_t n = 0; (n < (P25V_RING / MBE_FRAME_LEN)) && p25mSvcRun && (pv.ending == false) &&
+			((P25V_RING - (pv.wr - pv.rd)) >= MBE_FRAME_LEN); n++)
 	{
 		if (p25vNextFrame(&pv.ring[pv.wr % P25V_RING]) == false)
 		{
@@ -2431,7 +2436,10 @@ void p25ModeService(void)
 			trkService();
 
 			p25vService();
-			while (capTake(p25t.samples, &sampleIdx))
+			// A ring's worth of halves at most, then the task sleeps its millisecond. Without the limit a mode whose work
+			// does not fit the processor's time never came out of here: the main loop, waiting in p25mSvcPause, stood
+			// still for good and only taking the battery out helped (M17, GitHub issue #8)
+			for (uint8_t n = 0; (n < CAP_RING) && p25mSvcRun && capTake(p25t.samples, &sampleIdx); n++)
 			{
 				p25t.idxLast = sampleIdx;
 				if (trkSkipHalf())
@@ -2766,7 +2774,6 @@ void p25ModeTransmit(void)
 // ---------------------------------------------------------------------------
 #define CAP_HALF_BYTES     (2u * CAP_HALF)
 #define CAP_RAM            0x030u
-#define CAP_RING           4u        // halves ISR -> task (a power of two)
 #define CAP_CHUNK          128u      // bytes per SPI read
 #define CAP_HDR            8u
 

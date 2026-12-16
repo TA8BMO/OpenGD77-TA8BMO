@@ -191,7 +191,9 @@ int main(void)
 	meanDb /= (loud ? loud : 1u);
 	simNote("float decoder: waveform SNR against the original's %.1f dB; frame level difference mean %.2f dB, max %.2f dB (%u frames)",
 			snr, meanDb, maxDb, loud);
-	CHECK((meanDb < 0.5) && (maxDb < 3.0), "float: decoder's frame levels = the original's", "mean %.2f dB, max %.2f dB", meanDb, maxDb);
+	// A single frame may be a few dB off: an unvoiced frame is noise with random phases, and the original decoder started
+	// from another random seed already differs from itself by up to 4.7 dB in one frame here (mean 0.17 to 0.29 dB)
+	CHECK((meanDb < 0.5) && (maxDb < 5.0), "float: decoder's frame levels = the original's", "mean %.2f dB, max %.2f dB", meanDb, maxDb);
 
 	// The encoded speech decoded again, both float: the codec's own round trip, against the original's
 	c2_enc_init(&enc);

@@ -521,6 +521,19 @@ void applicationMainTask(void)
 #if !defined(PLATFORM_MD9600)
 	if (settingsIsOptionBitSet(BIT_SAFE_POWER_ON) && ((buttons & BUTTON_SK1) != BUTTON_SK1))
 	{
+		// Say why the radio does not start: a black screen looked like a dead radio (GitHub issue #9)
+		uint32_t shownAt = ticksGetMillis();
+
+		displayClearBuf();
+		displayPrintCentered(((DISPLAY_SIZE_Y / 2) - FONT_SIZE_3_HEIGHT), currentLanguage->safe_power_on, FONT_SIZE_3);
+		displayPrintCentered((DISPLAY_SIZE_Y / 2), LANG7("SK1 bas\x93l\x93 a\xE7\x93n", "Hold SK1 at start", "SK1 al encender",
+				"\xC2\xEA\xEB\xFE\xF7\xE0\xF2\xFC \xF1 SK1", "Mit SK1 starten", "SK1 au d\xE9marrage", "SK1 ao ligar"), FONT_SIZE_3);
+		displayRender();
+		displayEnableBacklight(true, -1);
+		while ((ticksGetMillis() - shownAt) < 2000U)
+		{
+			osDelay(10);
+		}
 		powerOffFinalStage(true, true);
 	}
 #endif
