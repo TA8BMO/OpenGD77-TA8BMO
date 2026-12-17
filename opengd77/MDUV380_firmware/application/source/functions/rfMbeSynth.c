@@ -412,9 +412,9 @@ MBE_HOT int mbe_synth_conceal(const mbe_mem_t *m, const mbe_conceal_t *c, const 
 #endif
 			set_phases(f, s->rng ^ 0x5BD1E995u);
 #if CONFIG_MBE_OPTS
-		// after the enhancement, which works on the envelope as coded: a density to the band level the noise is made at
-		if (src->flags & MBE_UV_DENSITY)
-			uvd = (mbe_log2_q11(f->w0) - 32 * 2048) >> 1;
+		// after the enhancement, which works on the envelope as coded: the coded level to the one the noise is made at
+		if (src->flags & MBE_UV_HARMONIC)
+			uvd = -MBE_UV_OFFSET;
 #endif
 		if (uvd || fade)
 			for (int l = 0; l < L; l++)

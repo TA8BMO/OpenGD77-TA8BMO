@@ -13,7 +13,7 @@ function extract(name, need = true) {
   if (start < 0 || end < 0) throw Error(name);
   return ab.slice(start, end + 2);
 }
-fs.writeFileSync(path.join(out, 'ab_defines.h'), ab.match(/^#define AB_(?:\w+_MS|DWELL\w*)\s.*$/gm).join('\n') + '\n' +
+fs.writeFileSync(path.join(out, 'ab_defines.h'), ab.match(/^#define AB_(?:\w+_MS|DWELL\w*|QUIET_LOOKS|IDLE_SKIPS)\s.*$/gm).join('\n') + '\n' +
   ab.match(/^static const uint8_t AB_HANG_SECONDS.*$/m)[0] + '\n' +
   ab.match(/typedef enum\s*\{\s*AB_SEARCH[^}]*\} abState_t;/)[0]);
 fs.writeFileSync(path.join(out, 'ab_under_test.h'),

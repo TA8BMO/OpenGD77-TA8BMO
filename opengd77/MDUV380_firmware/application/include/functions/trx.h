@@ -75,6 +75,11 @@ typedef struct
 } frequencyBand_t;
 
 
+// TA8BMO: 360 to 380 MHz is for listening only (GitHub issue #19). Neither the transmitter nor its calibration is made
+// for it: no setting allows transmitting there, and the PA stays off (radioSetTx, radioFastTx)
+#define UHF_RX_MIN_FREQ    36000000U
+#define UHF_TX_MIN_FREQ    38000000U
+
 enum RADIO_MODE { RADIO_MODE_NONE, RADIO_MODE_ANALOG, RADIO_MODE_DIGITAL };
 enum DMR_ADMIT_CRITERIA { ADMIT_CRITERIA_ALWAYS, ADMIT_CRITERIA_CHANNEL_FREE, ADMIT_CRITERIA_COLOR_CODE };
 enum DMR_MODE { DMR_MODE_AUTO, DMR_MODE_DMO, DMR_MODE_RMO, DMR_MODE_SFR };
@@ -149,6 +154,8 @@ void trxSetRxCSS(RadioDevice_t deviceId, uint16_t tone);
 bool trxCheckCSSFlag(uint16_t tone);
 void trxArmRxCSSDetector(uint16_t tone); // detector only: the squelch and audio are left as they are
 bool trxCheckFrequencyInAmateurBand(uint32_t frequency);
+bool trxFrequencyIsRxOnly(uint32_t frequency);
+bool trxMayTransmit(uint32_t frequency);
 uint32_t trxGetBandFromFrequency(uint32_t frequency);
 uint32_t trxGetNextOrPrevBandFromFrequency(uint32_t frequency, bool nextBand);
 void trxReadVoxAndMicStrength(void);

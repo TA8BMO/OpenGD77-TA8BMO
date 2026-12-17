@@ -46,7 +46,7 @@
 
 static
 #if ! (CPU_MK22FN512VLL12) // Doesn't fit on DM1801
-  __attribute__((section(".data.$RAM2")))
+  __attribute__((section(".bss.$RAM2")))
 #endif
   uint8_t NMEARecordingBuffer[LOG_RAM_BUF_SIZE];
 

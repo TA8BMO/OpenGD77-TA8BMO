@@ -73,7 +73,7 @@ MBE_HOT int mbe2400_unpack(mbe2400_state_t *s, const uint16_t b[MBE2400_FIELDS],
 	int32_t G[9], R[9], T[MBE_MAXL + 1], pr[MBE_MAXL + 1], sumT = 0, gamma, big;
 	const int8_t *g24 = &mbe2400_prba24[(b[3] & 511) * 3], *g58 = &mbe2400_prba58[(b[4] & 127) * 4];
 
-	p->flags = MBE_UV_DENSITY | MBE_PHASE_REGEN;
+	p->flags = MBE_UV_HARMONIC | MBE_PHASE_REGEN;
 	if (b0 >= MBE2400_PITCHES) {
 		// another kind of frame: played as silence, and nothing predicted from what was before it
 		mbe2400_state_reset(s);
@@ -366,7 +366,7 @@ MBE_HOT void mbe2400_enc_frame(const mbe2400_enc_mem_t *m, const int16_t pcm[MBE
 	if (b0 < 0)
 		b0 = B0_UNVOICED;
 	memset(p, 0, sizeof *p);
-	p->flags = MBE_UV_DENSITY;
+	p->flags = MBE_UV_HARMONIC;
 	p->w0 = mbe2400_w0(b0);
 	p->L = (int16_t)mbe2400_L[b0];
 	mbe_est_params_hz(m->est, m->buf, &e, p, 1000, 4);

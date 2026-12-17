@@ -214,7 +214,7 @@ bool allModeTestSend(allModeTest_t which)
 {
 	if (amt.active || trxTransmissionEnabled || trxIsTransmitting || (trxGetMode() != RADIO_MODE_DIGITAL) ||
 			(codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0) ||
-			((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) && (trxCheckFrequencyInAmateurBand(currentChannelData->txFreq) == false)))
+			(trxMayTransmit(currentChannelData->txFreq) == false))
 	{
 		return false;
 	}

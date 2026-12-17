@@ -67,6 +67,11 @@
 
 #define AB_HOLD_KEY_MS     1000  // stays on the selected side after a key
 #define AB_SKIP_MS         3000  // a signal that gave no audio is passed over for this long
+// DMR frames without a call are a repeater or hotspot between two overs, and the next over comes on the same carrier:
+// passed over for less, so that its beginning is not lost. Only so many times in a row: one that stays on for good
+// must not keep the receiver from the other side.
+#define AB_SKIP_IDLE_MS    1000
+#define AB_IDLE_SKIPS      4
 // The scan's own fastest steps. The squelch is measured only every 25ms, so while
 // taking turns the carrier is looked for directly, as the scan does it.
 #define AB_DWELL_FM_MS     30
@@ -82,8 +87,13 @@
 // retune: the colour code found again (8 frames), the late entry and the
 // timeslot agreed (5 frames), then the voice. About 1-1.5s, more than
 // AB_CHECK_DMR_MS. So once DMR frames are seen on the side it is waited for
-// this long; a carrier that is not DMR still goes after AB_CHECK_DMR_MS.
+// this long. So is a signal that has just come up, recognised or not: giving it up after AB_CHECK_DMR_MS and then
+// passing it over for AB_SKIP_MS left the first 4 seconds of a hotspot's call silent (GitHub issue #15). What gave
+// nothing in that time is most likely not DMR: from then on it gets AB_CHECK_DMR_MS, until the side has been found
+// without a carrier AB_QUIET_LOOKS times in a row (a second or two).
 #define AB_CHECK_DMR_SYNC_MS 3000
+#define AB_QUIET_LOOKS     15
+#define AB_CHECK_CALL_MS   1000  // and this much longer when a call that is let through has begun by then: its voice is next
 #define AB_CHECK_LOST_MS   120
 #define AB_CHECK_LOST_DMR_MS 400 // DMR: the voice sync comes every 360ms, and the squelch may flicker until then
 #define AB_END_FM_MS       300
@@ -136,6 +146,8 @@ typedef struct
 	int16_t  number;        // channel number, 1..1024; 0: none
 	bool     valid;
 	uint32_t skipUntil;     // passed over until then; 0: not
+	uint8_t  unread;        // DMR: the signal here gave nothing when it was waited for; counts down on looks without a carrier
+	uint8_t  idle;          // DMR: how many times in a row there were frames without a call
 	uint8_t  skipReason;    // 0: none, 1: tone, 2: nothing to hear, 3: a DMR call of another talkgroup, 4: DMR without a call
 	char     heardAt[6];    // "14:30", empty when nothing was heard
 	char     lastCall[11];  // the last digital caller heard on this side, kept until another one
@@ -675,6 +687,8 @@ static void abBuildOther(void)
 	ab.stale = false;
 	s->skipUntil = 0;
 	s->skipReason = 0;
+	s->unread = 0;
+	s->idle = 0;
 
 	if (ab.vfo)
 	{
@@ -784,6 +798,8 @@ static void abCapture(void)
 	s->tgIndex = nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE];
 	s->skipUntil = 0;
 	s->skipReason = 0;
+	s->unread = 0;
+	s->idle = 0;
 
 	if (abIsVfo(ab.sel))
 	{
@@ -897,6 +913,8 @@ static void abSelectVfo(uint8_t side, bool announce)
 	}
 
 	ab.side[side].skipUntil = 0;
+	ab.side[side].unread = 0;
+	ab.side[side].idle = 0;
 	ab.side[side].skipReason = 0;
 	ab.side[side].heardAt[0] = 0;
 	ab.sel = side;
@@ -943,6 +961,8 @@ static void abSelect(uint8_t side, bool announce)
 	uiDataGlobal.reverseRepeaterChannel = false;
 	uiDataGlobal.talkaround = false;
 	ab.side[side].skipUntil = 0;
+	ab.side[side].unread = 0;
+	ab.side[side].idle = 0;
 	ab.side[side].skipReason = 0;
 	ab.side[side].heardAt[0] = 0;
 	found = abApply(side);
@@ -1079,6 +1099,8 @@ static void abUsePair(bool vfo)
 		ab.side[i].heardAt[0] = 0;
 		ab.side[i].skipReason = 0;
 		ab.side[i].skipUntil = 0;
+		ab.side[i].unread = 0;
+		ab.side[i].idle = 0;
 	}
 }
 
@@ -1481,6 +1503,8 @@ void uiAbTick(bool hasSignal)
 		ab.heardSide = (int8_t) ab.cur;
 		s->skipReason = 0;
 		s->skipUntil = 0;
+		s->unread = 0;
+		s->idle = 0;
 		s->heardAt[0] = 0;
 		return;
 	}
@@ -1502,6 +1526,10 @@ void uiAbTick(bool hasSignal)
 			bool skipping = ((s->skipUntil != 0) && ((int32_t) (now - s->skipUntil) < 0));
 			bool carrier = (abCarrier(now) || hasSignal);
 
+			if (carrier && (s->unread != 0))
+			{
+				s->unread = AB_QUIET_LOOKS; // in a row
+			}
 			if (carrier && (skipping == false))
 			{
 				abState(AB_CHECK);
@@ -1518,6 +1546,11 @@ void uiAbTick(bool hasSignal)
 
 				if ((now - ab.t) >= dwell)
 				{
+					if ((s->unread != 0) && (carrier == false) && (ab.looks == 0) && ((int32_t) (ab.lookTime - ab.t) > 0))
+					{
+						s->unread--;
+						s->idle = 0;
+					}
 					// The signal that was passed over has ended: the next one is somebody else's, and is
 					// listened to at once instead of losing its beginning to what is left of the pause.
 					if (skipping && (carrier == false) && (ab.looks == 0) && ((int32_t) (ab.lookTime - ab.t) > 0))
@@ -1540,7 +1573,11 @@ void uiAbTick(bool hasSignal)
 				{
 					ab.dmrSeen = true;
 				}
-				limit = (fm ? (tone ? AB_CHECK_TONE_MS : AB_CHECK_FM_MS) : (ab.dmrSeen ? AB_CHECK_DMR_SYNC_MS : AB_CHECK_DMR_MS));
+				limit = (fm ? (tone ? AB_CHECK_TONE_MS : AB_CHECK_FM_MS) : ((ab.dmrSeen || (s->unread == 0)) ? AB_CHECK_DMR_SYNC_MS : AB_CHECK_DMR_MS));
+				if ((fm == false) && (HRC6000GetReceivedTgOrPcId() != 0) && HRC6000CheckTalkGroupFilter())
+				{
+					limit += AB_CHECK_CALL_MS;
+				}
 
 				if (hasSignal || ((fm == false) && HRC6000DmrSeen()) || abCarrier(now))
 				{
@@ -1549,7 +1586,7 @@ void uiAbTick(bool hasSignal)
 
 				if ((now - ab.lastAudio) > (fm ? AB_CHECK_LOST_MS : AB_CHECK_LOST_DMR_MS))
 				{
-					abHop(); // gone again
+					abHop(); // gone again. Not counted as unread: it may have been a short over, and the next one is waited for
 				}
 				else if (busy)
 				{
@@ -1566,7 +1603,9 @@ void uiAbTick(bool hasSignal)
 						s->skipReason = reason;
 						ab.needDraw = true;
 					}
-					s->skipUntil = ((now + AB_SKIP_MS) | 1U); // never 0
+					s->unread = AB_QUIET_LOOKS;
+					s->idle = ((reason == 4) ? ((s->idle < 255U) ? (s->idle + 1U) : s->idle) : 0U);
+					s->skipUntil = ((now + (((reason == 4) && (s->idle <= AB_IDLE_SKIPS)) ? AB_SKIP_IDLE_MS : AB_SKIP_MS)) | 1U); // never 0
 					abHop();
 				}
 			}

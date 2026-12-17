@@ -29,9 +29,9 @@
 #include <stdbool.h>
 
 // All Mode: what P25, C4FM and NXDN keep for themselves over a power cycle: each its own talk group (DMR's is not
-// theirs), and the codes the PTT sends. A record of its own in the flash, after the settings block and in the same
+// theirs), the codes the PTT sends, and NXDN Frk. A record of its own in the flash, after the settings block and in the same
 // sector: settingsStruct_t (and so every setting already in a radio) stays as it is. A record that does not check is
-// not used: the defaults are. The other modes' settings (NXDN ID, NXDN Frk, M17's) are where they were, in
+// not used: the defaults are. The other modes' settings (NXDN ID, M17's) are where they were, in
 // settingsStruct_t's spare bits (p25RxTest.c).
 #define DIGM_TG_MAX          0xFFFFu
 #define DIGM_NAC_AUTO        0xFFFFu   // the NAC last heard, else 293
@@ -52,7 +52,7 @@ typedef struct
 	uint8_t reflType;                  // 0 .. DIGM_DST_TYPES - 1
 	uint8_t reflModule;                // 0 .. 25: A .. Z
 	uint8_t module;                    // 0 .. DIGM_DST_MODULES - 1
-	uint8_t spare;                     // 0
+	uint8_t txFrq;                     // not D-STAR's alone: digModesTxFrq(). DIGM_FRQ_SET and the value; 0 in a record from before it
 	uint16_t crc;
 } digDstar_t;
 
@@ -106,6 +106,12 @@ uint8_t digModesP25Trunk(void);            // p25TrunkMode_t
 void digModesSetP25Trunk(uint32_t mode);   // past the last one: not taken
 void digModesSetNxdnRan(uint32_t ran);     // past DIGM_RAN_MAX: automatic
 void digModesSetYsfDgid(uint32_t dgid);    // past DIGM_DGID_MAX: not taken
+// The transmit frequency's correction of NXDN, M17 and D-STAR (p25RxTest.c nxdnTxFreqUnits): the radio's, never a
+// channel's. Up to v2.0.3 it was in settings bits that the menu's and the password's looks use too (GitHub issue #20)
+#define DIGM_FRQ_SET         0x80u
+#define DIGM_FRQ_MAX         31
+int8_t digModesTxFrq(void);                // -DIGM_FRQ_MAX .. DIGM_FRQ_MAX, 62.5 Hz each
+void digModesSetTxFrq(int32_t units);      // past the ends: the end
 void digModesSetDstarModule(uint32_t v);   // each past its largest value: not taken
 void digModesSetDstarReflType(uint32_t v);
 void digModesSetDstarReflNum(uint32_t v);

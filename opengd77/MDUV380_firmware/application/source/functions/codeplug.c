@@ -134,17 +134,17 @@ typedef struct
 	int dataLength;
 } codeplugCustomDataBlockHeader_t;
 
-__attribute__((section(".data.$RAM2"))) codeplugContactsCache_t codeplugContactsCache;
+__attribute__((section(".bss.$RAM2"))) codeplugContactsCache_t codeplugContactsCache;
 
-__attribute__((section(".data.$RAM2"))) uint8_t codeplugRXGroupCache[CODEPLUG_RX_GROUPLIST_MAX];
-__attribute__((section(".data.$RAM2"))) uint8_t codeplugAllChannelsCache[128];
-__attribute__((section(".data.$RAM2"))) uint8_t codeplugZonesInUseCache[CODEPLUG_EX_ZONE_INUSE_PACKED_DATA_SIZE];
-__attribute__((section(".data.$RAM2"))) uint16_t quickKeysCache[CODEPLUG_QUICKKEYS_SIZE];
+__attribute__((section(".bss.$RAM2"))) uint8_t codeplugRXGroupCache[CODEPLUG_RX_GROUPLIST_MAX];
+__attribute__((section(".bss.$RAM2"))) uint8_t codeplugAllChannelsCache[128];
+__attribute__((section(".bss.$RAM2"))) uint8_t codeplugZonesInUseCache[CODEPLUG_EX_ZONE_INUSE_PACKED_DATA_SIZE];
+__attribute__((section(".bss.$RAM2"))) uint16_t quickKeysCache[CODEPLUG_QUICKKEYS_SIZE];
 
-__attribute__((section(".data.$RAM2"))) uint8_t lastUsedChannelInZoneData[CODEPLUG_ALL_ZONES_MAX + 1]; // All zones (0..79) + AllChannel 0..1023 (hence one extra byte to store this value)
+__attribute__((section(".bss.$RAM2"))) uint8_t lastUsedChannelInZoneData[CODEPLUG_ALL_ZONES_MAX + 1]; // All zones (0..79) + AllChannel 0..1023 (hence one extra byte to store this value)
 static bool lastUsedChannelInZoneHasChanged = false;
 
-__attribute__((section(".data.$RAM2"))) codeplugAPRSConfigsCache_t codeplugAPRSCache;
+__attribute__((section(".bss.$RAM2"))) codeplugAPRSConfigsCache_t codeplugAPRSCache;
 static bool aprsCacheReady = false; // codeplugChannelGetDataForIndex() may check APRS indexes against it
 
 static bool codeplugContactGetReserve1ByteForIndex(int index, struct_codeplugContact_t *contact);

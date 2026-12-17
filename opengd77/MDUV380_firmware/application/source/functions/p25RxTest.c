@@ -1926,9 +1926,9 @@ uint8_t nxdnModeRan(void)
 // fixed 4FSK slicer (MMDVM_HS, ADF7021 with no AFC) loses every frame once the carrier is about 300 Hz off its receive
 // frequency, where DMR, P25 and C4FM still decode cleanly. The UV380's transmit carrier is set with a fixed +3 kHz
 // (radioSetFrequency, "hack to fix the -3 kHz offset"), so its true error is whatever that hack leaves. Measured with
-// the sweep below, kept as a signed 6-bit count of the AT1846S's 62.5 Hz steps in bits no setting uses: the APRS
-// beacon word's top four (aprs.c keeps them) and the options' bits 30 and 31. 0 on every radio before (all clear)
-#define NXDN_FRQ_MAX         31
+// the sweep below, kept as a signed count of the AT1846S's 62.5 Hz steps (digModes.c digModesTxFrq). M17 and D-STAR
+// use it too
+#define NXDN_FRQ_MAX         DIGM_FRQ_MAX
 // The sweep (Options > Radio > NXDN Tara). The first one (10 Dec, frequency only, 1050 Hz) had the hotspot decode a
 // header only at +125 and +250 Hz, BER 2 to 11 %, and lose the call right after it. This one tries each deviation at
 // each correction near there, a short call each. The talk group tells the hotspot's log both: deviation x 10 + steps,
@@ -1950,16 +1950,11 @@ int8_t nxdnTxFreqUnits(void)
 	{
 		return channelDigital.nxdnCorrection;
 	}
-	uint32_t v = (((uint32_t) nonVolatileSettings.aprsBeaconingSettingsPart2 >> 12) & 0x0Fu) |
-			(((nonVolatileSettings.bitfieldOptions >> 30) & 0x03u) << 4);
-
-	return (int8_t)(((v & 0x20u) != 0u) ? ((int32_t) v - 64) : (int32_t) v);
+	return digModesTxFrq();
 }
 
 void nxdnTxFreqSetUnits(int8_t u)
 {
-	uint32_t v;
-
 	if (u > NXDN_FRQ_MAX)
 	{
 		u = NXDN_FRQ_MAX;
@@ -1973,11 +1968,7 @@ void nxdnTxFreqSetUnits(int8_t u)
 		channelDigital.nxdnCorrection = u;
 		return;
 	}
-	v = (uint32_t)((int32_t) u) & 0x3Fu;
-	settingsSet(nonVolatileSettings.aprsBeaconingSettingsPart2,
-			(uint16_t)((nonVolatileSettings.aprsBeaconingSettingsPart2 & 0x0FFFu) | ((v & 0x0Fu) << 12)));
-	settingsSet(nonVolatileSettings.bitfieldOptions,
-			(uint32_t)((nonVolatileSettings.bitfieldOptions & ~(0x03u << 30)) | ((v >> 4) << 30)));
+	digModesSetTxFrq(u);
 }
 
 int16_t nxdnTxFreqHz(void)
@@ -4348,7 +4339,7 @@ static const char *ptxRefusal(void)
 	{
 		return LANG7("Sadece dinleme", "RX only", "Solo RX", "\xD2\xEE\xEB\xFC\xEA\xEE \xEF\xF0\xE8\xB8\xEC", "Nur RX", "RX seul", "S\xF3 RX");
 	}
-	if ((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) && (trxCheckFrequencyInAmateurBand(currentChannelData->txFreq) == false))
+	if (trxMayTransmit(currentChannelData->txFreq) == false)
 	{
 		return LANG7("Bant d\x93\x96\x93", "Out of band", "Fuera de banda", "\xC2\xED\xE5 \xE4\xE8\xE0\xEF\xE0\xE7\xEE\xED\xE0", "Ausser Band", "Hors bande", "Fora da banda");
 	}

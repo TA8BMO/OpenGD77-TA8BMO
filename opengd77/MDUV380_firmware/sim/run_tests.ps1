@@ -81,6 +81,7 @@ if (-not $SkipHost)
         'test_m17'   = @("$Sim\host\test_m17.c", "$Sim\host\sim_common.c", "$Sim\host\sim_c4fm.c", "$src\allModeTestFrames.c") + $objs
         'test_dstar' = @("$Sim\host\test_dstar.c", "$Sim\host\sim_common.c") + $objs
         'test_dstar_rpt' = @("$Sim\host\test_dstar_rpt.c", "$Sim\host\sim_common.c", "$src\digModes.c") + $objs
+        'test_txfrq' = @("$Sim\host\test_txfrq.c", "$Sim\host\sim_common.c", "$src\digModes.c") + $objs
     }
 
     $env:SIM_OUT = $Out
@@ -129,6 +130,15 @@ if (-not $SkipHost)
         $rc = $LASTEXITCODE
         foreach ($l in $output) { Write-Line ([string]$l) }
         if ($rc -ne 0) { Write-Line '[FAIL] ab_turns'; $failures++ }
+    }
+
+    # Listening from 360 MHz: the transmitter stays off under 380 MHz
+    if ($nodeH)
+    {
+        $output = & $nodeH.Source (Join-Path $Sim 'host\tx_limits.cjs') $gcc 2>&1
+        $rc = $LASTEXITCODE
+        foreach ($l in $output) { Write-Line ([string]$l) }
+        if ($rc -ne 0) { Write-Line '[FAIL] tx_limits'; $failures++ }
     }
 
     # Channel modes: the firmware's channel code and the Web CPS model must agree byte for byte.

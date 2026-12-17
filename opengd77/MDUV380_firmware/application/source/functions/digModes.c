@@ -28,6 +28,7 @@
 #include "functions/digModes.h"
 #include "functions/p25Trunk.h"
 #include "functions/rfDstar.h"
+#include "functions/settings.h"
 #include "hardware/EEPROM.h"
 
 extern bool spiFlashInitHasFailed;   // applicationMain.c
@@ -143,6 +144,7 @@ void digModesSetDstarRpt(uint32_t mode, const char *call)
 	}
 }
 
+static int8_t digmOldTxFrq(void);
 static bool digmValid(const digModes_t *r)
 {
 	return ((r->magic == DIGM_MAGIC) && (r->crc == digmCrc(r)) &&
@@ -163,6 +165,7 @@ void digModesDefaults(void)
 {
 	digmDefaults();
 	digmDsDefaults();
+	dm.ds.txFrq = DIGM_FRQ_SET;    // 0 Hz, whatever the old place holds
 	digmRptDefaults();
 	dmDirty = true;
 	rptDirty = true;
@@ -186,6 +189,14 @@ void digModesLoad(void)
 	}
 	rptDirty = false;
 	dmDirty = false;               // the defaults are not written until something is set
+	if ((dm.ds.txFrq & DIGM_FRQ_SET) == 0u)
+	{
+		// After an update: the old value is taken over once, before another look can change what the old place says
+		int32_t old = digmOldTxFrq();
+
+		digModesSetTxFrq(old);
+		dmDirty = (old != 0);
+	}
 }
 
 bool digModesSave(void)
@@ -278,6 +289,42 @@ __attribute__((section(".hiconst.dmb"), noinline)) void digModesSetBootMode(uint
 	if (dm.bootMode != mode)
 	{
 		dm.bootMode = mode;
+		dmDirty = true;
+	}
+}
+
+// Where v2.0.3 and older kept the correction, for a radio that has not set it since: 6 bits with a sign, the low four
+// in the top of the APRS beacon's second word (aprs.c still keeps them), the upper two in the options' bits 30 and 31,
+// which are also the menu's and the password's looks. A value from -8 to 7 is read from the low four alone, so that a
+// look does not move the frequency; only 8 to 15 with both looks off is what it says.
+__attribute__((section(".hiconst.dmb"), noinline)) static int8_t digmOldTxFrq(void)
+{
+	int32_t low = ((nonVolatileSettings.aprsBeaconingSettingsPart2 >> 12) & 0x0F);
+	bool looks = ((nonVolatileSettings.bitfieldOptions >> 30) != 0u);
+
+	return (int8_t)(((low >= 8) && looks) ? (low - 16) : low);
+}
+
+__attribute__((section(".hiconst.dmb"), noinline)) int8_t digModesTxFrq(void)
+{
+	int32_t v = (dm.ds.txFrq & 0x3F);
+
+	if ((dm.ds.txFrq & DIGM_FRQ_SET) == 0u)
+	{
+		return digmOldTxFrq();
+	}
+	return (int8_t)((v >= 32) ? (v - 64) : v);
+}
+
+__attribute__((section(".hiconst.dmb"), noinline)) void digModesSetTxFrq(int32_t units)
+{
+	uint8_t v;
+
+	units = ((units > DIGM_FRQ_MAX) ? DIGM_FRQ_MAX : ((units < -DIGM_FRQ_MAX) ? -DIGM_FRQ_MAX : units));
+	v = (uint8_t)(DIGM_FRQ_SET | ((uint32_t) units & 0x3Fu));
+	if (dm.ds.txFrq != v)
+	{
+		dm.ds.txFrq = v;
 		dmDirty = true;
 	}
 }

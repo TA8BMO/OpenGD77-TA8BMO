@@ -879,8 +879,7 @@ bool aprsSendInfoField(const char *info)
 			trxTransmissionEnabled || trxIsTransmitting ||
 			(trxGetMode() != RADIO_MODE_ANALOG) ||
 			(codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0) ||
-			((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) &&
-					(trxCheckFrequencyInAmateurBand(currentChannelData->txFreq) == false)))
+			(trxMayTransmit(currentChannelData->txFreq) == false))
 	{
 		return false;
 	}
@@ -1690,7 +1689,7 @@ bool aprsBeaconingSendBeacon(bool fromSatScreen)
 				if ((txFrequency != 0) &&
 						((qsyFrequency != 0U) ? (trxGetBandFromFrequency(qsyFrequency) != FREQUENCY_OUT_OF_BAND) :
 								(codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) == 0)) &&
-						((nonVolatileSettings.txFreqLimited == BAND_LIMITS_NONE) || trxCheckFrequencyInAmateurBand(txFrequency)
+						(((qsyFrequency != 0U) ? trxCheckFrequencyInAmateurBand(txFrequency) : trxMayTransmit(txFrequency))
 #if defined(PLATFORM_MD9600)
 								|| (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_OUT_OF_BAND) != 0)
 #endif
@@ -1860,7 +1859,8 @@ void aprsBeaconingUpdateSystemSettingsFromConfiguration(void)
 
 	settingsSet(nonVolatileSettings.aprsBeaconingSettingsPart1[1], v32);
 
-	// The top four bits are All Mode's NXDN transmit frequency correction (p25RxTest.c nxdnTxFreqUnits): kept
+	// The top four bits are where All Mode v2.0.3 and older kept the NXDN transmit frequency correction: kept for a radio
+	// that has not set it since (digModes.c digmOldTxFrq)
 	v16 = (((aprsBcnData.settings.state & 0xFF) << 4) | (aprsBcnData.settings.initialInterval & 0xF) |
 			(nonVolatileSettings.aprsBeaconingSettingsPart2 & 0xF000));
 

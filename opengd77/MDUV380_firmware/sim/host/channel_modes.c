@@ -28,7 +28,7 @@ typedef struct {
   struct_codeplugChannel_t ch;
   abLive_t live;
   bool valid; int number;
-  int skipUntil, skipReason;
+  int skipUntil, skipReason, unread, idle;
   char heardAt[5];
 } Side;
 static struct {

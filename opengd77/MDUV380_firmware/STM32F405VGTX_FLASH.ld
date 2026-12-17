@@ -195,8 +195,11 @@ SECTIONS
   * IMPORTANT NOTE!
   * If initialized variables will be placed in this section,
   * the startup code needs to be modified to copy the init-values.
+  *
+  * TA8BMO: NOLOAD. The start-up code never copied this section, so the image only carried 36 KB of zeros for it.
+  * The RAM here holds anything at power on, exactly as before: what needs a value is set by the code.
   */
-  .ccmram :
+  .ccmram (NOLOAD) :
   {
     . = ALIGN(4);
     _sccmram = .;       /* create a global symbol at ccmram start */
@@ -205,7 +208,7 @@ SECTIONS
 
     . = ALIGN(4);
     _eccmram = .;       /* create a global symbol at ccmram end */
-  } >CCMRAM AT> FLASH
+  } >CCMRAM
 
   /* CCM RAM that is neither loaded nor cleared, so it takes no flash: state the
    * code clears itself before first use (TA8BMO, the APRS decoders). */

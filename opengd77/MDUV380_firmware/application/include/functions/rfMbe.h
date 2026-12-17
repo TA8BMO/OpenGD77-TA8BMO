@@ -39,10 +39,14 @@
 // build without one leaves their code out, and a front end that sets one without adding its switch there does not
 // compile
 #if CONFIG_MBE_OPTS
-// An unvoiced harmonic's amplitude is a spectral density over the whole band: its noise power is the amplitude's (the
-// default) times the harmonic's share of the spectrum, w0 / 2^32, so it falls with the pitch. Read by the estimator
-// too (mbe_est_bands), so a front end's encoder codes the levels its decoder plays
-#define MBE_UV_DENSITY		0x0002
+// TA8BMO: an unvoiced harmonic is coded at the amplitude a voiced one of the same energy has, at every pitch. Upstream
+// coded a density here (MBE_UV_DENSITY, untested on air): unvoiced sounds went out 11 dB too strong at a 114 Hz voice,
+// 9 dB at 200 Hz, as loud hoarse bursts in other radios (GitHub issue #14), and were played as much too quiet here.
+// Frames of a real AMBE chip show no step between a voiced and an unvoiced band next to it (sim/host/test_dstar.c).
+// Read by the estimator too (mbe_est_bands), so the encoder codes the levels its decoder plays
+#define MBE_UV_HARMONIC		0x0002
+// log2 Q11: the estimator's voiced scale less its unvoiced one, C_VOICED - log2(3.167) / 2 - C_UNVOICED (rfMbeEst.c)
+#define MBE_UV_OFFSET		2517
 // Voiced phases regenerated from the amplitudes (a share of the minimum phase the spectral envelope implies, plus a
 // fixed dispersion), not random offsets scaled by the frame's unvoiced share
 #define MBE_PHASE_REGEN		0x0004

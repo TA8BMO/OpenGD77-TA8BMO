@@ -4,7 +4,9 @@
 #include "sim_common.h"
 #include "functions/digModes.h"
 #include "functions/rfDstar.h"
+#include "functions/settings.h"
 
+settingsStruct_t nonVolatileSettings;
 bool spiFlashInitHasFailed = false;
 static uint8_t flash[0x7000];
 static int writes;

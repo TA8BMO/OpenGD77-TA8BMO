@@ -110,6 +110,7 @@ __attribute__((section(".ccmnoload"))) static struct
 	menuStatus_t exitCode;
 	digModes_t saved;                 // as it was when the menu opened
 	digDstarRpt_t savedRpt;
+	int8_t savedFrq;                  // NXDN Frk: the channel's on an NXDN channel, else the radio's
 	char letter;                      // DST Role: the letter the keypad is still at, 0: none
 	digModeKind_t kind;               // the # screen: the mode it was opened in
 	uint8_t dst;                      // M17: the one shown
@@ -459,6 +460,7 @@ menuStatus_t menuDigitalModes(uiEvent_t *ev, bool isFirstRun)
 		}
 		dmm.saved = *digModesGet();
 		dmm.savedRpt = *digModesDstarRpt();
+		dmm.savedFrq = nxdnTxFreqUnits();
 		dmm.letter = 0;
 		dmm.exitCode = MENU_STATUS_SUCCESS;
 
@@ -702,6 +704,10 @@ static void exitCallback(void *data)
 		memcpy(&nonVolatileSettings, &originalNonVolatileSettings, sizeof(settingsStruct_t));
 		digModesPut(&dmm.saved);
 		digModesSetDstarRpt(dmm.savedRpt.mode, dmm.savedRpt.call);
+		if (nxdnTxFreqUnits() != dmm.savedFrq)
+		{
+			nxdnTxFreqSetUnits(dmm.savedFrq);
+		}
 		settingsSaveIfNeeded(true);
 
 		resetOriginalSettingsData();

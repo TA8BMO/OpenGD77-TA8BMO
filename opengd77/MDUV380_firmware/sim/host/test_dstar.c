@@ -73,6 +73,67 @@ static void voiceMake(void)
 	for (int f = 0; f < FRAMES; f++) mbe2400_enc_frame(&m, &pcmIn[f * 160], voice[f]);
 }
 
+// Harmonics up to 2 kHz, noise of the same strength above it: what the frames say at the edge. A real AMBE chip codes a
+// voiced band and an unvoiced one next to it at the same level (measured: its frames of five speakers, within 2 dB);
+// unvoiced ones 9 to 11 dB over it went out as loud hoarse bursts (GitHub issue #14)
+static void unvoicedLevel(double f0)
+{
+	static mbe2400_state_t s, r, d; static mbe_est_state_t est; static mbe_params_t p, q, dp;
+	static int32_t buf[MBE_BUF_WORDS], dbuf[MBE_BUF_WORDS]; static mbe_state_t ms; static mbe_frame_t fa, fb;
+	mbe2400_enc_mem_t m = { &s, &est, &p, buf };
+	mbe2400_mem_t dm = { &d, &dp, { &ms, &fa, &fb, dbuf } };
+	double step = 0, ph[300], eIn[2] = { 0, 0 }, eOut[2] = { 0, 0 };
+	static double hist[2][2][4];
+	int n = 0;
+
+	memset(hist, 0, sizeof(hist));
+	for (int i = 0; i < 300; i++) ph[i] = 6.2831853 * (simRand() & 0xFFFF) / 65536.0;
+	mbe2400_enc_init(&m); mbe2400_dec_init(&dm); mbe2400_state_reset(&r);
+	for (int f = 0; f < 100; f++)
+	{
+		int16_t pcm[160], out[160]; uint8_t fr[9], er; uint16_t b[MBE2400_FIELDS];
+
+		for (int i = 0; i < 160; i++)
+		{
+			double t = (f * 160 + i) / 8000.0, v = 0;
+			for (double h = f0; h < 1990; h += f0) v += cos(6.2831853 * h * t + h * h * 1e-5);
+			int k = 0;
+			for (double h = 2010; h < 3700; h += 7) v += sqrt(7 / f0) * cos(6.2831853 * h * t + ph[k++]);
+			pcm[i] = (int16_t)(900 * v);
+		}
+		mbe2400_enc_frame(&m, pcm, fr);
+		mbe2400_frame_unpack(fr, b);
+		mbe2400_dec_frame(&dm, fr, &er, out);
+		if ((mbe2400_unpack(&r, b, &q) != MBE2400_FRAME_OK) || (f < 5)) continue;
+		for (int i = 0; i < 160; i++)            // the energy under and over 2 kHz, in and out
+		{
+			for (int w = 0; w < 2; w++)
+			{
+				double x = (w ? out : pcm)[i];
+				for (int hp = 0; hp < 2; hp++)   // Butterworth, 2nd order, 2 kHz at 8 kHz
+				{
+					double *z = hist[w][hp], y = 0.292893 * (x + (hp ? -2 : 2) * z[0] + z[1]) - 0.171573 * z[3];
+					z[1] = z[0]; z[0] = x; z[3] = z[2]; z[2] = y;
+					(w ? eOut : eIn)[hp] += y * y;
+				}
+			}
+		}
+		if ((b[1] & 12) != 12 || (b[1] & 2)) continue;   // both bands under the edge voiced, the one over it not
+		int e = (int)(2000 / f0); double lo = 0, hi = 0, w = 0;
+		for (int l = 1; l <= q.L; l++)
+		{
+			if (l > e - 1 - 400 / f0 && l <= e) { lo += q.a[l - 1]; w++; }
+		}
+		lo /= w; w = 0;
+		for (int l = e + 2; l <= q.L && l < e + 2 + 500 / f0; l++) { hi += q.a[l - 1]; w++; }
+		step += (hi / w - lo) / 2048 * 6.0206; n++;
+	}
+	step /= (n ? n : 1);
+	simCheck(n > 60 && fabs(step) < 3.5, __FILE__, __LINE__, "unvoiced level in the frames", "%.0f Hz voice: %+.1f dB against the voiced one (%d frames)", f0, step, n);
+	double back = 10 * log10(eOut[1] / eOut[0] * eIn[0] / eIn[1]);
+	simCheck(fabs(back) < 3.5, __FILE__, __LINE__, "unvoiced level heard", "%.0f Hz voice: %+.1f dB against what went in", f0, back);
+}
+
 static void callPut(const uint8_t h[41], const char *text, int nf, bool end)
 {
 	static const uint8_t SC[3] = { 0x70, 0x4F, 0x93 }, SY[3] = { 0x55, 0x2D, 0x16 }, HS[3] = { 0xAA, 0x6E, 0x0A };
@@ -299,5 +360,6 @@ int main(void)
 		run(&c, 88 + 660 + 96 * 20 + 37);
 		simCheck(nHdr == 0 && nEnd == 1 && !strcmp(my, "TA8BMO/UV38"), __FILE__, __LINE__, "own transmitter, late entry", "frames %d my '%s'", nFrm, my);
 	}
+	unvoicedLevel(100); unvoicedLevel(150); unvoicedLevel(220);
 	return simEnd();
 }

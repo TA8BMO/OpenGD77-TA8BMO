@@ -231,7 +231,7 @@ menuStatus_t menuTxScreen(uiEvent_t *ev, bool isFirstRun)
 			updateScreen();
 		}
 
-		if ((codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) == 0) && ((nonVolatileSettings.txFreqLimited == BAND_LIMITS_NONE) || trxCheckFrequencyInAmateurBand(currentChannelData->txFreq)
+		if ((codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) == 0) && (trxMayTransmit(currentChannelData->txFreq)
 #if defined(PLATFORM_MD9600)
 				|| (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_OUT_OF_BAND) != 0)
 #endif
@@ -949,7 +949,7 @@ bool uiTxScreenSendFiveToneReply(const uint8_t digits[5])
 {
 	if (selCallSending || trxTransmissionEnabled || trxIsTransmitting || (trxGetMode() != RADIO_MODE_ANALOG) ||
 			(codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0) ||
-			((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) && (trxCheckFrequencyInAmateurBand(currentChannelData->txFreq) == false)))
+			(trxMayTransmit(currentChannelData->txFreq) == false))
 	{
 		return false;
 	}
@@ -1003,7 +1003,7 @@ bool uiTxScreenSendToneProbe(uint16_t txTone, uint32_t ms)
 {
 	if (selCallSending || trxTransmissionEnabled || trxIsTransmitting || (trxGetMode() != RADIO_MODE_ANALOG) ||
 			(codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0) ||
-			((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) && (trxCheckFrequencyInAmateurBand(currentChannelData->txFreq) == false)))
+			(trxMayTransmit(currentChannelData->txFreq) == false))
 	{
 		return false;
 	}
@@ -1042,7 +1042,7 @@ static void selCallTransmit(void)
 {
 	if (selCallSending || trxTransmissionEnabled || (trxGetMode() != RADIO_MODE_ANALOG) ||
 			(codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0) ||
-			((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) && (trxCheckFrequencyInAmateurBand(currentChannelData->txFreq) == false)))
+			(trxMayTransmit(currentChannelData->txFreq) == false))
 	{
 		soundSetMelody(MELODY_NACK_BEEP);
 		return;
@@ -1377,7 +1377,7 @@ static void morseSend(const char *text)
 
 	if (morseSending || trxTransmissionEnabled || (trxGetMode() != RADIO_MODE_ANALOG) ||
 			(codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0) ||
-			((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) && (trxCheckFrequencyInAmateurBand(currentChannelData->txFreq) == false)))
+			(trxMayTransmit(currentChannelData->txFreq) == false))
 	{
 		soundSetMelody(MELODY_NACK_BEEP);
 		return;

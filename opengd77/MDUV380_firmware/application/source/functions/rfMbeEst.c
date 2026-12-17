@@ -329,9 +329,8 @@ MBE_HOT void mbe_est_bands(mbe_est_state_t *s, const int32_t *buf, const mbe_est
 	int32_t ex = (int32_t)e->exp * 2048, uvd = 0;
 
 #if CONFIG_MBE_OPTS
-	// a density is the band level over the harmonic spacing, against the reference's (the synthesis puts it back)
-	if (p->flags & MBE_UV_DENSITY)
-		uvd = (32 * 2048 - mbe_log2_q11(p->w0)) >> 1;
+	if (p->flags & MBE_UV_HARMONIC)
+		uvd = MBE_UV_OFFSET;		// the synthesis takes it off again
 #endif
 	for (int k = 0; k < K; k++) {
 		int last = k == K - 1 ? L : per ? (k + 1) * per : (int)(((uint32_t)(k + 1) * wb - 1) / p->w0), v;

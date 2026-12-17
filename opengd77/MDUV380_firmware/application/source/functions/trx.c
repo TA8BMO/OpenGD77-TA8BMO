@@ -78,7 +78,7 @@ const frequencyHardwareBand_t RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BANDS_TOTAL_N
 													{
 														.calIQTableMinFreq = 40000000,
 														.calPowerTableMinFreq = 40000000,
-														.minFreq=38000000,
+														.minFreq=UHF_RX_MIN_FREQ,
 														.maxFreq=56400000
 													}// UHF
 };
@@ -354,8 +354,25 @@ uint32_t trxGetBandFromFrequency(uint32_t frequency)
 	return FREQUENCY_OUT_OF_BAND;
 }
 
+bool trxFrequencyIsRxOnly(uint32_t frequency)
+{
+	return ((frequency >= UHF_RX_MIN_FREQ) && (frequency < UHF_TX_MIN_FREQ));
+}
+
+// May the radio transmit: the channel's frequency as the band limits say, and the one that is tuned for transmitting
+// (the other one of the two with the repeater reversed or with talkaround) not a listening one
+bool trxMayTransmit(uint32_t frequency)
+{
+	return (trxCheckFrequencyInAmateurBand(frequency) && (trxFrequencyIsRxOnly(currentRadioDevice->currentTxFrequency) == false));
+}
+
 bool trxCheckFrequencyInAmateurBand(uint32_t frequency)
 {
+	if (trxFrequencyIsRxOnly(frequency))
+	{
+		return false;
+	}
+
 	if (nonVolatileSettings.txFreqLimited == BAND_LIMITS_FROM_CPS)
 	{
 		return ((frequency >= USER_FREQUENCY_BANDS[RADIO_BAND_VHF].minFreq) && (frequency <= USER_FREQUENCY_BANDS[RADIO_BAND_VHF].maxFreq)) ||
