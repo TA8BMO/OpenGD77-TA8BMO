@@ -47,6 +47,19 @@ and use your radio from your phone.
 Each channel keeps its own mode and settings. Set the mode on the radio
 (Channel Details) or in the Web CPS.
 
+## What's new in v2.0.4
+
+A fix release, made from your reports. Tested in my simulator, not on the air yet: please tell me how it works for you.
+
+- **D-STAR transmit audio:** hissing sounds such as "s" and "sh" went out much too loud, heard as loud, harsh
+  crackle on other radios
+- **A/B with DMR and a hotspot:** less of the beginning of a call is lost. After a long idle carrier a few seconds
+  can still be missed
+- **Receive from 360 MHz:** 360-380 MHz is **receive only**. The radio does not transmit there, whatever the settings
+- **NXDN Frk:** a negative value no longer changes the menu look. If you had set it below -8 or above 15, please
+  check the value after updating
+- **More free space** in the radio for future features
+
 ## What's new in v2.0.3
 
 A fix release, made from your reports. Tested in my simulator, not on the air yet: please tell me how it works for you.
@@ -273,6 +286,20 @@ menü dili yüklerken seçilir, kodplug web'den düzenlenir, telsiz telefondan k
 
 Her kanal kendi modunu ve ayarlarını saklar. Mod telsizde (Kanal Ayrıntıları) ya da
 Web CPS'te seçilir.
+
+### v2.0.4'te yeni
+
+Bildirimlerinizle hazırlanan bir düzeltme sürümü. Simülatörümde denendi, yayında henüz denenmedi: sizde nasıl
+çalıştığını yazın.
+
+- **D-STAR gönderme sesi:** "s", "ş" gibi hışırtılı sesler çok yüksek gidiyordu; karşı telsizlerde güçlü, kaba bir
+  cızırtı olarak duyuluyordu
+- **A/B, DMR ve hotspot:** çağrının başı daha az kayboluyor. Taşıyıcı uzun süre boş kaldıktan sonra yine birkaç
+  saniye kaçabilir
+- **360 MHz'den dinleme:** 360-380 MHz **yalnızca dinleme** içindir. Telsiz bu aralıkta hiçbir ayarla gönderme yapmaz
+- **NXDN Frk:** eksi değer artık menü görünümünü değiştirmiyor. -8'den küçük ya da 15'ten büyük bir değer
+  kullanıyorsanız güncellemeden sonra kontrol edin
+- Yeni özellikler için telsizde **daha fazla boş yer**
 
 ### v2.0.3'te yeni
 
