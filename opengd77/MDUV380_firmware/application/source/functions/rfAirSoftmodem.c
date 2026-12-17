@@ -37,8 +37,21 @@
 // (TA8BMO) Two levels (D-STAR's GMSK): a symbol reads wrong three levels off, not one, and the Gaussian pulse itself
 // leaves a lone symbol well short of its level: the fit may be worse
 #define Q_MAX_2		300
+// (TA8BMO) The Gaussian pulse runs into the symbols beside it, more so from a repeater (an MMDVM sends BT 0.35, an Icom
+// radio 0.5) and through the receiver's audio: a bit between two of the other kind comes out far lower than one in a
+// run. The two-level patterns are fitted as they arrive, not as they were sent; square ones let no repeater's sync
+// through, and a call then ran on whatever timing it began with (GitHub issue #16). In quarters of a level: what a
+// symbol adds to each neighbor, of its own 12
+#ifndef GAUSS_SIDE
+#define GAUSS_SIDE	1
+#endif
+#define GAUSS_SHIFT	2			// the patterns' scale: 4
 #define LVL_NOM		(LINE_LVL * 256)
 #define LVL_MAX		(LVL_NOM * 3 / 2)
+// (TA8BMO) The averages see the rounded pulse's low bits, most of a D-STAR header's, and set the gain too high for the rest
+#ifndef LVL_MAX_2
+#define LVL_MAX_2	(LVL_NOM * 5 / 2)
+#endif
 #define LVL_MIN_KNOWN	(LVL_NOM * 7 / 12)	// as the framer's limits
 #define LVL_MIN_TRACKED	(LVL_NOM / 4)		// the tracked level sits low after noise: the fit corrects it
 #define OFF_MAX		(LINE_LVL * 3 / 2 * 256)	// half the outer level
@@ -77,6 +90,7 @@ static struct {
 	int16_t s1[AIR_SYNCS_MAX];
 	int32_t det[AIR_SYNCS_MAX];
 	uint8_t longest;		// the longest pattern's symbols
+	uint8_t shift;			// the levels in e are times 1 << shift
 } pat;
 
 static uint32_t gcd32(uint32_t a, uint32_t b)
@@ -151,6 +165,7 @@ bool air_softmodem_rx_open(air_softmodem_t *m, const air_profile_t *p, uint32_t 
 		return false;
 	memset(m, 0, sizeof *m);
 	pat.longest = 0;
+	pat.shift = (p->shape == AIR_SHAPE_GAUSS && p->levels == 2) ? GAUSS_SHIFT : 0;
 	m->p = p;
 	m->out = out;
 	m->ctx = ctx;
@@ -180,11 +195,17 @@ bool air_softmodem_rx_open(air_softmodem_t *m, const air_profile_t *p, uint32_t 
 		if (s->nsyms < 8 || s->nsyms > AIR_SYNC_SYMS_MAX)
 			continue;
 		for (uint8_t k = 0; k < s->nsyms; k++) {
-			int8_t e = air_sym_level(air_sym_get(s->syms, k));
+			int e = air_sym_level(air_sym_get(s->syms, k));
 
+			if (pat.shift) {
+				int beside = (k ? air_sym_level(air_sym_get(s->syms, (uint16_t)(k - 1))) : 0)
+					+ (k + 1 < s->nsyms ? air_sym_level(air_sym_get(s->syms, (uint16_t)(k + 1))) : 0);
+
+				e = (e * (12 - 2 * GAUSS_SIDE) + beside * GAUSS_SIDE) / 3;	// (levels are 3: 12 at most)
+			}
 			s1 = (int16_t)(s1 + e);
 			s2 = (int16_t)(s2 + e * e);
-			pat.e[i][s->nsyms - 1 - k] = e;
+			pat.e[i][s->nsyms - 1 - k] = (int8_t)e;
 		}
 		if (s->nsyms * s2 - s1 * s1 <= 0)
 			continue;	// one level only: nothing to fit
@@ -360,6 +381,7 @@ static uint16_t search(const air_softmodem_t *m, unsigned back, uint8_t *which, 
 	int8_t x[AIR_SYNC_SYMS_MAX];
 	const air_profile_t *p = m->p;
 	int32_t lvl_min = m->gain_known ? LVL_MIN_KNOWN : LVL_MIN_TRACKED;
+	int32_t lvl_max = pat.shift ? LVL_MAX_2 : LVL_MAX;
 	int32_t sx = 0, sxx = 0;
 	uint16_t best = Q_NONE;
 	unsigned summed = 0, squared = 0, valid = m->valid;
@@ -392,11 +414,12 @@ static uint16_t search(const air_softmodem_t *m, unsigned back, uint8_t *which, 
 			sxe += x[k] * e[k];
 		num = n * sxe - s1 * sx;
 		// Most samples stop here: no slope of the pattern's sign and size
-		if (num * 256 < lvl_min * det)
+		num *= 256 << pat.shift;
+		if (num < lvl_min * det)
 			continue;
-		a = (num * 256) / det;				// level, line units x 256
-		b = (sx * 256 - a * s1) / n;			// offset, x 256
-		if (a > LVL_MAX || b > OFF_MAX || b < -OFF_MAX)
+		a = num / det;					// level, line units x 256
+		b = (sx * 256 - a * s1 / (1 << pat.shift)) / n;	// offset, x 256
+		if (a > lvl_max || b > OFF_MAX || b < -OFF_MAX)
 			continue;
 		if (squared != s->nsyms) {
 			sxx = 0;
@@ -404,7 +427,7 @@ static uint16_t search(const air_softmodem_t *m, unsigned back, uint8_t *which, 
 				sxx += x[k] * x[k];
 			squared = s->nsyms;
 		}
-		r = sxx - (a * sxe + b * sx) / 256;		// what the line leaves: the sum of squared errors
+		r = sxx - (a * sxe / (1 << pat.shift) + b * sx) / 256;		// what the line leaves: the sum of squared errors
 		if (r < 0)
 			r = 0;
 		a2 = ((a * a) >> 16) * n;

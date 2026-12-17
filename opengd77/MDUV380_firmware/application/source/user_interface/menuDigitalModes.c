@@ -59,7 +59,7 @@ enum
 	DIGITAL_MENU_DST_REFL,     // the reflector the target "Baglan" links to: its kind, number and module
 	DIGITAL_MENU_DST_NUM,
 	DIGITAL_MENU_DST_REFLMOD,
-	DIGITAL_MENU_P25_TRUNK,    // at the end: the quick keys keep an item's place in the list
+	DIGITAL_MENU_P25_TRUNK,    // new ones at the end: the quick keys keep these numbers. itemOrder is how they are shown
 	DIGITAL_MENU_DST_RPT,      // D-STAR: the callsign for the repeater fields, typed in letters
 	NUM_DIGITAL_MENU_ITEMS
 };
@@ -70,6 +70,35 @@ static const char *const itemNames[NUM_DIGITAL_MENU_ITEMS] =
 	LANG7C("DST Mod\xFCl", "DST Module", "DST M\xF3""dulo", "DST \xCC\xEE\xE4\xF3\xEB\xFC", "DST Modul", "DST Module", "DST M\xF3""dulo"), "DST Refl.", "DST Refl.No", "DST Refl.Mod",
 	"P25 Trunk", LANG7C("DST R\xF6le", "DST Rptr", "DST Repet.", "DST \xD0\xE5\xEF.", "DST Relais", "DST Relais", "DST Repet.")
 };
+
+// The list as it is shown: each mode's items together
+static const uint8_t itemOrder[] =
+{
+	DIGITAL_MENU_P25_TG, DIGITAL_MENU_P25_NAC, DIGITAL_MENU_P25_TRUNK,
+	DIGITAL_MENU_NXDN_TG, DIGITAL_MENU_NXDN_ID, DIGITAL_MENU_NXDN_RAN, DIGITAL_MENU_NXDN_FRQ, DIGITAL_MENU_NXDN_SWEEP,
+	DIGITAL_MENU_YSF_DGID,
+	DIGITAL_MENU_M17_DST, DIGITAL_MENU_M17_CAN,
+	DIGITAL_MENU_DST_RPT, DIGITAL_MENU_DST_MODULE, DIGITAL_MENU_DST_REFL, DIGITAL_MENU_DST_NUM, DIGITAL_MENU_DST_REFLMOD
+};
+_Static_assert(sizeof(itemOrder) == NUM_DIGITAL_MENU_ITEMS, "itemOrder must have every item once");
+
+// The item under the cursor (currentItemIndex is its place in the list)
+static int itemNow(void)
+{
+	return itemOrder[(menuDataGlobal.currentItemIndex < NUM_DIGITAL_MENU_ITEMS) ? menuDataGlobal.currentItemIndex : 0];
+}
+
+static int itemPlace(int item)
+{
+	for (int i = 0; i < NUM_DIGITAL_MENU_ITEMS; i++)
+	{
+		if (itemOrder[i] == item)
+		{
+			return i;
+		}
+	}
+	return 0;
+}
 
 #define TARGET_DIGITS        5u
 #define NUM_AUTO             0xFFFFFFFFu
@@ -283,9 +312,9 @@ static void itemValue(int item, char *buf, size_t len)
 		case DIGITAL_MENU_DST_RPT:
 			if (digModesDstarRpt()->mode == DIGM_RPT_CALL)
 			{
-				char next[2] = { ((item == menuDataGlobal.currentItemIndex) ? dmm.letter : 0), 0 };
+				char next[2] = { ((item == itemNow()) ? dmm.letter : 0), 0 };
 
-				snprintf(buf, len, "%s%s%s", digModesDstarRpt()->call, next, (((item == menuDataGlobal.currentItemIndex) && (next[0] == 0)) ? "_" : ""));
+				snprintf(buf, len, "%s%s%s", digModesDstarRpt()->call, next, (((item == itemNow()) && (next[0] == 0)) ? "_" : ""));
 			}
 			else
 			{
@@ -478,8 +507,10 @@ static void updateScreen(bool isFirstRun)
 			break;
 		}
 
-		itemValue(mNum, value, sizeof(value));
-		snprintf(buf, sizeof(buf), "%s:%s", itemNames[mNum], value);
+		int item = itemOrder[mNum];
+
+		itemValue(item, value, sizeof(value));
+		snprintf(buf, sizeof(buf), "%s:%s", itemNames[item], value);
 
 		if (i == 0)
 		{
@@ -492,7 +523,7 @@ static void updateScreen(bool isFirstRun)
 
 			if (!wasPlaying || (menuDataGlobal.newOptionSelected || (menuDataGlobal.menuOptionsTimeout > 0)))
 			{
-				voicePromptsAppendString((char *) itemNames[mNum]);
+				voicePromptsAppendString((char *) itemNames[item]);
 			}
 			voicePromptsAppendString(value);
 
@@ -509,16 +540,16 @@ static void updateScreen(bool isFirstRun)
 		// QuickKeys
 		if (menuDataGlobal.menuOptionsTimeout > 0)
 		{
-			menuDisplaySettingOption(itemNames[mNum], value);
+			menuDisplaySettingOption(itemNames[item], value);
 		}
 		else
 		{
-			menuDisplayEntry(i, mNum, buf, (strlen(itemNames[mNum]) + 1), THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
+			menuDisplayEntry(i, mNum, buf, (strlen(itemNames[item]) + 1), THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
 		}
 	}
 
 	displayRender();
-	keypadAlphaEnable = (menuDataGlobal.currentItemIndex == DIGITAL_MENU_DST_RPT);   // the others take plain digits
+	keypadAlphaEnable = (itemNow() == DIGITAL_MENU_DST_RPT);   // the others take plain digits
 }
 
 static void applySettings(void)
@@ -564,7 +595,7 @@ static void handleEvent(uiEvent_t *ev)
 		}
 		else if ((QUICKKEY_TYPE(ev->function) == QUICKKEY_MENU) && (QUICKKEY_ENTRYID(ev->function) < NUM_DIGITAL_MENU_ITEMS))
 		{
-			menuDataGlobal.currentItemIndex = QUICKKEY_ENTRYID(ev->function);
+			menuDataGlobal.currentItemIndex = itemPlace(QUICKKEY_ENTRYID(ev->function));
 		}
 
 		if ((QUICKKEY_FUNCTIONID(ev->function) != 0))
@@ -573,7 +604,7 @@ static void handleEvent(uiEvent_t *ev)
 		}
 	}
 
-	if ((ev->events & KEY_EVENT) && (menuDataGlobal.currentItemIndex == DIGITAL_MENU_DST_RPT) && (menuDataGlobal.menuOptionsSetQuickkey == 0) &&
+	if ((ev->events & KEY_EVENT) && (itemNow() == DIGITAL_MENU_DST_RPT) && (menuDataGlobal.menuOptionsSetQuickkey == 0) &&
 			(menuDataGlobal.menuOptionsTimeout == 0) && ((dmm.letter != 0) || (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0)) && (ev->keys.key >= ' ') && (ev->keys.key < 127) &&
 			((ev->keys.event & (KEY_MOD_PREVIEW | KEY_MOD_PRESS)) != 0))
 	{
@@ -615,9 +646,9 @@ static void handleEvent(uiEvent_t *ev)
 			menuDataGlobal.menuOptionsSetQuickkey = ev->keys.key;
 			isDirty = true;
 		}
-		else if (KEYCHECK_SHORTUP_NUMBER(ev->keys) && (numRule(menuDataGlobal.currentItemIndex).max != 0u))
+		else if (KEYCHECK_SHORTUP_NUMBER(ev->keys) && (numRule(itemNow()).max != 0u))
 		{
-			numType(menuDataGlobal.currentItemIndex, (uint32_t)(ev->keys.key - '0'));
+			numType(itemNow(), (uint32_t)(ev->keys.key - '0'));
 			menuDataGlobal.newOptionSelected = false;
 			isDirty = true;
 		}
@@ -629,13 +660,13 @@ static void handleEvent(uiEvent_t *ev)
 		{
 			isDirty = true;
 			menuDataGlobal.newOptionSelected = false;
-			itemStep(menuDataGlobal.currentItemIndex, true);
+			itemStep(itemNow(), true);
 		}
 		else if (KEYCHECK_PRESS(ev->keys, KEY_LEFT) || (QUICKKEY_FUNCTIONID(ev->function) == FUNC_LEFT))
 		{
 			isDirty = true;
 			menuDataGlobal.newOptionSelected = false;
-			itemStep(menuDataGlobal.currentItemIndex, false);
+			itemStep(itemNow(), false);
 		}
 		else if ((ev->keys.event & KEY_MOD_PRESS) && (menuDataGlobal.menuOptionsTimeout > 0))
 		{
@@ -648,7 +679,11 @@ static void handleEvent(uiEvent_t *ev)
 
 	if (uiQuickKeysIsStoring(ev))
 	{
+		int place = menuDataGlobal.currentItemIndex;
+
+		menuDataGlobal.currentItemIndex = itemNow(); // what a quick key keeps
 		uiQuickKeysStore(ev, &dmm.exitCode);
+		menuDataGlobal.currentItemIndex = place;
 		isDirty = true;
 	}
 

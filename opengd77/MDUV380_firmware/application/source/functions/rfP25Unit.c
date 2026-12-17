@@ -346,14 +346,13 @@ uint16_t p25_ldu_voice_sym(uint8_t n)
 	return (uint16_t)(k + k / SS_EVERY);
 }
 
-int p25_ldu_voice_get(const uint8_t *unit, uint8_t n, uint8_t imbe[P25_IMBE_BYTES])
+// The 88 bits from the eight code words as received
+static int voice_words_get(const uint32_t c[8], uint8_t imbe[P25_IMBE_BYTES])
 {
-	uint32_t c[8] = { 0 }, m[8];
-	uint16_t u[8], at = VOICE_AT[n], o = 0;
+	uint32_t m[8];
+	uint16_t u[8], o = 0;
 	int errs, e0, e4 = 0;
 
-	for (uint8_t i = 0; i < 144; i++)
-		c[VOICE_MAP[i] >> 5] |= p25_bits_get(unit, (uint16_t)(at + i), 1) << (VOICE_MAP[i] & 31);
 	// u_0 first: the masks of the other words come from it
 	errs = e0 = fec_golay23_decode(c[0], &u[0]);
 	voice_masks(u[0], m);
@@ -379,10 +378,29 @@ int p25_ldu_voice_get(const uint8_t *unit, uint8_t n, uint8_t imbe[P25_IMBE_BYTE
 	return P25_VOICE_ERRS(errs, e0, e4);
 }
 
-void p25_ldu_voice_put(uint8_t *unit, uint8_t n, const uint8_t imbe[P25_IMBE_BYTES])
+int p25_ldu_voice_get(const uint8_t *unit, uint8_t n, uint8_t imbe[P25_IMBE_BYTES])
 {
-	uint32_t c[8], m[8];
-	uint16_t u[8], at = VOICE_AT[n], o = 0;
+	uint32_t c[8] = { 0 };
+	uint16_t at = VOICE_AT[n];
+
+	for (uint8_t i = 0; i < 144; i++)
+		c[VOICE_MAP[i] >> 5] |= p25_bits_get(unit, (uint16_t)(at + i), 1) << (VOICE_MAP[i] & 31);
+	return voice_words_get(c, imbe);
+}
+
+int p25_voice_code_get(const uint8_t code[P25_VOICE_CODE_BYTES], uint8_t imbe[P25_IMBE_BYTES])
+{
+	uint32_t c[8] = { 0 };
+
+	for (uint8_t i = 0; i < 144; i++)
+		c[VOICE_MAP[i] >> 5] |= (uint32_t) air_bit_get(code, i) << (VOICE_MAP[i] & 31);
+	return voice_words_get(c, imbe);
+}
+
+static void voice_words_put(const uint8_t imbe[P25_IMBE_BYTES], uint32_t c[8])
+{
+	uint32_t m[8];
+	uint16_t u[8], o = 0;
 
 	for (uint8_t k = 0; k < 8; k++) {
 		uint8_t len = k < 4 ? 12 : k < 7 ? 11 : 7;
@@ -398,6 +416,23 @@ void p25_ldu_voice_put(uint8_t *unit, uint8_t n, const uint8_t imbe[P25_IMBE_BYT
 	for (uint8_t k = 4; k < 7; k++)
 		c[k] = fec_hamming15_encode(u[k]) ^ m[k];
 	c[7] = u[7];
+}
+
+void p25_voice_code_put(uint8_t code[P25_VOICE_CODE_BYTES], const uint8_t imbe[P25_IMBE_BYTES])
+{
+	uint32_t c[8];
+
+	voice_words_put(imbe, c);
+	for (uint8_t i = 0; i < 144; i++)
+		air_bit_put(code, i, (uint8_t)((c[VOICE_MAP[i] >> 5] >> (VOICE_MAP[i] & 31)) & 1));
+}
+
+void p25_ldu_voice_put(uint8_t *unit, uint8_t n, const uint8_t imbe[P25_IMBE_BYTES])
+{
+	uint32_t c[8];
+	uint16_t at = VOICE_AT[n];
+
+	voice_words_put(imbe, c);
 	for (uint8_t i = 0; i < 144; i++)
 		p25_bits_put(unit, (uint16_t)(at + i), 1, (c[VOICE_MAP[i] >> 5] >> (VOICE_MAP[i] & 31)) & 1);
 }

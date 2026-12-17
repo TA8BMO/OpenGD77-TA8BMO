@@ -507,8 +507,10 @@ menuStatus_t menuAPRSEmail(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuUserManual(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuChannelZone(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuDMRFinder(uiEvent_t *event, bool isFirstRun); // uiChannelMode.c
+void uiDmrFinderRestoreFilters(void); // the DMR filters as they were before the DMR finder, if it is open
 menuStatus_t menuP25Test(uiEvent_t *event, bool isFirstRun); // p25RxTest.c
 menuStatus_t menuCloseCall(uiEvent_t *event, bool isFirstRun); // uiVFOMode.c
+void uiCloseCallRestoreFilters(void); // the same for the near signal finder
 void menuChannelZoneStartDelete(int channelIndex); // opens the delete confirmation for this channel
 const char *menuChannelZoneDeleteLabel(void);     // "Kanali Sil" / "Delete Channel"
 menuStatus_t menuMorseTrain(uiEvent_t *event, bool isFirstRun);

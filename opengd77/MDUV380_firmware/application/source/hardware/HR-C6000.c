@@ -468,8 +468,18 @@ static inline bool hrc6000CrcIsValid(void)
 	return hrc.rxCRCisValid;
 }
 
+// TA8BMO DMR finder (uiChannelMode.c): every call on the frequency is wanted, so a timeslot is kept only while it
+// carries a call. With the normal capture time (up to 10 seconds) the other timeslot's calls were missed after each one
+#define TS_FINDER_TIMEOUT                 720 // 2 superframes: a short fade does not end the call
+static volatile bool dmrFinderOn = false;
+
 static int hrc6000GetTSTimeoutValue(void)
 {
+	if (dmrFinderOn)
+	{
+		return (hrc.hasAudioData ? TS_FINDER_TIMEOUT : TS_SYNC_SCAN_TIMEOUT);
+	}
+
 	if (uiDataGlobal.Scan.active)
 	{
 		if ((uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED) || (uiDataGlobal.Scan.state == SCAN_STATE_SCANNING))
@@ -519,6 +529,11 @@ static inline bool hrc6000CheckTimeSlotFilter(void)
 
 bool HRC6000CheckTalkGroupFilter(void)
 {
+	if (dmrFinderOn)
+	{
+		return true; // private calls too, also when the radio's own option for them is off
+	}
+
 	if (((hrc.receivedTgOrPcId >> 24) == PC_CALL_FLAG) && (settingsUsbMode != USB_MODE_HOTSPOT))
 	{
 		// Handle private calls if they are allowed
@@ -2798,6 +2813,20 @@ void HRC6000PresetColorCode(void)
 		hrc.lastRxColorCodeCount = CC_PROBE_LOCKED;
 		hrc.ccHold = true;
 		ccPreset = true;
+	}
+}
+
+// TA8BMO DMR finder: on while its screen is open
+void HRC6000SetFinder(bool on)
+{
+	dmrFinderOn = on;
+	if (on && (hrc.transmissionEnabled == false))
+	{
+		HRC6000PresetColorCode();
+		if (hrc.dmrMonitorCapturedTimeout > TS_FINDER_TIMEOUT)
+		{
+			hrc.dmrMonitorCapturedTimeout = TS_FINDER_TIMEOUT; // left by a call before the screen was opened
+		}
 	}
 }
 

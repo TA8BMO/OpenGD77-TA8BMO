@@ -307,7 +307,7 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 
 		if ((uiDataGlobal.VoicePrompts.inhibitInitial == false) &&
 				((uiDataGlobal.Scan.active == false) ||
-						(uiDataGlobal.Scan.active && ((uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED) || (uiDataGlobal.Scan.state = SCAN_STATE_PAUSED)))))
+						(uiDataGlobal.Scan.active && ((uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED) || (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED)))))
 		{
 			announceItem(PROMPT_SEQUENCE_CHANNEL_NAME_AND_CONTACT_OR_VFO_FREQ_AND_MODE,
 					((nextMenu == UI_TX_SCREEN) || (nextMenu == UI_PRIVATE_CALL)) ? PROMPT_THRESHOLD_NEVER_PLAY_IMMEDIATELY : PROMPT_THRESHOLD_2);
@@ -5235,10 +5235,8 @@ static void nsTick(uint32_t now)
 	}
 }
 
-static void nsExitCallback(void *data)
+void uiCloseCallRestoreFilters(void)
 {
-	(void) data;
-
 	if (nsCfg.filtersOff)
 	{
 		nonVolatileSettings.dmrDestinationFilter = nsCfg.savedDestination;
@@ -5246,6 +5244,13 @@ static void nsExitCallback(void *data)
 		trxSetDMRColourCode(currentChannelData->txColor); // the CC probe may have moved it
 		nsCfg.filtersOff = 0;
 	}
+}
+
+static void nsExitCallback(void *data)
+{
+	(void) data;
+
+	uiCloseCallRestoreFilters();
 	trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
 	trxTerminateCheckAnalogSquelch(RADIO_DEVICE_PRIMARY);
 	LedWrite(LED_GREEN, 0);

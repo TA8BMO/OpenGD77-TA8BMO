@@ -133,6 +133,7 @@ void rxPowerSavingTick(uiEvent_t *ev, bool hasSignal)
 		if (USB_DeviceIsResetting() || isCompressingAMBE || hasSignal || trxTransmissionEnabled || trxIsTransmitting ||
 				(menuSystemGetCurrentMenuNumber() == UI_TX_SCREEN) || (menuSystemGetCurrentMenuNumber() == UI_CPS) ||
 				(menuSystemGetCurrentMenuNumber() == UI_CLOSE_CALL) ||
+				(menuSystemGetCurrentMenuNumber() == UI_DMR_FINDER) || // a call could start while the receiver is off
 				(uiDataGlobal.Scan.active && uiDataGlobal.Scan.scanType == SCAN_TYPE_NORMAL_STEP) || ev->hasEvent ||
 				// A recording being played back goes out through the C6000, which eco
 				// powers down: after its wait long recordings broke up into noise and

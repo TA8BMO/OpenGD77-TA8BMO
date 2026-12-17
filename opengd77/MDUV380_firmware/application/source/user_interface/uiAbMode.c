@@ -92,6 +92,9 @@
 // seconds and often only briefly, too short to be found again while taking turns (GitHub issue #15)
 #define AB_REPLY_DMR_MS    5000
 
+// A signal this recent counts as still there: a simplex DMR station is on the air only every other 30ms
+#define AB_SIGNAL_MS       120
+
 #define AB_STORE_ADDR      0x6A10 // free space after the call log's clear mark (0x6A00..0x6A07), same 4K sector
 // The channel screen's bits of nonVolatileSettings.tsManualOverride, see
 // tsSetManualOverride() and tsSetContactHasBeenOverriden().
@@ -168,6 +171,7 @@ typedef struct
 	bool     vfo;           // on the VFO screen
 	uint8_t  looks;         // carriers seen in a row since the retune
 	uint32_t lookTime;      // when the carrier was last looked for
+	uint32_t signalTime;    // when a signal was last there while waiting (AB_HANG, AB_HOLD); 0: not since the state began
 	uint32_t talkTime;      // when the conversation being heard began
 	uint32_t toneTime;      // when the last 5-Tone or DTMF code came in
 	int8_t   toneSide;      // and on which side; -1: none to show
@@ -355,6 +359,7 @@ static void abState(uint8_t state)
 		}
 	}
 	ab.t = ticksGetMillis();
+	ab.signalTime = 0;
 }
 
 // Screens the radio may go on taking turns behind. None of them touches the
@@ -965,6 +970,10 @@ static void abSelect(uint8_t side, bool announce)
 		lastHeardClearLastID();
 		uiChannelModeLoadChannelData(found, announce);
 		menuChannelDetailsApplyMode(); // side B as the VFO: the mode it was left in
+		if ((currentChannelData->chMode == RADIO_MODE_DIGITAL) && (abDigitalOn() == false))
+		{
+			HRC6000PresetColorCode(); // as abTune(): a call that is going on is heard sooner
+		}
 		abState(AB_HOLD);
 	}
 
@@ -1334,6 +1343,22 @@ static bool abCarrier(uint32_t now)
 	return (ab.looks >= 2); // one alone can be what is left of the frequency before
 }
 
+// The wait on this side (AB_HANG, AB_HOLD) is over. A call that has just begun gives no audio for up to a second in DMR:
+// hopping away then would lose it, and finding it again in the middle costs a second or two more (GitHub issue #15).
+// So where there is a signal it is checked first, with that state's own limits.
+static void abWaitOver(uint32_t now)
+{
+	if ((ab.signalTime != 0) && ((now - ab.signalTime) <= AB_SIGNAL_MS))
+	{
+		abState(AB_CHECK);
+		ab.lastAudio = now;
+	}
+	else
+	{
+		abHop();
+	}
+}
+
 // The 5-Tone and DTMF decoders keep the last code; which side it came in on is
 // kept here.
 static void abToneWatch(uint32_t now)
@@ -1464,6 +1489,12 @@ void uiAbTick(bool hasSignal)
 	// being typed.
 	busy = (voicePromptsIsPlaying() || (melody_play != NULL) || voiceRecorderIsPlaying() || (abTyped() > 0));
 
+	if (((ab.state == AB_HANG) || (ab.state == AB_HOLD)) &&
+			(abCarrier(now) || hasSignal || ((currentChannelData->chMode == RADIO_MODE_DIGITAL) && HRC6000DmrSeen())))
+	{
+		ab.signalTime = (now | 1U); // never 0
+	}
+
 	switch (ab.state)
 	{
 		case AB_SEARCH:
@@ -1560,7 +1591,7 @@ void uiAbTick(bool hasSignal)
 				{
 					s->heardAt[0] = 0;
 				}
-				abHop();
+				abWaitOver(now);
 			}
 			break;
 
@@ -1568,7 +1599,7 @@ void uiAbTick(bool hasSignal)
 		default:
 			if ((busy == false) && ((now - ab.t) > AB_HOLD_KEY_MS))
 			{
-				abHop();
+				abWaitOver(now);
 			}
 			break;
 	}

@@ -106,6 +106,7 @@ void HRC6000SetTalkerAliasLocation(uint32_t Lat, uint32_t Lon);
 bool HRC6000IRQHandlerIsRunning(void);
 bool HRC6000HasGotSync(void);
 void HRC6000DmrSeenReset(void); // TA8BMO A/B: forget the DMR frames seen before a retune
+void HRC6000SetFinder(bool on);  // TA8BMO DMR finder: no waiting on a timeslot or a colour code that is quiet
 bool HRC6000DmrSeen(void);      // DMR frames (the same colour code) are coming in now
 bool HRC6000CCIsHeld(void);
 void HRC6000SetDmrRxGain(int8_t gain);

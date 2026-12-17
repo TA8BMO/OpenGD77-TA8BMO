@@ -122,6 +122,15 @@ if (-not $SkipHost)
         if ($rc -ne 0) { Write-Line '[FAIL] text_width'; $failures++ }
     }
 
+    # A/B turn-taking: how much of a DMR over is lost
+    if ($nodeH)
+    {
+        $output = & $nodeH.Source (Join-Path $Sim 'host\ab_turns.cjs') $gcc 2>&1
+        $rc = $LASTEXITCODE
+        foreach ($l in $output) { Write-Line ([string]$l) }
+        if ($rc -ne 0) { Write-Line '[FAIL] ab_turns'; $failures++ }
+    }
+
     # Channel modes: the firmware's channel code and the Web CPS model must agree byte for byte.
     # Needs node and the Web CPS folder ($env:SIM_WEBCPS, default the web flasher checkout).
     $webcps = [Environment]::GetEnvironmentVariable('SIM_WEBCPS')

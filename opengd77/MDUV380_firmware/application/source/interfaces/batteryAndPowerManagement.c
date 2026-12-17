@@ -768,6 +768,9 @@ void powerOffFinalStage(bool maintainRTC, bool forceSuspend)
 		nonVolatileSettings.dmrCcTsFilter = monitorModeData.savedDMRCcTsFilter;
 		nonVolatileSettings.dmrDestinationFilter = monitorModeData.savedDMRDestinationFilter;
 	}
+	// The same for the two finders: switched off on their screens the radio came back with the filters off
+	uiDmrFinderRestoreFilters();
+	uiCloseCallRestoreFilters();
 
 	// If user was in a private call when they turned the radio off we need to restore the last Tg prior to stating the Private call.
 	// to the nonVolatile Setting overrideTG, otherwise when the radio is turned on again it be in PC mode to that station.

@@ -343,6 +343,8 @@ typedef struct
 #define P25A_OV_OFF          (P25A_PV_OFF + P25A_ALIGN(sizeof(p25voice_t)))
 #define pv                   (*(p25voice_t *)(void *)&modeArenaMem[P25A_PV_OFF])
 static imbe_mem_t pvMem;
+static uint32_t yvImbe;            // C4FM: the queue's places that hold a VW frame (IMBE), not a DN one (AMBE+2)
+_Static_assert(P25V_QUEUE <= 32u, "yvImbe has one bit for each place of the queue");
 static mbe2400_mem_t pvMem24;
 _Static_assert((C2_SCRATCH_BYTES % 4u) == 0u, "the Codec2 scratch is kept as words");
 _Static_assert(M17_WORK_BYTES <= C2_SCRATCH_BYTES, "rfM17's decoding memory must fit the Codec2 scratch");
@@ -594,6 +596,8 @@ static void m17vDecode(const uint8_t *c2, int16_t *pcm)
 	}
 }
 
+static bool yvWasImbe;             // C4FM: the last one played was VW
+
 // The next 160 samples into pcm: silence first, then the queue; false once the call is over
 static bool p25vNextFrame(int16_t *pcm)
 {
@@ -631,11 +635,23 @@ static bool p25vNextFrame(int16_t *pcm)
 		}
 		else if (p25mYsf)
 		{
-			if (pv.qErrs[i] > YSFR_BAD_FIXES)
+			yvWasImbe = ((yvImbe & (1uL << i)) != 0u);
+			if (yvWasImbe)
 			{
-				pv.bad++;
+				if (IMBE_ERRS_REPEAT(pv.qErrs[i]))
+				{
+					pv.bad++;
+				}
+				imbe_dec_frame(&pvMem, pv.q[i], pv.qErrs[i], pcm);
 			}
-			ysfvDecode(pv.q[i], pcm);
+			else
+			{
+				if (pv.qErrs[i] > YSFR_BAD_FIXES)
+				{
+					pv.bad++;
+				}
+				ysfvDecode(pv.q[i], pcm);
+			}
 		}
 		else
 		{
@@ -667,7 +683,7 @@ static bool p25vNextFrame(int16_t *pcm)
 		}
 		m17vDecode(NULL, pcm);
 	}
-	else if (p25mP25 == false)
+	else if ((p25mP25 == false) && ((p25mYsf && yvWasImbe) == false))
 	{
 		memset(pcm, 0, MBE_FRAME_LEN * sizeof(int16_t));
 	}
@@ -988,7 +1004,8 @@ static void p25tChunk(const air_chunk_t *c, void *ctx)
 // C4FM (System Fusion) receive: the framer finds the YSF sync (20 symbols) in the soft modem's symbols and cuts the
 // 480 symbol frames; rfYsf.c reads each one's FICH, the callsign data and the DN (V/D mode 2) voice. DN's AMBE+2
 // frames are DMR's: they go through the DMR vocoder (ysfvDecode) and the same queue, ring and FIFO as P25's voice.
-// VW (voice full rate, IMBE) and data frames are framed but not played.
+// VW (voice full rate) carries P25's IMBE frames: the same queue, and P25's decoder (yvImbe says which a frame is).
+// Data frames are framed but not played.
 // ---------------------------------------------------------------------------
 static void ysfRxFrame(const air_frame_t *f, void *ctx);
 static void ysfRxLost(void *ctx);
@@ -1046,12 +1063,14 @@ static void ysfRxFrame(const air_frame_t *f, void *ctx)
 	uint32_t now = ticksGetMillis();
 	bool inCall = (p25t.any && (p25t.y.ended == false) && ((now - p25t.lastUnitMs) < P25M_ACTIVE_MS));
 	ysf_fich_t fich;
+	bool fichRead;
 
 	if ((f->offset != 0u) || (f->nsyms < YSF_FRAME_SYMS))
 	{
 		return;
 	}
-	if (ysf_fich_decode(fr, &fich))
+	fichRead = ysf_fich_decode(fr, &fich);
+	if (fichRead)
 	{
 		p25t.y.fich = fich;
 		p25t.y.fichOk = true;
@@ -1139,6 +1158,24 @@ static void ysfRxFrame(const air_frame_t *f, void *ctx)
 			uint8_t i = (uint8_t)(pv.qHead % P25V_QUEUE);
 
 			pv.qErrs[i] = ysf_vd2_vch_decode(fr, v, pv.q[i]);
+			yvImbe &= ~(1uL << i);
+			pv.qHead++;
+		}
+	}
+	else if ((fich.fi == YSF_FI_COMMS) && (fich.dt == YSF_DT_VOICE_FR))
+	{
+		// With the FICH made up from the last one's the frame is taken as an ordinary one
+		for (uint8_t v = (fichRead ? YSF_VW_FIRST_VCH(&fich) : 0u); v < YSF_VCH_PER_FRAME; v++)
+		{
+			if ((uint8_t)(pv.qHead - pv.qTail) >= P25V_QUEUE)
+			{
+				pv.overflow++;
+				continue;
+			}
+			uint8_t i = (uint8_t)(pv.qHead % P25V_QUEUE);
+
+			pv.qErrs[i] = (uint8_t) p25_voice_code_get(&fr[YSF_VW_VCH_AT(v)], pv.q[i]);
+			yvImbe |= (1uL << i);
 			pv.qHead++;
 		}
 	}
@@ -1827,7 +1864,7 @@ const char *m17DstText(uint8_t i)
 }
 
 // D-STAR's targets. Not cleared at start-up: digModeStart() sets it, and only the mode that is on uses it
-enum { DSTAR_DST_CQ = 0, DSTAR_DST_ECHO, DSTAR_DST_INFO, DSTAR_DST_LINK, DSTAR_DST_UNLINK, DSTAR_DST_COUNT };
+enum { DSTAR_DST_CQ = 0, DSTAR_DST_ECHO, DSTAR_DST_INFO, DSTAR_DST_LINK, DSTAR_DST_UNLINK, DSTAR_DST_VIS_ON, DSTAR_DST_VIS_OFF, DSTAR_DST_COUNT };
 __attribute__((section(".ccmnoload"))) static uint8_t dstarDst;
 
 uint8_t dstarDstIndex(void)
@@ -1854,7 +1891,8 @@ const char *dstarReflTypeText(uint8_t type)
 
 void dstarDstText(uint8_t i, char *buf, size_t len)
 {
-	static const char *const names[DSTAR_DST_COUNT] = { "CQCQCQ", LANG7C("Yank\x93", "Echo", "Eco", "\xDD\xF5\xEE", "Echo", "Echo", "Eco"), LANG7C("Bilgi", "Info", "Info", "\xC8\xED\xF4\xEE", "Info", "Info", "Info"), "", LANG7C("Ayr\x93l", "Unlink", "Desconec.", "\xCE\xF2\xEA\xEB\xFE\xF7.", "Trennen", "D\xE9""conn.", "Desconec.") };
+	static const char *const names[DSTAR_DST_COUNT] = { "CQCQCQ", LANG7C("Yank\x93", "Echo", "Eco", "\xDD\xF5\xEE", "Echo", "Echo", "Eco"), LANG7C("Bilgi", "Info", "Info", "\xC8\xED\xF4\xEE", "Info", "Info", "Info"), "", LANG7C("Ayr\x93l", "Unlink", "Desconec.", "\xCE\xF2\xEA\xEB\xFE\xF7.", "Trennen", "D\xE9""conn.", "Desconec."),
+			"VIS ON", "VIS OFF" }; // ircDDB's own commands: the callsign shown, or hidden behind asterisks (GitHub issue #14)
 	const digDstar_t *d = &digModesGet()->ds;
 
 	if (i == DSTAR_DST_LINK)
@@ -2297,7 +2335,7 @@ void digModeChannelEncode(struct_codeplugChannel_t *ch, uint8_t mode)
 		case 6:
 			value = s->ds.reflNum;
 			extra = s->ds.reflModule | (s->ds.module << 5) | (s->ds.reflType << 8);
-			option = dstarModeIsOn() ? dstarDstIndex() : 0;
+			option = ((dstarModeIsOn() && (dstarDstIndex() <= DSTAR_DST_UNLINK)) ? dstarDstIndex() : 0); // VIS is not a channel's target
 			break;
 	}
 	bool rxOnly = codeplugChannelDigitalMode(ch) ? (ch->_UNUSED_1 & 0x40u) : (ch->flag4 & CODEPLUG_CHANNEL_FLAG4_RX_ONLY);
@@ -3545,7 +3583,7 @@ static void ptxPump(void)
 // C4FM transmit: a DN call. Header (FI 0, CSD1 = "**********" + the radio's callsign), then communications frames
 // (FI 1, V/D mode 2) while the PTT is held: five 20 ms voice frames each, from the microphone through the DMR
 // vocoder (codecEncodeBlockFromPCM, then initFrame for the 49 AMBE+2 bits), and the data channel by frame number
-// (0 the destination, 1 the source, the rest blank); the terminator (FI 2) after. Direct, with the DG-ID that is set. The air is P25's
+// (0 the destination, 1 the source, 5 and 6 as rfYsf.h's YSF_TX_..., the rest blank); the terminator (FI 2) after. Direct, with the DG-ID that is set. The air is P25's
 // (the same slots, FIFO, deviation): only the frames differ.
 // ---------------------------------------------------------------------------
 static const uint8_t YTX_DMR_SILENCE[9] = { 0xB9, 0xE8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x2A, 0x6B };
@@ -3586,7 +3624,7 @@ static void ytxSyncFich(uint8_t *fr, uint8_t fi, uint8_t fn)
 	f.fi = fi;
 	f.cs = 2u;
 	f.fn = fn;
-	f.ft = 7u;
+	f.ft = YSF_TX_FT;
 	f.dt = YSF_DT_VD2;
 	f.dgid = digModesGet()->ysfDgid;
 	ysf_sync_put(fr);
@@ -3667,6 +3705,16 @@ static void ytxVoice(const uint8_t *ambe7)
 	{
 		memcpy(dch, ptx.y.cs, sizeof(dch));
 	}
+	else if (ptx.y.fn == 5u)
+	{
+		memcpy(dch, YSF_TX_REM34, sizeof(dch));
+	}
+	else if (ptx.y.fn == 6u)
+	{
+		static const uint8_t dt1[YSF_CALLSIGN_LEN] = YSF_TX_DT1;
+
+		memcpy(dch, dt1, sizeof(dch));
+	}
 	else
 	{
 		memset(dch, ' ', sizeof(dch));
@@ -3676,7 +3724,7 @@ static void ytxVoice(const uint8_t *ambe7)
 	ytxPush(ptx.y.frame);
 	ptx.frames++;
 	ptx.y.nv = 0;
-	ptx.y.fn = (uint8_t)((ptx.y.fn + 1u) & 7u);
+	ptx.y.fn = (uint8_t)((ptx.y.fn >= YSF_TX_FT) ? 0u : (ptx.y.fn + 1u));
 }
 
 // 160 microphone samples to 49 AMBE+2 bits
@@ -4210,6 +4258,12 @@ static void dtxBegin(void)
 		case DSTAR_DST_UNLINK:
 			snprintf(ur, sizeof(ur), "%7s%c", "", 'U');
 			break;
+		case DSTAR_DST_VIS_ON:
+			snprintf(ur, sizeof(ur), "%s", "VIS   ON");
+			break;
+		case DSTAR_DST_VIS_OFF:
+			snprintf(ur, sizeof(ur), "%s", "VIS  OFF");
+			break;
 		default:
 			snprintf(ur, sizeof(ur), "%s", "CQCQCQ");
 			break;
@@ -4672,7 +4726,8 @@ static bool p25TxRun(void)
 	{
 		dstar_rx_reset(&p25t.d.rx);                   // a call that was being heard is over for us
 		p25t.d.resync = true;
-		if ((dstarDst == DSTAR_DST_INFO) || (dstarDst == DSTAR_DST_LINK) || (dstarDst == DSTAR_DST_UNLINK))
+		if ((dstarDst == DSTAR_DST_INFO) || (dstarDst == DSTAR_DST_LINK) || (dstarDst == DSTAR_DST_UNLINK) ||
+				(dstarDst == DSTAR_DST_VIS_ON) || (dstarDst == DSTAR_DST_VIS_OFF))
 		{
 			dstarDst = DSTAR_DST_CQ;                  // a command is sent once: the next PTT is a conversation
 		}

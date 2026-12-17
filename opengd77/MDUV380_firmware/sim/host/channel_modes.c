@@ -78,6 +78,7 @@ static bool abAudio(void){return false;}
 static void announceItem(int label,int level){(void)label;(void)level;}
 static void abLiveRestore(const abLive_t *l){(void)l;}
 static void HRC6000ClearColorCodeSynchronisation(void){}
+static void HRC6000PresetColorCode(void){}
 static void lastHeardClearLastID(void){}
 static void abState(int s){(void)s;}
 static void soundSetMelody(int s){assert(s==MELODY_ERROR_BEEP);beeps++;}
@@ -154,6 +155,7 @@ static void dstarDstIndexSet(uint8_t i) {destination=i;}
 #define m17DstIndex() 4
 #define dstarModeIsOn() (currentMode==5)
 #define dstarDstIndex() 3
+#define DSTAR_DST_UNLINK 4
 
 #define FUNCTION_EVENT 1
 #define CH_DETAILS_VFO_CHANNEL (-1)

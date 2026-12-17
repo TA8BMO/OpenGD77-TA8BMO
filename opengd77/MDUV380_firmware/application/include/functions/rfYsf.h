@@ -44,10 +44,20 @@
 #define YSF_FI_HEADER         0u
 #define YSF_FI_COMMS          1u
 #define YSF_FI_TERMINATOR     2u
+// The data channel of a DN call's frames 0..YSF_TX_FT, as the MMDVM bridges send it and Yaesu radios show the callsign
+// from (GitHub issue #17): destination, source, downlink, uplink, remarks 1+2, remarks 3+4, data 1 (no position)
+#define YSF_TX_FT             6u
+#define YSF_TX_REM34          "     *****"
+#define YSF_TX_DT1            { 0x01, 0x22, 0x61, 0x5F, 0x2B, 0x03, 0x11, 0x00, 0x00, 0x00 }
 #define YSF_DT_VD1            0u
 #define YSF_DT_DATA_FR        1u
 #define YSF_DT_VD2            2u      // DN: AMBE+2, as DMR's
 #define YSF_DT_VOICE_FR       3u      // VW: IMBE
+
+// VW: voice frame n (0..4) of a frame is P25's 144-bit code word, from this byte (rfP25.h p25_voice_code_get)
+#define YSF_VW_VCH_AT(n)      (30u + (18u * (n)))
+// The first frame after a VW call's header has callsign data in the place of voice frames 0..2 (as MMDVM reads it)
+#define YSF_VW_FIRST_VCH(f)   ((((f)->fn == 0u) && ((f)->ft == 1u)) ? 3u : 0u)
 
 typedef struct
 {

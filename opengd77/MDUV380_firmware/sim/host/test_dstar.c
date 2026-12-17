@@ -119,6 +119,7 @@ static void txCallPut(dstar_tx_t *t, int nf)
 	for (int f = 0; f < nf; f++) { dstar_tx_frame(t, voice[f % FRAMES], o); symsPut(o, DSTAR_TX_FRAME_BYTES); }
 	dstar_tx_end(o); symsPut(o, DSTAR_TX_END_BYTES);
 }
+static double bt = 0.5;                  // the Gaussian filter: an Icom radio's, 0.35 an MMDVM repeater's or hotspot's
 static int rrcPulse;                     // the chip's pulse (root raised cosine, 0.2) in place of the Gaussian one
 static double rrc(double x)
 {
@@ -133,7 +134,7 @@ static double Q(double x) { return 0.5 * erfc(x / sqrt(2)); }
 typedef struct { double level, noise, dc, ppm, lpHz, noiseLead, idleNoise; } ch_t;
 static int16_t *modulate(const ch_t *c, uint32_t from, uint32_t *nOut)
 {
-	double T = 1.0 / 4800 * (1 + c->ppm * 1e-6), a = 2 * 3.14159265358979 * 0.5 / 0.832554611, lp = 0, lp2 = 0;
+	double T = 1.0 / 4800 * (1 + c->ppm * 1e-6), a = 2 * 3.14159265358979 * bt / 0.832554611, lp = 0, lp2 = 0;
 	uint32_t lead = (uint32_t)(c->noiseLead * 8000), n = lead + (uint32_t)((nb - from) * T * 8000) + 4000;
 	int16_t *o = malloc(n * 2);
 	int OS = 4;
@@ -248,6 +249,24 @@ int main(void)
 		run(&c, 0);
 		simCheck(nHdr == 1 && nFrm >= T[i].minF && nFrm <= 200 && nEnd == 1 && nLost == 0 && vBad <= T[i].maxErr && !strcmp(my, "TA8BMO/ID51") && !strcmp(ur, "CQCQCQ") &&
 				!strcmp(txt, "Merhaba D-STAR 73"), __FILE__, __LINE__, T[i].n, "hdr %d frames %d voice errs %d end %d lost %d my '%s' ur '%s' text '%s'", nHdr, nFrm, vBad, nEnd, nLost, my, ur, txt);
+	}
+	// An MMDVM repeater (BT 0.35) through the receiver's narrow audio, 16 s calls at many sample phases and offsets
+	// (GitHub issue #16: not one of its syncs was taken, the timing was the call's first guess)
+	{
+		const int N = 800;
+		int hdrs = 0, frames = 0, ends = 0, lost = 0, syncs = 0; long bad = 0;
+
+		bt = 0.35;
+		for (int r = 0; r < 10; r++)
+		{
+			c = (ch_t) { 8000, 1200, (r % 5 - 2) * 400, (r % 3 - 1) * 15, 3500, 0.5 + r * 0.0137, (r & 1) ? 9000 : 0 };
+			nb = 0; callPut(h, "Merhaba D-STAR 73   ", N, true); run(&c, 0);
+			hdrs += nHdr; frames += nFrm; ends += nEnd; lost += nLost; syncs += mSync;
+			for (int f = 0; nFrm == N && f < N; f++) for (int k = 0; k < 9; k++) bad += __builtin_popcount(got[f][k] ^ voice[f % FRAMES][k]);
+		}
+		bt = 0.5;
+		simCheck(hdrs >= 9 && frames >= 10 * N - 10 && ends == 10 && lost == 0 && syncs >= 380 && bad < 72L * N * 10 / 500, __FILE__, __LINE__, "repeater's pulse",
+				"hdr %d of 10, frames %d of %d, syncs %d, end %d lost %d, bit errors %.3f%%", hdrs, frames, 10 * N, syncs, ends, lost, 100.0 * bad / (72.0 * N * 10));
 	}
 	c = (ch_t) { 8000, 1200, 500, 5, 0, 0.5, 9000 };
 	// Late entry: the first 1.3 s not heard

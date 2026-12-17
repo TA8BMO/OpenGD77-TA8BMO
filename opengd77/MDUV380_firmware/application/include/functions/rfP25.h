@@ -101,6 +101,11 @@ void p25_tdulc_put(uint8_t *unit, const uint8_t lc[P25_LC_BYTES]);
 #define P25_VOICE_ERRS_BAD(e)	(P25_VOICE_ERRS_C0(e) >= 2 && P25_VOICE_ERRS_TOTAL(e) >= 11)
 int p25_ldu_voice_get(const uint8_t *unit, uint8_t n, uint8_t imbe[P25_IMBE_BYTES]);
 void p25_ldu_voice_put(uint8_t *unit, uint8_t n, const uint8_t imbe[P25_IMBE_BYTES]);
+// The same 144-bit code word on its own, first bit in bit 7 of byte 0: C4FM's VW (voice full rate) sends five of them
+// in a frame (TA8BMO)
+#define P25_VOICE_CODE_BYTES	18
+int p25_voice_code_get(const uint8_t code[P25_VOICE_CODE_BYTES], uint8_t imbe[P25_IMBE_BYTES]);
+void p25_voice_code_put(uint8_t code[P25_VOICE_CODE_BYTES], const uint8_t imbe[P25_IMBE_BYTES]);
 
 // The symbol of an LDU where voice frame n starts; P25_LDU_SYMS for n = 9. Everything before it is in the unit
 // once frames 0..n-1 and the unit's words are: a transmitter can send that far

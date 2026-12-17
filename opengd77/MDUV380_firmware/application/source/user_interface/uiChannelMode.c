@@ -831,7 +831,7 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 #if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 	if (((uiDataGlobal.VoicePrompts.inhibitInitial == false) || loadVoicePromptAnnouncement) &&
 			((uiDataGlobal.Scan.active == false) ||
-					(uiDataGlobal.Scan.active && ((uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED) || (uiDataGlobal.Scan.state = SCAN_STATE_PAUSED)))))
+					(uiDataGlobal.Scan.active && ((uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED) || (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED)))))
 	{
 		announceItem((wasLoadingZone ? PROMPT_SEQUENCE_ZONE_NAME_CHANNEL_NAME_AND_CONTACT_OR_VFO_FREQ_AND_MODE : PROMPT_SEQUENCE_CHANNEL_NAME_AND_CONTACT_OR_VFO_FREQ_AND_MODE),
 				((nextMenu == UI_TX_SCREEN) || (nextMenu == UI_LOCK_SCREEN) || (nextMenu == UI_PRIVATE_CALL) || uiDataGlobal.Scan.active) ? PROMPT_THRESHOLD_NEVER_PLAY_IMMEDIATELY : PROMPT_THRESHOLD_2);
@@ -1809,17 +1809,42 @@ static uint32_t dfLastDraw = 0;
 static uint8_t dfSavedDestination = 0;
 static uint8_t dfSavedCcTs = 0;
 static bool dfFiltersOff = false;
+static uint8_t dfLastCc = 0;
+static uint32_t dfCcTime = 0; // the colour code was last put back then
 
-static void dfExitCallback(void *data)
+// Also from powerOffFinalStage(): switched off with the screen open, the radio kept the filters off for good
+void uiDmrFinderRestoreFilters(void)
 {
-	(void) data;
-
 	if (dfFiltersOff)
 	{
+		HRC6000SetFinder(false);
 		nonVolatileSettings.dmrDestinationFilter = dfSavedDestination;
 		nonVolatileSettings.dmrCcTsFilter = dfSavedCcTs;
 		trxSetDMRColourCode(currentChannelData->txColor); // the CC probe may have moved it
 		dfFiltersOff = false;
+	}
+}
+
+static void dfExitCallback(void *data)
+{
+	(void) data;
+	uiDmrFinderRestoreFilters();
+}
+
+// Between calls the receiver is kept ready on the colour code heard last (the channel's own at first): a call on it is
+// heard from its first frames. One on another code is still found, HRC6000PresetColorCode() lets go when it sees it.
+// Left alone the receiver would hold an old code for 5 seconds, then have to find even the same one again
+static void dfColourCodeTick(uint32_t now, bool callEnded)
+{
+	if ((dfActiveTg != 0) || trxTransmissionEnabled)
+	{
+		dfCcTime = now;
+	}
+	else if (callEnded || ((HRC6000CCIsHeld() == false) && (HRC6000DmrSeen() == false) && ((now - dfCcTime) > 1000U)))
+	{
+		trxSetDMRColourCode((dfCount != 0) ? dfLastCc : currentChannelData->txColor);
+		HRC6000PresetColorCode();
+		dfCcTime = now;
 	}
 }
 
@@ -1923,6 +1948,7 @@ static bool dfCollect(uint32_t now)
 	e->lastMs = now;
 	e->src = src;
 	e->cc = trxGetDMRColourCode();
+	dfLastCc = e->cc;
 	dfActiveTg = tg;
 	dfActiveSrc = src;
 
@@ -2043,6 +2069,7 @@ menuStatus_t menuDMRFinder(uiEvent_t *ev, bool isFirstRun)
 			nonVolatileSettings.dmrDestinationFilter = DMR_DESTINATION_FILTER_NONE;
 			nonVolatileSettings.dmrCcTsFilter = DMR_CCTS_FILTER_NONE;
 			dfFiltersOff = true;
+			HRC6000SetFinder(true);
 		}
 
 		dfCount = 0;
@@ -2057,7 +2084,12 @@ menuStatus_t menuDMRFinder(uiEvent_t *ev, bool isFirstRun)
 		return MENU_STATUS_SUCCESS;
 	}
 
-	redraw = dfCollect(ev->time);
+	{
+		bool wasActive = (dfActiveTg != 0);
+
+		redraw = dfCollect(ev->time);
+		dfColourCodeTick(ev->time, (wasActive && (dfActiveTg == 0)));
+	}
 
 	if (ev->hasEvent && (ev->events & KEY_EVENT))
 	{
@@ -4151,6 +4183,8 @@ static void scanning(void)
 			{
 				if(trxCarrierDetected(RADIO_DEVICE_PRIMARY))
 				{
+					// Before the reload below: the prompt is only prepared while paused (GitHub issue #18)
+					uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED;		//state 1 = pause and test for valid signal that produces audio
 #if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 					// Reload the channel as voice prompts aren't set while scanning
 					if (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD)
@@ -4169,7 +4203,6 @@ static void scanning(void)
 						uiDataGlobal.Scan.timer.timeout = SCAN_SHORT_PAUSE_TIME;	//start short delay to allow full detection of signal
 					}
 
-					uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED;		//state 1 = pause and test for valid signal that produces audio
 #if defined(PLATFORM_MD9600)
 					uiDataGlobal.Scan.clickDiscriminator = CLICK_DISCRIMINATOR;
 #endif
@@ -4180,6 +4213,8 @@ static void scanning(void)
 		{
 			if(trxCarrierDetected(RADIO_DEVICE_PRIMARY))
 			{
+				// Before the reload below: the prompt is only prepared while paused (GitHub issue #18)
+				uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED;		//state 1 = pause and test for valid signal that produces audio
 #if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 				// Reload the channel as voice prompts aren't set while scanning
 				if (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD)
@@ -4190,7 +4225,6 @@ static void scanning(void)
 				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // Force screen refresh
 
 				uiDataGlobal.Scan.timer.timeout = SCAN_SHORT_PAUSE_TIME;	//start short delay to allow full detection of signal
-				uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED;		//state 1 = pause and test for valid signal that produces audio
 #if defined(PLATFORM_MD9600)
 				uiDataGlobal.Scan.clickDiscriminator = CLICK_DISCRIMINATOR;
 #endif

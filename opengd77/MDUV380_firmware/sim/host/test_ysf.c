@@ -13,6 +13,7 @@
 #include "functions/rfAirFramer.h"
 #include "functions/rfAirSyms.h"
 #include "functions/rfYsf.h"
+#include "functions/rfP25.h"
 
 #define MAX_YFRAMES 256
 #define CALLSIGN    "TA8BMO    "
@@ -64,6 +65,8 @@ typedef struct
 	uint8_t dch[10];
 	uint8_t ambe[YSF_VCH_PER_FRAME][YSF_AMBE_BYTES];
 	uint8_t vchErrs[YSF_VCH_PER_FRAME];
+	uint8_t imbe[YSF_VCH_PER_FRAME][P25_IMBE_BYTES];   // VW
+	uint8_t vwFirst;
 } yFrame_t;
 
 static struct
@@ -109,6 +112,14 @@ static void yRxFrame(const air_frame_t *f, void *ctx)
 			y->vchErrs[k] = ysf_vd2_vch_decode(f->hard, k, y->ambe[k]);
 		}
 	}
+	else if ((fich.fi == YSF_FI_COMMS) && (fich.dt == YSF_DT_VOICE_FR))
+	{
+		y->vwFirst = YSF_VW_FIRST_VCH(&fich);
+		for (uint8_t k = y->vwFirst; k < YSF_VCH_PER_FRAME; k++)
+		{
+			y->vchErrs[k] = (uint8_t) p25_voice_code_get(&f->hard[YSF_VW_VCH_AT(k)], y->imbe[k]);
+		}
+	}
 }
 
 static void yRxLost(void *ctx)
@@ -137,7 +148,7 @@ static void yFich(uint8_t *fr, uint8_t fi, uint8_t fn)
 	f.fi = fi;
 	f.cs = 2u;
 	f.fn = fn;
-	f.ft = 7u;
+	f.ft = YSF_TX_FT;
 	f.dt = YSF_DT_VD2;
 	f.dgid = DGID;
 	ysf_sync_put(fr);
@@ -167,7 +178,7 @@ static void yMakeCall(simSyms_t *air, uint32_t nComms)
 	{
 		uint8_t fr[YSF_FRAME_BYTES];
 		uint8_t dch[10];
-		uint8_t fn = (uint8_t)(txComms & 7u);
+		uint8_t fn = (uint8_t)(txComms % (YSF_TX_FT + 1u));
 
 		memset(fr, 0, sizeof(fr));
 		for (uint8_t k = 0; k < YSF_VCH_PER_FRAME; k++)
@@ -188,6 +199,16 @@ static void yMakeCall(simSyms_t *air, uint32_t nComms)
 		else if (fn == 1u)
 		{
 			memcpy(dch, CALLSIGN, sizeof(dch));
+		}
+		else if (fn == 5u)
+		{
+			memcpy(dch, YSF_TX_REM34, sizeof(dch));
+		}
+		else if (fn == 6u)
+		{
+			static const uint8_t dt1[10] = YSF_TX_DT1;
+
+			memcpy(dch, dt1, sizeof(dch));
 		}
 		else
 		{
@@ -258,7 +279,7 @@ static yScore_t yRun(const simC4fm_t *ch, uint32_t nComms, const char *wav)
 		}
 		else if (y->fi == YSF_FI_COMMS)
 		{
-			while ((ci < nComms) && ((ci & 7u) != y->fn))
+			while ((ci < nComms) && ((ci % (YSF_TX_FT + 1u)) != y->fn))
 			{
 				ci++;
 			}
@@ -294,7 +315,7 @@ static void testClean(void)
 	CHECK(s.comms == 40, "every communications frame is received", "%u/40", s.comms);
 	CHECK(s.term == 1, "the terminator is received", "%u", s.term);
 	CHECK(s.csdOk == 2, "header and terminator carry the callsign (CSD1)", "%u/2", s.csdOk);
-	CHECK(s.callOk == 5, "the callsign in the DN data channel (frame number 1 of each 8)", "%u/5", s.callOk);
+	CHECK(s.callOk == 6, "the callsign in the DN data channel (frame number 1 of each 7)", "%u/6", s.callOk);
 	CHECK(s.dgidOk == (s.header + s.comms + s.term), "DG-ID 5 in every FICH", "%u", s.dgidOk);
 	CHECK(s.vchExact == s.vchTotal, "every AMBE+2 voice channel bit-exact", "%u/%u", s.vchExact, s.vchTotal);
 }
@@ -352,6 +373,79 @@ static void testFaults(void)
 	}
 }
 
+// VW (voice full rate): P25's voice code words, five in a frame, the first frame's first three places callsign data.
+// Their bits were compared with MMDVM's own code as well (CAMBEFEC::regenerateIMBE: unchanged, no errors)
+static void testVw(float noise)
+{
+	enum { FRAMES = 60 };
+	static uint8_t tx[FRAMES][YSF_VCH_PER_FRAME][P25_IMBE_BYTES];
+	simSyms_t air = { 0 };
+	simC4fm_t ch;
+	uint32_t n = 0, exact = 0, total = 0, comms = 0;
+
+	simSymsIdle(&air, 480, 0x77);
+	yHeadTail(&air, YSF_FI_HEADER);
+	for (uint32_t i = 0; i < FRAMES; i++)
+	{
+		uint8_t fr[YSF_FRAME_BYTES];
+		ysf_fich_t f;
+
+		memset(fr, 0, sizeof(fr));
+		memset(&f, 0, sizeof(f));
+		f.fi = YSF_FI_COMMS;
+		f.cs = 2u;
+		f.fn = ((i == 0u) ? 0u : 1u);
+		f.ft = 1u;
+		f.dt = YSF_DT_VOICE_FR;
+		ysf_sync_put(fr);
+		ysf_fich_encode(fr, &f);
+		for (uint8_t k = YSF_VW_FIRST_VCH(&f); k < YSF_VCH_PER_FRAME; k++)
+		{
+			for (int b = 0; b < P25_IMBE_BYTES; b++)
+			{
+				tx[i][k][b] = (uint8_t) simRand();
+			}
+			p25_voice_code_put(&fr[YSF_VW_VCH_AT(k)], tx[i][k]);
+			total++;
+		}
+		simSymsCopy(&air, fr, 0, YSF_FRAME_SYMS);
+	}
+	yHeadTail(&air, YSF_FI_TERMINATOR);
+	simSymsIdle(&air, 480, 0x77);
+
+	simC4fmDefaults(&ch);
+	ch.noise = noise;
+	int16_t *pcm = simC4fmModulate(&ch, air.p, air.n, &n);
+
+	memset(&yr, 0, sizeof(yr));
+	air_framer_init(&yr.fr, &ysf_air_mode, NULL, yr.hard, yr.soft, YSF_FRAME_SYMS);
+	air_softmodem_rx_open(&yr.sm, &ysf_air_mode.profile, 8000, 0, yRxChunk, NULL);
+	for (uint32_t k = 0; k < n; k += 256)
+	{
+		air_softmodem_rx(&yr.sm, pcm + k, (uint16_t)(((n - k) < 256) ? (n - k) : 256), k * 125u);
+	}
+	free(pcm);
+	simSymsFree(&air);
+
+	for (uint32_t i = 0; i < yr.n; i++)
+	{
+		yFrame_t *y = &yr.f[i];
+
+		if (!y->fichOk || (y->fi != YSF_FI_COMMS) || (i < 1u) || (i > FRAMES))
+		{
+			continue;
+		}
+		comms++;
+		for (uint8_t k = y->vwFirst; k < YSF_VCH_PER_FRAME; k++)
+		{
+			exact += (memcmp(y->imbe[k], tx[i - 1u][k], P25_IMBE_BYTES) == 0);
+		}
+	}
+	simNote("VW, noise %.0f: frames %u/%u, voice frames exact %u/%u", noise, comms, (unsigned) FRAMES, exact, total);
+	CHECK(comms == FRAMES, "VW: every communications frame is received", "%u/%u", comms, (unsigned) FRAMES);
+	CHECK(exact >= ((noise == 0.0f) ? total : ((total * 95u) / 100u)), "VW: the voice frames are exact", "%u/%u", exact, total);
+}
+
 int main(void)
 {
 	simBegin("ysf");
@@ -359,5 +453,7 @@ int main(void)
 	testClean();
 	testNoise();
 	testFaults();
+	testVw(0.0f);
+	testVw(400.0f);
 	return simEnd();
 }

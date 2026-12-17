@@ -28,7 +28,7 @@
 // Code and texts go to the flash after the DMR codec: the room before it is used up.
 // (Code needs a section name of its own, apart from the constants.)
 // TA8BMO All Mode release number, shown on the Firmware and Credits pages.
-#define TA8BMO_RELEASE "v2.0.2"
+#define TA8BMO_RELEASE "v2.0.3"
 
 #define UM_CODE  __attribute__((section(".hiconst.um")))
 #define UM_CONST __attribute__((section(".hiconst")))
