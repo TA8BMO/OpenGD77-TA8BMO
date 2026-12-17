@@ -394,6 +394,7 @@ class Codeplug {
       vfo: [M.VFO_A, M.VFO_B].map(at => ({rxHz: readFreq(image, at + 16), txHz: readFreq(image, at + 20)})),
     };
     this.vfoBoot = this.readVfoBoot();
+    this.dstarRpt = readDstarRpt(image); // null: not in this codeplug, the radio keeps its own
     this.aprsProfiles = new Map();
     this.aprsRemoved = new Set();
     this.aprsDirty = false;
@@ -645,6 +646,7 @@ class Codeplug {
         if (Number.isFinite(vfo.txHz)) writeFreq(img, at + 20, vfo.txHz);
       });
     }
+    if (this.dstarRpt && this.settingsDirty) writeDstarRpt(img, this.dstarRpt);
     if (this.customDirty) this.writeCustomData(img);
     if (this.aprsDirty) {
       for (const number of this.aprsRemoved) img.fill(0xFF, M.APRS + (number - 1) * M.APRS_SIZE, M.APRS + number * M.APRS_SIZE);

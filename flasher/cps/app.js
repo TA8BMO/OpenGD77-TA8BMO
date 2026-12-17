@@ -34,8 +34,8 @@ const CPS_TEXT = {
     openBtn: 'Dosya seç',
     badFile: 'Bu dosya 128 KB\'lık bir OpenGD77 kodplug dosyası değil ({n} bayt).',
     fileBroken: 'Kodplug okunamadı; dosya bozuk olabilir. Telsize yazılmaz.',
-    fileBadChannel: 'Bir kanalın frekansı geçersiz (100–600 MHz dışında ya da boş). Telsize yazılmaz; kanalı düzeltin.',
-    fileBadContact: 'Bir kişinin DMR ID\'si geçersiz. Telsize yazılmaz; kişiyi düzeltin.',
+    fileBadChannel: 'Frekansı geçersiz kanal var (100–600 MHz dışında ya da boş). Telsize yazılmaz; önce bu kanalları düzeltin ya da silin.',
+    fileBadContact: 'DMR ID\'si geçersiz kişi var. Telsize yazılmaz; önce bu kişileri düzeltin ya da silin.',
     fileNotMduv: 'Bu dosya MD-UV380/390 kodplug\'ı olarak tanınmadı (MD-760P imzası yok). Açılabilir ve kaydedilebilir ama telsize yazılmaz.',
     fileBlank: 'Bu dosya boş (bütün baytlar aynı). Açılmadı.',
     restoreOtherLink: 'Geri yükleme yalnızca yedeğin alındığı bağlantıda yapılır. Yedek dosyası İndirilenler\'de: "Dosya aç" ile açıp yazabilirsiniz.',
@@ -111,8 +111,8 @@ const CPS_TEXT = {
     openBtn: 'Choose file',
     badFile: 'This is not a 128 KB OpenGD77 codeplug file ({n} bytes).',
     fileBroken: 'The codeplug could not be read; the file may be damaged. It is not written to the radio.',
-    fileBadChannel: 'A channel has an invalid frequency (empty or outside 100–600 MHz). It is not written to the radio; fix the channel.',
-    fileBadContact: 'A contact has an invalid DMR ID. It is not written to the radio; fix the contact.',
+    fileBadChannel: 'There are channels with an invalid frequency (empty or outside 100–600 MHz). Nothing is written to the radio until they are corrected or deleted.',
+    fileBadContact: 'There are contacts with an invalid DMR ID. Nothing is written to the radio until they are corrected or deleted.',
     fileNotMduv: 'This file is not recognised as an MD-UV380/390 codeplug (no MD-760P signature). It can be opened and saved, but not written to a radio.',
     fileBlank: 'This file is blank (every byte the same). Not opened.',
     restoreOtherLink: 'A backup is restored only over the connection it was read on. The backup file is in Downloads: open it with "Open file" and write it.',
@@ -328,7 +328,7 @@ async function writeRadio(restore) {
   const image = restore ? cps.backup : editorCodeplug?.toImage();
   if (!image) { banner(status, 'error', t('writeNeedsCodeplug')); return; }
   const problem = codeplugProblem(image, !restore);
-  if (problem) { banner(status, 'error', t(problem, { n: image.length })); return; }
+  if (problem) { banner(status, 'error', t(problem, { n: image.length })); if (!restore && editorCodeplug) explainBad(status, problem); return; }
   if (!restore && editorCodeplug && editorCodeplug.legacyZones) { banner(status, 'error', t('legacyZonesWrite')); return; }
   if (!restore && editorCodeplug && !editorCodeplug.channels.size && !window.confirm(t('writeNoChannels'))) return;
   const expected = restore ? null : editorCodeplug;
@@ -489,7 +489,7 @@ async function openFile(file) {
   cps.image = bytes;
   cps.imageName = file.name;
   await showSummary();
-  if (typeof editorLoad === 'function') editorLoad(bytes);
+  if (typeof editorLoad === 'function') { editorLoad(bytes); if (problem) explainBad($('openStatus'), problem); }
 }
 
 // ---- Language ----

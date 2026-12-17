@@ -149,3 +149,18 @@ body:has(#editor.expanded),body:has(#editDialog[open]) { overflow:hidden; }
 
 /* Locked while the radio is being read or written */
 #editor.locked { opacity: .55; pointer-events: none; }
+
+/* Selecting several records */
+#editor .ed-bulk:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; min-height:40px; padding:0 var(--inset) 12px; font-size:13px; }
+#editor .ed-bulk .check { display:inline-flex; align-items:center; gap:8px; cursor:pointer; white-space:nowrap; }
+#editor .ed-bulk .hint { margin:0; font-size:12px; }
+#editor .ed-bulk :is(.secondary) { height:32px; padding:0 12px; font-size:13px; }
+#editor .ed-bulk [hidden] { display:none; }
+#editor :is(.ed-bulk,.ed-pick) input[type=checkbox] { width:16px; height:16px; margin:0; accent-color:var(--accent); flex:none; cursor:pointer; }
+#editor .ed-find { height:30px; padding:0 11px; border-radius:8px; border:1px solid var(--border-2); background:var(--surface-2); color:#c2c6df; font-size:12px; }
+#editor .ed-find.bad { color:#ffb1b1; border-color:#7a3b4c; }
+#editor .ed-find[aria-pressed=true] { background:#37355b; color:#fff; border-color:var(--violet-soft); }
+.ed-pick label { display:inline-flex; align-items:center; gap:9px; cursor:pointer; padding:6px 8px 6px 0; margin:-6px 0; }
+#edBody tr.selected td { background:#292750; }
+#bulkStatus { margin:0 22px 12px; }
+#editor .radio-card h3.radio-rpt { margin-top:22px; padding-top:18px; border-top:1px solid #343753; }

@@ -157,7 +157,31 @@ Object.assign(CPS_TEXT.en, {
   pAprs: 'APRS profile not found',
 });
 
-const ed = { cp: null, tab: 'channels', filter: '', powerModel: '10W', sort: 0, direction: 1, insert: null };
+Object.assign(CPS_TEXT.tr, {
+  bulkAll: 'Görünenlerin tümünü seç', bulkOne: 'Seç', bulkCount: '{n} seçili', bulkDelete: 'Seçilenleri sil', bulkClear: 'Seçimi kaldır',
+  bulkHint: 'Birden çok kaydı silmek için soldaki kutuları işaretleyin. Aralık seçmek için Shift ile tıklayın.',
+  bulkConfirm: 'Seçili {n} kayıt silinsin mi?\n\n{list}', bulkDone: '{n} kayıt silindi. Telsize yazana kadar telsiz değişmez.', bulkUndo: 'Silmeyi geri al', bulkUndone: 'Silme geri alındı.',
+  bulkLinksChannels: 'Bu kanallar bölgelerden de çıkarılır.', bulkLinksContacts: 'Bu kişiler TG listelerinden ve kanallardan da çıkarılır.', bulkLinksTgLists: 'Bu listeleri kullanan kanallar listesiz kalır.',
+  findBadchannels: 'Geçersiz frekans', findBadcontacts: 'Geçersiz DMR ID', findBand: 'Telsizin bantları dışında', findEmpty: 'Boş olanlar',
+  badShow: 'Bunları göster', badMore: '… ve {n} tane daha',
+  rptSection: 'D-STAR rölesi', rptMode: 'Röle çağrı adı', rptKeep: 'Telsizdeki ayar kalsın', rptOwn: 'Kendi çağrı adım (hotspot)', rptName: 'Kanal adından', rptCall: 'Çağrı adı yaz',
+  rptCallLabel: 'Rölenin çağrı adı', rptHint: 'Telsiz menüsündeki "DST Röle" ayarıdır ve bütün D-STAR kanalları için geçerlidir. "Kanal adından": kanalın adı rölenin çağrı adı olmalı (örnek BI4SVJ). Rölenin modülü, D-STAR kanalındaki "Hotspot modülü" alanıdır. v2.0.2 ve sonrası gerekir.',
+  rptInvalid: 'Rölenin çağrı adı 3–7 harf ve rakamdan oluşmalı (modül harfi yazılmaz).',
+});
+Object.assign(CPS_TEXT.en, {
+  bulkAll: 'Select all shown', bulkOne: 'Select', bulkCount: '{n} selected', bulkDelete: 'Delete selected', bulkClear: 'Clear selection',
+  bulkHint: 'Tick the boxes on the left to delete several records at once. Shift-click selects a range.',
+  bulkConfirm: 'Delete the {n} selected records?\n\n{list}', bulkDone: '{n} records deleted. The radio does not change until you write to it.', bulkUndo: 'Undo the deletion', bulkUndone: 'Deletion undone.',
+  bulkLinksChannels: 'These channels are also taken out of the zones.', bulkLinksContacts: 'These contacts are also taken out of the TG lists and channels.', bulkLinksTgLists: 'Channels using these lists are left without one.',
+  findBadchannels: 'Invalid frequency', findBadcontacts: 'Invalid DMR ID', findBand: 'Outside the radio’s bands', findEmpty: 'Empty ones',
+  badShow: 'Show them', badMore: '… and {n} more',
+  rptSection: 'D-STAR repeater', rptMode: 'Repeater callsign', rptKeep: 'Leave the radio’s setting', rptOwn: 'My own callsign (hotspot)', rptName: 'From the channel name', rptCall: 'Type a callsign',
+  rptCallLabel: 'The repeater’s callsign', rptHint: 'This is "DST Rptr" in the radio’s menu; it applies to every D-STAR channel. "From the channel name": the channel’s name must be the repeater’s callsign (for example BI4SVJ). The repeater’s module is the "Hotspot module" field of the D-STAR channel. Needs v2.0.2 or later.',
+  rptInvalid: 'The repeater’s callsign must be 3–7 letters and digits (without the module letter).',
+});
+
+const ed = { cp: null, tab: 'channels', filter: '', powerModel: '10W', sort: 0, direction: 1, insert: null,
+  selected: new Set(), shown: [], lastPick: 0, find: '' };
 
 function el(tag, attrs, ...kids) {
   const e = document.createElement(tag);
@@ -179,6 +203,7 @@ function mhz(hz) { return (hz === null) ? '?' : (hz / 1e6).toFixed(5); }
 function editorLoad(image) {
   ed.cp = new Codeplug(image);
   resetView();
+  banner($('bulkStatus'), '', '');
   $('editor').hidden = false;
   $('edCallsign').value = ed.cp.callsign;
   $('edDmrId').value = ed.cp.dmrId || '';
@@ -189,6 +214,9 @@ function editorLoad(image) {
 function editorRefresh() {
   if (ed.cp) editorRender();
 }
+
+// Every other change ends the undo of a deletion: going back would drop that change too.
+function endBulkUndo() { banner($('bulkStatus'), '', ''); }
 
 function markDirty() {
   const d = ed.cp && ed.cp.dirty;
@@ -226,6 +254,8 @@ function icon(name) {
 }
 
 function resetView() {
+  ed.selected.clear();
+  ed.find = '';
   ed.filter = $('edFilter').value = $('edMode').value = $('edZone').value = '';
   ed.sort = 0;
   ed.direction = 1;
@@ -267,8 +297,14 @@ function renderRadioSettings() {
   const imageInput=el('input',{type:'file',accept:'image/*'});
   const melodyInput=el('input',{type:'file',accept:'.bin,application/octet-stream'});
   const noSpace=(type,len)=>{if(ed.cp.customDataFits(type,len))return false;status.className='banner error';status.textContent=t('mediaNoSpace');status.hidden=false;return true;};
-  imageInput.addEventListener('change',async()=>{if(noSpace(1,1024)){imageInput.value='';return;}try{const bitmap=await createImageBitmap(imageInput.files[0]);const canvas=document.createElement('canvas');canvas.width=128;canvas.height=64;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0,128,64);const pixels=ctx.getImageData(0,0,128,64).data;const data=new Uint8Array(1024);for(let y=0;y<64;y++)for(let x=0;x<128;x++)if((pixels[(y*128+x)*4]*.299+pixels[(y*128+x)*4+1]*.587+pixels[(y*128+x)*4+2]*.114)<128)data[(y>>3)*128+x]|=1<<(y&7);ed.cp.setCustomData(1,data);ed.cp.settingsDirty=true;status.className='banner ok';status.textContent=t('mediaSaved');status.hidden=false;markDirty();}catch(e){status.className='banner error';status.textContent=t('mediaInvalid');status.hidden=false;}});
-  melodyInput.addEventListener('change',async()=>{const data=new Uint8Array(await melodyInput.files[0].arrayBuffer());if(data.length!==512){status.className='banner error';status.textContent=t('mediaInvalid');status.hidden=false;return;}if(noSpace(2,512)){melodyInput.value='';return;}ed.cp.setCustomData(2,data);ed.cp.settingsDirty=true;status.className='banner ok';status.textContent=t('mediaSaved');status.hidden=false;markDirty();});
+  imageInput.addEventListener('change',async()=>{if(noSpace(1,1024)){imageInput.value='';return;}try{const bitmap=await createImageBitmap(imageInput.files[0]);const canvas=document.createElement('canvas');canvas.width=128;canvas.height=64;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0,128,64);const pixels=ctx.getImageData(0,0,128,64).data;const data=new Uint8Array(1024);for(let y=0;y<64;y++)for(let x=0;x<128;x++)if((pixels[(y*128+x)*4]*.299+pixels[(y*128+x)*4+1]*.587+pixels[(y*128+x)*4+2]*.114)<128)data[(y>>3)*128+x]|=1<<(y&7);ed.cp.setCustomData(1,data);ed.cp.settingsDirty=true;endBulkUndo();status.className='banner ok';status.textContent=t('mediaSaved');status.hidden=false;markDirty();}catch(e){status.className='banner error';status.textContent=t('mediaInvalid');status.hidden=false;}});
+  melodyInput.addEventListener('change',async()=>{const data=new Uint8Array(await melodyInput.files[0].arrayBuffer());if(data.length!==512){status.className='banner error';status.textContent=t('mediaInvalid');status.hidden=false;return;}if(noSpace(2,512)){melodyInput.value='';return;}ed.cp.setCustomData(2,data);ed.cp.settingsDirty=true;endBulkUndo();status.className='banner ok';status.textContent=t('mediaSaved');status.hidden=false;markDirty();});
+  const rpt=ed.cp.dstarRpt;
+  const rptMode=select([...(rpt?[]:[['',t('rptKeep')]]),[0,t('rptOwn')],[1,t('rptName')],[2,t('rptCall')]],rpt?rpt.mode:'');
+  const rptCall=el('input',{maxlength:'7',autocomplete:'off',value:rpt?rpt.call:'',placeholder:'BI4SVJ'});
+  const rptCallField=field('rptCallLabel',rptCall);
+  const showRpt=()=>{rptCallField.hidden=rptMode.value!=='2';};
+  rptMode.addEventListener('change',showRpt); showRpt();
   const save=el('button',{type:'button',class:'primary',text:t('edApply')});
   save.addEventListener('click',()=>{
     const password=pin.value.trim();
@@ -276,19 +312,26 @@ function renderRadioSettings() {
     if ((password&&!/^[0-9]{1,6}$/.test(password))||values.some(v=>!(v>=100&&v<=600))) {
       status.className='banner error'; status.textContent=t('radioSettingsInvalid'); status.hidden=false; return;
     }
+    const call=rptCall.value.trim().toUpperCase();
+    if (rptMode.value==='2'&&!/^[A-Z0-9]{3,7}$/.test(call)) {
+      status.className='banner error'; status.textContent=t('rptInvalid'); status.hidden=false; return;
+    }
+    if (rptMode.value!=='') ed.cp.dstarRpt={mode:Number(rptMode.value),call:/^[A-Z0-9]{0,7}$/.test(call)?call:''};
     radio.password=password; radio.passwordEnabled=enabled.checked&&password.length>0;
     radio.bootType=Number(boot.value); radio.bootLine1=line1.value; radio.bootLine2=line2.value;
     document.querySelectorAll('[data-vfo-rx]').forEach((input,i)=>radio.vfo[i].rxHz=Math.round(Number(input.value)*1e6));
     document.querySelectorAll('[data-vfo-tx]').forEach((input,i)=>radio.vfo[i].txHz=Math.round(Number(input.value)*1e6));
     const vfoStart=[...document.querySelectorAll('[data-vfo-boot]')].map((input,i)=>({fixed:input.value==='1',rxHz:radio.vfo[i].rxHz,txHz:radio.vfo[i].txHz}));
     if(vfoStart.some(v=>v.fixed)&&!ed.cp.customDataFits(0x54410001,20)){status.className='banner error';status.textContent=t('mediaNoSpace');status.hidden=false;return;}
+    endBulkUndo();
     ed.cp.setVfoBoot(vfoStart);
     ed.cp.settingsDirty=true; status.className='banner ok'; status.textContent=t('radioSettingsSaved'); status.hidden=false; markDirty();
   });
   return el('div',{class:'radio-grid'},
     el('section',{class:'radio-card'},el('h3',{text:t('bootSection')}),field('bootText',boot),field('bootLine1',line1),field('bootLine2',line2),
       el('label',{class:'check'},enabled,el('span',{text:t('passwordEnabled')})),field('password',pin),el('p',{class:'hint',text:t('radioSettingsHint')}),field('imageUpload',imageInput),field('melodyUpload',melodyInput)),
-    el('section',{class:'radio-card'},el('h3',{text:t('vfoSection')}),el('p',{class:'hint',text:t('vfoBootHint')}),...freqs),
+    el('section',{class:'radio-card'},el('h3',{text:t('vfoSection')}),el('p',{class:'hint',text:t('vfoBootHint')}),...freqs,
+      el('h3',{class:'radio-rpt',text:t('rptSection')}),field('rptMode',rptMode),rptCallField,el('p',{class:'hint',text:t('rptHint')})),
     el('footer',{class:'radio-actions'},status,save));
 }
 
@@ -389,6 +432,7 @@ function editorRender() {
   $('edRadioSettings').hidden=!settingsTab;
   $('edRadioSettings').replaceChildren(...(settingsTab ? [renderRadioSettings()] : []));
   document.querySelector('.ed-tools').hidden=settingsTab;
+  if(settingsTab) $('edBulk').hidden=true;
   document.querySelector('.ed-table').hidden=settingsTab;
   document.querySelector('.ed-foot').hidden=settingsTab;
   $('edFilter').placeholder = t(ed.tab === 'channels' ? 'channelSearch' : 'edFilter');
@@ -483,6 +527,7 @@ async function importCsv(fileList) {
   if (!window.confirm(lines.join('\n'))) { banner(box, '', t('csvCancelled')); return; }
   const before = ed.cp;
   ed.cp = trial;
+  banner($('bulkStatus'), '', '');
   banner(box, 'ok', t('csvDone', { files: done.join(', ') }));
   const undo = el('button', { type: 'button', class: 'secondary', text: t('csvUndo') });
   undo.addEventListener('click', () => { ed.cp = before; banner(box, '', t('csvUndone')); editorRender(); });
@@ -561,12 +606,14 @@ function renderTable() {
   const mode = channels ? $('edMode').value : '';
   const normalize = text => text.toLowerCase().replace(/[ıİ]/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/,/g, '.');
   const query = normalize(ed.filter.trim());
-  const active = Boolean(query || members || mode);
+  const finder = (FINDERS[ed.tab] || []).find(([key]) => key === ed.find);
+  const active = Boolean(query || members || mode || finder);
   const collator = new Intl.Collator(cps.lang, { numeric: true, sensitivity: 'base' });
   const rows = [];
   for (const item of def.map().values()) {
     if (members && !members.has(item.number)) continue;
     if (mode && item.mode !== Number(mode)) continue;
+    if (finder && !finder[1](item)) continue;
     const cells = def.row(item);
     if (!query || normalize(cells.join(' ')).includes(query)) rows.push({item, cells});
   }
@@ -576,6 +623,12 @@ function renderTable() {
       ? parseFloat(left) - parseFloat(right) : collator.compare(left, right);
     return diff * ed.direction || a.item.number - b.item.number;
   });
+
+  // Only records on the screen can be selected: a deletion never takes one that is not seen.
+  ed.shown = rows.map(({item}) => item.number);
+  const visible = new Set(ed.shown);
+  for (const n of ed.selected) if (!visible.has(n)) ed.selected.delete(n);
+  const canSelect = Boolean(BULK[ed.tab]) && !ed.cp.legacyZones;
 
   const headers = def.cols.map((key, i) => {
     const selected = ed.sort === i;
@@ -593,8 +646,18 @@ function renderTable() {
   const fragment = document.createDocumentFragment();
   for (const {item, cells} of rows) {
     const row = el('tr', {class: item.dirty ? 'clickable changed' : 'clickable', onclick: () => def.edit(item)});
+    if (canSelect && ed.selected.has(item.number)) row.classList.add('selected');
     cells.forEach((value, i) => {
       const cell = el('td', {'data-label': t(def.cols[i])});
+      if (canSelect && i === 0) {
+        const box = el('input', {type: 'checkbox', 'data-pick': String(item.number), 'aria-label': t('bulkOne') + ' · ' + item.name});
+        box.checked = ed.selected.has(item.number);
+        cell.className = 'ed-pick';
+        cell.append(el('label', {onclick: e => { e.stopPropagation(); if (e.target === box) pickRow(item.number, box.checked, e.shiftKey); }}, box, el('span', {text: value})));
+        cell.addEventListener('click', e => e.stopPropagation());
+        row.append(cell);
+        return;
+      }
       if (channels && i === 2) cell.append(el('span', {class: 'mode mode-' + item.mode, text: value}));
       else cell.textContent = value || (value === 0 ? '0' : '—');
       row.append(cell);
@@ -607,6 +670,117 @@ function renderTable() {
   body.replaceChildren(fragment);
   $('edCount').textContent = rows.length + ' / ' + def.map().size + ' ' + t('records');
   $('edReset').hidden = !active;
+  renderBulk(canSelect);
+}
+
+// ---- selecting and deleting several records ----
+
+const BULK = {
+  channels: { remove: (cp, n) => cp.deleteChannel(n), links: 'bulkLinksChannels' },
+  zones: { remove: (cp, n) => cp.deleteZone(n) },
+  contacts: { remove: (cp, n) => cp.deleteContact(n), links: 'bulkLinksContacts' },
+  tgLists: { remove: (cp, n) => cp.deleteTgList(n), links: 'bulkLinksTgLists' },
+};
+
+const inRadioBands = hz => (hz >= 136e6 && hz <= 174e6) || (hz >= 400e6 && hz <= 480e6);
+
+// Quick filters for what usually has to go: [key, test, text]
+const FINDERS = {
+  channels: [['bad', channelIsBad, 'findBadchannels'], ['band', c => !channelIsBad(c) && !(inRadioBands(c.rxHz) && inRadioBands(c.txHz)), 'findBand']],
+  zones: [['empty', z => !z.channels.length, 'findEmpty']],
+  contacts: [['bad', contactIsBad, 'findBadcontacts']],
+  tgLists: [['empty', l => !l.contacts.length, 'findEmpty']],
+};
+
+function pickRow(number, on, range) {
+  const from = range ? ed.shown.indexOf(ed.lastPick) : -1, to = ed.shown.indexOf(number);
+  const numbers = from < 0 ? [number] : ed.shown.slice(Math.min(from, to), Math.max(from, to) + 1);
+  for (const n of numbers) { if (on) ed.selected.add(n); else ed.selected.delete(n); }
+  ed.lastPick = number;
+  syncPicks();
+}
+
+// The boxes and the bar follow ed.selected; the table itself stays (focus and scroll position too).
+function syncPicks() {
+  document.querySelectorAll('#edBody [data-pick]').forEach(box => {
+    box.checked = ed.selected.has(Number(box.dataset.pick));
+    box.closest('tr').classList.toggle('selected', box.checked);
+  });
+  updateBulk();
+}
+
+function updateBulk() {
+  const n = ed.selected.size, all = $('bulkAll');
+  if (!all) return;
+  all.checked = n > 0 && n === ed.shown.length;
+  all.indeterminate = n > 0 && n < ed.shown.length;
+  $('bulkCount').textContent = n ? t('bulkCount', { n }) : t('bulkHint');
+  $('bulkDelete').hidden = $('bulkClear').hidden = !n;
+}
+
+function renderBulk(canSelect) {
+  const bar = $('edBulk');
+  bar.hidden = !canSelect || !TABLES[ed.tab].map().size;
+  if (bar.hidden) { bar.replaceChildren(); return; }
+  const all = el('input', {type: 'checkbox', id: 'bulkAll'});
+  all.addEventListener('change', () => { ed.selected = new Set(all.checked ? ed.shown : []); syncPicks(); });
+  const finders = (FINDERS[ed.tab] || []).map(([key, test, label]) => {
+    const n = [...TABLES[ed.tab].map().values()].filter(test).length;
+    if (!n && ed.find !== key) return null;
+    return el('button', {type: 'button', class: 'ed-find' + (key === 'bad' ? ' bad' : ''), 'aria-pressed': String(ed.find === key), text: t(label) + ' (' + n + ')',
+      onclick: () => { ed.find = ed.find === key ? '' : key; ed.selected.clear(); renderTable(); }});
+  });
+  bar.replaceChildren(...[
+    el('label', {class: 'check'}, all, el('span', {text: t('bulkAll')})),
+    el('span', {id: 'bulkCount', class: 'hint', 'aria-live': 'polite'}),
+    el('button', {type: 'button', id: 'bulkDelete', class: 'secondary danger', text: t('bulkDelete'), onclick: deleteSelected}),
+    el('button', {type: 'button', id: 'bulkClear', class: 'secondary', text: t('bulkClear'), onclick: () => { ed.selected.clear(); syncPicks(); }}),
+    ...finders].filter(Boolean));
+  updateBulk();
+}
+
+function listSome(items, max = 8) {
+  const lines = items.slice(0, max).map(v => '• ' + v.number + ' ' + v.name);
+  if (items.length > max) lines.push(t('badMore', { n: items.length - max }));
+  return lines.join('\n');
+}
+
+function deleteSelected() {
+  const kind = BULK[ed.tab], tab = ed.tab, map = TABLES[tab].map();
+  const numbers = [...ed.selected].filter(n => map.has(n)).sort((a, b) => a - b);
+  if (!kind || !numbers.length || ed.cp.legacyZones) return;
+  const ask = t('bulkConfirm', { n: numbers.length, list: listSome(numbers.map(n => map.get(n))) }) + (kind.links ? '\n\n' + t(kind.links) : '');
+  if (!window.confirm(ask)) return;
+  // Deleted in a copy, as a CSV import is made in one: the codeplug before it stays whole for the undo.
+  const before = ed.cp, after = new Codeplug(before.toImage());
+  for (const n of numbers) kind.remove(after, n);
+  ed.cp = after;
+  ed.selected.clear();
+  if (ed.find && !FINDERS[tab].some(([key, test]) => key === ed.find && [...TABLES[tab].map().values()].some(test))) ed.find = '';
+  banner($('csvStatus'), '', ''); // an undo of an earlier import would drop this deletion
+  const box = $('bulkStatus');
+  banner(box, 'ok', t('bulkDone', { n: numbers.length }));
+  const undo = el('button', {type: 'button', class: 'secondary', text: t('bulkUndo')});
+  undo.addEventListener('click', () => { ed.cp = before; ed.selected.clear(); banner(box, '', t('bulkUndone')); editorRender(); });
+  box.append(document.createElement('br'), undo);
+  editorRender();
+}
+
+// Under a write that was refused: which records are the reason, and a button that shows them.
+function explainBad(box, problem) {
+  const tab = { fileBadChannel: 'channels', fileBadContact: 'contacts' }[problem];
+  if (!tab || !ed.cp) return;
+  const bad = [...ed.cp[tab].values()].filter(FINDERS[tab][0][1]);
+  if (!bad.length) return;
+  const list = el('span', {text: '\n' + listSome(bad, 10)});
+  list.style.whiteSpace = 'pre-wrap';
+  box.append(list, document.createElement('br'), el('button', {type: 'button', class: 'secondary', text: t('badShow') + ' (' + bad.length + ')', onclick: () => {
+    ed.tab = tab;
+    resetView();
+    ed.find = 'bad';
+    editorRender();
+    $('editor').scrollIntoView({block: 'start'});
+  }}));
 }
 
 // ---- dialogs ----
@@ -641,7 +815,7 @@ function openDialog(title, body, onOk, onDelete) {
     body, err,
     el('div', { class: 'actions dialog-actions' },
       !insert && onDelete ? el('button', { type: 'button', class: 'secondary danger', text: t('del'),
-        onclick: () => { if (onDelete()) { dlg.close(); editorRender(); } } }) : null,
+        onclick: () => { if (onDelete()) { endBulkUndo(); dlg.close(); editorRender(); } } }) : null,
       el('span', { class: 'grow' }),
       el('button', { type: 'button', class: 'secondary', text: t('cancel'), onclick: () => dlg.close() }),
       ed.cp.legacyZones ? null : el('button', { type: 'submit', class: 'primary', text: t('ok') })));
@@ -651,6 +825,7 @@ function openDialog(title, body, onOk, onDelete) {
     const problem = onOk();
     if (problem) { err.hidden = false; err.textContent = problem; err.scrollIntoView({block:'center'}); return; }
     if (insert) insert();
+    endBulkUndo();
     dlg.close();
     editorRender();
   });
@@ -929,11 +1104,11 @@ function editorInit() {
   $('csvInput').addEventListener('change', (e) => { if (e.target.files.length) importCsv(e.target.files); e.target.value = ''; });
   $('edPowerModel').addEventListener('change', (e) => { ed.powerModel = e.target.value; renderTable(); });
   $('edCallsign').addEventListener('change', (e) => {
-    ed.cp.callsign = cleanName(e.target.value, 8).toUpperCase(); e.target.value = ed.cp.callsign; ed.cp.generalDirty = true; markDirty();
+    ed.cp.callsign = cleanName(e.target.value, 8).toUpperCase(); e.target.value = ed.cp.callsign; ed.cp.generalDirty = true; endBulkUndo(); markDirty();
   });
   $('edDmrId').addEventListener('change', (e) => {
     const v = parseInt(e.target.value, 10);
-    if (v >= 1 && v <= 16777215) { ed.cp.dmrId = v; ed.cp.generalDirty = true; } else e.target.value = ed.cp.dmrId || '';
+    if (v >= 1 && v <= 16777215) { ed.cp.dmrId = v; ed.cp.generalDirty = true; endBulkUndo(); } else e.target.value = ed.cp.dmrId || '';
     markDirty();
   });
   window.addEventListener('beforeunload', (e) => { if (ed.cp && ed.cp.dirty) { e.preventDefault(); e.returnValue = t('leaveWarning'); } });

@@ -15,18 +15,57 @@ const CODEPLUG_MAP = [
   [0x1EE60, CODEPLUG_SIZE - 0x1EE60, AREA.FLASH, STM32_FLASH_OFFSET], // custom data: boot image, themes, satellites
 ];
 
-const CODEPLUG_READ_TOTAL = CODEPLUG_MAP.reduce((n, m) => n + m[1], 0);
+// The TA8BMO firmware's D-STAR repeater callsign setting (digModes.h digDstarRpt_t, DST Rptr in the radio's menu). The
+// official CPS does not use this place, so a .g77 can carry it. Read with the codeplug; written only when the image has
+// a valid record, else the radio keeps its own.
+const DSTAR_RPT = { AT: 0x6120, LENGTH: 16, MAGIC: 0x31525444 }; // "DTR1", call[8], mode, spare, CRC16
+const DSTAR_RPT_PIECE = [DSTAR_RPT.AT, DSTAR_RPT.LENGTH, AREA.EEPROM, DSTAR_RPT.AT];
+const CODEPLUG_READ_MAP = [...CODEPLUG_MAP.slice(0, 2), DSTAR_RPT_PIECE, ...CODEPLUG_MAP.slice(2)]; // same 4 KB sector as LUCZ
+
+function crc16Ccitt(bytes) {
+  let crc = 0xFFFF;
+  for (const b of bytes) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = ((crc & 0x8000) ? (crc << 1) ^ 0x1021 : crc << 1) & 0xFFFF;
+  }
+  return crc;
+}
+
+// { mode: 0 own callsign / 1 channel name / 2 call, call }, or null when the image has no valid record
+function readDstarRpt(image) {
+  const rec = image.slice(DSTAR_RPT.AT, DSTAR_RPT.AT + DSTAR_RPT.LENGTH);
+  const dv = new DataView(rec.buffer);
+  if (dv.getUint32(0, true) !== DSTAR_RPT.MAGIC || dv.getUint16(14, true) !== crc16Ccitt(rec.subarray(0, 14)) || rec[12] > 2 || rec[11] !== 0) return null;
+  let call = '';
+  for (let i = 4; i < 11 && rec[i]; i++) call += String.fromCharCode(rec[i]);
+  return { mode: rec[12], call };
+}
+
+function writeDstarRpt(image, rpt) {
+  const rec = new Uint8Array(DSTAR_RPT.LENGTH), dv = new DataView(rec.buffer);
+  dv.setUint32(0, DSTAR_RPT.MAGIC, true);
+  for (let i = 0; i < Math.min(rpt.call.length, 7); i++) rec[4 + i] = rpt.call.charCodeAt(i);
+  rec[12] = rpt.mode;
+  dv.setUint16(14, crc16Ccitt(rec.subarray(0, 14)), true);
+  image.set(rec, DSTAR_RPT.AT);
+}
+
+function codeplugWriteMap(image) { return readDstarRpt(image) ? CODEPLUG_READ_MAP : CODEPLUG_MAP; }
+
+const mapTotal = (map) => map.reduce((n, m) => n + m[1], 0);
 
 async function readCodeplug(link, progress) {
   const image = new Uint8Array(CODEPLUG_SIZE).fill(0xFF);
   let done = 0;
-  for (const [offset, length, area, address] of CODEPLUG_MAP) {
+  const total = mapTotal(CODEPLUG_READ_MAP);
+  for (const [offset, length, area, address] of CODEPLUG_READ_MAP) {
     const data = await link.read(area, address, length, (n) => {
       done += n;
-      if (progress) progress(done, CODEPLUG_READ_TOTAL);
+      if (progress) progress(done, total);
     });
     image.set(data, offset);
   }
+  if (!readDstarRpt(image)) image.fill(0xFF, DSTAR_RPT.AT, DSTAR_RPT.AT + DSTAR_RPT.LENGTH); // never set on this radio
   // The official CPS writes this signature at the start of its files (bytes not read from the radio).
   for (let i = 0; i < 7; i++) image[i] = 'MD-760P'.charCodeAt(i);
   return image;
@@ -43,13 +82,14 @@ const WRITE_ATTEMPTS = 4;
 
 async function writeCodeplug(link, image, progress) {
   if (image.length !== CODEPLUG_SIZE) throw new LinkError('badImage');
-  for (const [, length, , address] of CODEPLUG_MAP) {
+  const map = codeplugWriteMap(image), total = mapTotal(map);
+  for (const [, length, , address] of map) {
     if (address < CALIBRATION_END && (address + length) > CALIBRATION_START) throw new LinkError('calibrationGuard');
   }
   // Group the pieces by 4 KB sector. A transfer never crosses a sector boundary: the radio holds one
   // sector at a time. Each data message fits in one USB packet (8 + 48 < 64 bytes).
   const sectors = [];
-  for (const [offset, length, , address] of CODEPLUG_MAP) {
+  for (const [offset, length, , address] of map) {
     let pos = 0;
     while (pos < length) {
       const addr = address + pos;
@@ -71,7 +111,7 @@ async function writeCodeplug(link, image, progress) {
         for (const [addr, off, n] of pieces) {
           await link.sendData(addr, image.subarray(off, off + n));
           sent += n;
-          if (progress) progress(done + sent, CODEPLUG_READ_TOTAL);
+          if (progress) progress(done + sent, total);
         }
         await link.writeSector();
         done += sent;
@@ -103,6 +143,11 @@ async function verifyVfos(link, written) {
   return bad;
 }
 
+// What stops a write: the radio cannot use these
+const hzIsBad = (hz) => !(hz >= 100e6 && hz <= 600e6);
+const channelIsBad = (ch) => hzIsBad(ch.rxHz) || hzIsBad(ch.txHz);
+const contactIsBad = (c) => !(c.id >= 1 && c.id <= 16777215);
+
 // What a .g77 file must look like before it is written to a radio. Returns a text key, or '' when fine.
 // deep: also decode it and check every channel in use (both frequencies 100-600 MHz) and every
 // contact (DMR ID 1-16777215). A backup read from the radio is restored without the deep check.
@@ -116,9 +161,8 @@ function codeplugProblem(image, deep = true) {
   if (deep && typeof Codeplug === 'function') {
     let cp;
     try { cp = new Codeplug(image); } catch (e) { return 'fileBroken'; }
-    const okHz = (hz) => hz >= 100e6 && hz <= 600e6;
-    for (const ch of cp.channels.values()) if (!okHz(ch.rxHz) || !okHz(ch.txHz)) return 'fileBadChannel';
-    for (const c of cp.contacts.values()) if (!(c.id >= 1 && c.id <= 16777215)) return 'fileBadContact';
+    for (const ch of cp.channels.values()) if (channelIsBad(ch)) return 'fileBadChannel';
+    for (const c of cp.contacts.values()) if (contactIsBad(c)) return 'fileBadContact';
   }
   return '';
 }
@@ -126,7 +170,7 @@ function codeplugProblem(image, deep = true) {
 // Returns the file offsets that differ (empty = verified).
 function compareForVerify(written, readBack) {
   const bad = [];
-  for (const [offset, length] of CODEPLUG_MAP) {
+  for (const [offset, length] of codeplugWriteMap(written)) {
     for (let i = offset; i < offset + length; i++) {
       if (written[i] === readBack[i]) continue;
       if (VERIFY_SKIP.some(([a, b]) => i >= a && i < b)) continue;

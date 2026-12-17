@@ -39,13 +39,31 @@ and use your radio from your phone.
 | DMR | ✅ | ✅ | Tier II, as in OpenGD77 |
 | FM | ✅ | ✅ | 5-Tone, DTMF, CTCSS/DCS |
 | P25 | ✅ | ✅ | Phase 1 (FDMA). Trunk listening is experimental |
-| YSF (C4FM) | ✅ | ✅ | DGID |
+| YSF (C4FM) | ✅ | ✅ | DGID. Receives DN and VW, transmits DN |
 | NXDN | ✅ | ✅ | Talkgroup and RAN |
 | M17 | ✅ | ✅ | Codec2 voice |
 | D-STAR | ✅ | ✅ | Reflector and module |
 
 Each channel keeps its own mode and settings. Set the mode on the radio
 (Channel Details) or in the Web CPS.
+
+## What's new in v2.0.3
+
+A fix release, made from your reports. Tested in my simulator, not on the air yet: please tell me how it works for you.
+
+- **D-STAR audio:** the receiver now fits the signal a repeater or hotspot sends (BT 0.35), which it often
+  could not follow before
+- **Zone and VFO scan:** a fault could stop the scan resuming on a timer after a call
+- **YSF (C4FM):** receives voice in **VW** (full rate) too. Transmit stays DN. Your callsign is now sent the way
+  Yaesu radios expect it in DN
+- **DMR finder:** shows calls on both timeslots and one after another, without waiting up to 10 seconds between
+  them, and shows private calls too
+- **A/B with DMR:** less of the beginning of a call is lost when the radio changes sides
+- **D-STAR targets VIS ON and VIS OFF:** whether the repeater network's lists show your callsign
+- **Digital Modes menu:** each mode's items are together
+- **Filters:** switching the radio off on the DMR finder or Near Signal screen no longer leaves the DMR filters off
+- **Web CPS:** select and delete many channels, contacts, TG lists or zones at once, with undo; find invalid
+  frequencies and DMR IDs with one click; set the D-STAR repeater callsign
 
 ## What's new in v2.0.2
 
@@ -127,9 +145,20 @@ The `.bin` files are also on the
 
 **[ta8bmo.github.io/OpenGD77-TA8BMO/cps.html](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)**:
 read and write the codeplug in the browser, edit channels, zones and contacts,
-import contacts from RadioID, use CSV. It downloads a backup before every write
+import contacts from RadioID, use CSV. Tick the boxes in a list to delete many records at once. It downloads a backup before every write
 and never touches the calibration. In **Radio settings** you choose how each VFO
 starts: where it was left at power-off, or always on a frequency you set.
+
+## D-STAR through a repeater
+
+1. Main menu > Radio > Digital Modes > **DST Rptr**: choose **Ch. name**, then give the channel the repeater's
+   callsign as its name (for example `BI4SVJ`), or type the callsign there. The Web CPS has the same setting
+   under **Radio settings**.
+2. Set **DST Module** to the repeater's module (A, B, C...).
+3. The channel needs the repeater's shift: RX and TX frequencies that differ.
+
+For your own hotspot leave **DST Rptr** on **Hotspot**. To pick a target (CQ, echo, info, link, unlink, VIS ON, VIS OFF)
+press **#** on a D-STAR channel, then confirm with the green key and press PTT once.
 
 ## Phone app (TA8BMO Link)
 
@@ -237,13 +266,32 @@ menü dili yüklerken seçilir, kodplug web'den düzenlenir, telsiz telefondan k
 | DMR | ✅ | ✅ | OpenGD77'deki gibi Tier II |
 | FM | ✅ | ✅ | 5-Ton, DTMF, CTCSS/DCS |
 | P25 | ✅ | ✅ | Phase 1 (FDMA). Trunk dinleme deneysel |
-| YSF (C4FM) | ✅ | ✅ | DGID |
+| YSF (C4FM) | ✅ | ✅ | DGID. DN ve VW alır, DN gönderir |
 | NXDN | ✅ | ✅ | TG ve RAN |
 | M17 | ✅ | ✅ | Codec2 ses |
 | D-STAR | ✅ | ✅ | Yansıtıcı ve modül |
 
 Her kanal kendi modunu ve ayarlarını saklar. Mod telsizde (Kanal Ayrıntıları) ya da
 Web CPS'te seçilir.
+
+### v2.0.3'te yeni
+
+Bildirimlerinizle hazırlanan bir düzeltme sürümü. Simülatörümde denendi, yayında henüz denenmedi: sizde nasıl
+çalıştığını yazın.
+
+- **D-STAR sesi:** alıcı artık rölelerin ve hotspot'ların gönderdiği sinyale (BT 0.35) uyuyor; önceden bunu çoğu
+  zaman izleyemiyordu
+- **Bölge ve VFO taraması:** bir hata, çağrıdan sonra taramanın süre dolunca sürmesini engelleyebiliyordu
+- **YSF (C4FM):** **VW** (tam hız) ses de alınıyor. Gönderme DN olarak kalıyor. DN'de çağrı adınız artık Yaesu
+  telsizlerin beklediği biçimde gidiyor
+- **DMR bulucu:** iki zaman dilimindeki çağrıları arka arkaya gösteriyor, aralarında 10 saniyeye kadar beklemiyor;
+  özel çağrıları da gösteriyor
+- **A/B ve DMR:** taraf değişirken çağrının başı daha az kayboluyor
+- **D-STAR hedefleri VIS ON ve VIS OFF:** röle ağının listelerinde çağrı adınız görünsün ya da gizlensin
+- **Dijital Modlar menüsü:** her modun satırları bir arada
+- **Süzgeçler:** telsizi DMR bulucu ya da Yakın Sinyal ekranındayken kapatmak artık DMR süzgeçlerini kapalı bırakmıyor
+- **Web CPS:** birçok kanalı, kişiyi, TG listesini ya da bölgeyi birden seçip silme ve geri alma; geçersiz frekansları
+  ve DMR ID'leri tek tıkla bulma; D-STAR röle çağrı adı ayarı
 
 ### v2.0.2'de yeni
 
@@ -318,9 +366,19 @@ dokunur. Aynı araçta **2** eski sürücüyü geri getirir. Linux ve macOS'ta g
 
 **[ta8bmo.github.io/OpenGD77-TA8BMO/cps.html](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)**:
 kodplug tarayıcıda okunur ve yazılır; kanallar, zonlar ve kişiler düzenlenir, kişiler
-RadioID'den alınır, CSV desteklenir. Her yazmadan önce yedek indirir, kalibrasyona dokunmaz.
+RadioID'den alınır, CSV desteklenir. Listedeki kutuları işaretleyip birçok kaydı birden silebilirsiniz. Her yazmadan önce yedek indirir, kalibrasyona dokunmaz.
 **Telsiz ayarları** sekmesinde her VFO'nun nasıl açılacağı seçilir: kapandığı frekansta ya da
 her açılışta sizin yazdığınız frekansta.
+
+### D-STAR rölesi kullanma
+
+1. Ana menü > Telsiz > Dijital Modlar > **DST Röle**: **Kanal adı** seçip kanala rölenin çağrı adını verin (örneğin
+   `BI4SVJ`) ya da çağrı adını orada yazın. Aynı ayar Web CPS'te **Telsiz ayarları** sekmesindedir.
+2. **DST Modül**'ü rölenin modülü yapın (A, B, C...).
+3. Kanalda rölenin kayması olmalı: RX ve TX frekansları farklı.
+
+Kendi hotspot'unuz için **DST Röle** ayarını **Hotspot**'ta bırakın. Hedef seçmek için (CQ, yankı, bilgi, bağlan,
+ayrıl, VIS ON, VIS OFF) D-STAR kanalında **#** tuşuna basın, yeşil tuşla onaylayın ve PTT'ye bir kez basın.
 
 ### Telefon uygulaması (TA8BMO Link)
 
