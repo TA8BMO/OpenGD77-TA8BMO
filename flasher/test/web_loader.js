@@ -1,7 +1,7 @@
 // Runs the web page's own ciphers.js, image.js and dfu.js against the same fake DFU
 // device as reference_loader.py, so both transfer logs and images can be diffed.
 //
-// usage: node web_loader.js <firmware.bin> <donor.bin> <10W|5W> <out_image.bin> <out_log.txt>
+// usage: node web_loader.js <firmware.bin> <donor.bin> <10W|5W|DM1701> <out_image.bin> <out_log.txt>
 
 const fs = require('fs');
 const path = require('path');
@@ -52,7 +52,7 @@ for (const file of ['ciphers.js', 'image.js', 'dfu.js']) {
   const image = await vm.runInContext(`(async () => {
     await checkDonor(donor);
     checkFirmware(fw, model);
-    const image = buildImage(fw, donor);
+    const image = buildImage(fw, donor, model);
     const dfu = new TytDfu(device);
     await dfu.open();
     await dfu.flash(image, () => {});

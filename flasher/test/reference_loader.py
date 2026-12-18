@@ -2,7 +2,7 @@
 # Runs the official OpenGD77 STM32 loader against a fake DFU device (no radio needed)
 # and records every USB control transfer plus the image bytes it would write.
 #
-# usage: python -I reference_loader.py <loader.py> <firmware.bin> <donor.bin> <out_image.bin> <out_log.txt>
+# usage: python -I reference_loader.py <loader.py> <firmware.bin> <donor.bin> <out_image.bin> <out_log.txt> [10W|DM1701]
 
 import hashlib
 import importlib.util
@@ -39,7 +39,7 @@ class FakeDfuDevice:
         return len(data)
 
 
-def main(loader_path, firmware, donor, out_image, out_log):
+def main(loader_path, firmware, donor, out_image, out_log, platform="10W"):
     dev = FakeDfuDevice()
 
     usb = types.ModuleType("usb")
@@ -58,7 +58,8 @@ def main(loader_path, firmware, donor, out_image, out_log):
     loader.config = {"GLOBAL": {"SourceSTM32Firmware": donor}}
 
     getattr(loader, "init")()
-    loader.patch_and_download_firmware(firmware, None, loader.FWPlatformOutput.MD_UV380)
+    platform = loader.FWPlatformOutput.DM_1701 if platform == "DM1701" else loader.FWPlatformOutput.MD_UV380
+    loader.patch_and_download_firmware(firmware, None, platform)
 
     with open(out_image, "wb") as f:
         f.write(dev.image)
@@ -68,4 +69,4 @@ def main(loader_path, firmware, donor, out_image, out_log):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:6])
+    main(*sys.argv[1:7])

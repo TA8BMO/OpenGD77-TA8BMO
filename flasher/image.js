@@ -33,7 +33,8 @@ const OFFICIAL_HEADER = [0x4F, 0x75, 0x74, 0x53, 0x65, 0x63, 0x75, 0x72, 0x69, 0
 // Text each build carries in its model name, used to stop a 5W file going onto a 10W radio and back.
 const MODEL_MARKERS = {
   '10W': 'OpenMDUV380Plus 10W Transceiver',
-  '5W': 'OpenMDUV380 Transceiver'
+  '5W': 'OpenMDUV380 Transceiver',
+  'DM1701': 'OpenDM1701 Transceiver'
 };
 
 class ImageError extends Error {
@@ -70,13 +71,19 @@ function checkFirmware(fw, model) {
   if (fw.length < CODEC_DEST + CODEC_LENGTH) throw new ImageError('firmwareTooSmall');
   if (fw.length > FLASH_CAPACITY) throw new ImageError('firmwareTooLarge');
 
+  if (model === 'DM1701') {
+    if (!containsAscii(fw, MODEL_MARKERS['DM1701'])) throw new ImageError('modelMismatch');
+    return;
+  }
   const is10W = containsAscii(fw, MODEL_MARKERS['10W']);
   const is5W = !is10W && containsAscii(fw, MODEL_MARKERS['5W']);
   if (model === '10W' ? !is10W : !is5W) throw new ImageError('modelMismatch');
 }
 
 // Returns the encrypted, block-padded bytes, exactly what goes over DFU.
-function buildImage(fw, donor) {
+// The Baofeng DM-1701 uses its own key table; the other two models share one.
+function buildImage(fw, donor, model) {
+  const cipher = model === 'DM1701' ? DM1701_ENCODE_CIPHER : MDUV380_ENCODE_CIPHER;
   const out = new Uint8Array(Math.ceil(fw.length / BLOCK_SIZE) * BLOCK_SIZE).fill(0xFF);
   out.set(fw);
 
@@ -87,7 +94,7 @@ function buildImage(fw, donor) {
 
   // The padding stays 0xFF: the loader pads after encrypting.
   for (let j = 0; j < fw.length; j++) {
-    out[j] ^= MDUV380_ENCODE_CIPHER[j % BLOCK_SIZE];
+    out[j] ^= cipher[j % BLOCK_SIZE];
   }
   return out;
 }

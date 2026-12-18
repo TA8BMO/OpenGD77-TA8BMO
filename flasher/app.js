@@ -14,6 +14,7 @@ const TEXT = {
     modelTitle: 'Telsiz modeli',
     model10WHint: 'Plus, 10 W çıkış',
     model5WHint: 'Standart, 5 W çıkış',
+    modelDm1701Hint: 'Yalnızca kendi dosyanız için (RT84, DM-1701 ailesi)',
     modelWarning: 'Bir modelin dosyasını asla diğer modele yüklemeyin. Telsizinizin kutusundan veya arka etiketinden modeli kontrol edin. Sayfa, dosyanın içinde model adını da ayrıca denetler.',
     donorIncluded: 'DMR ses kodeği için gereken MD-9600 donör dosyası (MD9600-CSV(2571V5)-V26.45.bin) sayfada hazır gelir ve otomatik eklenir.',
     dfuTitle: 'Telsizi yükleme (DFU) moduna alın',
@@ -84,6 +85,7 @@ const TEXT = {
     modelTitle: 'Radio model',
     model10WHint: 'Plus, 10 W output',
     model5WHint: 'Standard, 5 W output',
+    modelDm1701Hint: 'Only for your own file (the RT84 / DM-1701 family)',
     modelWarning: 'Never flash one model\'s file onto the other model. Check the model on the box or the label on the back of your radio. The page also checks the model name inside the file.',
     donorIncluded: 'The MD-9600 donor file needed for the DMR voice codec (MD9600-CSV(2571V5)-V26.45.bin) is included and added automatically.',
     dfuTitle: 'Put the radio in loader (DFU) mode',
@@ -278,6 +280,10 @@ function renderCustom() {
   $('customClear').hidden = !c;
   if (c) $('customInfo').textContent = t('customChosen', { name: c.name, size: c.bytes.length, hash: c.hash });
   $('versionInfo').hidden = !!c;
+  // The DM-1701 has no file in the version list: it can only be picked with the user's own file.
+  $('modelDm1701').hidden = !c;
+  const dm = document.querySelector('input[name="model"][value="DM1701"]');
+  if (!c && dm.checked) dm.checked = false;
 }
 
 function clearCustom() {
@@ -420,7 +426,7 @@ async function prepareImage() {
 
   progress(t('building'), 0);
   checkFirmware(fw, model);
-  return { image: buildImage(fw, donor), rel, model };
+  return { image: buildImage(fw, donor, model), rel, model };
 }
 
 async function runDryRun() {
