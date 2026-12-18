@@ -47,6 +47,12 @@ and use your radio from your phone.
 Each channel keeps its own mode and settings. Set the mode on the radio
 (Channel Details) or in the Web CPS.
 
+## Baofeng DM-1701 (test version)
+
+> **TEST version, errors are possible.** I do not own a DM-1701. The build starts and shows its screens in my simulator, but nothing has been tried on a real DM-1701: receiving, transmitting and the digital modes may be faulty. Back up your original firmware and your codeplug.
+
+A build of TA8BMO All Mode for the Baofeng DM-1701 (RT84) is available as a [pre-release](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/tag/v2.0.3-dm1701-test). It is based on v2.0.3 (the v2.0.4 fixes are not in it) and has a Turkish menu only. Flash it with the [web loader](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html): **Choose my own file…**, pick the downloaded file, choose the model **Baofeng DM-1701**. The loader-mode keys shown on the page are the MD-UV390's; check your DM-1701's manual. Please report what works and what does not in an [issue](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues).
+
 ## What's new in v2.0.4
 
 A fix release, made from your reports. Tested in my simulator, not on the air yet: please tell me how it works for you.
@@ -286,6 +292,12 @@ menü dili yüklerken seçilir, kodplug web'den düzenlenir, telsiz telefondan k
 
 Her kanal kendi modunu ve ayarlarını saklar. Mod telsizde (Kanal Ayrıntıları) ya da
 Web CPS'te seçilir.
+
+### Baofeng DM-1701 (test sürümü)
+
+> **TEST sürümüdür, hatalar olabilir.** Elimde DM-1701 yok. Yazılım simülatörde açılıyor ve ekranları görünüyor, ama gerçek bir DM-1701'de hiçbir şey denenmedi: alma, gönderme ve dijital modlar hatalı olabilir. Orijinal yazılımınızı ve kodplug'ınızı yedekleyin.
+
+TA8BMO All Mode'un Baofeng DM-1701 (RT84) için bir derlemesi [ön sürüm](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/tag/v2.0.3-dm1701-test) olarak yayında. v2.0.3 tabanlıdır (v2.0.4 düzeltmeleri içinde yok) ve yalnızca Türkçe menüsü vardır. [Web yükleyici](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html) ile yüklenir: **Kendi dosyamı seç…**, indirdiğiniz dosyayı seçin, modeli **Baofeng DM-1701** yapın. Sayfadaki yükleme modu tuşları MD-UV390 içindir; DM-1701'in kılavuzuna bakın. Ne çalışıyor ne çalışmıyor, bir [kayıt açarak](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues) bildirin.
 
 ### v2.0.4'te yeni
 
