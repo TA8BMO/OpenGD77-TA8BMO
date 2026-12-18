@@ -35,6 +35,11 @@ const TEXT = {
     flashBtn: 'Firmware\'i yükle',
     dryRunBtn: 'Deneme: imajı indir (yüklemeden)',
     dryRunHint: 'Deneme modu telsize dokunmaz; telsize gidecek şifreli imajı dosya olarak indirir. Resmi yükleyicinin çıktısıyla karşılaştırmak için kullanın.',
+    customBtn: 'Kendi dosyamı seç…',
+    customClear: 'Listeye dön',
+    customHint: 'İsterseniz kendi derlediğiniz ya da başka bir yerden aldığınız OpenGD77 tabanlı MD-UV380 / MD-UV390 dosyasını (ham .bin) yükleyebilirsiniz. Dosya sizin bilgisayarınızda kalır, hiçbir yere gönderilmez. Dosyanın içindeki model adı yine denetlenir, TYT\'nin orijinal firmware\'i reddedilir; ama dosyanın başka bir işe yarayıp yaramadığını sayfa bilemez, sorumluluk sizdedir.',
+    customChosen: 'Kendi dosyanız seçildi: {name} ({size} bayt)\nSHA-256: {hash}\nSürüm listesi yerine bu dosya yüklenecek. Telsiz modelini yukarıdan seçin.',
+    err_customRead: 'Dosya okunamadı.',
     needVersion: 'Önce bir sürüm seçin.',
     needModel: 'Önce telsiz modelini seçin.',
     needLang: 'Önce telsizin menü dilini seçin.',
@@ -100,6 +105,11 @@ const TEXT = {
     flashBtn: 'Flash firmware',
     dryRunBtn: 'Dry run: download image (no flashing)',
     dryRunHint: 'Dry run does not touch the radio; it downloads the encrypted image that would be sent to it. Use it to compare with the official loader\'s output.',
+    customBtn: 'Choose my own file…',
+    customClear: 'Back to the list',
+    customHint: 'You can also flash your own OpenGD77-based MD-UV380 / MD-UV390 file (a raw .bin), built by you or from somewhere else. The file stays on your computer and is not uploaded. The model name inside the file is still checked and TYT\'s original firmware is refused, but the page cannot know whether the file is any good: that is your responsibility.',
+    customChosen: 'Your own file is selected: {name} ({size} bytes)\nSHA-256: {hash}\nThis file is flashed instead of a version from the list. Choose the radio model above.',
+    err_customRead: 'The file could not be read.',
     needVersion: 'Choose a version first.',
     needModel: 'Choose the radio model first.',
     needLang: 'Choose the radio menu language first.',
@@ -135,7 +145,7 @@ const TEXT = {
 
 const $ = id => document.getElementById(id);
 const DONOR_PATH = 'donor/MD9600-CSV-2571V5-V26.45.bin';
-const state = { lang: 'en', releases: [], donor: null, dfu: null, connectMsg: null, radioLang: null };
+const state = { lang: 'en', releases: [], donor: null, dfu: null, connectMsg: null, radioLang: null, custom: null };
 
 function t(key, vars = {}) {
   const s = TEXT[state.lang][key] ?? TEXT.tr[key] ?? key;
@@ -155,6 +165,7 @@ function setLang(lang) {
   $('result').hidden = true;
   $('progressWrap').hidden = true;
   renderVersions();
+  renderCustom();
   renderConnect();
 }
 
@@ -212,7 +223,7 @@ const releaseLangs = rel => (rel && rel.languages) || [];
 const selectedRadioLang = () => document.querySelector('input[name="radioLang"]:checked')?.value;
 
 function renderLangs() {
-  const langs = releaseLangs(selectedRelease());
+  const langs = state.custom ? [] : releaseLangs(selectedRelease());
   const box = $('langs');
   const prev = selectedRadioLang() || state.radioLang;
   $('langPick').hidden = langs.length === 0;
@@ -259,6 +270,40 @@ function renderVersionInfo() {
 const selectedRelease = () => state.releases.find(r => r.tag === $('version').value);
 const selectedModel = () => document.querySelector('input[name="model"]:checked')?.value;
 
+// ---- The user's own file ----
+
+function renderCustom() {
+  const c = state.custom;
+  $('customInfo').hidden = !c;
+  $('customClear').hidden = !c;
+  if (c) $('customInfo').textContent = t('customChosen', { name: c.name, size: c.bytes.length, hash: c.hash });
+  $('versionInfo').hidden = !!c;
+}
+
+function clearCustom() {
+  state.custom = null;
+  $('customFile').value = '';
+  renderCustom();
+}
+
+async function onCustomFile() {
+  const file = $('customFile').files[0];
+  if (!file) return;
+  $('result').hidden = true;
+  try {
+    // A flash image is about 1 MB; refuse anything absurd before reading it.
+    if (file.size > FLASH_CAPACITY) throw new ImageError('firmwareTooLarge');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    state.custom = { name: file.name, bytes, hash: await sha256Hex(bytes) };
+    $('confirmModel').checked = false;
+    renderCustom();
+    renderLangs();
+  } catch (e) {
+    clearCustom();
+    showError(e instanceof ImageError ? e : new ImageError('customRead'));
+  }
+}
+
 // ---- Flash / dry run ----
 
 function showResult(kind, text) {
@@ -289,9 +334,9 @@ function progress(text, fraction) {
 }
 
 function missingStep(forFlash) {
-  if (!selectedRelease()) return 'needVersion';
+  if (!state.custom && !selectedRelease()) return 'needVersion';
   if (!selectedModel()) return 'needModel';
-  if (releaseLangs(selectedRelease()).length && !selectedRadioLang()) return 'needLang';
+  if (!state.custom && releaseLangs(selectedRelease()).length && !selectedRadioLang()) return 'needLang';
   if (forFlash && !state.dfu) return 'needConnect';
   if (forFlash && !$('confirmModel').checked) return 'needConfirm';
   return null;
@@ -355,18 +400,22 @@ function onUsbDisconnect(e) {
 async function prepareImage() {
   const rel = selectedRelease();
   const model = selectedModel();
-  const asset = assetFor(rel, model);
-
-  progress(t('downloading'), 0);
   let fw;
-  try {
-    const res = await fetch(asset.path);
-    if (!res.ok) throw new Error(res.status);
-    fw = new Uint8Array(await res.arrayBuffer());
-  } catch (e) {
-    throw new ImageError('download');
+  if (state.custom) {
+    // The user's own file: no list entry, no published hash to compare with.
+    fw = state.custom.bytes;
+  } else {
+    const asset = assetFor(rel, model);
+    progress(t('downloading'), 0);
+    try {
+      const res = await fetch(asset.path);
+      if (!res.ok) throw new Error(res.status);
+      fw = new Uint8Array(await res.arrayBuffer());
+    } catch (e) {
+      throw new ImageError('download');
+    }
+    if ((await sha256Hex(fw)) !== asset.sha256) throw new ImageError('firmwareHash');
   }
-  if ((await sha256Hex(fw)) !== asset.sha256) throw new ImageError('firmwareHash');
   const donor = await getDonor();
 
   progress(t('building'), 0);
@@ -381,8 +430,10 @@ async function runDryRun() {
   setBusy(true);
   try {
     const { image, rel, model } = await prepareImage();
-    const lang = releaseLangs(rel).length ? `_${selectedRadioLang()}` : '';
-    const name = `TA8BMO_${rel.tag}_MD-UV390_${model}${lang}_dfu_image.bin`;
+    const lang = !state.custom && releaseLangs(rel).length ? `_${selectedRadioLang()}` : '';
+    const name = state.custom
+      ? `${state.custom.name.replace(/\.bin$/i, '')}_MD-UV390_${model}_dfu_image.bin`
+      : `TA8BMO_${rel.tag}_MD-UV390_${model}${lang}_dfu_image.bin`;
     const url = URL.createObjectURL(new Blob([image], { type: 'application/octet-stream' }));
     const a = document.createElement('a');
     a.href = url;
@@ -435,6 +486,8 @@ function setBusy(busy) {
   $('connectBtn').disabled = busy || !('usb' in navigator);
   $('dryRunBtn').disabled = busy;
   $('version').disabled = busy;
+  $('customBtn').disabled = busy;
+  $('customClear').disabled = busy;
   document.querySelectorAll('input[name="model"], input[name="radioLang"], #confirmModel').forEach(el => { el.disabled = busy; });
 }
 
@@ -446,7 +499,10 @@ function init() {
   if (!TEXT[lang]) lang = 'en';
 
   document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
-  $('version').addEventListener('change', () => { renderVersionInfo(); renderLangs(); });
+  $('version').addEventListener('change', () => { clearCustom(); renderVersionInfo(); renderLangs(); });
+  $('customBtn').addEventListener('click', () => $('customFile').click());
+  $('customFile').addEventListener('change', onCustomFile);
+  $('customClear').addEventListener('click', () => { clearCustom(); renderVersionInfo(); renderLangs(); });
   $('connectBtn').addEventListener('click', runConnect);
   $('flashBtn').addEventListener('click', runFlash);
   if ('usb' in navigator) navigator.usb.addEventListener('disconnect', onUsbDisconnect);

@@ -43,6 +43,13 @@
     <h2><span class="num">1</span><span id="versionLabel" data-i18n="versionTitle"></span></h2>
     <select id="version" aria-labelledby="versionLabel"></select>
     <p class="hint" id="versionInfo"></p>
+    <div class="actions">
+      <input type="file" id="customFile" accept=".bin,application/octet-stream" hidden>
+      <button type="button" class="secondary" id="customBtn" data-i18n="customBtn"></button>
+      <button type="button" class="secondary" id="customClear" data-i18n="customClear" hidden></button>
+    </div>
+    <p class="hint" id="customHint" data-i18n="customHint"></p>
+    <p class="banner warn" id="customInfo" hidden></p>
   </section>
 
   <section class="card">
@@ -112,6 +119,6 @@
 <script src="ciphers.js"></script>
 <script src="image.js"></script>
 <script src="dfu.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
