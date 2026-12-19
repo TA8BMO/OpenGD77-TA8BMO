@@ -556,7 +556,11 @@ bool trxCheckAnalogSquelch(void)
 				LedWrite(LED_GREEN, 1);
 
 				// FM: Replace Carrier beeps with Talker beeps if Caller beep option is selected.
-				if (((nonVolatileSettings.beepOptions & BEEP_RX_CARRIER) == 0) && (nonVolatileSettings.beepOptions & BEEP_RX_TALKER))
+				if (soundAprsRxMuted())
+				{
+					uiDataGlobal.rxBeepState = 0; // only a verified packet should beep
+				}
+				else if (((nonVolatileSettings.beepOptions & BEEP_RX_CARRIER) == 0) && (nonVolatileSettings.beepOptions & BEEP_RX_TALKER))
 				{
 					if ((uiDataGlobal.rxBeepState & RX_BEEP_TALKER_HAS_STARTED) == 0)
 					{
@@ -583,7 +587,11 @@ bool trxCheckAnalogSquelch(void)
 				LedWrite(LED_GREEN, 0);
 
 				// FM: Replace Carrier beeps with Talker beeps if Caller beep option is selected.
-				if (((nonVolatileSettings.beepOptions & BEEP_RX_CARRIER) == 0) && (nonVolatileSettings.beepOptions & BEEP_RX_TALKER))
+				if (soundAprsRxMuted())
+				{
+					uiDataGlobal.rxBeepState = 0; // only a verified packet should beep
+				}
+				else if (((nonVolatileSettings.beepOptions & BEEP_RX_CARRIER) == 0) && (nonVolatileSettings.beepOptions & BEEP_RX_TALKER))
 				{
 					if (uiDataGlobal.rxBeepState & RX_BEEP_TALKER_HAS_STARTED)
 					{
@@ -615,6 +623,8 @@ bool trxCheckAnalogSquelch(void)
 					if (!voicePromptsIsPlaying())
 					{
 						radioSetAudioPath(true);						//Select the FM Audio Path
+						if (soundAprsRxMuted() && (getAudioAmpStatus() & AUDIO_AMP_MODE_BEEP))
+							HRC6000MuteFmAudio(true);
 						enableAudioAmp(AUDIO_AMP_MODE_RF);
 						displayLightTrigger(false);
 						currentRadioDevice->analogTriggeredAudio = false;

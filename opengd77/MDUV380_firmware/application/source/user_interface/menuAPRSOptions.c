@@ -137,6 +137,7 @@ enum
 	OPTIONS_MENU_APRS_TURN_ANGLE,
 	OPTIONS_MENU_APRS_TURN_SLOPE,
 	OPTIONS_MENU_APRS_TURN_TIME,
+	OPTIONS_MENU_APRS_SILENT_RX,
 	NUM_APRS_MENU_ITEMS
 };
 
@@ -228,6 +229,11 @@ static void updateScreen(bool isFirstRun)
 
 			switch (mNum)
 			{
+				case OPTIONS_MENU_APRS_SILENT_RX:
+					leftSide = LANG7("Sessiz RX", "Silent RX", "RX mudo", "\xD2\xE8\xF5\xE8\xE9 RX", "RX stumm", "RX muet", "RX mudo");
+					rightSideConst = aprsSettingsCopy.silentRx ? currentLanguage->on : currentLanguage->off;
+					break;
+
 				case OPTIONS_MENU_APRS_MODE:
 					{
 						const char *aprsModes[] = { currentLanguage->off, currentLanguage->manual, currentLanguage->ptt, currentLanguage->Auto, currentLanguage->aprs_smart };
@@ -354,7 +360,10 @@ static void updateScreen(bool isFirstRun)
 
 				if (!wasPlaying || (menuDataGlobal.newOptionSelected || (menuDataGlobal.menuOptionsTimeout > 0)))
 				{
-					voicePromptsAppendLanguageString(leftSide);
+					if (mNum == OPTIONS_MENU_APRS_SILENT_RX)
+						voicePromptsAppendString(leftSide);
+					else
+						voicePromptsAppendLanguageString(leftSide);
 				}
 
 				if ((rightSideVar[0] != 0) || ((rightSideVar[0] == 0) && (rightSideConst == NULL)))
@@ -507,6 +516,10 @@ static void handleEvent(uiEvent_t *ev)
 			menuDataGlobal.newOptionSelected = false;
 			switch (menuDataGlobal.currentItemIndex)
 			{
+				case OPTIONS_MENU_APRS_SILENT_RX:
+					aprsSettingsCopy.silentRx = true;
+					break;
+
 				case OPTIONS_MENU_APRS_MODE:
 					if (aprsSettingsCopy.mode < APRS_BEACONING_MODE_SMART_BEACONING)
 					{
@@ -586,6 +599,10 @@ static void handleEvent(uiEvent_t *ev)
 			menuDataGlobal.newOptionSelected = false;
 			switch (menuDataGlobal.currentItemIndex)
 			{
+				case OPTIONS_MENU_APRS_SILENT_RX:
+					aprsSettingsCopy.silentRx = false;
+					break;
+
 				case OPTIONS_MENU_APRS_MODE:
 					if (aprsSettingsCopy.mode > APRS_BEACONING_MODE_OFF)
 					{

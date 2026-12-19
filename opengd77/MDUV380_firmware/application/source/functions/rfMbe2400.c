@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Taken from RadioFoundry (https://github.com/RadioFoundry/RadioFoundry, core/mbe), MIT licence:
-// LICENSE.RadioFoundry next to this file. Only the include paths are changed.
+// LICENSE.RadioFoundry next to this file. TA8BMO changes include D-STAR TX pitch and level control.
 // 2400 bit/s MBE front end (mbe2400.h, docs/spec/mbe-2400.md), in integers.
 //
 // The dequantizer (spec 2): the pitch code gives the fundamental and L; the voicing code four 1 kHz bands; the gain
@@ -179,10 +179,10 @@ static MBE_HOT uint16_t gain_code(int32_t want)
 }
 
 // log2 of a frame's energy, Q11: the sum of its harmonics' squared amplitudes
-static MBE_HOT int32_t energy(const mbe_params_t *p, int L)
+static MBE_HOT int32_t energy(const mbe_params_t *p, int L, int32_t *margin)
 {
 	int32_t amax = -32768;
-	uint32_t e = 0;
+	uint32_t e = 0, noise = 0;
 
 	for (int l = 0; l < L; l++)
 		if (p->a[l] > amax)
@@ -190,9 +190,18 @@ static MBE_HOT int32_t energy(const mbe_params_t *p, int L)
 	for (int l = 0; l < L; l++) {
 		int32_t m = mbe_exp2_q11(p->a[l] - amax + 12 * 2048);	// Q12, at most 2^12
 
+		if (margin && !p->v[l])
+			noise += (uint32_t)(m * m) * ((l + 1) * p->w0 >= 0x56666666u ? 3u : 1u);
 		e += (uint32_t)(m * m);					// the loudest adds 2^24; 56 of them stay under 2^30
 	}
-	return 2 * amax + mbe_log2_q11(e | 1u);
+	int32_t logE = mbe_log2_q11(e | 1u);
+	// Limit on the reconstructed spectrum: noise synthesis can have much
+	// higher peaks than a voiced harmonic, especially above 2700 Hz.
+	// Weight unvoiced power x6, x16 above 2700 Hz. Divide by eight first
+	// to keep the worst case (56 * 2^24 * 16) in uint32_t.
+	if (margin)
+		*margin = mbe_log2_q11((e >> 3) + 5 * (noise >> 3)) + 3 * 2048 - logE;
+	return 2 * amax + logE;
 }
 
 // The fields for b0 (in range) and p. noinline: inlined, its arrays (600 B) stay in mbe2400_pack's frame under the
@@ -284,7 +293,7 @@ MBE_HOT void mbe2400_pack(mbe2400_state_t *s, int b0, mbe_params_t *p, uint16_t 
 
 	b0 = (int)fxp_clamp(b0, 0, MBE2400_PITCHES - 1);
 	L = mbe2400_L[b0];
-	want = energy(p, L);
+	want = energy(p, L, NULL);
 	quantize(s, b0, p, b);
 	// The gain code again, for the frame's energy. The first one sets the mean of the log amplitudes, and the shape
 	// codebooks cannot follow a spectrum of a few strong harmonics over deep gaps (a tone, a whistle, a hum): they
@@ -292,7 +301,14 @@ MBE_HOT void mbe2400_pack(mbe2400_state_t *s, int b0, mbe_params_t *p, uint16_t 
 	// from frame to frame. The gain shifts every log amplitude alike, so one trial through the dequantizer tells by
 	// how much the receiver's frame misses the energy. Speech moves by about 1 dB
 	(void)mbe2400_unpack(&t, b, p);
-	b[2] = gain_code((int32_t)mbe2400_dg[b[2]] * 8 + (want - energy(p, L)) * 16);
+	int32_t margin;
+	int32_t actual = energy(p, L, &margin);
+	// Q12 magnitudes squared contribute 24 bits. Above 1263 model
+	// units, cap total energy rather than clipping individual harmonics.
+	int32_t ceiling = (24 + 20) * 2048 + 1240 - margin;
+	if (want > ceiling)
+		want = ceiling;
+	b[2] = gain_code((int32_t)mbe2400_dg[b[2]] * 8 + (want - actual) * 16);
 	// advance the state as the receiver's dequantizer will, and hand back what it reconstructs
 	(void)mbe2400_unpack(s, b, p);
 }
@@ -340,6 +356,35 @@ MBE_HOT int mbe2400_dec_frame(const mbe2400_mem_t *m, const uint8_t *in, uint8_t
 
 // --- the encoder ---
 
+// The low-pass autocorrelation can lock to a strong second or third
+// harmonic, especially after the microphone high-pass. Check the wider
+// speech spectrum before accepting a short period. Smaller harmonic
+// spacing also fits noise better, so require a clear, low-residual win.
+static MBE_HOT int speech_pitch(const int32_t *buf, int code)
+{
+	if (code < 0)
+		return B0_UNVOICED;
+	if (code > 23) // below 290 Hz, guard against halving ordinary high voices
+		return code;
+	int best = mbe_est_mismatch(buf, mbe2400_w0(code));
+	if (best < 2400)
+		return code;
+	int pick = code;
+	// log2(2,3,4) / 0.021336, rounded to pitch-code steps.
+	const int offsets[] = { 47, 74, 94 };
+	for (int i = 0; i < 3; i++) {
+		int mid = code + offsets[i];
+		for (int k = mid - 1; k <= mid + 1; k++) {
+			int mis = mbe_est_mismatch(buf, mbe2400_w0(k));
+			if (mis < 7200 && mis + (pick == code ? 2200 : 0) < best) {
+				pick = k;
+				best = mis;
+			}
+		}
+	}
+	return pick;
+}
+
 MBE_HOT void mbe2400_enc_init(const mbe2400_enc_mem_t *m)
 {
 	mbe2400_state_reset(m->s);
@@ -363,8 +408,10 @@ MBE_HOT void mbe2400_enc_frame(const mbe2400_enc_mem_t *m, const int16_t pcm[MBE
 		return;
 	}
 	b0 = mbe_est_pitch(m->est, m->buf, &e, &grid);
-	if (b0 < 0)
-		b0 = B0_UNVOICED;
+	int pitch = speech_pitch(m->buf, b0);
+	if (pitch != b0 && b0 >= 0)
+		e.period4 = (int16_t)((1u << 30) / (mbe2400_w0(pitch) >> 4));
+	b0 = pitch;
 	memset(p, 0, sizeof *p);
 	p->flags = MBE_UV_HARMONIC;
 	p->w0 = mbe2400_w0(b0);

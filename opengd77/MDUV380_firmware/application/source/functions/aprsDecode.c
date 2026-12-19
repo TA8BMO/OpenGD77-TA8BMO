@@ -1371,7 +1371,7 @@ static void aprsPublish(const uint8_t *frame, int len)
 	aprsEntry_t entry;
 
 	// Addresses run until one has bit 0 of its SSID byte set.
-	while ((addrEnd < len) && (addrEnd < (7 * 10)))
+	while (((addrEnd + 7) <= len) && (addrEnd < (7 * 10)))
 	{
 		if (frame[addrEnd + 6] & 0x01)
 		{
@@ -1381,11 +1381,14 @@ static void aprsPublish(const uint8_t *frame, int len)
 		addrEnd += 7;
 	}
 
-	if ((addrEnd < 14) || ((addrEnd + 2) > len))
+	if ((addrEnd < 14) || !(frame[addrEnd - 1] & 1) || ((addrEnd + 2) >= len) ||
+			((frame[addrEnd] & 0xEF) != 0x03) || (frame[addrEnd + 1] != 0xF0))
 	{
 		return;
 	}
 
+	// A good FCS alone does not make an AX.25 frame an APRS UI packet.
+	soundSetMelody(MELODY_ACK_BEEP);
 	// Source is the second address; destination is first.
 	aprsCallsign(frame + 7, from);
 
@@ -1517,7 +1520,6 @@ void aprsDecodeTick(bool hasSignal)
 	{
 		int len = aprsPendingLen;
 
-		soundSetMelody(MELODY_ACK_BEEP); // before: a message to this station has a sound of its own
 		aprsPublish(aprsPending, len);
 		aprsPendingLen = 0;
 

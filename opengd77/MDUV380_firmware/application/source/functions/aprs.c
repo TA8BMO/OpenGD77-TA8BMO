@@ -532,9 +532,6 @@ static void aprsTxEnded(void)
 	AT1846sWriteTone1Reg(0);
 
 	disableAudioAmp(AUDIO_AMP_MODE_RF);
-	HAL_GPIO_WritePin(RX_AUDIO_MUX_GPIO_Port, RX_AUDIO_MUX_Pin, GPIO_PIN_SET);
-	radioWriteReg2byte(0x44, 0x06, 0xCC); // set back to FM default
-
 	trxSelectVoiceChannel(AT1846_VOICE_CHANNEL_MIC);
 #endif // PLATFORM_MD9600
 	HRC6000SetMic(true);
@@ -656,22 +653,15 @@ static void aprsStartBitStream(void)
 	uint32_t lastTone = 1;
 	trxSetTone1(lastTone);
 #else // PLATFORM_MD9600
+	soundSetAprsTxMute(true);
 	uint32_t lastTone = 0;
 	AT1846sWriteTone1Reg(lastTone);
 	trxSelectVoiceChannel(AT1846_VOICE_CHANNEL_TONE1);
-
-	int volume = getVolumeControl() + 30;
-
-	if (volume >= 0)
-	{
-		radioWriteReg2byte(0x44, 0x06, volume);
-		HAL_GPIO_WritePin(RX_AUDIO_MUX_GPIO_Port, RX_AUDIO_MUX_Pin, GPIO_PIN_RESET);
-		enableAudioAmp(AUDIO_AMP_MODE_RF);
-	}
 #endif // PLATFORM_MD9600
 
 	aprsTxProgress = APRS_TX_IN_PROGRESS;
-	HAL_TIM_Base_Start_IT(&htim6);
+	if (HAL_TIM_Base_Start_IT(&htim6) != HAL_OK)
+		aprsTxProgress = APRS_TX_FINISHED;
 #endif // CPU_MK22FN512VLL12
 }
 
@@ -1408,6 +1398,9 @@ static void aprsBeaconingTxStateTick(uiEvent_t *ev)
 			trxIsTransmitting = false;
 			PTTToggledDown = false;
 
+#if !defined(CPU_MK22FN512VLL12) && !defined(PLATFORM_MD9600)
+			soundSetAprsTxMute(false);
+#endif
 			aprsTxProgress = APRS_TX_WAIT_PTT_OFF;
 			break;
 
@@ -1457,6 +1450,10 @@ void aprsBeaconingStop(void)
 			uiEvent_t ev = { .buttons = buttonsRead(), .keys = NO_KEYCODE, .rotary = 0, .function = 0, .events = NO_EVENT, .hasEvent = false, .time = ticksGetMillis() };
 #endif
 
+#if !defined(CPU_MK22FN512VLL12)
+			if (aprsTxProgress == APRS_TX_IN_PROGRESS)
+				HAL_TIM_Base_Stop_IT(&htim6);
+#endif
 			aprsTxProgress = APRS_TX_FINISHED;
 			aprsBeaconingTxStateTick(&ev);
 		}
@@ -1834,6 +1831,9 @@ void aprsBeaconingUpdateConfigurationFromSystemSettings(void)
 #endif
 
 	aprsBcnData.settings.state = ((nonVolatileSettings.aprsBeaconingSettingsPart2 >> 4) & 0xFF);
+	// Part1[1] uses bits 0..25 for the previous settings. Part2's upper
+	// nibble is reserved for the old NXDN correction.
+	aprsBcnData.settings.silentRx = (nonVolatileSettings.aprsBeaconingSettingsPart1[1] & (1U << 26)) != 0;
 	aprsBcnData.settings.initialInterval = (nonVolatileSettings.aprsBeaconingSettingsPart2 & 0xF);
 }
 
@@ -1854,7 +1854,7 @@ void aprsBeaconingUpdateSystemSettingsFromConfiguration(void)
 	messageInterval = (aprsBcnData.settings.messageInterval - APRS_BEACON_MESSAGE_INTERVAL_MIN);
 #endif
 
-	v32 = (((messageInterval & 0x1F) << 21) | ((aprsBcnData.settings.smart.slowRate & 0x7F) << 14) |
+	v32 = ((aprsBcnData.settings.silentRx ? (1U << 26) : 0U) | ((messageInterval & 0x1F) << 21) | ((aprsBcnData.settings.smart.slowRate & 0x7F) << 14) |
 			((aprsBcnData.settings.smart.highSpeed & 0x7F) << 7) | (aprsBcnData.settings.smart.turnAngle & 0x7F));
 
 	settingsSet(nonVolatileSettings.aprsBeaconingSettingsPart1[1], v32);
@@ -1886,9 +1886,15 @@ void aprsBeaconingSetSettings(aprsBeaconingSettings_t *src)
 // Is the channel tuned to packets rather than speech? The frequencies below are
 // APRS ones around the world that are not used for speech elsewhere. Any other is
 // recognised when the channel's APRS config has it as its TX frequency.
+bool aprsSilentRxEnabled(void)
+{
+	return aprsBcnData.settings.silentRx;
+}
+
 bool aprsChannelIsPackets(void)
 {
 	static const uint32_t knownFrequencies[] = { 14480000U, 14439000U, 14464000U, 14466000U, 14457500U, 14462000U, 14493000U };
+	static bool validConfig;
 	static uint32_t configFrequency = 0U;
 	static ticksTimer_t readTimer = { 0, 0 };
 	static uint8_t configIndex = 0U;
@@ -1917,11 +1923,14 @@ bool aprsChannelIsPackets(void)
 		codeplugAPRS_Config_t config;
 
 		configIndex = currentChannelData->aprsConfigIndex;
-		configFrequency = (codeplugAPRSGetDataForIndex(configIndex, &config) ? codeplugAPRSGetTxFrequency(&config) : 0U);
+		validConfig = codeplugAPRSGetDataForIndex(configIndex, &config);
+		configFrequency = validConfig ? codeplugAPRSGetTxFrequency(&config) : 0U;
 		ticksTimerStart(&readTimer, (2U * MILLISECS_PER_SEC));
 	}
 
-	return ((configFrequency != 0U) && (configFrequency == currentChannelData->rxFreq));
+	// A valid profile using the channel frequency is also a packet channel.
+	// Otherwise the FM recorder takes the shared decoder arena.
+	return validConfig && ((configFrequency == 0U) || (configFrequency == currentChannelData->rxFreq));
 }
 
 // The same station, whatever the SSID: a message typed without one is answered

@@ -138,6 +138,7 @@ typedef struct
 	uint8_t                      messageInterval; // 3 .. 30 /// 5 bits
 #endif
 	aprsSmartBeaconingSettings_t smart;
+	bool silentRx;
 } aprsBeaconingSettings_t;
 
 
@@ -163,6 +164,7 @@ void aprsBeaconingResetTimers(void);
 bool aprsSendInfoField(const char *info);
 // The current channel is on an APRS frequency.
 bool aprsChannelIsPackets(void);
+bool aprsSilentRxEnabled(void);
 
 // Messages between stations. One sent from here is sent again until the other
 // station acknowledges it, and one received is acknowledged by itself when the

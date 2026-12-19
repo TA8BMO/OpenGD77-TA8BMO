@@ -463,6 +463,7 @@ static void abInit(void)
 	memset(&ab, 0, sizeof(ab));
 	ab.side = ab.store[0];
 	ab.set.hang = 1;
+	ab.set.enabled = 1;
 	ab.heardSide = -1;
 	ab.stale = true;
 	ab.state = AB_HOLD;
@@ -497,10 +498,6 @@ void uiAbSave(void)
 	s.number = ab.store[0][1 - s.selected].number;
 	s.sum = abStoreSum(&s);
 
-	if ((ab.stored.magic != AB_STORE_MAGIC) && (ab.set.enabled == 0))
-	{
-		return; // never used: leave the flash alone
-	}
 
 	if ((memcmp(&s, &ab.stored, sizeof(s)) != 0) && EEPROM_Write(AB_STORE_ADDR, (uint8_t *) &s, sizeof(s)))
 	{
@@ -523,6 +520,12 @@ static void abVfoRead(struct_codeplugChannel_t *ch)
 }
 
 // Everything but the name goes back to the VFO.
+void uiAbContactChanged(void)
+{
+	if (abReady)
+		ab.stale = true;
+}
+
 void uiAbVfoStore(void)
 {
 	if (uiAbSelectedIsVfo())
@@ -623,13 +626,17 @@ static void abLivePrepare(uint8_t side)
 	if (groupValid)
 	{
 		l->lastLoadedRxGroup = ch->rxGroupList;
-		if (s->tgIndex >= l->rxGroup.NOT_IN_CODEPLUG_numTGsInGroup)
+		if (!ab.vfo && !abIsVfo(side) && s->tgIndex < 0)
+		{
+			s->tgIndex = (ch->contact != 0) ? l->rxGroup.NOT_IN_CODEPLUG_numTGsInGroup : 0;
+		}
+		else if (s->tgIndex >= l->rxGroup.NOT_IN_CODEPLUG_numTGsInGroup + ((!ab.vfo && !abIsVfo(side)) ? 1 : 0))
 		{
 			s->tgIndex = 0;
 		}
 	}
 
-	if (groupValid && (s->tgIndex < l->rxGroup.NOT_IN_CODEPLUG_numTGsInGroup))
+	if (groupValid && (s->tgIndex >= 0) && (s->tgIndex < l->rxGroup.NOT_IN_CODEPLUG_numTGsInGroup))
 	{
 		codeplugContactGetDataForIndex(l->rxGroup.contacts[s->tgIndex], &l->contact);
 	}
@@ -778,6 +785,9 @@ static void abBuildOther(void)
 	}
 
 	codeplugChannelGetDataForIndex(s->number, &s->ch);
+	// A memory channel always starts from its own stored destination.
+	s->overrideTG = 0;
+	s->tgIndex = -1;
 	if (trxGetBandFromFrequency((int) s->ch.rxFreq) == FREQUENCY_OUT_OF_BAND)
 	{
 		return; // nothing to listen to
@@ -842,6 +852,7 @@ static bool abApply(uint8_t side)
 
 	ab.sel = side;
 	settingsSet(nonVolatileSettings.overrideTG, s->overrideTG);
+	uiDataGlobal.tgBeforePcMode = 0;
 	settingsSet(nonVolatileSettings.tsManualOverride, ((nonVolatileSettings.tsManualOverride & ~AB_TS_BITS) | s->tsBits));
 	settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], s->tgIndex);
 

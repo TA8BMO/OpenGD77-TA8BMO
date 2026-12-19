@@ -1674,7 +1674,7 @@ int codeplugContactGetFreeIndex(void)
 
 	if (i < CODEPLUG_CONTACTS_MAX)
 	{
-		return codeplugContactsCache.contactsLookupCache[i - 1].index + 1;
+		return lastIndex + 1; // includes an empty contacts table
 	}
 
 	return 0;

@@ -12,6 +12,9 @@
 #include "functions/modeArena.h"
 #include "interfaces/i2s.h"
 #include "functions/ticks.h"
+#include "functions/sound.h"
+
+static bool corruptFcs, wrongPid;
 
 int aprsDecodeGetBenchScore(int tilt, int level);
 int aprsDecodeGetBenchTotal(void);
@@ -142,10 +145,10 @@ static void txPacket(const char *src, const char *dst, const char *path, const c
 		n += 7;
 	}
 	f[n++] = 0x03;
-	f[n++] = 0xF0;
+	f[n++] = wrongPid ? 0xCC : 0xF0;
 	memcpy(f + n, info, strlen(info));
 	n += (int) strlen(info);
-	uint16_t fcs = crcX25(f, n);
+	uint16_t fcs = crcX25(f, n) ^ (corruptFcs ? 1 : 0);
 
 	f[n++] = (uint8_t)(fcs & 0xFF);
 	f[n++] = (uint8_t)(fcs >> 8);
@@ -218,11 +221,24 @@ static int findFrom(const char *call)
 // ---------------------------------------------------------------------------------------------------------------------
 static void testClean(void)
 {
+	int before = sim_beeps;
 	txReset();
 	txNoise = 0.0f;
 	txPacket("TA1TST-9", "APRS", "WIDE1-1", "!4100.00N/02900.00E-TA8BMO sim test");
 	rxFeed(txBuf, txLen);
 	int i = findFrom("TA1TST-9");
+	CHECK(sim_beeps == before + 1, "one beep per accepted packet", "%d", sim_beeps - before);
+	before = sim_beeps;
+	for (int n = 0; n < 2; n++)
+	{
+		txReset();
+		corruptFcs = (n == 0);
+		wrongPid = (n == 1);
+		txPacket("TA0BAD", "APRS", "", "!4100.00N/02900.00E-invalid");
+		rxFeed(txBuf, txLen);
+		corruptFcs = wrongPid = false;
+		CHECK(sim_beeps == before && findFrom("TA0BAD") < 0, "bad FCS or non-APRS PID stays silent", "%d", n);
+	}
 
 	CHECK(i >= 0, "a clean packet is decoded", "count=%d", aprsDecodeGetCount());
 	if (i >= 0)

@@ -4211,6 +4211,11 @@ static void dtxVoiceFromPcm(const int16_t *raw)
 	uint8_t voice[DSTAR_VOICE_BYTES];
 
 	ptxLevel(raw, lv);
+	// D-STAR only. Leave 9 dB of input headroom for the differential
+	// gain and the receiver's synthesis. A fixed pad keeps syllable
+	// dynamics intact instead of riding the gain on every loud frame.
+	for (int i = 0; i < MBE_FRAME_LEN; i++)
+		lv[i] = (int16_t)(((int32_t)lv[i] * 7) / 20);
 	mbe2400_enc_frame(&ptxMem24, lv, voice);
 	dtxVoice(voice);
 }

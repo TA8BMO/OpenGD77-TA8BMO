@@ -356,7 +356,7 @@ bool settingsRestoreDefaultSettings(void)
 	#if defined(PLATFORM_MD9600)
 	        BIT_BATTERY_VOLTAGE_IN_HEADER |
 	#else
-			BIT_SETTINGS_UPDATED;// we need to keep track if the user has been notified about settings update.
+			BIT_INVERSE_VIDEO | BIT_SETTINGS_UPDATED;// we need to keep track if the user has been notified about settings update.
 	#endif
   #else
 	        BIT_SETTINGS_UPDATED; // we need to keep track if the user has been notified about settings update.

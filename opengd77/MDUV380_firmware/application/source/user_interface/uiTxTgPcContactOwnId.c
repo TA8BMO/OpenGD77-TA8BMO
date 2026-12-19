@@ -27,6 +27,7 @@
  */
 #include "functions/p25RxTest.h"
 #include "user_interface/uiGlobals.h"
+#include "user_interface/uiAbMode.h"
 #include "hardware/HR-C6000.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
@@ -448,7 +449,16 @@ static void handleEvent(uiEvent_t *ev)
 
 				if (userIDEntered == false)
 				{
-					if ((menuDataGlobal.currentItemIndex == ENTRY_PC) || ((pcIdx != 0) && (contact.callType == CONTACT_CALLTYPE_PC)))
+					if (menuDataGlobal.currentItemIndex == ENTRY_TG &&
+							menuSystemGetRootMenuNumber() == UI_CHANNEL_MODE && !uiAbSelectedIsVfo())
+					{
+						if (!uiChannelModeSaveTalkgroup(tmpID))
+						{
+							menuNumericalExitStatus |= MENU_STATUS_ERROR;
+							return;
+						}
+					}
+					else if ((menuDataGlobal.currentItemIndex == ENTRY_PC) || ((pcIdx != 0) && (contact.callType == CONTACT_CALLTYPE_PC)))
 					{
 						setOverrideTGorPC(tmpID, true);
 					}

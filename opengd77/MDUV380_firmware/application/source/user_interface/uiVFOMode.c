@@ -1971,6 +1971,8 @@ static void handleEvent(uiEvent_t *ev)
 									dwellTime = ((currentRadioDevice->trxDMRModeRx == DMR_MODE_DMO) ? SCAN_DMR_SIMPLEX_FAST_MIN_DWELL_TIME : SCAN_DMR_DUPLEX_FAST_MIN_DWELL_TIME);
 								}
 
+								if (!p25ModeIsOn() && ((nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN) == 0))
+									dwellTime = SAFE_MAX(dwellTime, (TIMESLOT_DURATION * 4));
 								uiDataGlobal.Scan.dwellTime = ((uiDataGlobal.Scan.stepTimeMilliseconds < dwellTime) ? dwellTime : uiDataGlobal.Scan.stepTimeMilliseconds);
 							}
 							else
@@ -3133,6 +3135,11 @@ static void updateQuickMenuScreen(bool isFirstRun)
 						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", DMR_DESTINATION_FILTER_LEVELS[uiDataGlobal.QuickMenu.tmpDmrDestinationFilterLevel - 1]);
 					}
 					break;
+				case VFO_SCREEN_QUICK_MENU_DIGITAL_MONITOR:
+					leftSide = LANG7("DMR Monitor", "DMR Monitor", "Monitor DMR", "DMR Monitor", "DMR Monitor", "Moniteur DMR", "Monitor DMR");
+					rightSideConst = ((uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel == DMR_CCTS_FILTER_NONE) &&
+						(uiDataGlobal.QuickMenu.tmpDmrDestinationFilterLevel == DMR_DESTINATION_FILTER_NONE)) ? currentLanguage->on : currentLanguage->off;
+					break;
 				case VFO_SCREEN_QUICK_MENU_DMR_CC_SCAN:
 					leftSide = currentLanguage->dmr_cc_scan;
 					rightSideConst = (uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel & DMR_CC_FILTER_PATTERN) ? currentLanguage->off : currentLanguage->on;
@@ -3219,7 +3226,10 @@ static void updateQuickMenuScreen(bool isFirstRun)
 				{
 					if ((leftSide != NULL) || menuDataGlobal.newOptionSelected)
 					{
-						voicePromptsAppendLanguageString(leftSide);
+						if (mNum == VFO_SCREEN_QUICK_MENU_DIGITAL_MONITOR)
+							voicePromptsAppendString(leftSide);
+						else
+							voicePromptsAppendLanguageString(leftSide);
 					}
 
 					if ((rightSideVar[0] != 0) && (rightSideConst == NULL))
@@ -3253,6 +3263,7 @@ static void updateQuickMenuScreen(bool isFirstRun)
 				{
 					case VFO_SCREEN_QUICK_MENU_FILTER_FM:
 					case VFO_SCREEN_QUICK_MENU_FILTER_DMR:
+					case VFO_SCREEN_QUICK_MENU_DIGITAL_MONITOR:
 					case VFO_SCREEN_QUICK_MENU_DMR_CC_SCAN:
 					case VFO_SCREEN_QUICK_MENU_FILTER_DMR_TS:
 					case VFO_SCREEN_QUICK_MENU_TONE_SCAN:
@@ -3503,6 +3514,8 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 						settingsSet(nonVolatileSettings.dmrCcTsFilter, uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel);
 						if (trxGetMode() == RADIO_MODE_DIGITAL)
 						{
+							if (nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN)
+								trxSetDMRColourCode(currentChannelData->txColor);
 							HRC6000InitDigitalDmrRx();
 							HRC6000ResyncTimeSlot();
 							disableAudioAmp(AUDIO_AMP_MODE_RF);
@@ -3600,6 +3613,10 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 						uiDataGlobal.QuickMenu.tmpDmrDestinationFilterLevel++;
 					}
 					break;
+				case VFO_SCREEN_QUICK_MENU_DIGITAL_MONITOR:
+					uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel = DMR_CCTS_FILTER_NONE;
+					uiDataGlobal.QuickMenu.tmpDmrDestinationFilterLevel = DMR_DESTINATION_FILTER_NONE;
+					break;
 				case VFO_SCREEN_QUICK_MENU_DMR_CC_SCAN:
 					if (uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel & DMR_CC_FILTER_PATTERN)
 					{
@@ -3674,6 +3691,9 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 					{
 						uiDataGlobal.QuickMenu.tmpDmrDestinationFilterLevel--;
 					}
+					break;
+				case VFO_SCREEN_QUICK_MENU_DIGITAL_MONITOR:
+					uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel = DMR_CCTS_FILTER_CC_TS;
 					break;
 				case VFO_SCREEN_QUICK_MENU_DMR_CC_SCAN:
 					if (!(uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel & DMR_CC_FILTER_PATTERN))
@@ -4440,6 +4460,8 @@ static void scanInit(void)
 			dwellTime = ((currentRadioDevice->trxDMRModeRx == DMR_MODE_DMO) ? SCAN_DMR_SIMPLEX_FAST_MIN_DWELL_TIME : SCAN_DMR_DUPLEX_FAST_MIN_DWELL_TIME);
 		}
 
+		if (!p25ModeIsOn() && ((nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN) == 0))
+			dwellTime = SAFE_MAX(dwellTime, (TIMESLOT_DURATION * 4));
 		uiDataGlobal.Scan.dwellTime = ((uiDataGlobal.Scan.stepTimeMilliseconds < dwellTime) ? dwellTime : uiDataGlobal.Scan.stepTimeMilliseconds);
 	}
 	else
@@ -4506,7 +4528,8 @@ static void scanning(void)
 
 		if (trxGetMode() == RADIO_MODE_DIGITAL)
 		{
-			if((uiDataGlobal.Scan.stepTimeMilliseconds > 150) && (p25ModeIsOn() == false))	// if >150ms use DMR Slow mode (P25 ... D-STAR: by the carrier, the DMR engine sees nothing)
+			if((uiDataGlobal.Scan.stepTimeMilliseconds > 150) && (p25ModeIsOn() == false) &&
+					(nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN))	// if >150ms use DMR Slow mode (P25 ... D-STAR: by the carrier, the DMR engine sees nothing)
 			{
 				//DMR Slow MOde
 				if (((nonVolatileSettings.dmrCcTsFilter & DMR_TS_FILTER_PATTERN)
@@ -4539,7 +4562,12 @@ static void scanning(void)
 					announceItem(PROMPT_SEQUENCE_CHANNEL_NAME_OR_VFO_FREQ,
 							((nonVolatileSettings.scanModePause == SCAN_MODE_STOP) ? AUDIO_PROMPT_MODE_VOICE_LEVEL_3 : PROMPT_THRESHOLD_NEVER_PLAY_IMMEDIATELY));
 
-					if ((nonVolatileSettings.dmrCcTsFilter & DMR_TS_FILTER_PATTERN) == 0)
+					if (!p25ModeIsOn() && ((nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN) == 0))
+					{
+						// Allow CC acquisition and TS/LC synchronisation before testing audio.
+						uiDataGlobal.Scan.timer.timeout = 1600;
+					}
+					else if ((nonVolatileSettings.dmrCcTsFilter & DMR_TS_FILTER_PATTERN) == 0)
 					{
 						uiDataGlobal.Scan.timer.timeout = SCAN_SHORT_PAUSE_TIME * 2;	//needs longer delay if in DMR mode and TS Filter is off to allow full detection of signal
 					}
@@ -4697,6 +4725,8 @@ static void scanning(void)
 				{
 					dwellTime = ((currentRadioDevice->trxDMRModeRx == DMR_MODE_DMO) ? SCAN_DMR_SIMPLEX_FAST_MIN_DWELL_TIME : SCAN_DMR_DUPLEX_FAST_MIN_DWELL_TIME);
 				}
+				if (!p25ModeIsOn() && ((nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN) == 0))
+					dwellTime = SAFE_MAX(dwellTime, (TIMESLOT_DURATION * 4));
 				uiDataGlobal.Scan.dwellTime = ((uiDataGlobal.Scan.stepTimeMilliseconds < dwellTime) ? dwellTime : uiDataGlobal.Scan.stepTimeMilliseconds);
 			}
 			else

@@ -62,6 +62,7 @@ void uiAbBeforeLoad(void);
 
 void uiAbVfoLoad(void);
 void uiAbVfoStore(void);
+void uiAbContactChanged(void);
 bool uiAbVfoStep(int direction);
 bool uiAbVfoSetFrequency(uint32_t freq);
 

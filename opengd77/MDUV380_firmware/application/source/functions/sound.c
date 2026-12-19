@@ -186,29 +186,51 @@ uint8_t getAudioAmpStatus(void)
 	return audioAmpStatusMask;
 }
 
+// Keep squelch and decoder ownership separate from the physical speaker.
+// TX blocks every owner. Quiet RX allows local tones and prompts only.
+static volatile bool aprsTxMute, aprsRxMute;
+
+static void updateSpeaker(uint8_t add, uint8_t remove, volatile bool *flag, bool value)
+{
+	static bool speakerOn;
+	uint32_t saved = __get_PRIMASK();
+	__disable_irq();
+	audioAmpStatusMask = (audioAmpStatusMask | add) & ~remove;
+	if (flag != NULL)
+		*flag = value;
+	bool on = !aprsTxMute && ((audioAmpStatusMask & (aprsRxMute ? ~AUDIO_AMP_MODE_RF : 0xff)) != 0);
+	if (on != speakerOn)
+	{
+		radioAudioAmp(on);
+		speakerOn = on;
+	}
+	__set_PRIMASK(saved);
+}
+
+void soundSetAprsTxMute(bool muted)
+{
+	updateSpeaker(0, 0, &aprsTxMute, muted);
+}
+
+bool soundAprsRxMuted(void)
+{
+	return aprsRxMute;
+}
+
+void soundSetAprsRxMute(bool muted)
+{
+	if (aprsRxMute != muted)
+		updateSpeaker(0, 0, &aprsRxMute, muted);
+}
+
 void enableAudioAmp(uint8_t mode)
 {
-	bool wasEnabled = (audioAmpStatusMask != 0x0);
-
-	audioAmpStatusMask |= mode;
-
-	if (!wasEnabled)
-	{
-		radioAudioAmp(true);
-	}
+	updateSpeaker(mode, 0, NULL, false);
 }
 
 void disableAudioAmp(uint8_t mode)
 {
-	if (audioAmpStatusMask != 0x0)
-	{
-		audioAmpStatusMask &= ~mode;
-
-		if (audioAmpStatusMask == 0)
-		{
-			radioAudioAmp(false);
-		}
-	}
+	updateSpeaker(0, mode, NULL, false);
 }
 
 void soundSetMelody(const int16_t *melody)
@@ -588,6 +610,9 @@ void soundTickRXBuffer(void)
 
 void soundStopMelody(void)
 {
+	// Close the local beep path before reconnecting FM on quiet channels.
+	if (aprsRxMute)
+		disableAudioAmp(AUDIO_AMP_MODE_BEEP);
 	if (trxGetMode() == RADIO_MODE_ANALOG)
 	{
 		/*

@@ -271,6 +271,74 @@ static void run(const ch_t *c, uint32_t from)
 	free(s);
 }
 
+// A strong formant can make the pitch tracker follow a multiple of f0.
+// Include a genuine high voice so correcting an octave cannot simply
+// halve every high pitch. Use a new call for each onset.
+static void txPitch(double hz, int strong)
+{
+	static mbe2400_state_t st;
+	static mbe_est_state_t est;
+	static mbe_params_t p;
+	static int32_t buf[MBE_BUF_WORDS];
+	mbe2400_enc_mem_t enc = { &st, &est, &p, buf };
+	int good = 0;
+	for (int trial = 0; trial < 8; trial++)
+	{
+		mbe2400_enc_init(&enc);
+		for (int f = 0; f < 8; f++)
+		{
+			int16_t samples[160];
+			uint8_t fr[9];
+			uint16_t b[9];
+			for (int j = 0; j < 160; j++)
+			{
+				double x = 0;
+				for (int h = 1; h * hz < 3600; h++)
+				{
+					double phase = 6.283185307 * h * hz * (160 * f + j) / 8000 + trial * h * h * 0.31;
+					x += (h == strong ? 5.0 : 1.0) * cos(phase) / sqrt(h);
+				}
+				samples[j] = (int16_t)(1500 * x);
+			}
+			mbe2400_enc_frame(&enc, samples, fr);
+			mbe2400_frame_unpack(fr, b);
+			double pitch = mbe2400_w0(b[0]) * (8000.0 / 4294967296.0);
+			if (f && b[1] && fabs(pitch - hz) < 0.06 * hz) good++;
+		}
+	}
+	simCheck(good >= 54, __FILE__, __LINE__, "TX pitch", "%.0f Hz harmonic %d: %d/56 voiced frames on pitch", hz, strong, good);
+}
+
+// Check what a receiver reconstructs, with separate predictor memory.
+// Full-scale voiced and noise frames must leave space for synthesis.
+static void txHeadroom(void)
+{
+	mbe2400_state_t tx, rx;
+	mbe_params_t p, q;
+	uint16_t b[9];
+	double peaks[2] = {0};
+	mbe2400_state_reset(&tx);
+	mbe2400_state_reset(&rx);
+	for (int f = 0; f < 100; f++)
+	{
+		int v = (f / 10) % 2;
+		memset(&p, 0, sizeof p);
+		p.L = mbe2400_pitch_harmonics(90);
+		for (int k = 0; k < p.L; k++)
+		{
+			p.v[k] = v;
+			p.a[k] = (int16_t)((v || k >= 25 ? 10 : 5) * 2048);
+		}
+		mbe2400_pack(&tx, 90, &p, b);
+		mbe2400_unpack(&rx, b, &q);
+		double energy = 0;
+		for (int k = 0; k < q.L; k++) energy += exp2(q.a[k] / 1024.0);
+		peaks[v] = fmax(peaks[v], sqrt(energy));
+	}
+	simCheck(peaks[1] > 900 && peaks[1] < 1450 && peaks[0] > 200 && peaks[0] < 450,
+			__FILE__, __LINE__, "TX model headroom", "voiced %.1f, high-band noise %.1f", peaks[1], peaks[0]);
+}
+
 int main(void)
 {
 	uint8_t h[41], h2[41];
@@ -361,5 +429,7 @@ int main(void)
 		simCheck(nHdr == 0 && nEnd == 1 && !strcmp(my, "TA8BMO/UV38"), __FILE__, __LINE__, "own transmitter, late entry", "frames %d my '%s'", nFrm, my);
 	}
 	unvoicedLevel(100); unvoicedLevel(150); unvoicedLevel(220);
+	txPitch(170, 2); txPitch(100, 4); txPitch(340, 1);
+	txHeadroom();
 	return simEnd();
 }

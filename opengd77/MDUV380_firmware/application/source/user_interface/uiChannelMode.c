@@ -125,6 +125,7 @@ static void scanSearchForNextChannel(void);
 static void scanApplyNextChannel(void);
 static void scanStop(bool loadChannel);
 static void updateTrxID(void);
+static bool channelTGNeedsDefault = true;
 static void initSortedChannels(void);
 
 static char currentZoneName[SCREEN_LINE_BUFFER_SIZE];
@@ -196,6 +197,8 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 		voicePromptsTerminate();
 #endif
 
+		if (nonVolatileSettings.initialMenuNumber == UI_VFO_MODE)
+			channelTGNeedsDefault = true;
 		settingsSet(nonVolatileSettings.initialMenuNumber, (uint8_t) UI_CHANNEL_MODE);// This menu.
 		uiDataGlobal.displayChannelSettings = false;
 		scanNextChannelReady = false;
@@ -645,6 +648,70 @@ void uiChannelModeSaveSquelch(void)
 #define TS_OWNER_UNKNOWN  -2 // since power on (-1 is CH_DETAILS_VFO_CHANNEL)
 static int tsOwnerChannelNumber = TS_OWNER_UNKNOWN;
 
+
+// Persist the TX destination by repointing this channel to a contact.
+// Never edit a contact that another channel or RX group can reference.
+bool uiChannelModeSaveTalkgroup(uint32_t tg)
+{
+	int number = uiDataGlobal.currentSelectedChannelNumber;
+	if (tg == 0 || tg > ALL_CALL_VALUE || number < 1 ||
+			!codeplugAllChannelsIndexIsInUse(number) || uiAbSelectedIsVfo())
+		return false;
+
+	struct_codeplugChannel_t stored;
+	codeplugChannelGetDataForIndex(number, &stored);
+	if (stored.chMode != RADIO_MODE_DIGITAL || codeplugChannelDigitalMode(&stored) != 0)
+		return false;
+
+	struct_codeplugContact_t c;
+	int index = 0;
+	uint8_t type = (tg == ALL_CALL_VALUE) ? CONTACT_CALLTYPE_ALL : CONTACT_CALLTYPE_TG;
+	// Preserve the channel's current contact if it already has this destination.
+	if (codeplugContactGetDataForIndex(stored.contact, &c) && c.tgNumber == tg && c.callType == type)
+		index = stored.contact;
+	else
+	{
+		// The lookup returns a cache index, not the flash record number.
+		int match = 0;
+		while ((match = codeplugContactIndexByTGorPCFromNumber(match, tg, type, &c, 0)) >= 0)
+		{
+			if (c.callType == type && (c.reserve1 & CODEPLUG_CONTACT_FLAG_NO_TS_OVERRIDE))
+			{
+				index = c.NOT_IN_CODEPLUGDATA_indexNumber;
+				break;
+			}
+			match++;
+		}
+	}
+	if (!index)
+	{
+		index = codeplugContactGetFreeIndex();
+		if (index < 1)
+			return false;
+		memset(&c, 0, sizeof(c));
+		char name[17];
+		snprintf(name, sizeof(name), "TG %lu", (unsigned long)tg);
+		codeplugUtilConvertStringToBuf(name, c.name, sizeof(c.name));
+		c.tgNumber = tg;
+		c.callType = type;
+		c.reserve1 = 0xFF;
+		if (!codeplugContactSaveDataForIndex(index, &c))
+			return false;
+	}
+	if (stored.contact != index)
+	{
+		stored.contact = index;
+		if (!codeplugChannelSaveDataForIndex(number, &stored))
+			return false;
+	}
+	channelScreenChannelData.contact = index;
+	channelTGNeedsDefault = true;
+	settingsSet(nonVolatileSettings.overrideTG, 0);
+	uiDataGlobal.tgBeforePcMode = 0;
+	uiAbContactChanged();
+	return true;
+}
+
 void uiChannelModeSetTsOwner(int channelNumber)
 {
 	tsOwnerChannelNumber = channelNumber;
@@ -672,6 +739,15 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 	int previousSelectedChannelNumber = uiDataGlobal.currentSelectedChannelNumber;
 
 	uiDataGlobal.currentSelectedChannelNumber = (uiAbSelectedIsVfo() ? CH_DETAILS_VFO_CHANNEL : codeplugGetLastUsedChannelNumberInCurrentZone());
+	bool channelTargetReset = !uiAbSelectedIsVfo() &&
+		(channelTGNeedsDefault || !useChannelDataInMemory || previousSelectedChannelNumber != uiDataGlobal.currentSelectedChannelNumber);
+	if (!uiAbSelectedIsVfo())
+		channelTGNeedsDefault = false;
+	if (channelTargetReset)
+	{
+		settingsSet(nonVolatileSettings.overrideTG, 0);
+		uiDataGlobal.tgBeforePcMode = 0;
+	}
 	tsDropOverrideOfOtherChannel(uiDataGlobal.currentSelectedChannelNumber);
 
 	if (!useChannelDataInMemory)
@@ -784,7 +860,7 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 			HRC6000ClearColorCodeSynchronisation();
 		}
 
-		if (currentChannelData->rxGroupList != lastLoadedRxGroup)
+		if (currentChannelData->rxGroupList != lastLoadedRxGroup || lastLoadedRxGroup <= 0)
 		{
 			rxGroupValid = codeplugRxGroupGetDataForIndex(currentChannelData->rxGroupList, &currentRxGroupData);
 			if (rxGroupValid)
@@ -794,11 +870,17 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 			else
 			{
 				lastLoadedRxGroup = -1;// RxGroup Contacts are not valid
+				memset(&currentRxGroupData, 0, sizeof(currentRxGroupData));
 			}
 		}
 
+		// The stored channel contact is the default TX destination. The group list
+		// is available for temporary browsing; its extra position is the channel contact.
+		if (channelTargetReset)
+			settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE],
+				(rxGroupValid && currentChannelData->contact != 0) ? currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup : 0);
 		// Current contact index is out of group list bounds, select first contact
-		if (rxGroupValid && (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup - 1)))
+		if (rxGroupValid && (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup))
 		{
 			settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 0);
 			menuChannelExitStatus |= (MENU_STATUS_LIST_TYPE | MENU_STATUS_FORCE_FIRST);
@@ -2807,12 +2889,12 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					else if (trxGetMode() == RADIO_MODE_DIGITAL)
 					{
-						if (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup > 1)
+						if (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup > 0)
 						{
 							if (nonVolatileSettings.overrideTG == 0)
 							{
 								settingsIncrement(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 1);
-								if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup - 1))
+								if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup)
 								{
 									settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 0);
 									menuChannelExitStatus |= (MENU_STATUS_LIST_TYPE | MENU_STATUS_FORCE_FIRST);
@@ -2882,7 +2964,7 @@ static void handleEvent(uiEvent_t *ev)
 				}
 				else if (trxGetMode() == RADIO_MODE_DIGITAL)
 				{
-					if (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup > 1)
+					if (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup > 0)
 					{
 						// To Do change TG in on same channel freq
 						if (nonVolatileSettings.overrideTG == 0)
@@ -2891,7 +2973,7 @@ static void handleEvent(uiEvent_t *ev)
 							if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] < 0)
 							{
 								settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE],
-										(int16_t) (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup - 1));
+										(int16_t) currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup);
 							}
 
 							if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] == 0)
@@ -3832,6 +3914,8 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 						settingsSet(nonVolatileSettings.dmrCcTsFilter, uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel);
 						if (trxGetMode() == RADIO_MODE_DIGITAL)
 						{
+							if (nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN)
+								trxSetDMRColourCode(currentChannelData->txColor);
 							HRC6000InitDigitalDmrRx();
 							HRC6000ResyncTimeSlot();
 							disableAudioAmp(AUDIO_AMP_MODE_RF);
@@ -5001,7 +5085,7 @@ static void handleEventForGD77S(uiEvent_t *ev)
 						if (nonVolatileSettings.overrideTG == 0)
 						{
 							settingsIncrement(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 1);
-							if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup - 1))
+							if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup)
 							{
 								settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 0);
 							}
@@ -5193,7 +5277,7 @@ static void handleEventForGD77S(uiEvent_t *ev)
 							settingsDecrement(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 1);
 							if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] < 0)
 							{
-								settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], (int16_t) (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup - 1));
+								settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], (int16_t) currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup);
 							}
 						}
 						settingsSet(nonVolatileSettings.overrideTG, 0);// setting the override TG to 0 indicates the TG is not overridden

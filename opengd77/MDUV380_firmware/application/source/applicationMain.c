@@ -58,6 +58,7 @@
 #include "functions/voiceRecorder.h"
 #include "functions/morseDecode.h"
 #include "functions/aprsDecode.h"
+#include "functions/sound.h"
 #include "functions/p25RxTest.h"
 #include "functions/link.h"
 
@@ -959,6 +960,8 @@ void applicationMainTask(void)
 
 		hasSignal = false;
 
+		// Decide before opening squelch, including the currently monitored A/B side.
+		soundSetAprsRxMute((trxGetMode() == RADIO_MODE_ANALOG) && aprsSilentRxEnabled() && aprsChannelIsPackets());
 		if(trxGetMode() == RADIO_MODE_ANALOG)
 		{
 			hasSignal = trxCheckAnalogSquelch();

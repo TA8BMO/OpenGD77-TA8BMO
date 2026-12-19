@@ -118,6 +118,9 @@ void soundStartDMA(void);
 
 
 uint8_t getAudioAmpStatus(void);
+void soundSetAprsTxMute(bool muted);
+void soundSetAprsRxMute(bool muted);
+bool soundAprsRxMuted(void);
 void enableAudioAmp(uint8_t mode);
 void disableAudioAmp(uint8_t mode);
 

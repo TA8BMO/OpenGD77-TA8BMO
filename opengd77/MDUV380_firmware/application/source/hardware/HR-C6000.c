@@ -1334,7 +1334,7 @@ void hrc6000SysInterruptHandler(void)
 				{
 					if (hrc.lastRxColorCodeCount < CC_PROBE_MAX_COUNT)
 					{
-						if (hrc.lastRxColorCodeCount % 2) // Slow down calling trxSetDMRColourCode() otherwise the FW will crash
+						if ((hrc.lastRxColorCodeCount >= 1) && (trxGetDMRColourCode() != hrc.rxColorCode)) // retune only when a stable candidate differs
 						{
 							trxSetDMRColourCode(hrc.rxColorCode);
 							SPI0WritePageRegByte(0x04, 0x40, 0xC3);  // Enable DMR Tx, DMR Rx, Passive Timing, Normal mode
@@ -2111,8 +2111,7 @@ void HRC6000InitDigitalDmrRx(void)
 	hrc.qsoDataSeqCount = 0;
 	hrc.hasAudioData = false;
 	hrc.qsoDataTimeout = 0;
-	hrc.lastRxColorCode = 0xFF;
-	hrc.lastRxColorCodeCount = 0;
+	HRC6000ClearColorCodeSynchronisation();
 }
 
 void HRC6000ResetTimeSlotDetection(void)

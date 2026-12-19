@@ -409,6 +409,7 @@ enum VFO_SCREEN_QUICK_MENU_ITEMS
 	VFO_SCREEN_QUICK_MENU_DUAL_SCAN,
 	VFO_SCREEN_QUICK_MENU_FREQ_BIND_MODE,
 	VFO_SCREEN_QUICK_MENU_CLOSE_CALL, // near signal finder (last, so no saved QuickKey moves)
+	VFO_SCREEN_QUICK_MENU_DIGITAL_MONITOR, // retain all existing quickkey IDs
 	NUM_VFO_SCREEN_QUICK_MENU_ITEMS
 };
 
@@ -536,6 +537,7 @@ void uiChannelModeDrawRxDecodeMarkers(void);
 #define NS_DMR_NAME_Y   90 // DMR: the name, under it
 #define NS_DMR_METER_Y 108 // DMR: the S-meter, one 8 row line
 bool uiChannelModeNewScreenActive(void);
+bool uiChannelModeSaveTalkgroup(uint32_t tg);
 void uiChannelModeSetTsOwner(int channelNumber); // the timeslot set with the * key belongs to this channel (A/B swaps sides)
 void uiChannelModeSaveSquelch(void); // writes a squelch set with Up/Down that is still waiting to be saved
 int16_t uiChannelModeNsInfoY(void);    // NS_INFO_Y, or NS_DMR_INFO_Y in DMR
