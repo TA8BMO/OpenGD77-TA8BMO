@@ -587,6 +587,18 @@ class Codeplug {
       if (z.channels.includes(n)) { z.channels = z.channels.filter((x) => x !== n); z.dirty = true; }
     }
   }
+  // Channel edits repoint the selected channel, never rewrite a shared contact.
+  ensureChannelContact(id, callType, preferredNumber) {
+    if (!Number.isInteger(id) || id < 1 || id > 16777215 || ![0, 1, 2].includes(callType)) return null;
+    const preferred = this.contacts.get(preferredNumber);
+    if (preferred && preferred.id === id && preferred.callType === callType) return preferred;
+    const existing = [...this.contacts.values()].find(c => c.id === id && c.callType === callType && c.tsOverride === 0);
+    if (existing) return existing;
+    const c = this.addContact();
+    if (!c) return null;
+    Object.assign(c, { name: (callType === 0 ? 'TG ' : callType === 1 ? 'PC ' : 'ALL ') + id, id, callType, tsOverride: 0 });
+    return c;
+  }
   addContact() {
     const n = this.freeNumber(this.contacts, M.CONTACT_MAX);
     if (!n) return null;

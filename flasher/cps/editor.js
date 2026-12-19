@@ -35,7 +35,7 @@ Object.assign(CPS_TEXT.tr, {
   group: 'Grup', private: 'Özel', allCall: 'Herkese',
   fName: 'Ad', fRx: 'RX frekansı (MHz)', fTx: 'TX frekansı (MHz)', fMode: 'Mod', fPower: 'Güç', fTot: 'TOT (saniye)',
   fBw: 'Kanal genişliği', fRxTone: 'RX ton', fTxTone: 'TX ton', fToneHint: 'Örn. 88.5 veya D023N; boş = yok', fSql: 'Susturma',
-  fCc: 'Renk kodu', fTs: 'Zaman dilimi', fContact: 'Kişi', fTgList: 'TG listesi',
+  fCc: 'Renk kodu', fTs: 'Zaman dilimi', fContact: 'Kişi (isteğe bağlı)', fTgList: 'TG listesi', fChannelTg: 'Kanal TG / ID', fChannelCall: 'Çağrı türü', eChannelTg: 'Geçerli TG/ID girin (1–16777215).', eChannelContactFull: 'Kişi belleği dolu.',
   fRxOnly: 'Yalnız dinle', fVox: 'VOX', fZoneSkip: 'Bölge taramasında atla', fAllSkip: 'Tüm taramada atla',
   fNoBeep: 'Bip yok', fNoEco: 'Eko yok', fId: 'ID', fType: 'Çağrı türü', fTsOverride: 'Zaman dilimi seçimi', fTsNone: 'Kanaldaki gibi',
   fZoneChannels: 'Bölgedeki kanallar (en çok 80)', fListContacts: 'Listedeki kişiler (en çok 32)', fAddItem: 'Ekle',
@@ -100,7 +100,7 @@ Object.assign(CPS_TEXT.en, {
   group: 'Group', private: 'Private', allCall: 'All call',
   fName: 'Name', fRx: 'RX frequency (MHz)', fTx: 'TX frequency (MHz)', fMode: 'Mode', fPower: 'Power', fTot: 'TOT (seconds)',
   fBw: 'Bandwidth', fRxTone: 'RX tone', fTxTone: 'TX tone', fToneHint: 'e.g. 88.5 or D023N; empty = none', fSql: 'Squelch',
-  fCc: 'Colour code', fTs: 'Timeslot', fContact: 'Contact', fTgList: 'TG list',
+  fCc: 'Colour code', fTs: 'Timeslot', fContact: 'Contact (optional)', fTgList: 'TG list', fChannelTg: 'Channel TG / ID', fChannelCall: 'Call type', eChannelTg: 'Enter a valid TG/ID (1–16777215).', eChannelContactFull: 'Contact memory is full.',
   fRxOnly: 'RX only', fVox: 'VOX', fZoneSkip: 'Skip in zone scan', fAllSkip: 'Skip in all-channel scan',
   fNoBeep: 'No beep', fNoEco: 'No eco', fId: 'ID', fType: 'Call type', fTsOverride: 'Timeslot override', fTsNone: 'As the channel',
   fZoneChannels: 'Channels in the zone (80 max)', fListContacts: 'Contacts in the list (32 max)', fAddItem: 'Add',
@@ -911,6 +911,18 @@ function channelDialog(ch) {
   const cc = select(Array.from({ length: 16 }, (_, i) => [i, String(i)]), ch.colorCode & 15);
   const ts = select([[1, '1'], [2, '2']], ch.ts2 ? 2 : 1);
   const contact = select([[0, t('none')], ...[...ed.cp.contacts.values()].sort((a, b) => a.number - b.number).map((c) => [c.number, c.name + ' (' + c.id + ')'])], ch.contact);
+  const initialContact = ed.cp.contacts.get(ch.contact);
+  const channelTg = el('input', { type: 'number', min: '1', max: '16777215', step: '1', value: String(initialContact?.id || 9) });
+  const callType = select([[0, t('group')], [1, t('private')], [2, t('allCall')]], initialContact?.callType || 0);
+  contact.addEventListener('change', () => {
+    const chosen = ed.cp.contacts.get(Number(contact.value));
+    if (chosen) { channelTg.value = String(chosen.id); callType.value = String(chosen.callType); }
+  });
+  channelTg.addEventListener('input', () => { contact.value = '0'; });
+  callType.addEventListener('change', () => {
+    contact.value = '0';
+    if (callType.value === '2') channelTg.value = '16777215';
+  });
   const aprs = select([[0, t('none')], ...[...ed.cp.aprsProfiles.values()].map(p => [p.number, p.name])],
     ed.cp.aprsProfiles.has(ch.aprsConfigIndex) ? ch.aprsConfigIndex : 0);
   // On a DMR channel the beacon goes out in FM on the profile's own frequency (firmware aprs.c),
@@ -925,7 +937,7 @@ function channelDialog(ch) {
 
   const analogPart = el('div', { class: 'grid2' }, field('fBw', bw), field('fSql', sql),
     field('fRxTone', rxTone, t('fToneHint')), field('fTxTone', txTone), field('fAprsProfile', aprs));
-  const digitalPart = el('div', { class: 'grid2' }, field('fCc', cc), field('fTs', ts), field('fContact', contact), field('fTgList', tgl),
+  const digitalPart = el('div', { class: 'grid2' }, field('fCc', cc), field('fTs', ts), field('fChannelTg', channelTg), field('fChannelCall', callType), field('fContact', contact), field('fTgList', tgl),
     field('fAprsProfile', aprsDmr, t(qsyProfiles.length ? 'fAprsDmrHint' : 'fAprsDmrNone')),
     noBeep.node, noEco.node);
   const showMode = () => {
@@ -964,6 +976,13 @@ function channelDialog(ch) {
     } catch (error) {
       return error.message;
     }
+    let channelContact = null;
+    if (selected === 1) {
+      const id = Number(channelTg.value), kind = Number(callType.value);
+      if (!Number.isInteger(id) || id < 1 || id > 16777215 || (kind === 2 && id !== 16777215)) return t('eChannelTg');
+      channelContact = ed.cp.ensureChannelContact(id, kind, Number(contact.value));
+      if (!channelContact) return t('eChannelContactFull');
+    }
     Object.assign(ch, {
       name: n, rxHz: Math.round(r * 1e5) * 10, txHz: Math.round(x * 1e5) * 10,
       digital: selected !== 0, mode: selected, modeSettings,
@@ -971,7 +990,7 @@ function channelDialog(ch) {
       zoneSkip: zoneSkip.box.checked, allSkip: allSkip.box.checked, dirty: true,
     });
     if (selected === 1) {
-      Object.assign(ch, { colorCode: +cc.value, ts2: ts.value === '2', contact: +contact.value, tgList: +tgl.value,
+      Object.assign(ch, { colorCode: +cc.value, ts2: ts.value === '2', contact: channelContact.number, tgList: +tgl.value,
         noBeep: noBeep.box.checked, noEco: noEco.box.checked, aprsConfigIndex: Number(aprsDmr.value) });
     } else if (selected === 0) {
       Object.assign(ch, { wide: bw.value === '1', rxTone: rt, txTone: tt, sql: +sql.value, aprsConfigIndex: Number(aprs.value) });
