@@ -6,7 +6,7 @@ const CPS_TEXT = {
   tr: {
     home: '← Ana sayfa',
     pageTitle: 'Kodplug\'ınız, tarayıcıda.',
-    pageLead: 'Telsizi okuyun, kanalları düzenleyin, geri yazın. Her yazmadan önce otomatik yedek alınır; kalibrasyon alanına hiç dokunulmaz.',
+    pageLead: 'MD-UV380/390 ve uyumlu TA8BMO firmware yüklü Baofeng DM-1701 RGB telsizinizin kodplug’ını okuyun, düzenleyin ve geri yazın. Her yazmadan önce otomatik yedek alınır; kalibrasyon alanına dokunulmaz.',
     phase: 'Telsize yazmadan önce her seferinde otomatik yedek alınır. Kalibrasyon alanına hiçbir zaman yazılmaz.',
     noSerial: 'Bu tarayıcı telsize bağlanamıyor (Web Serial yok). Bilgisayarda Chrome veya Edge kullanın.',
     connectTitle: 'Telsizi bağla',
@@ -36,7 +36,7 @@ const CPS_TEXT = {
     fileBroken: 'Kodplug okunamadı; dosya bozuk olabilir. Telsize yazılmaz.',
     fileBadChannel: 'Frekansı geçersiz kanal var (100–600 MHz dışında ya da boş). Telsize yazılmaz; önce bu kanalları düzeltin ya da silin.',
     fileBadContact: 'DMR ID\'si geçersiz kişi var. Telsize yazılmaz; önce bu kişileri düzeltin ya da silin.',
-    fileNotMduv: 'Bu dosya MD-UV380/390 kodplug\'ı olarak tanınmadı (MD-760P imzası yok). Açılabilir ve kaydedilebilir ama telsize yazılmaz.',
+    fileNotMduv: 'Bu dosyada uyumlu OpenGD77 kodplug imzası yok (MD-760P). Dosya açılabilir ve kaydedilebilir, ancak telsize yazılmaz.',
     fileBlank: 'Bu dosya boş (bütün baytlar aynı). Açılmadı.',
     restoreOtherLink: 'Geri yükleme yalnızca yedeğin alındığı bağlantıda yapılır. Yedek dosyası İndirilenler\'de: "Dosya aç" ile açıp yazabilirsiniz.',
     backupInFile: 'Yazmadan önce alınan yedek İndirilenler\'de: {name}. Geri dönmek için "Dosya aç" ile açıp telsize yazın.',
@@ -52,7 +52,7 @@ const CPS_TEXT = {
     err_readRefused: 'Telsiz okuma isteğini reddetti.',
     err_readEmpty: 'Telsiz boş cevap verdi.',
     err_badRadioInfo: 'Telsiz bilgisi okunamadı; telsizde OpenGD77 firmware\'i olmayabilir.',
-    err_wrongRadio: 'Bu telsiz bir MD-UV380/390 değil ({name}). Bu Web CPS yalnızca TA8BMO firmware\'li MD-UV390 içindir.',
+    err_wrongRadio: 'Desteklenen MD-UV380/390 veya DM-1701 modeli bulunamadı ({name}). Uyumlu TA8BMO firmware kullandığınızdan emin olun.',
     err_unknown: 'Beklenmeyen hata: {msg}',
     err_writeRefused: 'Telsiz yazma isteğini reddetti.',
     err_calibrationGuard: 'Kalibrasyon alanına yazma engellendi.',
@@ -83,7 +83,7 @@ const CPS_TEXT = {
   en: {
     home: '← Home',
     pageTitle: 'Your codeplug, in the browser.',
-    pageLead: 'Read the radio, edit channels, write them back. A backup is taken before every write; the calibration area is never touched.',
+    pageLead: 'Read and edit codeplugs on MD-UV380/390 radios and compatible Baofeng DM-1701 RGB firmware. A backup is taken before every write; the calibration area is never touched.',
     phase: 'A backup is taken automatically before every write. The calibration area is never written.',
     noSerial: 'This browser cannot reach the radio (no Web Serial). Use Chrome or Edge on a computer.',
     connectTitle: 'Connect the radio',
@@ -113,7 +113,7 @@ const CPS_TEXT = {
     fileBroken: 'The codeplug could not be read; the file may be damaged. It is not written to the radio.',
     fileBadChannel: 'There are channels with an invalid frequency (empty or outside 100–600 MHz). Nothing is written to the radio until they are corrected or deleted.',
     fileBadContact: 'There are contacts with an invalid DMR ID. Nothing is written to the radio until they are corrected or deleted.',
-    fileNotMduv: 'This file is not recognised as an MD-UV380/390 codeplug (no MD-760P signature). It can be opened and saved, but not written to a radio.',
+    fileNotMduv: 'This file has no compatible OpenGD77 codeplug signature (MD-760P). It can be opened and saved, but not written to a radio.',
     fileBlank: 'This file is blank (every byte the same). Not opened.',
     restoreOtherLink: 'A backup is restored only over the connection it was read on. The backup file is in Downloads: open it with "Open file" and write it.',
     backupInFile: 'The backup taken before writing is in Downloads: {name}. To go back, open it with "Open file" and write it to the radio.',
@@ -129,7 +129,7 @@ const CPS_TEXT = {
     err_readRefused: 'The radio refused the read.',
     err_readEmpty: 'The radio sent an empty answer.',
     err_badRadioInfo: 'Could not read the radio info; the radio may not run OpenGD77.',
-    err_wrongRadio: 'This radio is not an MD-UV380/390 ({name}). This Web CPS is for the MD-UV390 with the TA8BMO firmware only.',
+    err_wrongRadio: 'Unsupported radio ({name}). Use an MD-UV380/390 or DM-1701 RGB running compatible TA8BMO firmware.',
     err_unknown: 'Unexpected error: {msg}',
     err_writeRefused: 'The radio refused the write.',
     err_calibrationGuard: 'Writing to the calibration area was blocked.',
@@ -237,11 +237,16 @@ async function connect() {
     await link.open();
     await link.command(254); // ping; also stops the GPS NMEA stream, which would mix with the replies
     const info = await link.radioInfo();
-    if (info.radioType !== 6) {
+    if (![6, 8, 10].includes(info.radioType)) {
       const e = new LinkError('wrongRadio'); e.vars = { name: info.radioName }; throw e;
     }
     cps.link = link;
     cps.info = info;
+    const powerModel = $('edPowerModel');
+    if (powerModel) {
+      powerModel.value = [8, 10].includes(info.radioType) ? 'DM1701' : '10W';
+      powerModel.dispatchEvent(new Event('change'));
+    }
     banner($('connectStatus'), 'ok', t('connected'));
   } catch (e) {
     if (link) await link.close();
