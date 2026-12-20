@@ -120,6 +120,7 @@ function textToTone(s) {
 const POWER_LABELS = {
   '10W': ['50 mW', '250 mW', '500 mW', '750 mW', '1 W', '2 W', '3 W', '5 W', '10 W', '+W-'],
   '5W': ['50 mW', '250 mW', '500 mW', '750 mW', '1 W', '2 W', '3 W', '4 W', '5 W', '+W-'],
+  'DM1701': ['50 mW', '250 mW', '500 mW', '750 mW', '1 W', '2 W', '3 W', '4 W', '5 W', '+W-'],
 };
 
 // ---- decode / encode ----
