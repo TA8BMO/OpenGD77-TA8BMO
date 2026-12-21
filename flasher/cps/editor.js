@@ -45,7 +45,7 @@ Object.assign(CPS_TEXT.tr, {
   wBand: 'Uyarı: bu frekans telsizin bantları (136–174 / 400–480 MHz) dışında.',
   csvDone: '✓ İçe aktarıldı: {files}.', csvProblems: '{n} satırda sorun var (atlandı ya da eksik kaldı):', csvNone: 'Tanınan CSV dosyası yok (Channels.csv, Contacts.csv, TG_Lists.csv, Zones.csv).',
   csvRefused: 'İçe aktarılmadı, kodplug değişmedi:', csvBadHeader: 'başlık satırı "{h}" ile başlamıyor (resmî CPS biçimi değil)', csvEmpty: 'dosyada satır yok', csvNoValid: 'geçerli satır yok',
-  csvConfirmHead: 'CSV dosyaları tabloların yerine geçecek:', csvModeLoss: '{n} All Mode kanalı DMR/FM\'e dönecek (CSV bu ayarları taşımaz, kanal adı ya da frekansı değişti): {list}', csvCancelled: 'İptal edildi, kodplug değişmedi.',
+  csvConfirmHead: 'CSV dosyaları tabloların yerine geçecek:', csvGpsKept: '{n} kanalın yerine adı ve frekansı farklı bir kanal geliyor; CSV\'de konum sütunu olmadığı için eski kanalın GPS konumu bu kanallarda kalacak: {list}', csvGpsDisable: 'Bu {n} kanalda eski GPS konumu kullanılmasın mı?\n\nTamam: "Konumu kullan" kapatılır (koordinatlar silinmez, sonra yeniden açılabilir).\nİptal: konum olduğu gibi kalır.', csvModeLoss: '{n} All Mode kanalı DMR/FM\'e dönecek (CSV bu ayarları taşımaz, kanal adı ya da frekansı değişti): {list}', csvCancelled: 'İptal edildi, kodplug değişmedi.',
   fAprsDmrHint: 'DMR kanalında beacon, profilin kendi frekansından FM olarak gider.', fAprsDmrNone: 'DMR kanalında APRS için profilde ayrı bir gönderme frekansı olmalı (APRS sekmesi).',
   pAmbiguous: 'bu adda birden çok kayıt var, hangisi olduğu belli değil', pFreq: 'frekans MHz olarak 100–600 arasında olmalı (örnek 145.50000)',
   csvMissing: 'gerekli sütunlar yok: {h}', csvDupColumn: '"{h}" sütunu iki kez var',
@@ -110,7 +110,7 @@ Object.assign(CPS_TEXT.en, {
   wBand: 'Warning: this frequency is outside the radio\'s bands (136–174 / 400–480 MHz).',
   csvDone: '✓ Imported: {files}.', csvProblems: '{n} lines had problems (skipped or left incomplete):', csvNone: 'No known CSV file (Channels.csv, Contacts.csv, TG_Lists.csv, Zones.csv).',
   csvRefused: 'Not imported, the codeplug is unchanged:', csvBadHeader: 'the header row does not start with "{h}" (not the official CPS layout)', csvEmpty: 'the file has no rows', csvNoValid: 'no valid row',
-  csvConfirmHead: 'The CSV files will replace these tables:', csvModeLoss: '{n} All Mode channels will become DMR/FM (the CSV does not carry these settings, and the name or frequency changed): {list}', csvCancelled: 'Cancelled, the codeplug is unchanged.',
+  csvConfirmHead: 'The CSV files will replace these tables:', csvGpsKept: '{n} channels are replaced by a channel with another name and other frequencies; the CSV has no location columns, so they keep the old channel\'s GPS position: {list}', csvGpsDisable: 'Stop using the old GPS position on these {n} channels?\n\nOK: "Use location" is switched off (the coordinates stay and can be switched on again).\nCancel: the position is kept as it is.', csvModeLoss: '{n} All Mode channels will become DMR/FM (the CSV does not carry these settings, and the name or frequency changed): {list}', csvCancelled: 'Cancelled, the codeplug is unchanged.',
   fAprsDmrHint: 'On a DMR channel the beacon goes out in FM on the profile’s own frequency.', fAprsDmrNone: 'For APRS on a DMR channel, a profile needs its own transmit frequency (APRS tab).',
   pAmbiguous: 'more than one entry has this name, so it is unclear which one is meant', pFreq: 'the frequency must be in MHz between 100 and 600 (for example 145.50000)',
   csvMissing: 'required columns are missing: {h}', csvDupColumn: 'the column "{h}" appears twice',
@@ -481,10 +481,10 @@ async function exportCsv() {
 async function importCsv(fileList) {
   const files = [];
   for (const f of fileList) files.push({ name: f.name, text: await f.text() });
-  const problems = [], fatal = [], ignored = [];
+  const problems = [], fatal = [], ignored = [], notes = {};
   // Imported into a copy: the codeplug on screen changes only after every file checked out and the user agreed.
   const trial = new Codeplug(ed.cp.toImage());
-  const done = importCsvFiles(trial, files, problems, fatal, ignored);
+  const done = importCsvFiles(trial, files, problems, fatal, ignored, notes);
   const box = $('csvStatus');
   if (fatal.length) {
     const kinds = { header: 'csvBadHeader', empty: 'csvEmpty', noValid: 'csvNoValid', missing: 'csvMissing', dupColumn: 'csvDupColumn' };
@@ -523,8 +523,17 @@ async function importCsv(fileList) {
   // All Mode settings (P25, YSF, NXDN, M17, D-STAR) are not in the CSV layout: name the channels that lose theirs.
   const lost = [...ed.cp.channels.values()].filter((c) => c.mode >= 2 && !((trial.channels.get(c.number) || {}).mode >= 2));
   if (lost.length) lines.push(t('csvModeLoss', { n: lost.length, list: lost.slice(0, 8).map((c) => c.number + ' ' + c.name).join(', ') + (lost.length > 8 ? ', …' : '') }));
+  // A replaced channel (another name and other frequencies) keeps the old one's position when the CSV has no location
+  // columns (GitHub issue #27): named here, and the user chooses whether it stays in use.
+  const gpsKept = (notes.gpsKept || []).filter((n) => trial.channels.has(n)).map((n) => trial.channels.get(n));
+  const listOf = (chs) => chs.slice(0, 8).map((c) => c.number + ' ' + c.name).join(', ') + (chs.length > 8 ? ', …' : '');
+  if (gpsKept.length) lines.push(t('csvGpsKept', { n: gpsKept.length, list: listOf(gpsKept) }));
   for (const [f, names] of ignored) lines.push(f + ': ' + t('csvIgnored', { list: names.join(', ') }));
   if (!window.confirm(lines.join('\n'))) { banner(box, '', t('csvCancelled')); return; }
+  // OK: "Use Location" off, the coordinates stay (they can be switched on again). Cancel: kept as they are.
+  if (gpsKept.length && window.confirm(t('csvGpsDisable', { n: gpsKept.length }))) {
+    for (const c of gpsKept) { c.raw[38] &= ~0x08; c.dirty = true; }
+  }
   const before = ed.cp;
   ed.cp = trial;
   banner($('bulkStatus'), '', '');

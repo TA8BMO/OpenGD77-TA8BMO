@@ -14,10 +14,10 @@ const TEXT = {
     modelTitle: 'Telsiz modeli',
     model10WHint: 'Plus, 10 W çıkış',
     model5WHint: 'Standart, 5 W çıkış',
-    modelDm1701Hint: 'TEST aşamasında; yalnızca kendi dosyanız için (RT84, DM-1701 ailesi)',
-    dmTestTitle: 'Baofeng DM-1701 (TEST sürümü)',
-    dmTestWarn: 'Bu DM-1701 yazılımı TEST aşamasındadır, hatalar olabilir. Geliştiricinin DM-1701\'i yok: simülatörde açılıyor ama gerçek bir DM-1701\'de denenmedi. Alma, gönderme ve dijital modlar hatalı olabilir. Orijinal yazılımınızı ve kodplug\'ınızı yedekleyin.',
-    dmTestBody: 'Dosyayı <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/tag/v2.0.3-dm1701-test" target="_blank" rel="noopener">test sürümü sayfasından</a> indirin (yalnızca Türkçe menü, v2.0.3 tabanlı). Sonra yukarıdaki <strong>Kendi dosyamı seç…</strong> ile dosyayı seçin ve modeli <strong>Baofeng DM-1701</strong> yapın. Bu sayfadaki yükleme modu tuşları MD-UV390 içindir; DM-1701\'in yükleme moduna alma yolunu kendi kılavuzundan kontrol edin. Ne çalışıyor ne çalışmıyor, <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO/issues" target="_blank" rel="noopener">GitHub\'da bildirirseniz</a> sevinirim.',
+    modelDm1701Hint: 'Deneme aşamasında (RT84, DM-1701 ailesi)',
+    dmTestTitle: 'Baofeng DM-1701 (deneme aşamasında)',
+    dmTestWarn: 'DM-1701 yazılımı deneme aşamasındadır, hatalar olabilir. Geliştiricinin DM-1701\'i yok: simülatörde açılıyor ama gerçek bir DM-1701\'de henüz denenmedi. Alma, gönderme ve dijital modlar hatalı olabilir. Orijinal yazılımınızı ve kodplug\'ınızı yedekleyin.',
+    dmTestBody: 'Sürümü ve menü dilini seçip modeli <strong>Baofeng DM-1701</strong> yapın; dosya listeden gelir. Yükleme modu için OpenGD77 kılavuzuna göre telsizi kapatın, PTT ile hemen üstündeki tuşu (SK1) birlikte basılı tutarak açın; emin değilseniz telsizinizin kılavuzuna bakın. Ne çalışıyor ne çalışmıyor, <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO/issues" target="_blank" rel="noopener">GitHub\'da bildirirseniz</a> sevinirim.',
     modelWarning: 'Bir modelin dosyasını asla diğer modele yüklemeyin. Telsizinizin kutusundan veya arka etiketinden modeli kontrol edin. Sayfa, dosyanın içinde model adını da ayrıca denetler.',
     donorIncluded: 'DMR ses kodeği için gereken MD-9600 donör dosyası (MD9600-CSV(2571V5)-V26.45.bin) sayfada hazır gelir ve otomatik eklenir.',
     dfuTitle: 'Telsizi yükleme (DFU) moduna alın',
@@ -47,6 +47,7 @@ const TEXT = {
     needVersion: 'Önce bir sürüm seçin.',
     needModel: 'Önce telsiz modelini seçin.',
     needLang: 'Önce telsizin menü dilini seçin.',
+    noFileForModel: 'Bu sürümde seçtiğiniz model ve dil için dosya yok. Başka bir sürüm ya da dil seçin.',
     langTitle: 'Telsizin menü dili',
     langHint: 'Telsizin menüleri ve dahili kılavuzu bu dilde olur. Dili sonra değiştirmek için firmware\'i diğer dille yeniden yüklersiniz; kodplug\'ınız (kanallar, kişiler) silinmez.',
     editionAllMode: 'All Mode',
@@ -88,10 +89,10 @@ const TEXT = {
     modelTitle: 'Radio model',
     model10WHint: 'Plus, 10 W output',
     model5WHint: 'Standard, 5 W output',
-    modelDm1701Hint: 'TEST stage; only for your own file (the RT84 / DM-1701 family)',
-    dmTestTitle: 'Baofeng DM-1701 (TEST version)',
-    dmTestWarn: 'This DM-1701 firmware is a TEST version and may have errors. The developer does not own a DM-1701: it starts in the simulator but has not been tried on a real DM-1701. Receiving, transmitting and the digital modes may be faulty. Back up your original firmware and your codeplug.',
-    dmTestBody: 'Download the file from the <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/tag/v2.0.3-dm1701-test" target="_blank" rel="noopener">test release page</a> (Turkish menu only, based on v2.0.3). Then use <strong>Choose my own file…</strong> above, pick the file and set the model to <strong>Baofeng DM-1701</strong>. The loader-mode keys on this page are the MD-UV390\'s; check your DM-1701\'s manual for how to enter loader mode. Please <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO/issues" target="_blank" rel="noopener">report on GitHub</a> what works and what does not.',
+    modelDm1701Hint: 'In trial (beta), the RT84 / DM-1701 family',
+    dmTestTitle: 'Baofeng DM-1701 (in trial)',
+    dmTestWarn: 'The DM-1701 firmware is in trial (beta) and may have errors. The developer does not own a DM-1701: it starts in the simulator but has not yet been tried on a real DM-1701. Receiving, transmitting and the digital modes may be faulty. Back up your original firmware and your codeplug.',
+    dmTestBody: 'Choose the version and menu language and set the model to <strong>Baofeng DM-1701</strong>; the file comes from the list. For loader mode, the OpenGD77 manual says: switch the radio off, then hold PTT and the key just above it (SK1) while switching it on; if unsure, check your radio\'s manual. Please <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO/issues" target="_blank" rel="noopener">report on GitHub</a> what works and what does not.',
     modelWarning: 'Never flash one model\'s file onto the other model. Check the model on the box or the label on the back of your radio. The page also checks the model name inside the file.',
     donorIncluded: 'The MD-9600 donor file needed for the DMR voice codec (MD9600-CSV(2571V5)-V26.45.bin) is included and added automatically.',
     dfuTitle: 'Put the radio in loader (DFU) mode',
@@ -121,6 +122,7 @@ const TEXT = {
     needVersion: 'Choose a version first.',
     needModel: 'Choose the radio model first.',
     needLang: 'Choose the radio menu language first.',
+    noFileForModel: 'This version has no file for the chosen model and language. Choose another version or language.',
     langTitle: 'Radio menu language',
     langHint: 'The radio\'s menus and built-in manual will be in this language. To change it later, flash the firmware again in the other language; your codeplug (channels, contacts) is kept.',
     editionAllMode: 'All Mode',
@@ -222,11 +224,14 @@ function renderVersions() {
   if (prev && state.releases.some(r => r.tag === prev)) sel.value = prev;
   renderVersionInfo();
   renderLangs();
+  renderCustom();
 }
 
 // v2.0 on: one file per model and menu language ("10W:TR"); the older releases have
 // one file per model, with every language in it.
-const RADIO_LANGS = [['TR', 'Türkçe'], ['EN', 'English'], ['ES', 'Español'], ['RU', 'Русский'], ['DE', 'Deutsch'], ['FR', 'Français'], ['PT', 'Português (BR)']];
+const RADIO_LANGS = [['TR', 'Türkçe'], ['EN', 'English'], ['ES', 'Español'], ['RU', 'Русский'], ['DE', 'Deutsch'], ['FR', 'Français'], ['PT', 'Português (BR)'], ['PL', 'Polski'], ['IT', 'Italiano']];
+// Whether a release has DM-1701 files (from v2.0.6 on).
+const releaseHasDm1701 = rel => !!rel && Object.keys(rel.assets).some(k => k.startsWith('DM1701'));
 const releaseLangs = rel => (rel && rel.languages) || [];
 const selectedRadioLang = () => document.querySelector('input[name="radioLang"]:checked')?.value;
 
@@ -286,8 +291,8 @@ function renderCustom() {
   $('customClear').hidden = !c;
   if (c) $('customInfo').textContent = t('customChosen', { name: c.name, size: c.bytes.length, hash: c.hash });
   $('versionInfo').hidden = !!c;
-  // The DM-1701 has no file in the version list: it can only be picked with the user's own file.
-  $('modelDm1701').hidden = !c;
+  // The DM-1701: with the user's own file, or when the chosen version has DM-1701 files.
+  $('modelDm1701').hidden = !(c || releaseHasDm1701(selectedRelease()));
   const dm = document.querySelector('input[name="model"][value="DM1701"]');
   if (!c && dm.checked) dm.checked = false;
 }
@@ -349,6 +354,7 @@ function missingStep(forFlash) {
   if (!state.custom && !selectedRelease()) return 'needVersion';
   if (!selectedModel()) return 'needModel';
   if (!state.custom && releaseLangs(selectedRelease()).length && !selectedRadioLang()) return 'needLang';
+  if (!state.custom && !assetFor(selectedRelease(), selectedModel())) return 'noFileForModel';
   if (forFlash && !state.dfu) return 'needConnect';
   if (forFlash && !$('confirmModel').checked) return 'needConfirm';
   return null;
@@ -443,9 +449,10 @@ async function runDryRun() {
   try {
     const { image, rel, model } = await prepareImage();
     const lang = !state.custom && releaseLangs(rel).length ? `_${selectedRadioLang()}` : '';
+    const radio = model === 'DM1701' ? 'DM-1701' : `MD-UV390_${model}`;
     const name = state.custom
-      ? `${state.custom.name.replace(/\.bin$/i, '')}_MD-UV390_${model}_dfu_image.bin`
-      : `TA8BMO_${rel.tag}_MD-UV390_${model}${lang}_dfu_image.bin`;
+      ? `${state.custom.name.replace(/\.bin$/i, '')}_${radio}_dfu_image.bin`
+      : `TA8BMO_${rel.tag}_${radio}${lang}_dfu_image.bin`;
     const url = URL.createObjectURL(new Blob([image], { type: 'application/octet-stream' }));
     const a = document.createElement('a');
     a.href = url;

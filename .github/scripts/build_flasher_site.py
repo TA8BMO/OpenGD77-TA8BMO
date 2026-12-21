@@ -16,9 +16,11 @@ import sys
 import urllib.request
 
 # v2.0 on: one file per model and menu language (..._PLUS_10W_TR.bin); before, one per model.
-ASSET_RE = re.compile(r"^OpenMDUV380_TA8BMO_(v[0-9.]+)_MD-UV390_(PLUS_10W|5W)(?:_(TR|EN|ES|RU|DE|FR|PT))?\.bin$")
-MODEL_KEYS = {"PLUS_10W": "10W", "5W": "5W"}
-LANG_ORDER = ["TR", "EN", "ES", "RU", "DE", "FR", "PT"]
+# v2.0.6 on: also the Baofeng DM-1701 (OpenDM1701_TA8BMO_v2.0.6_DM-1701_TR.bin), in trial.
+ASSET_RE = re.compile(r"^Open(?:MDUV380|DM1701)_TA8BMO_(v[0-9.]+)_(MD-UV390_PLUS_10W|MD-UV390_5W|DM-1701)(?:_(TR|EN|ES|RU|DE|FR|PT|PL|IT))?\.bin$")
+MODEL_KEYS = {"MD-UV390_PLUS_10W": "10W", "MD-UV390_5W": "5W", "DM-1701": "DM1701"}
+MD_MODELS = ["10W", "5W"]  # a release needs these; the DM-1701 files are extra
+LANG_ORDER = ["TR", "EN", "ES", "RU", "DE", "FR", "PT", "PL", "IT"]
 
 
 def fetch(url, accept="application/vnd.github+json"):
@@ -46,6 +48,9 @@ def main(flasher_dir, out_dir):
             m = ASSET_RE.match(asset["name"])
             if not m or m.group(1) != rel["tag_name"]:
                 continue
+            # the file prefix must belong to the model in the name
+            if asset["name"].startswith("OpenDM1701") != (m.group(2) == "DM-1701"):
+                continue
             data = fetch(asset["url"], accept="application/octet-stream")
             rel_path = "firmware/%s/%s" % (rel["tag_name"], asset["name"])
             os.makedirs(os.path.join(out_dir, os.path.dirname(rel_path)), exist_ok=True)
@@ -58,12 +63,12 @@ def main(flasher_dir, out_dir):
                 "size": len(data),
                 "sha256": hashlib.sha256(data).hexdigest(),
             }
-        # A language counts only when both models have it.
-        langs = [l for l in LANG_ORDER if all(("%s:%s" % (m, l)) in assets for m in MODEL_KEYS.values())]
+        # A language counts only when both MD-UV380/390 models have it.
+        langs = [l for l in LANG_ORDER if all(("%s:%s" % (m, l)) in assets for m in MD_MODELS)]
         entry = {"tag": rel["tag_name"], "published": rel["published_at"], "url": rel["html_url"], "assets": assets}
         if langs:
             entry["languages"] = langs
-        if langs or all(m in assets for m in MODEL_KEYS.values()):
+        if langs or all(m in assets for m in MD_MODELS):
             listed.append(entry)
             print("%s: %s" % (rel["tag_name"], ", ".join(sorted(assets))))
         else:

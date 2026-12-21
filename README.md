@@ -13,7 +13,7 @@ and use your radio from your phone.
 **[📱 Phone app](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)** ·
 **[📦 Releases](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest)**
 
-*Türkçe aşağıda · Español, Русский, Deutsch: short summaries at the end. Menus also in French and Portuguese.*
+*Türkçe aşağıda · Español, Русский, Deutsch: short summaries at the end. Menus also in French, Portuguese, Polish and Italian.*
 
 > ⭐ If this firmware is useful to you, please give the repository a star. It helps
 > other hams find it.
@@ -47,11 +47,11 @@ and use your radio from your phone.
 Each channel keeps its own mode and settings. Set the mode on the radio
 (Channel Details) or in the Web CPS.
 
-## Baofeng DM-1701 (test version)
+## Baofeng DM-1701 (in trial)
 
-> **TEST version, errors are possible.** I do not own a DM-1701. The build starts and shows its screens in my simulator, but nothing has been tried on a real DM-1701: receiving, transmitting and the digital modes may be faulty. Back up your original firmware and your codeplug.
+> **In trial (beta), errors are possible.** I do not own a DM-1701. The firmware starts and shows its screens in my simulator, but it has not yet been tried on a real DM-1701: receiving, transmitting and the digital modes may be faulty. Back up your original firmware and your codeplug.
 
-A build of TA8BMO All Mode for the Baofeng DM-1701 (RT84) is available as a [pre-release](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/tag/v2.0.3-dm1701-test). It is based on v2.0.3 (the v2.0.4 fixes are not in it) and has a Turkish menu only. Flash it with the [web loader](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html): **Choose my own file…**, pick the downloaded file, choose the model **Baofeng DM-1701**. The loader-mode keys shown on the page are the MD-UV390's; check your DM-1701's manual. Please report what works and what does not in an [issue](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues).
+From v2.0.6 the Baofeng DM-1701 (RT84) is in every release, in all nine menu languages. In the [web loader](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html) choose the version and language and set the model to **Baofeng DM-1701**. For loader mode the OpenGD77 manual says: switch the radio off, hold PTT and the key just above it (SK1), and switch it on; if unsure, check your radio's manual. Please report what works and what does not in an [issue](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues).
 
 ## What's new in v2.0.4
 
@@ -124,7 +124,7 @@ This is the plan, not a promise of a date. Ideas are welcome in the
 - **New look:** three main menu designs (Keypad, Dial, Scale), new channel and VFO screens
 - **Band scope** and **Near Signal** (finds the strongest transmission nearby)
 - **Link:** with the radio on a PC, listen, see its screen and talk from your phone
-- **One menu language per file:** Turkish, English, Spanish, Russian, German, French or Portuguese (Brazil),
+- **One menu language per file:** Turkish, English, Spanish, Russian, German, French, Portuguese (Brazil), Polish or Italian,
   picked in the web loader. Changing the language keeps your channels
 - **APRS:** a separate TX frequency for beacons (for example 144.390), also from DMR channels
 - **Fixes:**
@@ -293,11 +293,11 @@ menü dili yüklerken seçilir, kodplug web'den düzenlenir, telsiz telefondan k
 Her kanal kendi modunu ve ayarlarını saklar. Mod telsizde (Kanal Ayrıntıları) ya da
 Web CPS'te seçilir.
 
-### Baofeng DM-1701 (test sürümü)
+### Baofeng DM-1701 (deneme aşamasında)
 
-> **TEST sürümüdür, hatalar olabilir.** Elimde DM-1701 yok. Yazılım simülatörde açılıyor ve ekranları görünüyor, ama gerçek bir DM-1701'de hiçbir şey denenmedi: alma, gönderme ve dijital modlar hatalı olabilir. Orijinal yazılımınızı ve kodplug'ınızı yedekleyin.
+> **Deneme aşamasındadır, hatalar olabilir.** Elimde DM-1701 yok. Yazılım simülatörde açılıyor ve ekranları görünüyor, ama gerçek bir DM-1701'de henüz denenmedi: alma, gönderme ve dijital modlar hatalı olabilir. Orijinal yazılımınızı ve kodplug'ınızı yedekleyin.
 
-TA8BMO All Mode'un Baofeng DM-1701 (RT84) için bir derlemesi [ön sürüm](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/tag/v2.0.3-dm1701-test) olarak yayında. v2.0.3 tabanlıdır (v2.0.4 düzeltmeleri içinde yok) ve yalnızca Türkçe menüsü vardır. [Web yükleyici](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html) ile yüklenir: **Kendi dosyamı seç…**, indirdiğiniz dosyayı seçin, modeli **Baofeng DM-1701** yapın. Sayfadaki yükleme modu tuşları MD-UV390 içindir; DM-1701'in kılavuzuna bakın. Ne çalışıyor ne çalışmıyor, bir [kayıt açarak](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues) bildirin.
+v2.0.6'dan itibaren Baofeng DM-1701 (RT84) her sürümde, dokuz menü dilinin hepsiyle yer alıyor. [Web yükleyicide](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html) sürümü ve dili seçip modeli **Baofeng DM-1701** yapın. Yükleme modu için OpenGD77 kılavuzuna göre: telsizi kapatın, PTT ile hemen üstündeki tuşu (SK1) basılı tutarak açın; emin değilseniz telsizinizin kılavuzuna bakın. Ne çalışıyor ne çalışmıyor, bir [kayıt açarak](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues) bildirin.
 
 ### v2.0.4'te yeni
 
@@ -371,7 +371,7 @@ Bu bir plandır, tarih sözü değildir.
 - **Yeni görünüm:** üç ana menü tasarımı (Tuşlar, Kadran, Skala), yeni kanal ve VFO ekranları
 - **Band scope** ve **Yakın Sinyal** (yakındaki en güçlü yayını bulur)
 - **Link:** telsiz evdeki bilgisayara bağlıyken telefondan dinleme, ekranı görme ve konuşma
-- **Dosya başına tek menü dili:** Türkçe, İngilizce, İspanyolca, Rusça, Almanca, Fransızca ya da Portekizce (Brezilya);
+- **Dosya başına tek menü dili:** Türkçe, İngilizce, İspanyolca, Rusça, Almanca, Fransızca, Portekizce (Brezilya), Lehçe ya da İtalyanca;
   web yükleyicide seçilir. Dil değiştirmek kanalları silmez
 - **APRS:** beacon için ayrı gönderme frekansı (örneğin 144.390), DMR kanallarından da
 - **Düzeltmeler:**

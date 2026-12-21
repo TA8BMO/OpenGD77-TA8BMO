@@ -235,7 +235,15 @@ function importTgListsCsv(cp, rows, problems, col) {
   for (const ch of cp.channels.values()) { const n = map(ch.tgList); if (n !== ch.tgList) { ch.tgList = n; ch.dirty = true; } }
 }
 
-function importChannelsCsv(cp, rows, problems, col) {
+// A channel's stored position: its "Use Location" bit or any coordinate byte (latitude 26, 28, 29; longitude 30, 31, 36).
+function channelHasGps(raw) {
+  return !!(raw[38] & 0x08) || [26, 28, 29, 30, 31, 36].some((i) => raw[i] !== 0);
+}
+
+// notes.gpsKept: numbers of the channels replaced by one of another name and other frequencies that keep the old
+// channel's position, because the CSV has no location columns (GitHub issue #27). The editor asks what to do with them.
+function importChannelsCsv(cp, rows, problems, col, notes = {}) {
+  const hasLocation = col.has('Latitude') || col.has('Longitude') || col.has('Use Location');
   const F = 'Channels.csv';
   const old = clearTable(cp, 'channels');
   const contactByName = byNameUnique(cp.contacts);
@@ -267,6 +275,7 @@ function importChannelsCsv(cp, rows, problems, col) {
     // name or its frequencies are unchanged; a channel that is really new never inherits them.
     const sameChannel = prev && (prev.name === ch.name || (prev.rxHz === rx && prev.txHz === tx));
     if (!sameChannel) ch.aprsConfigIndex = 0;
+    if (!sameChannel && !hasLocation && prev && channelHasGps(ch.raw)) (notes.gpsKept = notes.gpsKept || []).push(number);
     if (col.has('APRS')) ch.aprsConfigIndex = lookup(aprsByName, String(col.get(r, 'APRS')).trim(), problems, F, line, 'aprs');
     if (!digital || !sameChannel || ch.mode < 2) ch.mode = digital ? 1 : 0;
     const raw = ch.raw;
@@ -341,7 +350,7 @@ function importZonesCsv(cp, rows, problems, col) {
 // Each file replaces its whole table, so call this on a copy of the codeplug (see editor importCsv):
 // a file with a wrong header, missing columns, no rows or no valid row is reported in `fatal`.
 // `ignored` collects columns that were not read ([file, names]).
-function importCsvFiles(cp, files, problems, fatal, ignored = []) {
+function importCsvFiles(cp, files, problems, fatal, ignored = [], notes = {}) {
   const steps = [
     [/contacts/i, importContactsCsv, 'Contact Name', 'contacts', ['Contact Name', 'ID', 'ID Type'], (k) => CONTACT_COLUMNS.includes(k)],
     [/tg.?lists?/i, importTgListsCsv, 'TG List Name', 'tgLists', ['TG List Name'], (k) => k === 'TG List Name' || /^Contact\d+$/.test(k)],
@@ -359,7 +368,7 @@ function importCsvFiles(cp, files, problems, fatal, ignored = []) {
     const col = columns(rows[0], required, known, fatal, f.name);
     if (!col) continue;
     if (col.ignored.length) ignored.push([f.name, col.ignored]);
-    fn(cp, rows, problems, col);
+    fn(cp, rows, problems, col, notes);
     if (!cp[table].size) { fatal.push([f.name, 'noValid']); continue; }
     done.push(f.name);
   }
