@@ -151,15 +151,22 @@ async function writeExtraDmrDb(link, bytes, status) {
   }
 }
 
+// Radio types the clock and screen buttons serve: 6 = MD-UV380/390, 8 and 10 = Baofeng DM-1701 / RT84.
+const EXTRA_RADIO_TYPES = [6, 8, 10];
+const isDm1701 = (radioType) => radioType === 8 || radioType === 10;
+
 async function captureExtraScreen(link) {
-  const { features } = await link.radioInfo();
+  const { features, radioType } = await link.radioInfo();
   const inverse = (features & 1) ? 0xFFFF : 0;
   const canvas = document.createElement('canvas');
   canvas.width = 160;
-  canvas.height = 128;
+  // The DM-1701 screen has 120 rows. Its firmware answers the first 8 rows (2560 bytes) with white,
+  // and a read that starts there comes back all white, so start reading after them.
+  const skipRows = isDm1701(radioType) ? 8 : 0;
+  canvas.height = 128 - skipRows;
   const ctx = canvas.getContext('2d');
   const pixels = ctx.createImageData(canvas.width, canvas.height);
-  const bytes = await link.read(AREA.DISPLAY, 0, canvas.width * canvas.height * 2);
+  const bytes = await link.read(AREA.DISPLAY, skipRows * canvas.width * 2, canvas.width * canvas.height * 2);
   for (let i = 0; i < bytes.length; i += 2) {
     const rgb = ((bytes[i] << 8) | bytes[i + 1]) ^ inverse;
     const pixel = i * 2;
@@ -176,7 +183,9 @@ async function captureExtraScreen(link) {
 
 function refreshExtras() {
   for (const id of ['extraClock', 'extraCapture', 'extraDbWrite']) {
-    $(id).disabled = !cps.link || cps.info?.radioType !== 6 || cps.busy ||
+    // The DMR ID database address is checked only on the MD-UV380/390, so that write stays MD-only.
+    const types = (id === 'extraDbWrite') ? [6] : EXTRA_RADIO_TYPES;
+    $(id).disabled = !cps.link || !types.includes(cps.info?.radioType) || cps.busy ||
       (id === 'extraDbWrite' && (!extras.database || extras.databaseLoading));
   }
   for (const id of ['extraDbFetch', 'extraDbFile', 'extraDbPrefix']) {
