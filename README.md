@@ -17,8 +17,7 @@ on the web, and use your radio from your phone.
 
 *[Türkçe](#türkçe) · [Español](#español) · [Русский](#русский) · [Deutsch](#deutsch) · [Polski](#polski) · [Italiano](#italiano)*
 
-> ⭐ **If this firmware is useful to you, please star the repository.** It helps other hams find it,
-> and the full source code will be published when the project reaches **100 stars**.
+> ⭐ **If this firmware is useful to you, please star the repository.** It helps other hams find it.
 
 <table>
 <tr>
@@ -276,8 +275,8 @@ countries. Check what applies where you live.
 
 The OpenGD77 license applies: see [license.txt](opengd77/license.txt).
 **Commercial use is not allowed.** If you pass on a binary, pass on the license
-texts with it. The `opengd77` folder in this repository holds the source of v1.2. The source
-of v2.0 and later will be published when the repository reaches 100 stars.
+texts with it. The `opengd77` folder in this repository holds the source of v1.2; the source
+of v2.0 and later is not in it.
 
 ## Support
 
@@ -306,8 +305,7 @@ dokuz menü dilinden biri seçilir, kodplug web'den düzenlenir, telsiz telefond
 **[📱 Telefon uygulaması](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)** ·
 **[📦 Sürümler](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest)**
 
-> ⭐ **Yazılım işinize yaradıysa depoya yıldız verin.** Başka amatörlerin bulmasına yardımcı olur;
-> depo **100 yıldıza** ulaşınca kaynak kodun tamamı yayınlanacak.
+> ⭐ **Yazılım işinize yaradıysa depoya yıldız verin.** Başka amatörlerin bulmasına yardımcı olur.
 
 ### Desteklenen telsizler
 
@@ -473,8 +471,8 @@ AMBE codec eksik. Web yükleyiciyle yükleyin; codec'i kendisi ekler.
 Daniel F1RMB, Alex DL4LEX, Colin G4EML ve birçok kişinin emeği. Başlangıç noktam
 [jamarju'nun çatalı](https://github.com/jamarju/opengd77). Üçüncü taraf bileşenler ve
 lisansları [THIRD_PARTY_LICENSES.txt](flasher/THIRD_PARTY_LICENSES.txt) dosyasında.
-OpenGD77 lisansı geçerlidir. **Ticari kullanım yasaktır.** v2.0 ve sonrasının kaynak kodu
-depo 100 yıldıza ulaşınca yayınlanacak.
+OpenGD77 lisansı geçerlidir. **Ticari kullanım yasaktır.** Bu depodaki `opengd77`
+klasöründe v1.2'nin kaynak kodu var; v2.0 ve sonrasınınki yok.
 
 ### Destek
 
