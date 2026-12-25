@@ -5,44 +5,46 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TA8BMO Firmware Loader</title>
 <meta name="description" content="Flash the TA8BMO All Mode firmware, based on OpenGD77, to an MD-UV390 from your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f3d33'/%3E%3Cpath fill='%23fff' d='M7 9h18v5h-6v11h-6V14H7z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..750&display=swap">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
-<body>
+<body class="loader-page">
 <header class="top">
-  <div class="wrap top-row">
-    <a class="brand" href="./" aria-label="TA8BMO">
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="#3ee6a8" stroke-width="2.2" stroke-linecap="round"><path d="M15 26V12"/><circle cx="15" cy="10" r="2.2" fill="#3ee6a8" stroke="none"/><path d="M9.5 15.5a7.5 7.5 0 0 1 0-11" stroke="#8b7cff"/><path d="M20.5 4.5a7.5 7.5 0 0 1 0 11" stroke="#8b7cff"/><path d="M6 19a12 12 0 0 1 0-18"/><path d="M24 1a12 12 0 0 1 0 18"/></svg>
-      <span class="brand-name">TA8BMO</span>
-      <span class="brand-tag">Firmware</span>
-    </a>
+  <div class="wide top-row">
+    <a class="brand" href="./">TA8BMO</a>
     <nav class="nav" aria-label="Site">
-      <a href="./" data-nav="navHome"></a>
       <a href="yukleyici.html" aria-current="page" data-nav="navLoader"></a>
       <a href="cps.html" data-nav="navCps"></a>
       <a href="telefon.html" data-nav="navPhone"></a>
       <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO#readme" target="_blank" rel="noopener" data-nav="navGuide"></a>
-      <div class="lang" role="group" aria-label="Dil / Language">
-        <button type="button" data-lang="tr">TR</button>
-        <button type="button" data-lang="en">EN</button>
-      </div>
     </nav>
-  </div>
-  <div class="wrap page-head">
-    <h1 data-i18n="title">Web Firmware Loader</h1>
-    <p data-i18n="pageLead"></p>
+    <div class="top-side">
+      <a class="star" href="https://github.com/TA8BMO/OpenGD77-TA8BMO" target="_blank" rel="noopener" data-nav-label="navStar"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 2.500 2.900 6.200 6.800.8-5 4.700 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.700 6.800-.8z"/></svg><span data-nav="navStar"></span><b data-stars></b></a>
+      <a class="coffee" href="https://buymeacoffee.com/ta8bmo" target="_blank" rel="noopener" data-nav-label="navCoffee"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 9h12l-1.300 12H6.300zM4 9l1-4h12l1 4M7 5l.6-2h6.800l.6 2M5.500 14h11"/></svg><span data-nav="navCoffee"></span></a>
+      <div class="lang" role="group" aria-label="Dil / Language">
+        <button type="button" data-lang="tr" title="Türkçe">TR</button>
+        <button type="button" data-lang="en" title="English">EN</button>
+      </div>
+    </div>
   </div>
 </header>
+<div class="wrap page-head">
+  <h1 data-i18n="title">Web Firmware Loader</h1>
+  <p data-i18n="pageLead"></p>
+</div>
 
 <main class="wrap">
   <p class="banner error" id="noWebUsb" hidden data-i18n="noWebUsb"></p>
 
   <section class="card">
-    <h2><span class="num">1</span><span id="versionLabel" data-i18n="versionTitle"></span></h2>
+    <h2><span id="versionLabel" data-i18n="versionTitle"></span><span class="num">1</span></h2>
     <select id="version" aria-labelledby="versionLabel"></select>
     <p class="hint" id="versionInfo"></p>
+    <label class="confirm" id="trialPick" hidden><input type="checkbox" id="trialShow"> <span data-i18n="trialShow"></span></label>
+    <p class="banner warn" id="trialWarn" data-i18n="trialWarn" hidden></p>
     <div class="actions">
       <input type="file" id="customFile" accept=".bin,application/octet-stream" hidden>
       <button type="button" class="secondary" id="customBtn" data-i18n="customBtn"></button>
@@ -53,19 +55,14 @@
   </section>
 
   <section class="card">
-    <h2><span data-i18n="dmTestTitle"></span></h2>
-    <p class="banner warn" data-i18n="dmTestWarn"></p>
-    <p class="hint" data-i18n-html="dmTestBody"></p>
-  </section>
-
-  <section class="card">
-    <h2><span class="num">2</span><span data-i18n="modelTitle"></span></h2>
+    <h2><span data-i18n="modelTitle"></span><span class="num">2</span></h2>
     <div class="models">
       <label class="model"><input type="radio" name="model" value="10W"><span><strong>MD-UV390 Plus 10W</strong><small data-i18n="model10WHint"></small></span></label>
-      <label class="model"><input type="radio" name="model" value="5W"><span><strong>MD-UV390 / MD-UV380 5W</strong><small data-i18n="model5WHint"></small></span></label>
+      <label class="model"><input type="radio" name="model" value="5W"><span><strong>MD-UV390 / MD-UV380 5W · Retevis RT3S</strong><small data-i18n="model5WHint"></small></span></label>
       <label class="model" id="modelDm1701" hidden><input type="radio" name="model" value="DM1701"><span><strong>Baofeng DM-1701</strong><small data-i18n="modelDm1701Hint"></small></span></label>
     </div>
     <p class="banner warn" data-i18n="modelWarning"></p>
+    <p class="hint" id="dmTest" data-i18n-html="dmTestBody" hidden></p>
     <div id="langPick" hidden>
       <h3 class="sub" data-i18n="langTitle"></h3>
       <div class="models langs" id="langs"></div>
@@ -74,7 +71,7 @@
   </section>
 
   <section class="card">
-    <h2><span class="num">3</span><span data-i18n="dfuTitle"></span></h2>
+    <h2><span data-i18n="dfuTitle"></span><span class="num">3</span></h2>
     <ol class="steps">
       <li data-i18n="dfuStep1"></li>
       <li data-i18n="dfuStep2"></li>
@@ -94,7 +91,7 @@
   </section>
 
   <section class="card">
-    <h2><span class="num">4</span><span data-i18n="flashTitle"></span></h2>
+    <h2><span data-i18n="flashTitle"></span><span class="num">4</span></h2>
     <label class="confirm"><input type="checkbox" id="confirmModel"> <span data-i18n="confirmModel"></span></label>
     <div class="actions">
       <button type="button" class="primary" id="flashBtn" data-i18n="flashBtn"></button>
@@ -110,8 +107,11 @@
   </section>
 
   <section class="card support">
-    <p data-i18n="supportText"></p>
-    <a class="coffee" href="https://buymeacoffee.com/ta8bmo" target="_blank" rel="noopener">☕ buymeacoffee.com/ta8bmo</a>
+    <p id="supportLine" data-i18n="supportText"></p>
+    <div class="actions">
+      <a class="star" href="https://github.com/TA8BMO/OpenGD77-TA8BMO" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 2.500 2.900 6.200 6.800.8-5 4.700 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.700 6.800-.8z"/></svg><span data-nav="navStar"></span></a>
+      <a class="coffee" href="https://buymeacoffee.com/ta8bmo" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 9h12l-1.300 12H6.300zM4 9l1-4h12l1 4M7 5l.6-2h6.800l.6 2M5.500 14h11"/></svg><span data-nav="navCoffee"></span></a>
+    </div>
   </section>
 </main>
 
@@ -122,10 +122,10 @@
 </div>
 </footer>
 
-<script src="nav.js?v=2"></script>
+<script src="nav.js?v=5"></script>
 <script src="ciphers.js?v=2"></script>
 <script src="image.js?v=2"></script>
 <script src="dfu.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

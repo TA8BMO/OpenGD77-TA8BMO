@@ -1,7 +1,7 @@
 'use strict';
 
 Object.assign(CPS_TEXT.tr, {
-  extrasTitle: 'Ek araçlar', dmrDb: 'DMR ID veritabanı', dmrDbWrite: 'Veritabanını telsize yaz',
+  dmrDb: 'DMR ID veritabanı', dmrDbWrite: 'Veritabanını telsize yaz',
   dmrDbHint: 'RADIO_ID, CALLSIGN ve isteğe bağlı NAME sütunlarını içeren CSV. Telsizdeki DMR ID listesinin yerini alır.',
   dmrDbConfirm: 'Telsizdeki DMR ID veritabanı {n} kayıtla değiştirilsin mi?',
   dmrDbPrefix: 'DMR ID öneki', dmrDbFetch: 'RadioID’den getir', dmrDbDownload: 'RadioID CSV dosyasını indir',
@@ -11,15 +11,15 @@ Object.assign(CPS_TEXT.tr, {
   dmrDbFetching: 'RadioID listesi alınıyor…', dmrDbPage: 'RadioID sayfası {page} / {pages}',
   dmrDbFetchError: 'RadioID yanıtı alınamadı. Yerel Web CPS’i serve_cps.py ile açabilir veya RadioID CSV dosyasını burada içe aktarabilirsin.',
   dmrDbQueryTooLarge: 'Bu önek telsizin kapasitesinden fazla kayıt döndürüyor. Daha uzun bir önek gir.',
-  radioTools: 'Telsiz araçları', clockSync: 'Saati eşitle', screenshot: 'Ekran görüntüsü al',
-  radioToolsHint: 'Bu düğmeler telsiz bağlıyken (1. adım) açılır. Saati eşitle, telsizin saatini bilgisayarın saatine ayarlar; Ekran görüntüsü al, telsizin ekranını PNG olarak indirir.',
+  clockSync: 'Saati eşitle', screenshot: 'Ekran görüntüsü al',
+  radioToolsHint: 'Bu düğmeler telsiz bağlıyken açılır. Saati eşitle, telsizin saatini bilgisayarın saatine ayarlar; Ekran görüntüsü al, telsizin ekranını PNG olarak indirir.',
   clockSent: 'Bilgisayarın UTC saati telsize gönderildi.', screenshotDone: 'Ekran görüntüsü PNG olarak indirildi.',
   extrasReady: '{n} kayıt hazır.', extrasRow: '{n}. kayıt geçersiz.',
   extrasDbSize: 'DMR ID listesi {max} kaydı geçemez.',
   extrasProgress: '{done} / {total} bayt', extrasVerified: 'DMR ID veritabanı yazıldı ve geri okunarak doğrulandı.',
 });
 Object.assign(CPS_TEXT.en, {
-  extrasTitle: 'Extra tools', dmrDb: 'DMR ID database', dmrDbWrite: 'Write database to radio',
+  dmrDb: 'DMR ID database', dmrDbWrite: 'Write database to radio',
   dmrDbHint: 'CSV with RADIO_ID, CALLSIGN and optional NAME columns. Replaces the DMR ID list on the radio.',
   dmrDbConfirm: 'Replace the radio DMR ID database with {n} records?',
   dmrDbPrefix: 'DMR ID prefix', dmrDbFetch: 'Fetch from RadioID', dmrDbDownload: 'Download the RadioID CSV',
@@ -29,8 +29,8 @@ Object.assign(CPS_TEXT.en, {
   dmrDbFetching: 'Fetching the RadioID list…', dmrDbPage: 'RadioID page {page} / {pages}',
   dmrDbFetchError: 'RadioID could not be reached. Start the local Web CPS with serve_cps.py or import the RadioID CSV here.',
   dmrDbQueryTooLarge: 'This prefix returns more records than the radio can hold. Enter a longer prefix.',
-  radioTools: 'Radio tools', clockSync: 'Sync clock', screenshot: 'Capture screen',
-  radioToolsHint: 'These buttons turn on while the radio is connected (step 1). Sync clock sets the radio\u2019s clock from the computer; Capture screen downloads the radio\u2019s screen as a PNG.',
+  clockSync: 'Sync clock', screenshot: 'Capture screen',
+  radioToolsHint: 'These buttons turn on while the radio is connected. Sync clock sets the radio\u2019s clock from the computer; Capture screen downloads the radio\u2019s screen as a PNG.',
   clockSent: 'Sent the computer’s UTC time to the radio.', screenshotDone: 'Downloaded the radio screen as PNG.',
   extrasReady: '{n} records ready.', extrasRow: 'Record {n} is invalid.',
   extrasDbSize: 'The DMR ID list is limited to {max} records.',
@@ -49,7 +49,7 @@ function extraCsv(text) {
 }
 
 function extraRowError(index) {
-  return new Error(t('extrasRow', { n: index + 1 }));
+  return toldError(t('extrasRow', { n: index + 1 }));
 }
 
 // STM32 MD-UV380/390, first DMR-ID flash bank. Each record has 4 BCD ID bytes and NUL-terminated text.
@@ -69,8 +69,8 @@ function encodeExtraDmrDb(text, prefix = '') {
 }
 
 function encodeExtraDmrRecords(rows) {
-  if (rows.length > DMR_DB_MAX) throw new Error(t('extrasDbSize', { max: DMR_DB_MAX }));
-  if (!rows.length) throw new Error(t('dmrDbNoMatches'));
+  if (rows.length > DMR_DB_MAX) throw toldError(t('extrasDbSize', { max: DMR_DB_MAX }));
+  if (!rows.length) throw toldError(t('dmrDbNoMatches'));
   const recordLength = Math.min(DMR_DB_MAX_RECORD, Math.floor((DMR_DB_CAPACITY - DMR_DB_HEADER) / rows.length));
   const records = new Map();
   rows.forEach(({ id: rawId, call: rawCall, name }, index) => {
@@ -105,20 +105,20 @@ async function fetchExtraDmrDb(prefix, progress) {
       if (!Array.isArray(result?.results) || !Number.isSafeInteger(result.count) || result.count < 0 ||
           !Number.isSafeInteger(result.pages) || result.pages < 0 || result.page !== page) throw new Error('RadioID response');
     } catch {
-      throw new Error(t('dmrDbFetchError'));
+      throw toldError(t('dmrDbFetchError'));
     }
     if (result.count > DMR_DB_MAX || result.pages > Math.ceil(DMR_DB_MAX / RADIOID_PAGE_SIZE)) {
-      throw new Error(t('dmrDbQueryTooLarge'));
+      throw toldError(t('dmrDbQueryTooLarge'));
     }
     if (page === 1) {
       pages = result.pages;
       count = result.count;
     } else if (pages !== result.pages || count !== result.count) {
-      throw new Error(t('dmrDbFetchError'));
+      throw toldError(t('dmrDbFetchError'));
     }
     for (const record of result.results) {
       const id = String(record.id ?? record.radio_id ?? '');
-      if (!id.startsWith(prefix)) throw new Error(t('dmrDbFetchError'));
+      if (!id.startsWith(prefix)) throw toldError(t('dmrDbFetchError'));
       rows.push({
         id, call: String(record.callsign ?? '').trim(),
         name: String(record.name ?? [record.fname, record.lname].filter(Boolean).join(' ')).trim(),
@@ -126,12 +126,28 @@ async function fetchExtraDmrDb(prefix, progress) {
     }
     progress(page, pages);
   }
-  if (rows.length !== count) throw new Error(t('dmrDbFetchError'));
+  if (rows.length !== count) throw toldError(t('dmrDbFetchError'));
   return encodeExtraDmrRecords(rows);
 }
 
+// With its CPS screen up, as while a codeplug is written: the radio collects a sector in the buffer its own settings are saved
+// through, so nobody may work it meanwhile.
+async function withRadioHeld(link, work) {
+  try {
+    for (const n of [0, 1, 3]) await link.command(n);
+    return await work();
+  } finally {
+    try { await link.command(5); await link.command(7); } catch (e) { /* the radio may be gone */ }
+  }
+}
+
 async function writeExtraDmrDb(link, bytes, status) {
-  // Send the header sector last, once the rest of the records have been verified.
+  // Send the header sector last, once the rest of the records have been verified. The old one is blanked first: with the
+  // connection lost in between the radio has no list, and does not show names out of half a new one
+  const blank = new Uint8Array(4096).fill(0xFF);
+  await link.prepareSector(DMR_DB_START / 4096);
+  for (let pos = 0; pos < blank.length; pos += WRITE_CHUNK) await link.sendData(DMR_DB_START + pos, blank.subarray(pos, pos + WRITE_CHUNK));
+  await link.writeSector();
   const offsets = [];
   for (let offset = 4096; offset < bytes.length; offset += 4096) offsets.push(offset);
   offsets.push(0);
@@ -183,14 +199,14 @@ async function captureExtraScreen(link) {
 
 function refreshExtras() {
   for (const id of ['extraClock', 'extraCapture', 'extraDbWrite']) {
-    // The DMR ID database address is checked only on the MD-UV380/390, so that write stays MD-only.
-    const types = (id === 'extraDbWrite') ? [6] : EXTRA_RADIO_TYPES;
-    $(id).disabled = !cps.link || !types.includes(cps.info?.radioType) || cps.busy ||
+    // The DMR ID database is at the same address in all three models' firmware (uiUtilities.c)
+    $(id).disabled = !cps.link || !EXTRA_RADIO_TYPES.includes(cps.info?.radioType) || cps.busy ||
       (id === 'extraDbWrite' && (!extras.database || extras.databaseLoading));
   }
   for (const id of ['extraDbFetch', 'extraDbFile', 'extraDbPrefix']) {
     $(id).disabled = cps.busy || extras.databaseLoading;
   }
+  refreshMemory();
 }
 
 async function runExtraRadio(status, action) {
@@ -219,7 +235,7 @@ function initExtras() {
     refreshExtras();
     try {
       const prefix = $('extraDbPrefix').value.trim();
-      if (prefix && !/^\d{3,8}$/.test(prefix)) throw new Error(t('dmrDbPrefixError'));
+      if (prefix && !/^\d{3,8}$/.test(prefix)) throw toldError(t('dmrDbPrefixError'));
       extras.database = encodeExtraDmrDb(await file.text(), prefix);
       banner(status, 'ok', t('extrasReady', { n: extras.database.count }));
     } catch (error) {
@@ -263,7 +279,7 @@ function initExtras() {
     if (!db || !window.confirm(t('dmrDbConfirm', { n: db.count }))) return;
     const status = $('extraDbStatus');
     runExtraRadio(status, async link => {
-      await writeExtraDmrDb(link, db.bytes, status);
+      await withRadioHeld(link, () => writeExtraDmrDb(link, db.bytes, status));
       // Restart refreshes the ID cache on platforms using the second flash offset.
       await link.command(6, 1);
       await link.close();

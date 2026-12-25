@@ -81,7 +81,7 @@ function channelsCsv(cp) {
     } else {
       row.push(ch.wide ? '25' : '12.5', '', '', '', '', '', '', '', toneToText(ch.rxTone) || 'None', toneToText(ch.txTone) || 'None', sqlText(ch.sql));
     }
-    row.push(CSV_POWER[ch.power] || 'Master', (ch.rxOnly || ch.mode >= 2) ? 'Yes' : 'No', ch.zoneSkip ? 'Yes' : 'No', ch.allSkip ? 'Yes' : 'No',
+    row.push(CSV_POWER[ch.power] || 'Master', (ch.rxOnly || hasModeSettings(ch.mode)) ? 'Yes' : 'No', ch.zoneSkip ? 'Yes' : 'No', ch.allSkip ? 'Yes' : 'No',
       String(ch.tot * 15), ch.vox ? 'On' : 'Off', ch.noBeep ? 'Yes' : 'No', ch.noEco ? 'Yes' : 'No', csvNum(aprsName(cp, ch.aprsConfigIndex)),
       latLonText(r[29], r[28], r[26]), latLonText(r[36], r[31], r[30]), (r[38] & 0x08) ? 'Yes' : 'No');
     rows.push(row);
@@ -134,11 +134,11 @@ function freqStrict(s) { // MHz with up to 5 decimals, 100-600 MHz; returns Hz o
   return (mhz >= 100 && mhz <= 600) ? Math.round(mhz * 1e5) * 10 : NaN;
 }
 function yesNo(s) { return s === 'Yes' ? true : (s === 'No' ? false : null); }
-function latLonParse(s) { // inverse of latLonText; returns [b2, b1, b0] or null
+function latLonParse(s, max) { // inverse of latLonText; max: 90 (latitude) or 180 (longitude) degrees; returns [b2, b1, b0] or null
   const v = String(s ?? '').trim();
   if (!/^-?\d{1,3}(\.\d{1,4})?$/.test(v)) return null;
   const n = Math.abs(Number(v)), whole = Math.floor(n), frac = Math.round((n - whole) * 10000);
-  if (whole > 180) return null;
+  if (n > max) return null;
   const x = (v.startsWith('-') && (whole || frac) ? 0x800000 : 0) | (whole << 15) | frac;
   return [(x >> 16) & 0xFF, (x >> 8) & 0xFF, x & 0xFF];
 }
@@ -192,7 +192,7 @@ function importContactsCsv(cp, rows, problems, col) {
     }
     const c = cp.addContact();
     if (!c) { problems.push([F, line, 'full']); break; }
-    c.name = cleanName(name, 16); c.id = id; c.callType = type;
+    c.name = cleanLabel(name, 16); c.id = id; c.callType = type;
     c.tsOverride = (tso === '1') ? 1 : ((tso === '2') ? 2 : 0);
   }
   // References follow a contact by its DMR ID and call type (a rename keeps them), else by a unique name.
@@ -223,7 +223,7 @@ function importTgListsCsv(cp, rows, problems, col) {
     if (!name) { problems.push([F, line, 'value']); continue; }
     const t = cp.addTgList();
     if (!t) { problems.push([F, line, 'full']); break; }
-    t.name = cleanName(name, 16);
+    t.name = cleanLabel(name, 16);
     for (const c of slots) {
       const n = lookup(contactByName, col.get(r, c), problems, F, line, 'contact');
       if (n) t.contacts.push(n);
@@ -269,7 +269,7 @@ function importChannelsCsv(cp, rows, problems, col, notes = {}) {
     // Keep fields not supplied by the CSV.
     const prev = old.get(number);
     const ch = decodeChannel(prev ? new Uint8Array(prev.raw) : newChannelRaw(), number);
-    ch.name = cleanName(name, 16); ch.rxHz = rx; ch.txHz = tx;
+    ch.name = cleanLabel(name, 16); ch.rxHz = rx; ch.txHz = tx;
     ch.digital = digital;
     // Official CPS CSV has no All Mode columns. The settings stay with the same channel number when its
     // name or its frequencies are unchanged; a channel that is really new never inherits them.
@@ -278,8 +278,9 @@ function importChannelsCsv(cp, rows, problems, col, notes = {}) {
     if (!sameChannel && !hasLocation && prev && channelHasGps(ch.raw)) (notes.gpsKept = notes.gpsKept || []).push(number);
     if (col.has('APRS')) ch.aprsConfigIndex = lookup(aprsByName, String(col.get(r, 'APRS')).trim(), problems, F, line, 'aprs');
     if (!digital || !sameChannel || ch.mode < 2) ch.mode = digital ? 1 : 0;
+    if (!sameChannel) ch.aes = 0; // the key of the channel that was there
     const raw = ch.raw;
-    if (digital && ch.mode < 2) {
+    if (digital && !hasModeSettings(ch.mode)) {
       const cc = intStrict(col.get(r, 'Colour Code')), ts = col.get(r, 'Timeslot');
       if (!(cc >= 0 && cc <= 15) || (ts !== '1' && ts !== '2')) { bad(); continue; }
       ch.colorCode = cc; ch.ts2 = (ts === '2');
@@ -307,15 +308,15 @@ function importChannelsCsv(cp, rows, problems, col, notes = {}) {
       ch.wide = (bw === '25'); ch.rxTone = rt; ch.txTone = tt; ch.sql = sq;
     }
     if (col.has('Latitude') || col.has('Longitude') || col.has('Use Location')) {
-      const la = col.has('Latitude') ? latLonParse(col.get(r, 'Latitude')) : [raw[29], raw[28], raw[26]];
-      const lo = col.has('Longitude') ? latLonParse(col.get(r, 'Longitude')) : [raw[36], raw[31], raw[30]];
+      const la = col.has('Latitude') ? latLonParse(col.get(r, 'Latitude'), 90) : [raw[29], raw[28], raw[26]];
+      const lo = col.has('Longitude') ? latLonParse(col.get(r, 'Longitude'), 180) : [raw[36], raw[31], raw[30]];
       const use = col.has('Use Location') ? yesNo(col.get(r, 'Use Location')) : !!(raw[38] & 0x08);
       if (!la || !lo || use === null) { bad(); continue; }
       [raw[29], raw[28], raw[26]] = la; [raw[36], raw[31], raw[30]] = lo;
       raw[38] = (raw[38] & ~0x08) | (use ? 0x08 : 0);
     }
     ch.power = power;
-    if (ch.mode < 2) ch.rxOnly = rxOnly;
+    if (!hasModeSettings(ch.mode)) ch.rxOnly = rxOnly;
     ch.zoneSkip = zoneSkip; ch.allSkip = allSkip;
     ch.tot = Math.min(255, Math.floor(tot / 15));
     ch.vox = (vox === 'On'); ch.noBeep = noBeep; ch.noEco = noEco;
@@ -338,7 +339,7 @@ function importZonesCsv(cp, rows, problems, col) {
     if (!name) { problems.push([F, line, 'value']); continue; }
     const z = cp.addZone();
     if (!z) { problems.push([F, line, 'full']); break; }
-    z.name = cleanName(name, 16);
+    z.name = cleanLabel(name, 16);
     for (const c of slots) {
       const n = lookup(chByName, col.get(r, c), problems, F, line, 'channel');
       if (n) z.channels.push(n);

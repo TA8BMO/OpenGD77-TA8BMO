@@ -3,136 +3,159 @@
 
 const LANDING_TEXT = {
   tr: {
-    announce: '{v} yayında: All Mode, MD-UV390 Plus 10W ve MD-UV390 / MD-UV380 5W, yedi menü dili · <b>Sürüm notları →</b>',
-    pill: 'TYT MD-UV390 / MD-UV380 için',
-    heroTitle: 'Tek telsizde <em>yedi mod</em>.',
-    lead: 'OpenGD77 tabanlı TA8BMO All Mode: DMR ve FM\'in yanında APRS, 5-Ton, P25, NXDN, YSF, M17 ve D-STAR. Menü dilini siz seçersiniz, kurulum tarayıcıdan.',
-    dot1: 'Ücretsiz; yalnızca programlama kablosu gerekir',
-    dot2: 'Bilgisayarda Chrome veya Edge ile yüklenir; Windows\'ta bir kez sürücü kurulur',
-    dot3: 'Kodplug\'ı tarayıcıdan okuyup yazan Web CPS',
+    fp9: 'Bilgisayar programı ve Android uygulaması yeni sürümü haber verir; yazılım dosyasını saklar, telsize internetsiz de yükler.',
+    ft9: 'Kendi kendini yenileyen programlar',
+    fp8: 'Kanalları, bölgeleri, kişileri, renkleri ve SSTV resimlerini tarayıcıda düzenleyin. Her yazmadan önce yedek alır.',
+    ft8: 'Web CPS',
+    fp7: 'SK1, SK2 ve kırmızı tuşa istediğiniz işi verin. İlk açılışta kısa bir tanıtım, menüde Yardım var.',
+    ft7: 'Kendi kısayollarınız',
+    appAlt: 'Bilgisayardaki TA8BMO programı ve telefondaki TA8BMO Link: telsizin ekranı ikisinde de görünüyor',
+    dlMore: 'Ayrıntılar ve sorular',
+    dlNote: 'Ücretsiz. Windows 10/11 ve Android 7 ve üstü. Uzaktan yayın için amatör telsiz belgesi ve dış anten gerekir.',
+    dlApk: 'Android için indir (APK)',
+    dlPc: 'Windows için indir',
+    ap3: 'Ekrandaki tuş ya da telefonun ses kısma tuşu PTT olur. iPhone\'da aynı kod tarayıcıda açılır.',
+    at3: 'Basın, konuşun',
+    ap2: '"Telefonu bağla"ya basın, çıkan QR kodu Android uygulamasıyla okutun. Hesap, modem ayarı ve port açma gerekmez.',
+    at2: 'Kodu okutun',
+    ap1: 'Tek dosya, kurulum yok. Telsizi programlama kablosuyla takmanız yeter.',
+    at1: 'Bilgisayar programını açın',
+    appLead: 'Telsizi bilgisayara takın, ekrandaki kodu telefonla okutun. Evden uzaktayken de dinler, telsizin ekranını görür, tuşlarına basar ve konuşursunuz.',
+    appTitle: 'Telsiziniz telefonunuzda',
+    ctaApps: 'Telefondan kullan',
+    announce: 'Son sürüm {v}, {d}. Neler değişti?',
+    heroTitle: 'Telsizinizle yedi modda konuşun',
+    lead: 'OpenGD77 tabanlı ücretsiz telsiz yazılımı. Tarayıcıdan yüklenir; menüsü Türkçe, istenirse sekiz dilde daha.',
     ctaFlash: 'Firmware yükle',
-    ctaFeatures: 'Tüm özellikler →',
-    edTitle: 'Hangi sürümü yükleyeyim?',
-    edLead: 'Yeni kuruluma All Mode v2.0.4 önerilir. İki sürüm de 10W ve 5W için ayrı dosyadır; yükleyicide modelinizi seçersiniz.',
-    amTag: 'Önerilen',
-    amText: 'Her şey tek firmware\'de: DMR, FM, APRS ve 5-Ton\'un yanında P25, NXDN, YSF, M17, D-STAR, A/B çift dinleme, P25 trunk dinleme, band scope, Yakın Sinyal ve telefondan Link. Menü dilini yüklerken seçersiniz.',
-    amBtn: 'All Mode v2.0.4 yükle',
-    clName: 'Klasik v1.2',
-    clTag: 'Önceki sürüm',
-    clText: 'DMR, FM, APRS, 5-Ton ANI, mors ve tilki avı; beş dil tek dosyada. Dijital modlar, A/B ve Link yok. Eski sürüme dönmek isteyenler için.',
-    clBtn: 'Yükleyicide v1.2\'yi seçin',
-    cmpFeature: 'Özellik',
-    cmp1: 'DMR ve FM',
-    cmp2: 'APRS ve GPS',
-    cmp3: '5-Ton ANI, mors, tilki avı',
-    cmp4: 'P25, NXDN, YSF, M17, D-STAR',
-    cmp5: 'A/B çift dinleme',
-    cmp6: 'Band scope, Yakın Sinyal, Link',
-    cmp7: 'Menü dili', cmp7a: 'Yüklerken seçilir', cmp7c: 'Beşi tek dosyada',
-    phTitle: 'Telsiziniz cebinizde',
-    phText: 'Telsiz evde bilgisayara bağlıyken telefondan dinleyin, ekranını görün, konuşun. Android uygulaması var; iPhone\'da Safari\'den çalışır. Evin dışından Tailscale ile, port açmadan.',
-    phBtn: 'Telefon kurulumu',
-    starTitle: 'Beğendiyseniz bir yıldız verin',
-    starText: 'GitHub\'daki yıldızlar projeyi başka amatörlerin bulmasını sağlar. Hata ya da öneri için GitHub\'da bir konu (issue) açabilirsiniz.',
-    starBtn: '⭐ GitHub\'da yıldız ver',
-    shotTitle: 'Ekrandan görüntüler',
-    shotLead: 'Firmware\'in kendisinden alındı (İngilizce menü). Menü görünümünü Ekran ayarlarından seçersiniz: Kadran, Skala ya da Tuşlar.',
-    shot1: 'A/B: iki frekans birden', shot2: 'Menü: Kadran', shot3: 'Menü: Skala', shot4: 'Menü: Tuşlar', shot5: 'Ekran ayarları',
-    featTitle: 'Neler yapabilir',
-    ft1: 'Dijital modlar', fp1: 'P25, NXDN, YSF, M17 ve D-STAR alma ve gönderme; P25 trunk dinleme.',
-    ft2: 'A/B çift dinleme', fp2: 'İki kanalı ya da iki frekansı sırayla dinler, ikisini ekranda birden gösterir. Son konuşan istasyon ekranda kalır.',
-    ft3: 'APRS ve GPS', fp3: 'Konum gönderme, duyulan istasyonlar listesi, mesafe, yön ve pusula.',
-    ft4: 'Araçlar', fp4: '5-Ton çağrı ve ANI, mors gönderme ve çözme, tilki avı, RX kayıt, röle ton testi.',
-    ft5: 'Band scope ve Yakın Sinyal', fp5: 'Bandı tarayıp hareketi gösterir; Yakın Sinyal çevredeki en güçlü yayını bulur.',
-    ft6: 'Telefondan Link', fp6: 'Telsiz bilgisayara bağlıyken telefondan dinleyin, ekranını görün, konuşun. Android uygulaması ve iPhone için web.',
-    fp7: 'Kanal, bölge ve kişi düzenleme; CSV; otomatik yedekle telsize yazma.',
-    ft8: 'Menü dilini siz seçin', fp8: 'Yüklerken Türkçe, İngilizce, İspanyolca, Rusça, Almanca, Fransızca ya da Portekizce. Başka dile geçince kanallarınız silinmez.',
+    starText: 'Hedefimiz 1.000 yıldız. Yıldız vermek ücretsizdir, GitHub hesabı yeter; projeyi başka amatörlerin bulmasını sağlar.',
+    shot2: 'Kadran', shot3: 'Skala', shot4: 'Tuş takımı', 
+    featTitle: 'Menüyü siz seçin',
+    ft1: 'Dijital modlar', fp1: 'P25, NXDN, YSF, M17 ve D-STAR alma ve gönderme. "ALL" modu gelen modu kendisi bulur, aynı modda yanıtlarsınız.',
+    ft2: 'A/B çift dinleme', fp2: 'İki kanalı ya da iki frekansı sırayla dinler, ikisini ekranda birden gösterir. Artık P25, YSF, NXDN, M17 ve D-STAR kanallarıyla da çalışır.',
+    ft3: 'APRS ve GPS', fp3: 'Otomatik konum gönderme, yakındaki istasyonlar, mesaj kutusu ve tekrarlayıcı (digipeater). Bilgisayar programıyla iGate.',
+    ft4: 'SSTV', fp4: 'Uzay istasyonundan ve amatörlerden gelen resimleri çözer, galeriye kaydeder, isterseniz geri gönderir. Doppler\'i kendisi izler.',
+    ft5: 'DMR SMS', fp5: 'Telsizden kısa mesaj yazın, gelen kutusunu okuyun. DMR kanalında * tuşu yazma ekranını açar.',
+    ft6: 'Araçlar', fp6: 'Yeni tilki avı ekranı, band scope, Yakın Sinyal, yakındaki röleler, DMR bulucu, 5-Ton, DTMF, mors ve RX kayıt.',
     stepsTitle: 'Üç adımda kurulum',
     st1: 'Yükleme moduna alın', sp1: 'Telsizi kapatın, kabloyu takın, PTT ile üst yan tuşa basılı tutarak açın.',
-    st2: 'Sürüm, model ve dil', sp2: 'Sürümü, telsizinizin modelini (10W ya da 5W) ve menü dilini seçin.',
+    st2: 'Sürüm, model ve dil', sp2: 'Sürümü, telsizinizin modelini ve menü dilini seçin.',
     st3: 'Yükle\'ye basın', sp3: 'DMR ses dosyası hazır gelir, başka bir şey seçmezsiniz.',
     radiosTitle: 'Desteklenen telsizler',
-    supported: 'Destekleniyor',
-    modelWarn: '10W dosyasını 5W\'a, 5W dosyasını 10W\'a yüklemeyin.',
-    supportText: 'Yazılım ücretsiz ve hep ücretsiz kalacak. İşinize yaradıysa bir kahve ısmarlayabilirsiniz; bağış bir hediyedir, karşılığında lisans, destek ya da garanti verilmez.',
+    modelWarn: 'Her modelin dosyası ayrıdır. Başka modelin dosyasını yüklemeyin.',
+    ctaCps: 'Kodplug düzenle',
+    need: 'Programlama kablosu ve bilgisayarda Chrome ya da Edge gerekir. Windows\'ta bir kez sürücü kurulur.',
+    trial: 'Deneme aşamasında',
+    relAll: 'Tüm sürümler',
+    shotAlt: 'TA8BMO yüklü el telsizi; ekranda A ve B frekansları',
+    featLead: 'Aynı menünün üç görünümü var. Beğendiğinizi telsizden seçersiniz, menü dilini de yüklerken: dokuz dil hazır.',
+    starTitle: '1.000 yıldıza {n} kaldı',
+    starTitleNo: 'GitHub\'da yıldız verin',
+    starBtn: 'GitHub\'da yıldız ver',
+    coffeeTitle: 'Kahve ısmarlayın',
+    coffeeText: 'Bu yazılım ücretsiz ve öyle kalacak. İşinize yaradıysa bir kahveyle yeni sürümlere destek olabilirsiniz.',
+    coffeeBtn: 'Kahve ısmarla',
+    coffeeNote: 'Bağış bir hediyedir; karşılığında lisans, destek ya da garanti verilmez.',
+    footIssues: 'Hata bildir',
   },
   en: {
-    announce: '{v} is out: All Mode, MD-UV390 Plus 10W and MD-UV390 / MD-UV380 5W, seven menu languages · <b>Release notes →</b>',
-    pill: 'For the TYT MD-UV390 / MD-UV380',
-    heroTitle: '<em>Seven modes</em> on one radio.',
-    lead: 'TA8BMO All Mode, based on OpenGD77: APRS, 5-Tone, P25, NXDN, YSF, M17 and D-STAR next to DMR and FM. You pick the menu language, and install from the browser.',
-    dot1: 'Free; only the programming cable is needed',
-    dot2: 'Flashes from a computer in Chrome or Edge; Windows needs a one-time driver step',
-    dot3: 'Web CPS reads and writes the codeplug in the browser',
+    fp9: 'The PC program and the Android app tell you about new versions. The PC program keeps the firmware file and can load it without internet.',
+    ft9: 'Programs that update themselves',
+    fp8: 'Edit channels, zones, contacts, colours and SSTV pictures in the browser. It makes a backup before every write.',
+    ft8: 'Web CPS',
+    fp7: 'Give SK1, SK2 and the red key the job you want. A short introduction at first start, and Help in the menu.',
+    ft7: 'Your own shortcuts',
+    appAlt: 'The TA8BMO program on a PC and TA8BMO Link on a phone, both showing the radio\'s screen',
+    dlMore: 'Details and questions',
+    dlNote: 'Free. Windows 10/11, and Android 7 or newer. Transmitting remotely needs an amateur licence and an outdoor antenna.',
+    dlApk: 'Download for Android (APK)',
+    dlPc: 'Download for Windows',
+    ap3: 'The button on the screen or the phone\'s volume-down key is your PTT. On an iPhone the same code opens in the browser.',
+    at3: 'Press and talk',
+    ap2: 'Press "Connect a phone" and scan the QR code with the Android app. No account, no router settings, no port forwarding.',
+    at2: 'Scan the code',
+    ap1: 'One file, nothing to install. Plug the radio in with its programming cable.',
+    at1: 'Open the PC program',
+    appLead: 'Plug the radio into your PC and scan the code on the screen. From anywhere you listen, see the radio\'s screen, press its keys and talk.',
+    appTitle: 'Your radio, on your phone',
+    ctaApps: 'Use it from your phone',
+    announce: 'Latest version {v}, {d}. What changed?',
+    heroTitle: 'Talk in seven modes from one handheld',
+    lead: 'Free radio firmware based on OpenGD77. It installs from your browser and speaks nine menu languages.',
     ctaFlash: 'Flash firmware',
-    ctaFeatures: 'All features →',
-    edTitle: 'Which version should I flash?',
-    edLead: 'All Mode v2.0.4 is recommended for a new install. Both versions come as separate files for the 10W and the 5W; you pick your model in the loader.',
-    amTag: 'Recommended',
-    amText: 'Everything in one firmware: P25, NXDN, YSF, M17 and D-STAR next to DMR, FM, APRS and 5-Tone, plus A/B dual watch, P25 trunk listening, band scope, Near Signal and Link from your phone. You pick the menu language when you flash.',
-    amBtn: 'Flash All Mode v2.0.4',
-    clName: 'Classic v1.2',
-    clTag: 'Previous version',
-    clText: 'DMR, FM, APRS, 5-Tone ANI, Morse and fox hunt; five languages in one file. No digital modes, A/B or Link. For going back to the old version.',
-    clBtn: 'Pick v1.2 in the loader',
-    cmpFeature: 'Feature',
-    cmp1: 'DMR and FM',
-    cmp2: 'APRS and GPS',
-    cmp3: '5-Tone ANI, Morse, fox hunt',
-    cmp4: 'P25, NXDN, YSF, M17, D-STAR',
-    cmp5: 'A/B dual watch',
-    cmp6: 'Band scope, Near Signal, Link',
-    cmp7: 'Menu language', cmp7a: 'Picked when flashing', cmp7c: 'All five in one file',
-    phTitle: 'Your radio in your pocket',
-    phText: 'With the radio on a PC at home, listen, see its screen and talk from your phone. There is an Android app; on iPhone it runs in Safari. From away, over Tailscale, with no port forwarding.',
-    phBtn: 'Phone setup',
-    starTitle: 'Like it? Give it a star',
-    starText: 'Stars on GitHub help other hams find the project. For bugs or ideas, open an issue on GitHub.',
-    starBtn: '⭐ Star on GitHub',
-    shotTitle: 'Screenshots',
-    shotLead: 'Taken from the firmware itself (English menus). You pick the menu look in the display options: Dial, Scale or Keypad.',
-    shot1: 'A/B: two frequencies at once', shot2: 'Menu: Dial', shot3: 'Menu: Scale', shot4: 'Menu: Keypad', shot5: 'Display options',
-    featTitle: 'What it can do',
-    ft1: 'Digital modes', fp1: 'P25, NXDN, YSF, M17 and D-STAR, receive and transmit; P25 trunk listening.',
-    ft2: 'A/B dual watch', fp2: 'Listens to two channels or frequencies in turn and shows both on screen. The last station heard stays on it.',
-    ft3: 'APRS and GPS', fp3: 'Position beacons, list of stations heard, distance, bearing and compass.',
-    ft4: 'Tools', fp4: '5-Tone calls and ANI, Morse sending and decoding, fox hunt, RX recorder, repeater tone test.',
-    ft5: 'Band scope and Near Signal', fp5: 'Sweeps the band to show activity; Near Signal finds the strongest transmission nearby.',
-    ft6: 'Link from your phone', fp6: 'With the radio on a PC, listen, see its screen and talk from your phone. Android app, and the web on iPhone.',
-    fp7: 'Edit channels, zones and contacts; CSV; write to the radio with an automatic backup.',
-    ft8: 'Pick the menu language', fp8: 'Turkish, English, Spanish, Russian, German, French or Portuguese, chosen when you flash. Switching keeps your channels.',
+    starText: 'The goal is 1,000 stars. A star is free, all it takes is a GitHub account, and it helps other hams find the project.',
+    shot2: 'Dial', shot3: 'Scale', shot4: 'Keypad', 
+    featTitle: 'Pick your menu',
+    ft1: 'Digital modes', fp1: 'P25, NXDN, YSF, M17 and D-STAR, receive and transmit. "ALL" mode finds the mode by itself and you answer in it.',
+    ft2: 'A/B dual watch', fp2: 'Listens to two channels or frequencies in turn and shows both on screen. Now with P25, YSF, NXDN, M17 and D-STAR channels too.',
+    ft3: 'APRS and GPS', fp3: 'Automatic beacons, stations nearby, a message box and a digipeater. With the PC program, an iGate.',
+    ft4: 'SSTV', fp4: 'Decodes pictures from the space station and other hams, keeps them in a gallery and can send them again. Follows the Doppler shift by itself.',
+    ft5: 'DMR SMS', fp5: 'Write text messages on the radio and read your inbox. On a DMR channel the * key opens the page to write one.',
+    ft6: 'Tools', fp6: 'New fox hunt screen, band scope, Near Signal, repeaters nearby, DMR finder, 5-Tone, DTMF, Morse and RX recorder.',
     stepsTitle: 'Install in three steps',
     st1: 'Enter update mode', sp1: 'Turn the radio off, plug in the cable, then hold PTT and the top side key while turning it on.',
-    st2: 'Version, model, language', sp2: 'Choose the version, your radio\'s model (10W or 5W) and the menu language.',
+    st2: 'Version, model, language', sp2: 'Choose the version, your radio\'s model and the menu language.',
     st3: 'Press Flash', sp3: 'The DMR audio file is already included; nothing else to choose.',
     radiosTitle: 'Supported radios',
-    supported: 'Supported',
-    modelWarn: 'Never flash the 10W file on a 5W radio, or the 5W file on a 10W radio.',
-    supportText: 'The firmware is free and will stay free. If it helps you, you can buy me a coffee; a donation is a gift and comes with no licence, support or warranty.',
+    modelWarn: 'Each model has its own file. Never flash another model\'s file.',
+    ctaCps: 'Edit codeplug',
+    need: 'You need the programming cable and a computer with Chrome or Edge. Windows needs a one-time driver step.',
+    trial: 'In trial',
+    relAll: 'All releases',
+    shotAlt: 'A handheld radio running TA8BMO, with frequencies A and B on its screen',
+    featLead: 'The same menu comes in three looks. You choose one on the radio, and the menu language when you flash.',
+    starTitle: '{n} stars to go until 1,000',
+    starTitleNo: 'Star it on GitHub',
+    starBtn: 'Star on GitHub',
+    coffeeTitle: 'Buy me a coffee',
+    coffeeText: 'This firmware is free and will stay free. If it is useful to you, a coffee supports the next versions.',
+    coffeeBtn: 'Buy me a coffee',
+    coffeeNote: 'A donation is a gift and comes with no licence, support or warranty.',
+    footIssues: 'Report a bug',
   },
 };
 
+let currentLang = 'en';
+try { currentLang = localStorage.getItem('flasherLang') || 'en'; } catch (e) { /* default */ }
 let latestRelease = null;
+const STAR_GOAL = 1000;
+
+// The stars so far, on a tuning scale from 0 to the goal
+function renderStars(stars) {
+  const t = LANDING_TEXT[currentLang] || LANDING_TEXT.en;
+  const known = stars > 0 && stars < STAR_GOAL;
+  document.getElementById('starTitle').textContent = known ? t.starTitle.replace('{n}', (STAR_GOAL - stars).toLocaleString(currentLang)) : t.starTitleNo;
+  const scale = document.getElementById('starScale');
+  scale.style.display = known ? '' : 'none';
+  if (!known) return;
+  const x = (n) => (5 + n * 630 / STAR_GOAL).toFixed(1);
+  const step = STAR_GOAL / 100;
+  let out = '';
+  for (let n = 0; n <= STAR_GOAL; n += step) {
+    const long = n % (10 * step) === 0;
+    out += `<line${n <= stars ? ' class="on"' : ''} x1="${x(n)}" x2="${x(n)}" y1="14" y2="${long ? 38 : 28}"/>`;
+    if (n % (20 * step) === 0) out += `<text x="${x(n)}" y="58">${n}</text>`;
+  }
+  scale.innerHTML = out + `<path d="M${x(stars)} 13l-6-11h12z"/>`;
+}
 
 function landingSetLang(lang) {
   const t = LANDING_TEXT[lang] ? LANDING_TEXT[lang] : LANDING_TEXT.en;
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i18n]').forEach((e) => { e.textContent = t[e.dataset.i18n] || ''; });
-  document.querySelectorAll('[data-i18n-html]').forEach((e) => { e.innerHTML = t[e.dataset.i18nHtml] || ''; });
+  document.querySelectorAll('[data-i18n-alt]').forEach((e) => { e.alt = t[e.dataset.i18nAlt] || ''; });
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   const ann = document.getElementById('announce');
   if (latestRelease) {
-    const span = document.createElement('span');
-    span.textContent = latestRelease.tag;
-    ann.innerHTML = t.announce.replace('{v}', span.innerHTML);
-    ann.href = latestRelease.url;
+    const date = new Date(latestRelease.published).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
+    const [before, after] = t.announce.replace('{v}', latestRelease.tag).replace('{d}', date).split('. ');
+    const link = document.createElement('a');
+    link.href = latestRelease.url; link.target = '_blank'; link.rel = 'noopener'; link.textContent = after;
+    ann.replaceChildren(before + '. ', link);
     ann.hidden = false;
   }
+  renderStars(window.siteStars);
   try { localStorage.setItem('flasherLang', lang); } catch (e) { /* not stored */ }
 }
-
-let currentLang = 'en';
-try { currentLang = localStorage.getItem('flasherLang') || 'en'; } catch (e) { /* default */ }
 
 document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
   currentLang = b.dataset.lang;
@@ -140,28 +163,16 @@ document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('clic
 }));
 landingSetLang(currentLang);
 
-// Latest release for the announcement strip and the edition card.
+// Latest release for the line under the buttons.
 fetch('firmware/index.json', { cache: 'no-cache' })
   .then((r) => (r.ok ? r.json() : null))
   .then((j) => {
     if (!j || !j.releases || !j.releases.length) return;
-    // Only an All Mode release (v2.0 on) is announced as one: before v2.0 is out, the strip stays hidden.
+    // Only an All Mode release (v2.0 on) is announced as one: before v2.0 is out, the line stays hidden.
     latestRelease = j.releases.find((r) => parseFloat(String(r.tag).replace(/^v/i, '')) >= 2) || null;
     if (!latestRelease) return;
-    const v = document.getElementById('amVersion');
-    if (v) v.textContent = latestRelease.tag;
     landingSetLang(currentLang);
   })
-  .catch(() => { /* strip stays hidden */ });
+  .catch(() => { /* line stays hidden */ });
 
-// Hero radio: show the real screens one after another (not when the user asks for less motion).
-(function () {
-  const imgs = document.querySelectorAll('.radio .screen.real img');
-  if (imgs.length < 2 || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-  let i = 0;
-  setInterval(() => {
-    imgs[i].classList.remove('on');
-    i = (i + 1) % imgs.length;
-    imgs[i].classList.add('on');
-  }, 3500);
-})();
+document.addEventListener('sitestars', () => renderStars(window.siteStars));

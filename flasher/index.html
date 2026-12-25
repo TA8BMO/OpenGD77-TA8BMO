@@ -3,187 +3,175 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TA8BMO All Mode – MD-UV390 Plus firmware</title>
-<meta name="description" content="TA8BMO All Mode, based on OpenGD77, for the TYT MD-UV390 Plus 10W and MD-UV390 / MD-UV380 (5W): DMR, FM, APRS, P25, NXDN, YSF, M17, D-STAR. Flash from the browser, Web CPS, Link from your phone.">
+<title>TA8BMO All Mode: firmware, PC program and phone app for MD-UV380 / MD-UV390 and DM-1701</title>
+<meta name="description" content="Free OpenGD77-based firmware for the TYT MD-UV380 / MD-UV390, Retevis RT3S and Baofeng DM-1701: DMR, FM, P25, YSF, NXDN, M17 and D-STAR. Scan a QR code and use your radio from your phone.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="TA8BMO All Mode – MD-UV390 Plus firmware">
-<meta property="og:description" content="DMR, FM, APRS, P25, NXDN, YSF, M17 and D-STAR on the TYT MD-UV390 Plus. Flash it from your browser.">
+<meta property="og:title" content="TA8BMO All Mode: seven modes on one handheld, and on your phone">
+<meta property="og:description" content="Free firmware for MD-UV380 / MD-UV390, RT3S and DM-1701. Flash it from your browser, scan one QR code, talk from your phone.">
 <meta property="og:url" content="https://ta8bmo.github.io/OpenGD77-TA8BMO/">
-<meta property="og:image" content="https://ta8bmo.github.io/OpenGD77-TA8BMO/img/ab_vfo.png">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://ta8bmo.github.io/OpenGD77-TA8BMO/img/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f3d33'/%3E%3Cpath fill='%23fff' d='M7 9h18v5h-6v11h-6V14H7z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..750&display=swap">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
-<body>
-<a class="announce" id="announce" href="https://github.com/TA8BMO/OpenGD77-TA8BMO/releases" target="_blank" rel="noopener" hidden></a>
-
+<body class="home">
 <header class="top">
   <div class="wide top-row">
-    <a class="brand" href="./" aria-label="TA8BMO">
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="#3ee6a8" stroke-width="2.2" stroke-linecap="round"><path d="M15 26V12"/><circle cx="15" cy="10" r="2.2" fill="#3ee6a8" stroke="none"/><path d="M9.5 15.5a7.5 7.5 0 0 1 0-11" stroke="#8b7cff"/><path d="M20.5 4.5a7.5 7.5 0 0 1 0 11" stroke="#8b7cff"/><path d="M6 19a12 12 0 0 1 0-18"/><path d="M24 1a12 12 0 0 1 0 18"/></svg>
-      <span class="brand-name">TA8BMO</span>
-    </a>
+    <a class="brand" href="./">TA8BMO</a>
     <nav class="nav" aria-label="Site">
-      <a href="#ozellikler" data-nav="navFeatures"></a>
-      <a href="#surumler" data-nav="navEditions"></a>
       <a href="yukleyici.html" data-nav="navLoader"></a>
       <a href="cps.html" data-nav="navCps"></a>
       <a href="telefon.html" data-nav="navPhone"></a>
       <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO#readme" target="_blank" rel="noopener" data-nav="navGuide"></a>
-      <div class="lang" role="group" aria-label="Dil / Language">
-        <button type="button" data-lang="tr">TR</button>
-        <button type="button" data-lang="en">EN</button>
-      </div>
     </nav>
+    <div class="top-side">
+      <a class="star" href="https://github.com/TA8BMO/OpenGD77-TA8BMO" target="_blank" rel="noopener" data-nav-label="navStar"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 2.500 2.900 6.200 6.800.8-5 4.700 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.700 6.800-.8z"/></svg><span data-nav="navStar"></span><b data-stars></b></a>
+      <a class="coffee" href="https://buymeacoffee.com/ta8bmo" target="_blank" rel="noopener" data-nav-label="navCoffee"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 9h12l-1.300 12H6.300zM4 9l1-4h12l1 4M7 5l.6-2h6.800l.6 2M5.500 14h11"/></svg><span data-nav="navCoffee"></span></a>
+      <div class="lang" role="group" aria-label="Dil / Language">
+        <button type="button" data-lang="tr" title="Türkçe">TR</button>
+        <button type="button" data-lang="en" title="English">EN</button>
+      </div>
+    </div>
   </div>
 </header>
 
 <main>
-  <section class="wide hero">
-    <div class="hero-text">
-      <span class="pill" data-i18n="pill"></span>
-      <h1 data-i18n-html="heroTitle"></h1>
-      <p class="lead" data-i18n="lead"></p>
-      <ul class="dots">
-        <li data-i18n="dot1"></li>
-        <li data-i18n="dot2"></li>
-        <li data-i18n="dot3"></li>
-      </ul>
-      <div class="cta">
-        <a class="btn btn-mint" href="yukleyici.html" data-i18n="ctaFlash"></a>
-        <a class="btn btn-ghost" href="cps.html">Web CPS</a>
-        <a class="btn btn-link" href="#ozellikler" data-i18n="ctaFeatures"></a>
-      </div>
-    </div>
-    <div class="radio-art" aria-hidden="true">
-      <div class="radio">
-        <div class="ant1"></div><div class="ant2"></div>
-        <div class="body">
-          <div class="grill"></div>
-          <div class="screen real">
-            <img class="on" src="img/ab_vfo.png" width="480" height="384" alt="">
-            <img src="img/menu_dial.png?v=2" width="480" height="384" alt="" loading="lazy">
-            <img src="img/menu_scale.png?v=2" width="480" height="384" alt="" loading="lazy">
-            <img src="img/menu_keypad.png?v=2" width="480" height="384" alt="" loading="lazy">
-          </div>
-          <div class="keys"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  <section class="hero">
+    <div class="wide">
+      <div class="hero-text">
+        <h1 data-i18n="heroTitle"></h1>
+        <p class="modes">FM, DMR, P25, YSF, NXDN, M17, D&#8209;STAR</p>
+        <p class="lead" data-i18n="lead"></p>
+        <div class="actions">
+          <a class="btn main" href="yukleyici.html" data-i18n="ctaFlash"></a>
+          <a class="btn" href="#uygulamalar" data-i18n="ctaApps"></a>
         </div>
+        <p class="release" id="announce" hidden></p>
       </div>
+      <svg class="radio" viewBox="20 0 380 860" role="img" aria-labelledby="radioAlt">
+      <title id="radioAlt" data-i18n="shotAlt"></title>
+      <defs>
+        <linearGradient id="body" x1="0" x2="1"><stop offset="0" stop-color="#3b4341"/><stop offset=".07" stop-color="#242a28"/><stop offset=".9" stop-color="#1b201e"/><stop offset="1" stop-color="#0d100f"/></linearGradient>
+        <linearGradient id="face" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#313836"/><stop offset="1" stop-color="#1c2120"/></linearGradient>
+        <linearGradient id="round" x1="0" x2="1"><stop offset="0" stop-color="#101413"/><stop offset=".3" stop-color="#454e4b"/><stop offset=".55" stop-color="#262c2a"/><stop offset="1" stop-color="#0b0e0d"/></linearGradient>
+        <linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f4845"/><stop offset="1" stop-color="#272d2b"/></linearGradient>
+      </defs>
+      <path d="M84 214 91 22q1-16 15-16t15 16l7 192z" fill="url(#round)"/>
+      <path d="M79 168h54v46H79z" fill="url(#round)"/><g stroke="#0b0e0d" stroke-width="2"><path d="M79 177h54"/><path d="M79 186h54"/><path d="M79 195h54"/><path d="M79 204h54"/></g>
+      <path d="M190 158q0-8 8-8h50q8 0 8 8v56h-66z" fill="url(#round)"/><g stroke="#0b0e0d" stroke-width="2.500"><path d="M195.4 164v40"/><path d="M202.3 164v40"/><path d="M209.2 164v40"/><path d="M216.1 164v40"/><path d="M223.0 164v40"/><path d="M229.9 164v40"/><path d="M236.8 164v40"/><path d="M243.7 164v40"/><path d="M250.6 164v40"/></g><path d="M223 151v10" stroke="#ff8a3c" stroke-width="4"/>
+      <path d="M284 172q0-8 8-8h38q8 0 8 8v42h-54z" fill="url(#round)"/><g stroke="#0b0e0d" stroke-width="2.500"><path d="M289.6 178v28"/><path d="M296.7 178v28"/><path d="M303.9 178v28"/><path d="M311.0 178v28"/><path d="M318.1 178v28"/><path d="M325.3 178v28"/><path d="M332.4 178v28"/></g><path d="M311 165v8" stroke="#dfe6e3" stroke-width="3"/>
+      <path d="M36 330q0-8 8-8h12v112H44q-8 0-8-8z" fill="#2f3634"/><path d="M40 446h12v44H40zM40 502h12v44H40z" fill="#2f3634"/>
+      <path d="M50 246q0-36 34-36h252q34 0 34 36l-6 60v470l6 40v76q0 34-34 34H84q-34 0-34-34v-76l6-40V306z" fill="url(#body)"/>
+      <path d="M72 252q0-22 22-22h232q22 0 22 22v600q0 22-22 22H94q-22 0-22-22z" fill="url(#face)" stroke="#0c100e" stroke-width="2"/>
+      <g fill="#0a0d0c"><rect x="130" y="246" width="160" height="5" rx="2.500"/><rect x="125" y="259" width="170" height="5" rx="2.500"/><rect x="120" y="272" width="180" height="5" rx="2.500"/><rect x="115" y="285" width="190" height="5" rx="2.500"/><rect x="110" y="298" width="200" height="5" rx="2.500"/></g>
+      <rect x="82" y="326" width="256" height="222" rx="14" fill="#090c0b" stroke="#434c49"/>
+      <image href="img/ab_vfo.png" x="96" y="340" width="228" height="182.400"/>
+      <text x="210" y="540" font-size="12" font-weight="700" letter-spacing="3" fill="#9fb0aa" text-anchor="middle">TA8BMO</text>
+      <g fill="#eef3f1" text-anchor="middle"><rect x="84" y="566" width="54" height="34" rx="9" fill="url(#key)" stroke="#0a0d0c"/><path d="M102 583h18" stroke="#35c06f" stroke-width="5" stroke-linecap="round"/><rect x="150" y="566" width="54" height="34" rx="9" fill="url(#key)" stroke="#0a0d0c"/><path d="m168 588 9-10 9 10z" fill="#dfe6e3"/><rect x="216" y="566" width="54" height="34" rx="9" fill="url(#key)" stroke="#0a0d0c"/><path d="m234 578 9 10 9-10z" fill="#dfe6e3"/><rect x="282" y="566" width="54" height="34" rx="9" fill="url(#key)" stroke="#0a0d0c"/><path d="M300 583h18" stroke="#ee5a4d" stroke-width="5" stroke-linecap="round"/><rect x="84" y="614" width="76" height="38" rx="9" fill="url(#key)" stroke="#0a0d0c"/><text x="122" y="640" font-size="20" font-weight="600">1</text><rect x="172" y="614" width="76" height="38" rx="9" fill="url(#key)" stroke="#0a0d0c"/><text x="198" y="640" font-size="20" font-weight="600">2</text><text x="224" y="638" font-size="11" fill="#9fb0aa">ABC</text><rect x="260" y="614" width="76" height="38" rx="9" fill="url(#key)" stroke="#0a0d0c"/><text x="286" y="640" font-size="20" font-weight="600">3</text><text x="312" y="638" font-size="11" fill="#9fb0aa">DEF</text><rect x="84" y="664" width="76" height="38" rx="9" fill="url(#key)" stroke="#0a0d0c"/><text x="110" y="690" font-size="20" font-weight="600">4</text><text x="136" y="688" font-size="11" fill="#9fb0aa">GHI</text><rect x="172" y="664" width="76" height="38" rx="9" fill="url(#key)" stroke="#0a0d0c"/><text x="198" y="690" font-size="20" font-weight="600">5</text><text x="224" y="688" font-size="11" fill="#9fb0aa">JKL</text><rect x="260" y="664" width="76" height="38" rx="9" fill="url(#key)" stroke="#0a0d0c"/><text x="286" y="690" font-size="20" font-weight="600">6</text><text x="312" y="688" font-size="11" fill="#9fb0aa">MNO</text><rect x="84" y="714" width="76" height="38" rx="9" fill="url(#key)" stroke="#0a0d0c"/><text x="110" y="740" font-size="20" font-weight="600">7</text><text x="136" y="738" font-size="11" fill="#9fb0aa">PQRS</text><rect x="172" y="714" width="76" height="38" rx="9" fill="url(#key)" stroke="#0a0d0c"/><text x="198" y="740" font-size="20" font-weight="600">8</text><text x="224" y="738" font-size="11" fill="#9fb0aa">TUV</text><rect x="260" y="714" width="76" height="38" rx="9" fill="url(#key)" stroke="#0a0d0c"/><text x="286" y="740" font-size="20" font-weight="600">9</text><text x="312" y="738" font-size="11" fill="#9fb0aa">WXYZ</text><rect x="84" y="764" width="76" height="38" rx="9" fill="url(#key)" stroke="#0a0d0c"/><text x="122" y="795" font-size="20" font-weight="600">*</text><rect x="172" y="764" width="76" height="38" rx="9" fill="url(#key)" stroke="#0a0d0c"/><text x="210" y="790" font-size="20" font-weight="600">0</text><rect x="260" y="764" width="76" height="38" rx="9" fill="url(#key)" stroke="#0a0d0c"/><text x="298" y="790" font-size="20" font-weight="600">#</text></g>
+    </svg>
     </div>
   </section>
 
-  <section class="wide section" id="surumler">
-    <h2 data-i18n="edTitle"></h2>
-    <p class="sub-lead" data-i18n="edLead"></p>
-    <div class="editions">
-      <div class="edition recommended">
-        <div class="edition-head"><h3>All Mode v2.0.4</h3><span class="badge" data-i18n="amTag"></span></div>
-        <p data-i18n="amText"></p>
-        <a class="btn btn-mint btn-sm" href="yukleyici.html" data-i18n="amBtn"></a>
+  <section class="apps" id="uygulamalar">
+    <div class="wide section apps-grid">
+      <div>
+        <h2 data-i18n="appTitle"></h2>
+        <p class="sub-lead" data-i18n="appLead"></p>
+        <ol class="install">
+          <li><b data-i18n="at1"></b><span data-i18n="ap1"></span></li>
+          <li><b data-i18n="at2"></b><span data-i18n="ap2"></span></li>
+          <li><b data-i18n="at3"></b><span data-i18n="ap3"></span></li>
+        </ol>
+        <div class="actions">
+          <a class="btn main" href="https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO.exe" data-i18n="dlPc"></a>
+          <a class="btn" href="https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO-Link.apk" data-i18n="dlApk"></a>
+        </div>
+        <p class="hint"><span data-i18n="dlNote"></span> <a href="telefon.html" data-i18n="dlMore"></a></p>
       </div>
-      <div class="edition">
-        <div class="edition-head"><h3 data-i18n="clName"></h3><span class="muted-tag" data-i18n="clTag"></span></div>
-        <p data-i18n="clText"></p>
-        <a class="btn btn-ghost btn-sm" href="yukleyici.html" data-i18n="clBtn"></a>
-      </div>
-    </div>
-    <div class="compare-wrap">
-      <table class="compare">
-        <thead><tr><th scope="col" data-i18n="cmpFeature"></th><th scope="col" class="c se">All Mode v2.0.4</th><th scope="col" class="c cl" data-i18n="clName"></th></tr></thead>
-        <tbody>
-          <tr><th scope="row" data-i18n="cmp1"></th><td class="c se">✓</td><td class="c cl">✓</td></tr>
-          <tr><th scope="row" data-i18n="cmp2"></th><td class="c se">✓</td><td class="c cl">✓</td></tr>
-          <tr><th scope="row" data-i18n="cmp3"></th><td class="c se">✓</td><td class="c cl">✓</td></tr>
-          <tr><th scope="row" data-i18n="cmp4"></th><td class="c se">✓</td><td class="c no">–</td></tr>
-          <tr><th scope="row" data-i18n="cmp5"></th><td class="c se">✓</td><td class="c no">–</td></tr>
-          <tr><th scope="row" data-i18n="cmp6"></th><td class="c se">✓</td><td class="c no">–</td></tr>
-          <tr><th scope="row" data-i18n="cmp7"></th><td class="c se small" data-i18n="cmp7a"></td><td class="c cl small" data-i18n="cmp7c"></td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="wide section" id="ekranlar">
-    <h2 data-i18n="shotTitle"></h2>
-    <p class="sub-lead" data-i18n="shotLead"></p>
-    <div class="shots">
-      <figure class="shot"><img src="img/ab_vfo.png" width="480" height="384" loading="lazy" alt="A/B"><figcaption data-i18n="shot1"></figcaption></figure>
-      <figure class="shot"><img src="img/menu_dial.png?v=2" width="480" height="384" loading="lazy" alt="Menu: Dial"><figcaption data-i18n="shot2"></figcaption></figure>
-      <figure class="shot"><img src="img/menu_scale.png?v=2" width="480" height="384" loading="lazy" alt="Menu: Scale"><figcaption data-i18n="shot3"></figcaption></figure>
-      <figure class="shot"><img src="img/menu_keypad.png?v=2" width="480" height="384" loading="lazy" alt="Menu: Keypad"><figcaption data-i18n="shot4"></figcaption></figure>
-      <figure class="shot"><img src="img/settings.png?v=2" width="480" height="384" loading="lazy" alt="Display options"><figcaption data-i18n="shot5"></figcaption></figure>
+      <img class="apps-shot" src="img/link.webp" width="1160" height="980" alt="" loading="lazy" data-i18n-alt="appAlt">
     </div>
   </section>
 
   <section class="wide section" id="ozellikler">
     <h2 data-i18n="featTitle"></h2>
-    <div class="grid-feat">
-      <div class="feat"><span class="n">01</span><h3 data-i18n="ft1"></h3><p data-i18n="fp1"></p></div>
-      <div class="feat"><span class="n">02</span><h3 data-i18n="ft2"></h3><p data-i18n="fp2"></p></div>
-      <div class="feat"><span class="n">03</span><h3 data-i18n="ft3"></h3><p data-i18n="fp3"></p></div>
-      <div class="feat"><span class="n">04</span><h3 data-i18n="ft4"></h3><p data-i18n="fp4"></p></div>
-      <div class="feat"><span class="n">05</span><h3 data-i18n="ft5"></h3><p data-i18n="fp5"></p></div>
-      <div class="feat"><span class="n">06</span><h3 data-i18n="ft6"></h3><p data-i18n="fp6"></p></div>
-      <div class="feat"><span class="n">07</span><h3>Web CPS</h3><p data-i18n="fp7"></p></div>
-      <div class="feat"><span class="n">08</span><h3 data-i18n="ft8"></h3><p data-i18n="fp8"></p></div>
+    <p class="sub-lead" data-i18n="featLead"></p>
+    <div class="screens">
+      <figure><img src="img/menu_dial.png?v=2" width="480" height="384" alt="" loading="lazy"><figcaption data-i18n="shot2"></figcaption></figure>
+      <figure><img src="img/menu_scale.png?v=2" width="480" height="384" alt="" loading="lazy"><figcaption data-i18n="shot3"></figcaption></figure>
+      <figure><img src="img/menu_keypad.png?v=2" width="480" height="384" alt="" loading="lazy"><figcaption data-i18n="shot4"></figcaption></figure>
     </div>
+    <dl class="does">
+      <div><dt data-i18n="ft1"></dt><dd data-i18n="fp1"></dd></div>
+      <div><dt data-i18n="ft2"></dt><dd data-i18n="fp2"></dd></div>
+      <div><dt data-i18n="ft3"></dt><dd data-i18n="fp3"></dd></div>
+      <div><dt data-i18n="ft4"></dt><dd data-i18n="fp4"></dd></div>
+      <div><dt data-i18n="ft5"></dt><dd data-i18n="fp5"></dd></div>
+      <div><dt data-i18n="ft6"></dt><dd data-i18n="fp6"></dd></div>
+      <div><dt data-i18n="ft7"></dt><dd data-i18n="fp7"></dd></div>
+      <div><dt data-i18n="ft8"></dt><dd data-i18n="fp8"></dd></div>
+      <div><dt data-i18n="ft9"></dt><dd data-i18n="fp9"></dd></div>
+    </dl>
   </section>
 
-  <section class="wide section">
-    <div class="callout">
+  <section class="setup">
+    <div class="wide section split">
       <div>
-        <h2 data-i18n="phTitle"></h2>
-        <p data-i18n="phText"></p>
+        <h2 data-i18n="stepsTitle"></h2>
+        <ol class="install">
+          <li><b data-i18n="st1"></b><span data-i18n="sp1"></span></li>
+          <li><b data-i18n="st2"></b><span data-i18n="sp2"></span></li>
+          <li><b data-i18n="st3"></b><span data-i18n="sp3"></span></li>
+        </ol>
+        <a class="btn main" href="yukleyici.html" data-i18n="ctaFlash"></a>
+        <p class="hint" data-i18n="need"></p>
       </div>
-      <a class="btn btn-violet btn-sm" href="telefon.html" data-i18n="phBtn"></a>
-    </div>
-  </section>
-
-  <section class="wide section">
-    <h2 data-i18n="stepsTitle"></h2>
-    <div class="steps3">
-      <div class="step3"><span class="big">1</span><h3 data-i18n="st1"></h3><p data-i18n="sp1"></p></div>
-      <div class="step3"><span class="big">2</span><h3 data-i18n="st2"></h3><p data-i18n="sp2"></p></div>
-      <div class="step3"><span class="big">3</span><h3 data-i18n="st3"></h3><p data-i18n="sp3"></p></div>
-    </div>
-  </section>
-
-  <section class="wide section">
-    <h2 data-i18n="radiosTitle"></h2>
-    <div class="radios">
-      <div class="radio-card"><div><h3>TYT MD-UV390 Plus 10W</h3><span class="ok" data-i18n="supported"></span></div><p>136–174 / 400–480 MHz</p></div>
-      <div class="radio-card"><div><h3>TYT MD-UV390 / MD-UV380 5W</h3><span class="ok" data-i18n="supported"></span></div><p>136–174 / 400–480 MHz</p></div>
-    </div>
-    <p class="danger-note" data-i18n="modelWarn"></p>
-  </section>
-
-  <section class="wide section">
-    <div class="callout star">
       <div>
-        <h2 data-i18n="starTitle"></h2>
+        <h2 data-i18n="radiosTitle"></h2>
+        <dl class="rows">
+          <div><dt>TYT MD-UV390 Plus 10W</dt><dd>Plus 10W</dd></div>
+          <div><dt>TYT MD-UV390 / MD-UV380</dt><dd>5W</dd></div>
+          <div><dt>Retevis RT3S</dt><dd>5W</dd></div>
+          <div><dt>Baofeng DM-1701 / Retevis RT84</dt><dd>DM-1701</dd></div>
+        </dl>
+        <p class="hint" data-i18n="modelWarn"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="support-band" id="destek">
+    <div class="wide section split">
+      <div>
+        <h2 id="starTitle"></h2>
+        <svg class="scale" id="starScale" viewBox="0 0 640 62" aria-hidden="true"></svg>
         <p data-i18n="starText"></p>
+        <a class="btn" href="https://github.com/TA8BMO/OpenGD77-TA8BMO" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 2.500 2.900 6.200 6.800.8-5 4.700 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.700 6.800-.8z"/></svg><span data-i18n="starBtn"></span></a>
       </div>
-      <a class="btn btn-mint btn-sm" href="https://github.com/TA8BMO/OpenGD77-TA8BMO" target="_blank" rel="noopener" data-i18n="starBtn"></a>
+      <div>
+        <h2 data-i18n="coffeeTitle"></h2>
+        <p data-i18n="coffeeText"></p>
+        <a class="coffee" href="https://buymeacoffee.com/ta8bmo" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 9h12l-1.300 12H6.300zM4 9l1-4h12l1 4M7 5l.6-2h6.800l.6 2M5.500 14h11"/></svg><span data-i18n="coffeeBtn"></span></a>
+        <small data-i18n="coffeeNote"></small>
+      </div>
     </div>
   </section>
 </main>
 
 <footer class="site-foot">
   <div class="wide">
-    <div class="foot-row">
-      <p data-i18n="supportText"></p>
-      <div class="foot-links">
-        <a class="gh" href="https://github.com/TA8BMO/OpenGD77-TA8BMO" target="_blank" rel="noopener">GitHub</a>
-        <a class="coffee" href="https://buymeacoffee.com/ta8bmo" target="_blank" rel="noopener">☕ Buy me a coffee</a>
-      </div>
+    <div class="foot-links">
+      <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO/releases" target="_blank" rel="noopener" data-i18n="relAll"></a>
+      <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO/issues" target="_blank" rel="noopener" data-i18n="footIssues"></a>
+      <a href="THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener">Third-party licenses</a>
     </div>
-    <p class="legal">Copyright (C) 2019-2024 OpenGD77 firmware developers. Use for commercial purposes is strictly forbidden. THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT ANY WARRANTY. · <a href="THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener">Third-party licenses</a></p>
+    <p class="legal">Copyright (C) 2019-2024 OpenGD77 firmware developers. Use for commercial purposes is strictly forbidden. THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT ANY WARRANTY.</p>
   </div>
 </footer>
 
-<script src="nav.js?v=2"></script>
-<script src="landing.js?v=7"></script>
+<script src="nav.js?v=5"></script>
+<script src="landing.js?v=11"></script>
 </body>
 </html>

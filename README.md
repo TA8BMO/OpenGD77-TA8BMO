@@ -1,192 +1,126 @@
-# TA8BMO All Mode: OpenGD77 firmware for TYT MD-UV380 / MD-UV390, Retevis RT3S and Baofeng DM-1701
+<div align="center">
 
-**DMR, FM, P25, YSF (C4FM), NXDN, M17 and D-STAR on one handheld.** Free, based on OpenGD77.
-Flash it from your browser in two minutes, choose one of nine menu languages, edit the codeplug
-on the web, and use your radio from your phone.
+<a href="https://ta8bmo.github.io/OpenGD77-TA8BMO/"><img src="docs/img/hero.png" alt="TA8BMO All Mode: DMR, FM, P25, YSF, NXDN, M17 and D-STAR on one handheld, and on your phone" width="100%"></a>
 
-[![Latest release](https://img.shields.io/github/v/release/TA8BMO/OpenGD77-TA8BMO?label=release)](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/TA8BMO/OpenGD77-TA8BMO/total)](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases)
-[![Stars](https://img.shields.io/github/stars/TA8BMO/OpenGD77-TA8BMO?style=flat)](https://github.com/TA8BMO/OpenGD77-TA8BMO/stargazers)
-![Modes](https://img.shields.io/badge/modes-DMR%20%7C%20FM%20%7C%20P25%20%7C%20YSF%20%7C%20NXDN%20%7C%20M17%20%7C%20D--STAR-blue)
-![Languages](https://img.shields.io/badge/menu%20languages-9-green)
+# TA8BMO All Mode
 
-**[⚡ Flash from the browser](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** ·
-**[🛠 Web CPS](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)** ·
-**[📱 Phone app](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)** ·
-**[📦 Releases](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest)**
+**Seven modes on one handheld. And the whole radio on your phone, with one QR code.**
 
-*[Türkçe](#türkçe) · [Español](#español) · [Русский](#русский) · [Deutsch](#deutsch) · [Polski](#polski) · [Italiano](#italiano)*
+Free firmware for the TYT MD-UV380 / MD-UV390, Retevis RT3S and Baofeng DM-1701, based on OpenGD77.
 
-> ⭐ **If this firmware is useful to you, please star the repository.** It helps other hams find it.
+[![Latest release](https://img.shields.io/github/v/release/TA8BMO/OpenGD77-TA8BMO?label=release&color=0f3d33)](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/TA8BMO/OpenGD77-TA8BMO/total?color=0f3d33)](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases)
+[![Stars](https://img.shields.io/github/stars/TA8BMO/OpenGD77-TA8BMO?style=flat&color=e2711d)](https://github.com/TA8BMO/OpenGD77-TA8BMO/stargazers)
+![Languages](https://img.shields.io/badge/menu%20languages-9-0f3d33)
+
+### [⚡ Flash the firmware](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html) &nbsp;·&nbsp; [💻 PC program](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO.exe) &nbsp;·&nbsp; [📱 Android app](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO-Link.apk) &nbsp;·&nbsp; [🛠 Web CPS](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)
+
+[Türkçe](#türkçe) · [Español](#español) · [Русский](#русский) · [Deutsch](#deutsch) · [Français](#français) · [Português](#português) · [Polski](#polski) · [Italiano](#italiano)
+
+</div>
+
+> ⭐ **We are on the way to 1,000 stars.** If the project is useful to you, press **Star** at the top of this page. It costs nothing, and it is how other hams find it.
+
+## Your radio, on your phone
+
+<img src="flasher/img/link.gif" alt="Plug the radio in, scan the code, listen, hold to talk" width="100%">
+
+1. **Open [TA8BMO.exe](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO.exe)** on your PC and plug the radio in with its programming cable. One file, nothing to install.
+2. **Scan the QR code** on the screen with the **[Android app](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO-Link.apk)**. No account, no router settings, no port forwarding.
+3. **Listen and talk from anywhere.** You see the radio's real screen, press its real keys, and the volume-down key is your PTT.
+
+On an iPhone, scan the same code with the camera: it opens in the browser. A second code is **listen-only**, for friends.
+
+The PC program can do more:
+
+- **Channels:** the Web CPS, without internet.
+- **Load firmware:** keeps the file and flashes the radio even when you are offline.
+- **APRS iGate:** the packets your radio hears appear on aprs.fi. Receive only.
+- **Updates itself**, and so does the Android app. Every update is signed.
+
+[Everything about the apps, with questions and answers](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)
+
+> Transmitting remotely is for licensed amateurs, under the rules of your country. Use an **outdoor antenna**: next to the PC, RF drops the USB connection.
+
+## What the radio can do
 
 <table>
 <tr>
-<td align="center"><img src="flasher/img/ab_vfo.png" width="320"><br>A/B: two frequencies at once</td>
-<td align="center"><img src="flasher/img/menu_keypad.png" width="320"><br>Main menu: Keypad</td>
+<td align="center" width="33%"><img src="flasher/img/ab_vfo.png" width="100%"><br><b>A/B dual watch</b><br>two channels at once, now in every mode</td>
+<td align="center" width="33%"><img src="docs/img/sms_inbox.png" width="100%"><br><b>DMR SMS</b><br>inbox, replies, ready-made texts</td>
+<td align="center" width="33%"><img src="docs/img/fox_hunt.png" width="100%"><br><b>Fox hunt</b><br>level, graph, peak and distance</td>
 </tr>
 <tr>
-<td align="center"><img src="flasher/img/menu_dial.png" width="320"><br>Main menu: Dial</td>
-<td align="center"><img src="flasher/img/menu_scale.png" width="320"><br>Main menu: Scale</td>
-</tr>
-<tr>
-<td align="center" colspan="2"><img src="flasher/img/settings.png" width="320"><br>Display options: pick the menu look</td>
+<td align="center"><img src="flasher/img/menu_dial.png" width="100%"><br><b>Menu: Dial</b></td>
+<td align="center"><img src="flasher/img/menu_scale.png" width="100%"><br><b>Menu: Scale</b></td>
+<td align="center"><img src="flasher/img/menu_keypad.png" width="100%"><br><b>Menu: Keypad</b></td>
 </tr>
 </table>
 
-## Supported radios
-
-| Radio | Also sold as | File to choose | Status |
-| --- | --- | --- | --- |
-| TYT MD-UV390 Plus 10W | | **Plus 10W** | ✅ main development radio |
-| TYT MD-UV380 (5W) | Retevis RT3S | **5W** | ✅ users report it works |
-| TYT MD-UV390 (5W, GPS) | Retevis RT3S GPS | **5W** | ✅ users report it works |
-| Baofeng DM-1701 | Retevis RT84 | **DM-1701** | 🧪 in trial (beta), not yet tried on a real radio |
-
-> **Use the right file.** Never flash one model's file on another model. The single-band
-> TYT MD-380 / MD-390 are **not** supported (OpenGD77 does not support them either).
-
-## Why use it
-
-- **Seven modes on one radio:** DMR, FM, P25 Phase 1, YSF (C4FM), NXDN, M17 and D-STAR, set per channel.
-- **A/B dual watch:** two channels or frequencies at once, both on screen.
-- **No software to install:** flash from Chrome or Edge with the [web loader](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html); the DMR codec is added for you.
-- **Web CPS:** read, edit and write the codeplug in the browser, import contacts from RadioID, CSV import/export.
-- **Nine menu languages:** English, Turkish, Spanish, Russian, German, French, Portuguese, Polish and Italian.
-- **APRS:** beacons (also from DMR channels, on their own TX frequency), receive, messages, silent mode.
-- **Tools:** band scope, Near Signal finder, DMR monitor with colour-code scan, RX recorder, fox hunt, 5-Tone, DTMF, Morse.
-- **Link:** leave the radio on a PC at home and listen, see its screen and talk from your phone.
-- **Safe:** TX power, calibration, PA and RF tables are untouched.
-
-## Modes
-
 | Mode | Receive | Transmit | Notes |
 | --- | :---: | :---: | --- |
-| DMR | ✅ | ✅ | Tier II, as in OpenGD77. TG kept per channel |
+| DMR | ✅ | ✅ | Tier II, talkgroup kept per channel, SMS |
 | FM | ✅ | ✅ | 5-Tone, DTMF, CTCSS/DCS |
-| P25 | ✅ | ✅ | Phase 1 (FDMA). Trunk listening is experimental |
-| YSF (C4FM) | ✅ | ✅ | DGID. Receives DN and VW, transmits DN or VW |
-| NXDN | ✅ | ✅ | Talkgroup and RAN |
+| P25 | ✅ | ✅ | Phase 1. Trunk listening is experimental |
+| YSF (C4FM) | ✅ | ✅ | DN and VW, DG-ID, Wires-X page |
+| NXDN | ✅ | ✅ | 4800, and 9600 with half-rate voice |
 | M17 | ✅ | ✅ | Codec2 voice |
-| D-STAR | ✅ | ✅ | Reflector and module, repeater callsign |
+| D-STAR | ✅ | ✅ | Reflector, module, repeater callsign |
+| **ALL** | ✅ | ✅ | Finds the mode by itself; you answer in the mode heard last |
 
-Each channel keeps its own mode and settings. Set the mode on the radio
-(Channel Details) or in the Web CPS.
+- **SSTV:** receives pictures from the space station and other hams, keeps them in a gallery, sends them, and follows Doppler by itself
+- **APRS:** automatic beacons, stations nearby, message box, digipeater
+- **Repeaters nearby**, band scope up to ±5 MHz, Near Signal finder, DMR finder, priority scan, RX recorder, Morse
+- **Your own shortcuts** on SK1, SK2 and the red key, a short introduction at first start, Help in the menu
+- **Nine menu languages:** English, Turkish, Spanish, Russian, German, French, Portuguese, Polish, Italian
+- TX power, calibration, PA and RF tables are **untouched**
 
-## What's new in v2.0.6
+## Supported radios
 
-- **Polish and Italian menus**: nine menu languages in total. Native speakers: corrections are welcome in an issue.
-- **Baofeng DM-1701 / Retevis RT84, in trial**: a file in all nine languages, in the web loader's list.
-- **Microphone gain per digital mode**: P25, YSF, NXDN, M17 and D-STAR each keep their own mic level, also after a power cycle.
-- **Fixes**: no more Turkish text in the other languages (#31, #32), the D-STAR reflector stays on its channel (#31),
-  two likely causes of the A/B DMR+FM problem (#33), the real version on the info page (#1), and a GPS warning
-  in the Web CPS CSV import (#27).
+| Radio | Also sold as | File to choose |
+| --- | --- | --- |
+| TYT MD-UV390 Plus 10W | | **Plus 10W** |
+| TYT MD-UV380 / MD-UV390 (5W) | Retevis RT3S | **5W** |
+| Baofeng DM-1701 | Retevis RT84 | **DM-1701** |
 
-Tested in my simulator, not yet on a real radio: please report how it works for you.
+> **Use the right file.** Never flash one model's file on another model. The single-band TYT MD-380 / MD-390 are **not** supported.
 
-<details>
-<summary><b>Earlier versions (v2.0 to v2.0.5)</b></summary>
+## Flash it in two minutes
 
-### v2.0.5
+Open **[the web loader](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** in Chrome or Edge, or use *Load firmware* in the PC program. You only need the programming cable; the file DMR voice needs is already included.
 
-- DMR talkgroup saved per channel; the `#` key changes the selected channel's TG
-- APRS: no packet sound from the speaker when sending; optional silent APRS receive with a short beep
-- D-STAR transmit audio less harsh
-- M17: the caller shown can update from the stream; Codec2 routines adapted from Codec2-mod
-- YSF: VW transmit can be chosen next to DN
-- DMR Digital Monitor and automatic colour-code scan reworked
-- New installs start with A/B on and the dark screen. Existing settings are not changed
+1. **Update mode:** radio off, cable in, then hold **PTT and the side key just above it** while turning it on. The screen stays blank.
+2. **Pick** the version, your model and the menu language.
+3. Press **Connect radio**, then **Flash firmware**. When it says done, unplug the cable and power-cycle the radio.
 
-### v2.0.4
-
-- **D-STAR transmit audio:** hissing sounds such as "s" and "sh" went out much too loud
-- **A/B with DMR and a hotspot:** less of the beginning of a call is lost
-- **Receive from 360 MHz:** 360-380 MHz is **receive only**. The radio does not transmit there, whatever the settings
-- **NXDN Frk:** a negative value no longer changes the menu look
-- **More free space** in the radio for future features
-
-### v2.0.3
-
-- **D-STAR audio:** the receiver now fits the signal a repeater or hotspot sends (BT 0.35)
-- **Zone and VFO scan:** the scan resumes on its timer after a call again
-- **YSF (C4FM):** receives voice in **VW** (full rate) too; callsign sent the way Yaesu radios expect in DN
-- **DMR finder:** shows calls on both timeslots one after another, and private calls too
-- **D-STAR targets VIS ON and VIS OFF**
-- **Web CPS:** delete many records at once with undo; find invalid frequencies and DMR IDs; D-STAR repeater callsign
-
-### v2.0.2
-
-- **M17:** the receiver needs about 40% less of the processor; a lost voice frame fades out
-- **D-STAR repeaters:** new setting **DST Rptr** (main menu > Radio > Digital Modes)
-- **Timeslot:** one set by hand with the * key no longer carries over to other channels
-- **VFO:** VFO A and VFO B each keep their own mode
-- **Power:** also in main menu > Radio > Radio options. SK2 + Up/Down still works
-- **Web CPS:** zone fixes; old 16-channel zones are converted
-
-### v2.0.1
-
-- **M17:** voice decoding needs far less processor time and can no longer lock up the radio
-- **Voice prompts:** menu names without a recording are silent instead of playing a wrong sound
-- **Safe Pwr-On:** the radio shows "Hold SK1 at start" before it switches off again
-
-### v2.0
-
-- **All Mode:** P25, YSF, NXDN, M17 and D-STAR next to DMR and FM, set per channel
-- **A/B dual watch**, **new look** (Keypad, Dial, Scale), **band scope**, **Near Signal**, **Link**
-- **One menu language per file**, picked in the web loader. Changing the language keeps your channels
-- **APRS:** a separate TX frequency for beacons, also from DMR channels
-
-Everything from v1.2 is still there: 5-Tone ANI and selective call, DTMF, Morse,
-APRS receive and messages, RX recorder, fox hunt, repeater tone test, the built-in manual.
-
-</details>
-
-## Coming in v2.1
-
-- **A/B with all modes:** P25, YSF, NXDN, M17 and D-STAR channels in A/B dual watch, next to FM and DMR
-- **Automatic "ALL" mode:** hear any mode on one frequency, and transmit in the mode heard last
-- **Easier menus:** a help line that says what the keys do on each screen
-- **Web CPS:** colour editor and more checks on imported data
-- **Optimisation:** less processor load and smoother operation
-
-This is the plan, not a promise of a date. Ideas are welcome in the
-[issues](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues).
-
-## Flashing
-
-Open **[the web loader](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** in
-Chrome or Edge on a computer. You only need the programming cable. The MD-9600
-donor that DMR voice needs is already included.
-
-1. **Update mode:** radio off, cable in, then hold **PTT and the side key just above it**
-   while turning it on. The screen stays blank.
-2. **Pick** the version, your model (**Plus 10W**, **5W** or **DM-1701**) and the menu language.
-3. Press **Connect radio**, choose the radio, then **Flash firmware**. When it says
-   done, unplug the cable and power-cycle the radio.
-
-**Windows, once per computer:** the browser reaches the radio through the WinUSB
-driver. With the radio in update mode, download `TA8BMO_Driver_Setup.cmd` from the
-loader page, double-click it, answer "Yes" and choose **1**. It changes only the
-radio in update mode (USB 0483:DF11). Option **2** in the same tool brings back the
-old driver. Linux and macOS need nothing.
-
-The `.bin` files are also on the
-[Releases](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest) page.
-
-## Baofeng DM-1701 / Retevis RT84 (in trial)
-
-> **In trial (beta), errors are possible.** I do not own a DM-1701. The firmware starts and shows its screens in my simulator, but it has not yet been tried on a real DM-1701: receiving, transmitting and the digital modes may be faulty. Back up your original firmware and your codeplug.
-
-From v2.0.6 the DM-1701 is in every release, in all nine menu languages. In the [web loader](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html) choose the version and language and set the model to **Baofeng DM-1701**. For loader mode the OpenGD77 manual says: switch the radio off, hold PTT and the key just above it (SK1), and switch it on; if unsure, check your radio's manual. Please report what works and what does not in an [issue](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues).
+Your channels stay. **On Windows, once per computer:** with the radio in update mode, run `TA8BMO_Driver_Setup.cmd` from the loader page and choose **1**. It changes only the radio in update mode; option **2** brings the old driver back. Linux and macOS need nothing.
 
 ## Web CPS
 
-**[ta8bmo.github.io/OpenGD77-TA8BMO/cps.html](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)**:
-read and write the codeplug in the browser, edit channels, zones and contacts,
-import contacts from RadioID, use CSV. Tick the boxes in a list to delete many records at once. It downloads a backup before every write
-and never touches the calibration. In **Radio settings** you choose how each VFO
-starts: where it was left at power-off, or always on a frequency you set.
+**[Read, edit and write your codeplug in the browser](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html).** Channels, zones, contacts from RadioID, repeater lists, CSV, the radio's colours, SSTV pictures, APRS and shortcut settings. It downloads a backup before every write and never touches the calibration.
 
-## D-STAR through a repeater
+## What's new in v2.1
+
+- **The PC program and the new Android app:** connect with a QR code, no Tailscale, no Python
+- **A/B in every mode**, and the automatic **ALL** mode
+- **SSTV** receive, gallery and transmit; **DMR SMS** with a new set of screens
+- **Automatic APRS**, stations nearby, message box, digipeater, a window when a station is heard
+- **Repeaters nearby** from a list you load in the Web CPS
+- **Key shortcuts**, introduction, Help, a "not saved" notice, priority scan, net reminder, battery page with time left
+- **New screens** for fox hunt and the DMR finder; band scope up to ±5 MHz
+- **D-STAR transmit audio** no longer cuts the low part of the voice; loudness of the digital modes evened out
+- **5-Tone** calls go out at a lower level, so other radios and repeaters should not clip them
+- **Wires-X** page for YSF, **NXDN 9600**, optional **DMR AES-256** (up to four keys, chosen per channel)
+- On 25 December the radio greets you. You can switch it off: Radio > General options
+
+**Changed keys:** on a DMR channel a short press of `*` now writes an SMS; hold `*` to change the timeslot. A long press of the red key in a settings page now drops your changes, as a short one does.
+
+DMR SMS with other brands, the digipeater, Wires-X, NXDN 9600 and AES are brand new: please [tell us how they work for you](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues). Encryption is not allowed on the amateur bands in most countries; using AES is your own responsibility.
+
+Older versions are in the [changelog](CHANGELOG.md).
+
+<details>
+<summary><b>D-STAR through a repeater</b></summary>
 
 1. Main menu > Radio > Digital Modes > **DST Rptr**: choose **Ch. name**, then give the channel the repeater's
    callsign as its name (for example `BI4SVJ`), or type the callsign there. The Web CPS has the same setting
@@ -197,41 +131,22 @@ starts: where it was left at power-off, or always on a frequency you set.
 For your own hotspot leave **DST Rptr** on **Hotspot**. To pick a target (CQ, echo, info, link, unlink, VIS ON, VIS OFF)
 press **#** on a D-STAR channel, then confirm with the green key and press PTT once.
 
-## Phone app (TA8BMO Link)
-
-Leave the radio connected to a PC at home and use it from your phone: listen, see
-its screen, and talk.
-
-- **Android:** `TA8BMO-Link.apk` from Releases (not on the Play Store). The volume key is the PTT.
-- **iPhone:** open the address in Safari and choose **Add to Home Screen**.
-- **From away:** over [Tailscale](https://tailscale.com), with no port forwarding.
-
-> **Use an outdoor (roof) antenna with Link.** You transmit with the USB cable plugged in;
-> with the antenna near the PC, RF drops the USB connection while transmitting.
-
-The step-by-step setup, including Tailscale, is on the
-**[phone page](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)**.
+</details>
 
 ## Known limitations
 
-- I develop on the 10W radio. The 5W file is built from the same code, and users report that it works on the 5W.
-- The DM-1701 file has not been tried on a real radio yet.
-- A/B dual watch works with FM and DMR. The other digital modes in A/B are planned for v2.1.
-- P25 Phase 2 (TDMA) is not supported. Encrypted calls are not played in any mode.
-- P25 trunk listening has only been tested against a simulated system.
-- The official OpenGD77 CPS and older firmware do not know the new channel modes:
-  All Mode channels show up there as DMR. Writing a codeplug from the official CPS
-  also resets the 5-Tone ANI settings. Use the Web CPS for these.
+- A/B listens to its two sides in turn, so the very start of a call can be missed. A side set to ALL or to P25 trunking is not shared: then only the selected side is heard.
+- P25 Phase 2 (TDMA) is not supported.
+- The official OpenGD77 CPS does not know the new channel modes and shows them as DMR. Writing from it also resets the 5-Tone ANI settings. Use the Web CPS.
 
 ## Safety
 
-- TX power, calibration, the PA and the RF tables are untouched. Even so, this is a
-  hobby build: use it at your own risk and keep a backup of your codeplug.
-- Never transmit with the programming cable connected. The one exception is Link, which is
-  made for it: lowest power and an outdoor antenna, as described above.
-- To go back, pick **Classic v1.2** in the loader, or flash the official OpenGD77.
+- This is a hobby build: use it at your own risk and keep a backup of your codeplug.
+- **Never transmit with the programming cable connected.** The one exception is the phone connection, which is made for it: lowest power and an outdoor antenna.
+- To go back, pick an older version in the loader, or flash the official OpenGD77.
 
-## FAQ
+<details>
+<summary><b>Questions and answers</b></summary>
 
 **Does it work on the Retevis RT3S?**
 Yes, the RT3S is the same radio as the TYT MD-UV380: use the **5W** file.
@@ -253,8 +168,13 @@ A channel with its own power in Channel Details keeps that one.
 **How do I reset all settings?**
 Hold SK2 while you switch the radio on. This restores the default settings; your channels, zones and contacts stay.
 
+**Windows warns me about TA8BMO.exe.**
+The program has no paid certificate. Press "More info", then "Run anyway". Its checksum is in `SHA256SUMS.txt` on the release page.
+
 **DMR has no voice.**
 The AMBE codec is missing. Flash with the web loader, which adds it for you.
+
+</details>
 
 ## Credits
 
@@ -280,15 +200,11 @@ of v2.0 and later is not in it.
 
 ## Support
 
-The firmware is free and will stay free. If it helps you, you can
-[☕ buy me a coffee](https://buymeacoffee.com/ta8bmo). A donation is a gift and
-comes with no licence, support or warranty. **A star on GitHub helps too**, and you can
-share the project with your local club, repeater group or on social media.
+The firmware and the programs are free and will stay free. **[⭐ A star](https://github.com/TA8BMO/OpenGD77-TA8BMO)** helps most: on to 1,000. You can also share the project with your club, repeater group or on social media, or [☕ buy me a coffee](https://buymeacoffee.com/ta8bmo). A donation is a gift and comes with no licence, support or warranty.
 
-Bugs and ideas: [open an issue](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues).
-Please write your model (10W, 5W or DM-1701), the firmware version and the mode.
+Bugs and ideas: [open an issue](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues). Please write your model, the firmware version and the mode.
 
-[![Star History Chart](https://api.star-history.com/svg?repos=TA8BMO/OpenGD77-TA8BMO&type=Date)](https://star-history.com/#TA8BMO/OpenGD77-TA8BMO&Date)
+<a href="https://star-history.com/#TA8BMO/OpenGD77-TA8BMO&Date"><img src="https://api.star-history.com/svg?repos=TA8BMO/OpenGD77-TA8BMO&type=Date" alt="Star history" width="70%"></a>
 
 73 de TA8BMO
 
@@ -296,110 +212,77 @@ Please write your model (10W, 5W or DM-1701), the firmware version and the mode.
 
 # Türkçe
 
-**TA8BMO All Mode**: TYT MD-UV380 / MD-UV390, Retevis RT3S ve Baofeng DM-1701 için OpenGD77 tabanlı, ücretsiz bir yazılım.
-**DMR, FM, P25, YSF, NXDN, M17 ve D-STAR tek telsizde.** Tarayıcıdan yüklenir,
-dokuz menü dilinden biri seçilir, kodplug web'den düzenlenir, telsiz telefondan kullanılır.
+**Tek el telsizinde yedi mod. Üstelik tek bir QR koduyla telsizin tamamı telefonunuzda.**
 
-**[⚡ Tarayıcıdan yükle](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** ·
-**[🛠 Web CPS](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)** ·
-**[📱 Telefon uygulaması](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)** ·
-**[📦 Sürümler](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest)**
+TYT MD-UV380 / MD-UV390, Retevis RT3S ve Baofeng DM-1701 için OpenGD77 tabanlı, ücretsiz yazılım: DMR, FM, P25, YSF, NXDN, M17 ve D-STAR.
 
-> ⭐ **Yazılım işinize yaradıysa depoya yıldız verin.** Başka amatörlerin bulmasına yardımcı olur.
+**[⚡ Yazılımı yükle](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** · **[💻 Bilgisayar programı](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO.exe)** · **[📱 Android uygulaması](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO-Link.apk)** · **[🛠 Web CPS](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)**
+
+> ⭐ **Hedefimiz 1.000 yıldız.** Proje işinize yaradıysa sayfanın üstündeki **Star** düğmesine basın. Ücretsizdir ve başka amatörlerin bizi bulmasını sağlar.
+
+### Telsiziniz telefonunuzda
+
+1. Bilgisayarda **[TA8BMO.exe](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO.exe)**'yi açın, telsizi programlama kablosuyla takın. Tek dosya, kurulum yok.
+2. Ekrandaki **QR kodunu [Android uygulamasıyla](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO-Link.apk) okutun.** Hesap, modem ayarı ve port açma gerekmez.
+3. **Nerede olursanız olun dinleyin ve konuşun.** Telsizin gerçek ekranını görür, gerçek tuşlarına basarsınız; ses kısma tuşu PTT olur.
+
+iPhone'da aynı kodu kamerayla okutun, tarayıcıda açılır. İkinci kod **yalnız dinleme** içindir.
+
+Bilgisayar programı ayrıca kodplug düzenler, yazılımı internetsiz de yükler, APRS iGate olur ve kendini günceller. [Ayrıntılar ve sorular](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)
+
+> Uzaktan yayın yalnızca lisanslı amatörler içindir. **Dış anten kullanın:** anten bilgisayara yakınsa RF, USB bağlantısını koparır.
+
+### Telsiz neler yapabiliyor
+
+- **Yedi mod ve ALL:** ALL modu gelen modu kendisi bulur, son duyduğu modda yanıtlarsınız
+- **A/B çift dinleme** artık bütün modlarda
+- **SSTV:** uzay istasyonundan ve amatörlerden gelen resimleri alır, galeriye kaydeder, gönderir, Doppler'i kendisi izler
+- **DMR SMS:** gelen kutusu, yanıt, hazır metinler
+- **APRS:** otomatik konum, yakındaki istasyonlar, mesaj kutusu, tekrarlayıcı (digipeater)
+- **Yakındaki röleler**, ±5 MHz'e kadar band scope, Yakın Sinyal, DMR bulucu, tilki avı, öncelikli tarama, RX kayıt, mors, 5-Ton, DTMF
+- **Kendi kısayollarınız**, ilk açılışta tanıtım, menüde Yardım, dokuz menü dili
+- TX gücüne, kalibrasyona, PA'ya ve RF tablolarına **dokunulmadı**
 
 ### Desteklenen telsizler
 
-| Telsiz | Diğer adı | Seçilecek dosya | Durum |
-| --- | --- | --- | --- |
-| TYT MD-UV390 Plus 10W | | **Plus 10W** | ✅ ana geliştirme telsizi |
-| TYT MD-UV380 (5W) | Retevis RT3S | **5W** | ✅ kullanıcılar çalıştığını bildirdi |
-| TYT MD-UV390 (5W, GPS) | Retevis RT3S GPS | **5W** | ✅ kullanıcılar çalıştığını bildirdi |
-| Baofeng DM-1701 | Retevis RT84 | **DM-1701** | 🧪 deneme aşamasında, gerçek telsizde henüz denenmedi |
+| Telsiz | Diğer adı | Seçilecek dosya |
+| --- | --- | --- |
+| TYT MD-UV390 Plus 10W | | **Plus 10W** |
+| TYT MD-UV380 / MD-UV390 (5W) | Retevis RT3S | **5W** |
+| Baofeng DM-1701 | Retevis RT84 | **DM-1701** |
 
-> **Doğru dosyayı seçin.** Bir modelin dosyasını başka bir modele yüklemeyin. Tek bantlı
-> TYT MD-380 / MD-390 **desteklenmez** (OpenGD77 de desteklemez).
+> **Doğru dosyayı seçin.** Bir modelin dosyasını başka bir modele yüklemeyin. Tek bantlı TYT MD-380 / MD-390 desteklenmez.
 
-### Modlar
+### İki dakikada yükleme
 
-| Mod | Alma | Gönderme | Not |
-| --- | :---: | :---: | --- |
-| DMR | ✅ | ✅ | OpenGD77'deki gibi Tier II. TG kanal başına saklanır |
-| FM | ✅ | ✅ | 5-Ton, DTMF, CTCSS/DCS |
-| P25 | ✅ | ✅ | Phase 1 (FDMA). Trunk dinleme deneysel |
-| YSF (C4FM) | ✅ | ✅ | DGID. DN ve VW alır, DN ya da VW gönderir |
-| NXDN | ✅ | ✅ | TG ve RAN |
-| M17 | ✅ | ✅ | Codec2 ses |
-| D-STAR | ✅ | ✅ | Yansıtıcı, modül ve röle çağrı adı |
+Chrome ya da Edge'de **[web yükleyiciyi](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** açın ya da bilgisayar programındaki *Yazılım yükle* bölümünü kullanın.
 
-Her kanal kendi modunu ve ayarlarını saklar. Mod telsizde (Kanal Ayrıntıları) ya da
-Web CPS'te seçilir.
+1. **Yükleme modu:** telsiz kapalıyken kabloyu takın, **PTT ile hemen üstündeki yan tuşa** basılı tutarak açın. Ekran boş kalır.
+2. Sürümü, modelinizi ve menü dilini **seçin**.
+3. **Telsizi bağla**'ya, sonra **Firmware'i yükle**'ye basın. "Tamamlandı" yazınca kabloyu çıkarıp telsizi kapatıp açın.
 
-### v2.0.6'da yeni
+Kanallarınız silinmez. **Windows'ta bilgisayar başına bir kez:** telsiz yükleme modundayken sayfadaki `TA8BMO_Driver_Setup.cmd` dosyasını çalıştırıp **1**'i seçin.
 
-- **Lehçe ve İtalyanca menüler**: toplam dokuz menü dili.
-- **Baofeng DM-1701 / Retevis RT84, deneme aşamasında**: dokuz dilin hepsinde, web yükleyicinin listesinde.
-- **Dijital mod başına mikrofon kazancı**: P25, YSF, NXDN, M17 ve D-STAR kendi mikrofon seviyesini saklar, telsiz kapatılıp açılınca da kalır.
-- **Düzeltmeler**: diğer dillerde Türkçe yazı kalmadı (#31, #32), D-STAR yansıtıcısı kanalda kalıyor (#31),
-  A/B DMR+FM sorununun iki olası nedeni (#33), bilgi sayfasında doğru sürüm (#1), Web CPS CSV içe aktarımında GPS uyarısı (#27).
+### v2.1'de yeni
 
-Simülatörümde denendi, gerçek telsizde henüz denenmedi: sizde nasıl çalıştığını yazın.
+- **Bilgisayar programı ve yeni Android uygulaması:** QR koduyla bağlantı; Tailscale ve Python gerekmez
+- **A/B'de bütün modlar** ve otomatik **ALL** modu
+- **SSTV** alma, galeri ve gönderme; yeni ekranlarıyla **DMR SMS**
+- **Otomatik APRS**, yakındaki istasyonlar, mesaj kutusu, tekrarlayıcı, istasyon duyulunca pencere
+- Web CPS'ten yüklenen listeyle **yakındaki röleler**
+- **Kısayol tuşları**, tanıtım, Yardım, "Kaydedilmedi" uyarısı, öncelikli tarama, net hatırlatıcı, kalan süreyi gösteren pil sayfası
+- **Tilki avı** ve **DMR bulucu** için yeni ekranlar
+- **D-STAR gönderme sesi** artık sesin alt kısmını kesmiyor; dijital modların ses seviyeleri dengelendi
+- **5-Ton** daha kısık gidiyor; başka telsizlerde ve rölelerde kırpılmaması için
+- YSF için **Wires-X** sayfası, **NXDN 9600**, isteğe bağlı **DMR AES-256** (dört anahtara kadar, kanal başına)
+- 25 Aralık'ta telsiz sizi karşılar. Kapatmak için: Telsiz > Genel Seçenekler > Özel gün
+
+**Değişen tuşlar:** DMR kanalında `*` tuşuna kısa basmak artık SMS yazar, TS değiştirmek için basılı tutun. Ayar sayfasında kırmızıya uzun basmak da artık değişiklikleri geri alır.
+
+Başka marka telsizlerle DMR SMS, tekrarlayıcı, Wires-X, NXDN 9600 ve AES çok yeni: nasıl çalıştığını [bize yazın](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues). Şifreleme çoğu ülkede amatör bantlarda yasaktır; AES kullanmanın sorumluluğu size aittir.
 
 <details>
-<summary><b>Önceki sürümler (v2.0 - v2.0.5)</b></summary>
-
-- **v2.0.5:** DMR TG kanal başına saklanıyor; APRS gönderirken hoparlörden ses yok, isteğe bağlı sessiz APRS alma; daha yumuşak D-STAR gönderme sesi; YSF VW gönderme; yenilenen DMR Dijital Monitör ve renk kodu taraması.
-- **v2.0.4:** D-STAR gönderme sesindeki cızırtı, A/B'de çağrı başı kaybı, 360-380 MHz yalnızca dinleme, NXDN Frk düzeltmesi.
-- **v2.0.3:** röle/hotspot D-STAR alma (BT 0.35), YSF VW alma, DMR bulucu, D-STAR VIS ON/OFF, Web CPS toplu silme.
-- **v2.0.2:** M17 işlemci yükü %40 azaldı, DST Röle ayarı, VFO'lar kendi modunu saklıyor, Güç menüde.
-- **v2.0.1:** M17 kilitlenmesi, sesli okuma, Safe Pwr-On uyarısı.
-- **v2.0:** All Mode, A/B çift dinleme, yeni görünüm, band scope, Yakın Sinyal, Link, dosya başına menü dili, APRS ayrı gönderme frekansı.
-
-v1.2'deki her şey duruyor: 5-Ton ANI ve seçmeli çağrı, DTMF, Mors, APRS alma ve
-mesaj, dinleme kaydı, tilki avı, röle ton testi, telsiz içi kılavuz.
-
-</details>
-
-### v2.1'de gelecekler
-
-- **A/B'de bütün modlar:** FM ve DMR'ın yanında P25, YSF, NXDN, M17 ve D-STAR kanalları
-- **Otomatik "ALL" modu:** tek frekansta her modu duyma, son duyulan modda gönderme
-- **Daha kolay menüler:** her ekranda tuşların ne yaptığını söyleyen bir yardım satırı
-- **Web CPS:** renk düzenleyici ve içe aktarılan verilerde daha fazla denetim
-- **Optimizasyon:** daha az işlemci yükü, daha akıcı çalışma
-
-Bu bir plandır, tarih sözü değildir.
-
-### Yükleme
-
-Bilgisayarda Chrome ya da Edge ile **[web yükleyiciyi](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)**
-açın. Yalnızca programlama kablosu gerekir. DMR ses için gereken MD-9600 dosyası sayfada hazır.
-
-1. **Yükleme modu:** telsiz kapalıyken kabloyu takın, **PTT ile hemen üstündeki yan tuşa** basılı
-   tutarak açın. Ekran boş kalır.
-2. Sürümü, modelinizi (**Plus 10W**, **5W** ya da **DM-1701**) ve menü dilini **seçin**.
-3. **Telsizi bağla**'ya basıp telsizi seçin, sonra **Firmware'i yükle**. "Tamamlandı"
-   yazınca kabloyu çıkarıp telsizi kapatıp açın.
-
-**Windows'ta bilgisayar başına bir kez:** tarayıcı telsize WinUSB sürücüsüyle ulaşır.
-Telsiz yükleme modundayken sayfadan `TA8BMO_Driver_Setup.cmd` dosyasını indirin, çift
-tıklayın, "Evet" deyin ve **1**'i seçin. Yalnızca yükleme modundaki telsize (USB 0483:DF11)
-dokunur. Aynı araçta **2** eski sürücüyü geri getirir. Linux ve macOS'ta gerekmez.
-
-### Baofeng DM-1701 / Retevis RT84 (deneme aşamasında)
-
-> **Deneme aşamasındadır, hatalar olabilir.** Elimde DM-1701 yok. Yazılım simülatörde açılıyor ve ekranları görünüyor, ama gerçek bir DM-1701'de henüz denenmedi: alma, gönderme ve dijital modlar hatalı olabilir. Orijinal yazılımınızı ve kodplug'ınızı yedekleyin.
-
-v2.0.6'dan itibaren DM-1701 her sürümde, dokuz menü dilinin hepsiyle yer alıyor. [Web yükleyicide](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html) sürümü ve dili seçip modeli **Baofeng DM-1701** yapın. Yükleme modu için OpenGD77 kılavuzuna göre: telsizi kapatın, PTT ile hemen üstündeki tuşu (SK1) basılı tutarak açın; emin değilseniz telsizinizin kılavuzuna bakın. Ne çalışıyor ne çalışmıyor, bir [kayıt açarak](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues) bildirin.
-
-### Web CPS
-
-**[ta8bmo.github.io/OpenGD77-TA8BMO/cps.html](https://ta8bmo.github.io/OpenGD77-TA8BMO/cps.html)**:
-kodplug tarayıcıda okunur ve yazılır; kanallar, zonlar ve kişiler düzenlenir, kişiler
-RadioID'den alınır, CSV desteklenir. Listedeki kutuları işaretleyip birçok kaydı birden silebilirsiniz. Her yazmadan önce yedek indirir, kalibrasyona dokunmaz.
-**Telsiz ayarları** sekmesinde her VFO'nun nasıl açılacağı seçilir: kapandığı frekansta ya da
-her açılışta sizin yazdığınız frekansta.
-
-### D-STAR rölesi kullanma
+<summary><b>D-STAR rölesi kullanma</b></summary>
 
 1. Ana menü > Telsiz > Dijital Modlar > **DST Röle**: **Kanal adı** seçip kanala rölenin çağrı adını verin (örneğin
    `BI4SVJ`) ya da çağrı adını orada yazın. Aynı ayar Web CPS'te **Telsiz ayarları** sekmesindedir.
@@ -409,39 +292,16 @@ her açılışta sizin yazdığınız frekansta.
 Kendi hotspot'unuz için **DST Röle** ayarını **Hotspot**'ta bırakın. Hedef seçmek için (CQ, yankı, bilgi, bağlan,
 ayrıl, VIS ON, VIS OFF) D-STAR kanalında **#** tuşuna basın, yeşil tuşla onaylayın ve PTT'ye bir kez basın.
 
-### Telefon uygulaması (TA8BMO Link)
-
-Telsizi evdeki bilgisayara bağlı bırakın; telefondan dinleyin, ekranını görün ve konuşun.
-
-- **Android:** Sürümler sayfasından `TA8BMO-Link.apk` (Play Store'da değil). Ses tuşu PTT'dir.
-- **iPhone:** adresi Safari'de açıp **Ana Ekrana Ekle**'yi seçin.
-- **Dışarıdan:** [Tailscale](https://tailscale.com) ile, modemde port açmadan.
-
-> **Link'i çatıdaki bir dış antenle kullanın.** Yayın USB kablosu takılıyken yapılır; anten
-> bilgisayara yakınsa RF, yayın sırasında USB bağlantısını koparır.
-
-Tailscale dahil adım adım kurulum **[telefon sayfasında](https://ta8bmo.github.io/OpenGD77-TA8BMO/telefon.html)**.
-
-### Bilinen sınırlamalar
-
-- Geliştirmeyi 10W telsizde yapıyorum. 5W dosyası aynı koddan derleniyor; kullanıcılar 5W telsizde çalıştığını bildirdi.
-- DM-1701 dosyası gerçek telsizde henüz denenmedi.
-- A/B çift dinleme FM ve DMR ile çalışır. Diğer dijital modlar A/B'ye v2.1'de gelecek.
-- P25 Phase 2 (TDMA) yok. Şifreli çağrılar hiçbir modda çalınmaz.
-- P25 trunk dinleme yalnızca sanal bir sistemle denendi.
-- Resmi OpenGD77 CPS ve eski firmware yeni kanal modlarını bilmez: All Mode kanalları
-  orada DMR görünür. Resmi CPS ile kodplug yazmak 5-Ton ANI ayarlarını da sıfırlar.
-  Bunlar için Web CPS'i kullanın.
+</details>
 
 ### Güvenlik
 
-- TX gücüne, kalibrasyona, PA'ya ve RF tablolarına dokunulmadı. Yine de hobi amaçlı bir
-  sürüm: risk sizde, kodplug yedeğinizi alın.
-- Programlama kablosu takılıyken asla yayın yapmayın. Tek istisna, bunun için yapılmış Link:
-  en düşük güç ve yukarıda anlatılan dış anten ile.
-- Geri dönmek için yükleyicide **Klasik v1.2**'yi seçin ya da resmi OpenGD77'yi yükleyin.
+- Hobi amaçlı bir sürümdür: risk sizde, kodplug yedeğinizi alın.
+- **Programlama kablosu takılıyken asla yayın yapmayın.** Tek istisna, bunun için yapılmış telefon bağlantısı: en düşük güç ve dış anten.
+- Geri dönmek için yükleyicide eski bir sürümü seçin ya da resmi OpenGD77'yi yükleyin.
 
-### Sık sorulanlar
+<details>
+<summary><b>Sık sorulanlar</b></summary>
 
 **Retevis RT3S'te çalışır mı?**
 Evet, RT3S, TYT MD-UV380 ile aynı telsizdir: **5W** dosyasını seçin.
@@ -465,24 +325,15 @@ Telsizi açarken SK2'yi basılı tutun. Varsayılan ayarlar geri gelir; kanallar
 **DMR'da ses yok.**
 AMBE codec eksik. Web yükleyiciyle yükleyin; codec'i kendisi ekler.
 
-### Teşekkürler ve lisans
+</details>
 
-[OpenGD77](https://www.opengd77.com) tabanlıdır: Kai DG4KLU'nun fikri; Roger VK3KYY,
-Daniel F1RMB, Alex DL4LEX, Colin G4EML ve birçok kişinin emeği. Başlangıç noktam
-[jamarju'nun çatalı](https://github.com/jamarju/opengd77). Üçüncü taraf bileşenler ve
-lisansları [THIRD_PARTY_LICENSES.txt](flasher/THIRD_PARTY_LICENSES.txt) dosyasında.
-OpenGD77 lisansı geçerlidir. **Ticari kullanım yasaktır.** Bu depodaki `opengd77`
-klasöründe v1.2'nin kaynak kodu var; v2.0 ve sonrasınınki yok.
+
 
 ### Destek
 
-Yazılım ücretsiz ve ücretsiz kalacak. İşinize yaradıysa
-[☕ bir kahve ısmarlayabilirsiniz](https://buymeacoffee.com/ta8bmo). Bağış bir hediyedir;
-karşılığında lisans, destek ya da garanti verilmez. **GitHub'da yıldız vermek de destektir**;
-projeyi kulübünüzle, röle grubunuzla ya da sosyal medyada paylaşabilirsiniz.
+Yazılım ve programlar ücretsiz, öyle de kalacak. En büyük destek **[⭐ bir yıldız](https://github.com/TA8BMO/OpenGD77-TA8BMO)**: hedef 1.000. Projeyi kulübünüzle, röle grubunuzla ya da sosyal medyada paylaşabilir, isterseniz [☕ bir kahve ısmarlayabilirsiniz](https://buymeacoffee.com/ta8bmo). Bağış bir hediyedir; karşılığında lisans, destek ya da garanti verilmez.
 
-Hata ve öneriler için [issue açın](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues):
-modelinizi (10W, 5W ya da DM-1701), firmware sürümünü ve modu yazın.
+Hata ve öneriler için [issue açın](https://github.com/TA8BMO/OpenGD77-TA8BMO/issues): modelinizi, yazılım sürümünü ve modu yazın.
 
 73 de TA8BMO
 
@@ -490,60 +341,63 @@ modelinizi (10W, 5W ya da DM-1701), firmware sürümünü ve modu yazın.
 
 # Español
 
-Firmware gratuito basado en OpenGD77 para **TYT MD-UV380 / MD-UV390, Retevis RT3S** y
-**Baofeng DM-1701 / Retevis RT84** (en prueba): **DMR, FM, P25, YSF, NXDN, M17 y D-STAR**,
-doble escucha A/B y menús en español. Se carga desde el navegador con el
-**[cargador web](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome o Edge):
-modo de carga con **PTT + la tecla lateral justo encima** al encender; luego elige versión, modelo
-(Plus 10W, 5W o DM-1701) e idioma. El RT3S usa el archivo 5W. No cargues el archivo de un modelo
-en otro. No se ha tocado la potencia ni la calibración; aun así, úsalo bajo tu responsabilidad y
-nunca transmitas con el cable conectado. Licencia OpenGD77: **prohibido el uso comercial**.
-⭐ Si te resulta útil, dale una estrella al repositorio.
+Firmware gratuito basado en OpenGD77 para TYT MD-UV380 / MD-UV390, Retevis RT3S y Baofeng DM-1701 / Retevis RT84, con menús en español. **DMR, FM, P25, YSF, NXDN, M17, D-STAR.**
+
+- **Tu radio en el teléfono:** [TA8BMO.exe](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO.exe) · [Android APK](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO-Link.apk). Conecta la radio al PC, escanea el código QR y escucha, mira la pantalla y habla desde el móvil. Sin cuenta ni abrir puertos.
+- **[Cargar el firmware desde el navegador](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome / Edge). Enciende la radio con **PTT + la tecla lateral justo encima**, elige versión, modelo e idioma. El RT3S usa el archivo 5W. No cargues el archivo de un modelo en otro.
+
+No se ha tocado la potencia ni la calibración; aun así, úsalo bajo tu responsabilidad. Para transmitir desde el teléfono usa una antena exterior y potencia baja. Licencia OpenGD77: **prohibido el uso comercial**. ⭐ Si te resulta útil, dale una estrella: vamos a por las 1.000.
 
 # Русский
 
-Бесплатная прошивка на основе OpenGD77 для **TYT MD-UV380 / MD-UV390, Retevis RT3S** и
-**Baofeng DM-1701 / Retevis RT84** (тестовая версия): **DMR, FM, P25, YSF, NXDN, M17 и D-STAR**,
-двойной приём A/B и меню на русском. Прошивается из браузера через
-**[веб-загрузчик](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome или Edge):
-режим загрузки — **PTT + боковая кнопка над ней** при включении, затем выберите версию,
-модель (Plus 10W, 5W или DM-1701) и язык. Для RT3S выберите файл 5W. Не загружайте файл одной
-модели в другую. Мощность и калибровка не изменены; всё же используйте на свой риск и не
-передавайте с подключённым кабелем. Лицензия OpenGD77: **коммерческое использование запрещено**.
-⭐ Если прошивка вам полезна, поставьте звезду репозиторию.
+Бесплатная прошивка на основе OpenGD77 для TYT MD-UV380 / MD-UV390, Retevis RT3S и Baofeng DM-1701 / Retevis RT84, меню на русском. **DMR, FM, P25, YSF, NXDN, M17, D-STAR.**
+
+- **Рация в телефоне:** [TA8BMO.exe](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO.exe) · [Android APK](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO-Link.apk). Подключите рацию к компьютеру, отсканируйте QR-код и слушайте, смотрите экран и говорите с телефона. Без учётной записи и настройки роутера.
+- **[Прошить из браузера](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome / Edge). Включите рацию, удерживая **PTT + боковую кнопку над ней**, выберите версию, модель и язык. Для RT3S выберите файл 5W. Не загружайте файл одной модели в другую.
+
+Мощность и калибровка не изменены; используйте на свой риск. Для передачи с телефона нужны наружная антенна и малая мощность. Лицензия OpenGD77: **коммерческое использование запрещено**. ⭐ Если прошивка полезна, поставьте звезду: наша цель 1000.
 
 # Deutsch
 
-Kostenlose Firmware auf Basis von OpenGD77 für **TYT MD-UV380 / MD-UV390, Retevis RT3S** und
-**Baofeng DM-1701 / Retevis RT84** (in Erprobung): **DMR, FM, P25, YSF, NXDN, M17 und D-STAR**,
-A/B-Doppelempfang und Menüs auf Deutsch. Geflasht wird im Browser mit dem
-**[Web-Loader](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome oder Edge):
-Lademodus mit **PTT + der Seitentaste direkt darüber** beim Einschalten, dann Version, Modell
-(Plus 10W, 5W oder DM-1701) und Sprache wählen. Das RT3S nimmt die 5W-Datei. Nie die Datei eines
-Modells in ein anderes laden. Leistung und Kalibrierung sind unverändert; trotzdem auf eigenes
-Risiko, und nie mit angeschlossenem Kabel senden. OpenGD77-Lizenz: **keine kommerzielle Nutzung**.
-⭐ Wenn dir die Firmware hilft, gib dem Repository einen Stern.
+Kostenlose Firmware auf Basis von OpenGD77 für TYT MD-UV380 / MD-UV390, Retevis RT3S und Baofeng DM-1701 / Retevis RT84, mit deutschen Menüs. **DMR, FM, P25, YSF, NXDN, M17, D-STAR.**
+
+- **Dein Funkgerät auf dem Handy:** [TA8BMO.exe](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO.exe) · [Android APK](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO-Link.apk). Gerät an den PC stecken, QR-Code scannen, dann vom Handy aus hören, das Display sehen und sprechen. Ohne Konto und ohne Portfreigabe.
+- **[Im Browser flashen](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome / Edge). Beim Einschalten **PTT + die Seitentaste direkt darüber** halten, dann Version, Modell und Sprache wählen. Das RT3S nimmt die 5W-Datei. Nie die Datei eines Modells in ein anderes laden.
+
+Leistung und Kalibrierung sind unverändert; Nutzung auf eigenes Risiko. Zum Senden vom Handy eine Außenantenne und kleine Leistung verwenden. OpenGD77-Lizenz: **keine kommerzielle Nutzung**. ⭐ Wenn es dir hilft, gib uns einen Stern: Ziel sind 1.000.
+
+# Français
+
+Firmware gratuit basé sur OpenGD77 pour TYT MD-UV380 / MD-UV390, Retevis RT3S et Baofeng DM-1701 / Retevis RT84, avec menus en français. **DMR, FM, P25, YSF, NXDN, M17, D-STAR.**
+
+- **Votre radio sur le téléphone :** [TA8BMO.exe](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO.exe) · [Android APK](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO-Link.apk). Branchez la radio au PC, scannez le code QR, puis écoutez, voyez l’écran et parlez depuis le téléphone. Sans compte ni ouverture de port.
+- **[Flasher depuis le navigateur](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome / Edge). Allumez la radio en tenant **PTT + la touche latérale juste au-dessus**, puis choisissez version, modèle et langue. Le RT3S utilise le fichier 5W. Ne chargez jamais le fichier d’un modèle sur un autre.
+
+La puissance et la calibration ne sont pas modifiées ; utilisation à vos risques. Pour émettre depuis le téléphone, antenne extérieure et faible puissance. Licence OpenGD77 : **usage commercial interdit**. ⭐ Si le projet vous est utile, mettez une étoile : objectif 1 000.
+
+# Português
+
+Firmware gratuito baseado no OpenGD77 para TYT MD-UV380 / MD-UV390, Retevis RT3S e Baofeng DM-1701 / Retevis RT84, com menus em português. **DMR, FM, P25, YSF, NXDN, M17, D-STAR.**
+
+- **O seu rádio no telemóvel:** [TA8BMO.exe](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO.exe) · [Android APK](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO-Link.apk). Ligue o rádio ao PC, leia o código QR e ouça, veja o ecrã e fale a partir do telemóvel. Sem conta e sem abrir portas.
+- **[Gravar a partir do navegador](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome / Edge). Ligue o rádio com **PTT + a tecla lateral logo acima**, depois escolha versão, modelo e idioma. O RT3S usa o ficheiro 5W. Nunca grave o ficheiro de um modelo noutro.
+
+A potência e a calibração não foram alteradas; use por sua conta e risco. Para transmitir do telemóvel, use antena exterior e baixa potência. Licença OpenGD77: **uso comercial proibido**. ⭐ Se for útil, deixe uma estrela: a meta são 1.000.
 
 # Polski
 
-Darmowy firmware oparty na OpenGD77 dla **TYT MD-UV380 / MD-UV390, Retevis RT3S** oraz
-**Baofeng DM-1701 / Retevis RT84** (w fazie testów): **DMR, FM, P25, YSF, NXDN, M17 i D-STAR**,
-podwójny nasłuch A/B i menu po polsku. Wgrywa się go z przeglądarki przez
-**[ładowarkę internetową](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome lub Edge):
-tryb wgrywania to **PTT + boczny przycisk tuż nad nim** przy włączaniu, potem wybierz wersję,
-model (Plus 10W, 5W lub DM-1701) i język. RT3S używa pliku 5W. Nie wgrywaj pliku jednego modelu
-do innego. Moc i kalibracja nie zostały zmienione; mimo to używasz na własne ryzyko i nigdy nie
-nadawaj z podłączonym kablem. Licencja OpenGD77: **zakaz użytku komercyjnego**.
-⭐ Jeśli firmware jest przydatny, daj repozytorium gwiazdkę.
+Darmowy firmware oparty na OpenGD77 dla TYT MD-UV380 / MD-UV390, Retevis RT3S oraz Baofeng DM-1701 / Retevis RT84, z menu po polsku. **DMR, FM, P25, YSF, NXDN, M17, D-STAR.**
+
+- **Twoje radio w telefonie:** [TA8BMO.exe](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO.exe) · [Android APK](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO-Link.apk). Podłącz radio do komputera, zeskanuj kod QR i słuchaj, patrz na ekran i mów z telefonu. Bez konta i bez otwierania portów.
+- **[Wgraj z przeglądarki](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome / Edge). Włącz radio, trzymając **PTT + boczny przycisk tuż nad nim**, potem wybierz wersję, model i język. RT3S używa pliku 5W. Nie wgrywaj pliku jednego modelu do innego.
+
+Moc i kalibracja nie zostały zmienione; używasz na własne ryzyko. Do nadawania z telefonu użyj anteny zewnętrznej i małej mocy. Licencja OpenGD77: **zakaz użytku komercyjnego**. ⭐ Jeśli projekt jest przydatny, daj gwiazdkę: cel to 1000.
 
 # Italiano
 
-Firmware gratuito basato su OpenGD77 per **TYT MD-UV380 / MD-UV390, Retevis RT3S** e
-**Baofeng DM-1701 / Retevis RT84** (in prova): **DMR, FM, P25, YSF, NXDN, M17 e D-STAR**,
-doppio ascolto A/B e menu in italiano. Si carica dal browser con il
-**[caricatore web](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome o Edge):
-modalità di caricamento con **PTT + il tasto laterale appena sopra** all'accensione, poi scegli
-versione, modello (Plus 10W, 5W o DM-1701) e lingua. L'RT3S usa il file 5W. Non caricare il file
-di un modello su un altro. Potenza e calibrazione non sono state toccate; comunque lo usi a tuo
-rischio e non trasmettere mai con il cavo collegato. Licenza OpenGD77: **vietato l'uso commerciale**.
-⭐ Se il firmware ti è utile, lascia una stella al repository.
+Firmware gratuito basato su OpenGD77 per TYT MD-UV380 / MD-UV390, Retevis RT3S e Baofeng DM-1701 / Retevis RT84, con menu in italiano. **DMR, FM, P25, YSF, NXDN, M17, D-STAR.**
+
+- **La tua radio sul telefono:** [TA8BMO.exe](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO.exe) · [Android APK](https://github.com/TA8BMO/OpenGD77-TA8BMO/releases/latest/download/TA8BMO-Link.apk). Collega la radio al PC, inquadra il codice QR e ascolta, guarda lo schermo e parla dal telefono. Senza account e senza aprire porte.
+- **[Carica dal browser](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html)** (Chrome / Edge). Accendi la radio tenendo **PTT + il tasto laterale appena sopra**, poi scegli versione, modello e lingua. L’RT3S usa il file 5W. Non caricare il file di un modello su un altro.
+
+Potenza e calibrazione non sono state toccate; lo usi a tuo rischio. Per trasmettere dal telefono usa un’antenna esterna e bassa potenza. Licenza OpenGD77: **vietato l’uso commerciale**. ⭐ Se ti è utile, lascia una stella: puntiamo a 1.000.

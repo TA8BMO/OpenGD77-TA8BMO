@@ -8,16 +8,18 @@ const TEXT = {
     versionTitle: 'Firmware sürümü',
     versionLoading: 'Sürümler yükleniyor…',
     versionLatest: 'en yeni',
+    versionStable: 'Kararlı sürümler',
+    versionTrial: 'Deneme sürümleri',
+    trialShow: 'Deneme sürümlerini de göster',
+    trialWarn: 'Bu bir deneme sürümü: yeni özellikler herkese açılmadan önce denensin diye burada. Hatalar olabilir. Beğenmezseniz listeden kararlı sürümü seçip aynı yolla geri yükleyebilirsiniz.',
     versionPublished: 'Yayın tarihi: {date} · ',
     versionNotes: 'sürüm notları',
     versionLoadFailed: 'Sürüm listesi alınamadı. Sayfayı yenileyin.',
     modelTitle: 'Telsiz modeli',
     model10WHint: 'Plus, 10 W çıkış',
     model5WHint: 'Standart, 5 W çıkış',
-    modelDm1701Hint: 'Deneme aşamasında (RT84, DM-1701 ailesi)',
-    dmTestTitle: 'Baofeng DM-1701 (deneme aşamasında)',
-    dmTestWarn: 'DM-1701 yazılımı deneme aşamasındadır, hatalar olabilir. Geliştiricinin DM-1701\'i yok: simülatörde açılıyor ama gerçek bir DM-1701\'de henüz denenmedi. Alma, gönderme ve dijital modlar hatalı olabilir. Orijinal yazılımınızı ve kodplug\'ınızı yedekleyin.',
-    dmTestBody: 'Sürümü ve menü dilini seçip modeli <strong>Baofeng DM-1701</strong> yapın; dosya listeden gelir. Yükleme modu için OpenGD77 kılavuzuna göre telsizi kapatın, PTT ile hemen üstündeki tuşu (SK1) birlikte basılı tutarak açın; emin değilseniz telsizinizin kılavuzuna bakın. Ne çalışıyor ne çalışmıyor, <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO/issues" target="_blank" rel="noopener">GitHub\'da bildirirseniz</a> sevinirim.',
+    modelDm1701Hint: 'Retevis RT84 ile aynı telsiz',
+    dmTestBody: '<strong>DM-1701 / RT84 yükleme modu:</strong> telsizi kapatın, PTT ile hemen üstündeki tuşu (SK1) birlikte basılı tutarak açın.',
     modelWarning: 'Bir modelin dosyasını asla diğer modele yüklemeyin. Telsizinizin kutusundan veya arka etiketinden modeli kontrol edin. Sayfa, dosyanın içinde model adını da ayrıca denetler.',
     donorIncluded: 'DMR ses kodeği için gereken MD-9600 donör dosyası (MD9600-CSV(2571V5)-V26.45.bin) sayfada hazır gelir ve otomatik eklenir.',
     dfuTitle: 'Telsizi yükleme (DFU) moduna alın',
@@ -42,7 +44,7 @@ const TEXT = {
     customBtn: 'Kendi dosyamı seç…',
     customClear: 'Listeye dön',
     customHint: 'İsterseniz kendi derlediğiniz ya da başka bir yerden aldığınız OpenGD77 tabanlı MD-UV380 / MD-UV390 dosyasını (ham .bin) yükleyebilirsiniz. Dosya sizin bilgisayarınızda kalır, hiçbir yere gönderilmez. Dosyanın içindeki model adı yine denetlenir, TYT\'nin orijinal firmware\'i reddedilir; ama dosyanın başka bir işe yarayıp yaramadığını sayfa bilemez, sorumluluk sizdedir.',
-    customChosen: 'Kendi dosyanız seçildi: {name} ({size} bayt)\nSHA-256: {hash}\nSürüm listesi yerine bu dosya yüklenecek. Telsiz modelini yukarıdan seçin.',
+    customChosen: 'Kendi dosyanız seçildi: {name} ({size} bayt)\nSHA-256: {hash}\nSürüm listesi yerine bu dosya yüklenecek. Telsiz modelini 2. adımda seçin.',
     err_customRead: 'Dosya okunamadı.',
     needVersion: 'Önce bir sürüm seçin.',
     needModel: 'Önce telsiz modelini seçin.',
@@ -59,7 +61,7 @@ const TEXT = {
     erasing: 'Siliniyor: {done}/{total} bölüm',
     writing: 'Yazılıyor: {pct}%',
     dryRunDone: 'Deneme imajı indirildi: {name} ({size} bayt)\nSHA-256: {hash}',
-    flashDone: 'Tamamlandı. Kabloyu çıkarabilir ve telsizi kapatıp açabilirsiniz.',
+    flashDone: 'Tamamlandı. Kabloyu çıkarabilir ve telsizi kapatıp açabilirsiniz. Ekran karanlık kalırsa yanlış model seçilmiştir: göndermeyin (PTT), doğru modeli seçip yeniden yükleyin.',
     leaveWarning: 'Yükleme sürüyor. Sayfadan çıkmayın.',
     err_donorHash: 'Donör dosyası bozuk indi (SHA-256 eşleşmedi). Sayfayı yenileyip tekrar deneyin.',
     err_officialFirmware: 'Bu dosya TYT\'nin orijinal firmware\'i, yüklenemez.',
@@ -73,6 +75,7 @@ const TEXT = {
     err_notTytBootloader: 'Bağlanan aygıt TYT yükleme modunda değil ({detail}). Yükleme yapılmadı.',
     err_dfuFailed: 'Telsiz komutu reddetti: {detail}. Telsizi kapatıp yeniden yükleme moduna alın ve tekrar deneyin.',
     err_unknown: 'Beklenmeyen hata: {detail}',
+    supportDone: 'Telsiziniz hazır. Beğendiyseniz GitHub\'da bir yıldız ya da bir kahve, sonraki sürüme en büyük destek olur.',
     supportText: 'Yazılım ücretsiz ve hep ücretsiz kalacak. İşinize yaradıysa bir kahve ısmarlayabilirsiniz; bağış bir hediyedir, karşılığında lisans, destek ya da garanti verilmez.',
     footer: 'TA8BMO All Mode (OpenGD77 tabanlı) · <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO">GitHub</a> · Kendi sorumluluğunuzda kullanın.'
   },
@@ -83,16 +86,18 @@ const TEXT = {
     versionTitle: 'Firmware version',
     versionLoading: 'Loading versions…',
     versionLatest: 'latest',
+    versionStable: 'Stable versions',
+    versionTrial: 'Trial versions',
+    trialShow: 'Show trial versions too',
+    trialWarn: 'This is a trial version, here so that new features can be tried before everybody gets them. It may have errors. If you do not like it, choose the stable version in the list and flash it the same way.',
     versionPublished: 'Released: {date} · ',
     versionNotes: 'release notes',
     versionLoadFailed: 'Could not load the version list. Reload the page.',
     modelTitle: 'Radio model',
     model10WHint: 'Plus, 10 W output',
     model5WHint: 'Standard, 5 W output',
-    modelDm1701Hint: 'In trial (beta), the RT84 / DM-1701 family',
-    dmTestTitle: 'Baofeng DM-1701 (in trial)',
-    dmTestWarn: 'The DM-1701 firmware is in trial (beta) and may have errors. The developer does not own a DM-1701: it starts in the simulator but has not yet been tried on a real DM-1701. Receiving, transmitting and the digital modes may be faulty. Back up your original firmware and your codeplug.',
-    dmTestBody: 'Choose the version and menu language and set the model to <strong>Baofeng DM-1701</strong>; the file comes from the list. For loader mode, the OpenGD77 manual says: switch the radio off, then hold PTT and the key just above it (SK1) while switching it on; if unsure, check your radio\'s manual. Please <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO/issues" target="_blank" rel="noopener">report on GitHub</a> what works and what does not.',
+    modelDm1701Hint: 'The same radio as the Retevis RT84',
+    dmTestBody: '<strong>DM-1701 / RT84 loader mode:</strong> switch the radio off, then hold PTT and the key just above it (SK1) while switching it on.',
     modelWarning: 'Never flash one model\'s file onto the other model. Check the model on the box or the label on the back of your radio. The page also checks the model name inside the file.',
     donorIncluded: 'The MD-9600 donor file needed for the DMR voice codec (MD9600-CSV(2571V5)-V26.45.bin) is included and added automatically.',
     dfuTitle: 'Put the radio in loader (DFU) mode',
@@ -117,7 +122,7 @@ const TEXT = {
     customBtn: 'Choose my own file…',
     customClear: 'Back to the list',
     customHint: 'You can also flash your own OpenGD77-based MD-UV380 / MD-UV390 file (a raw .bin), built by you or from somewhere else. The file stays on your computer and is not uploaded. The model name inside the file is still checked and TYT\'s original firmware is refused, but the page cannot know whether the file is any good: that is your responsibility.',
-    customChosen: 'Your own file is selected: {name} ({size} bytes)\nSHA-256: {hash}\nThis file is flashed instead of a version from the list. Choose the radio model above.',
+    customChosen: 'Your own file is selected: {name} ({size} bytes)\nSHA-256: {hash}\nThis file is flashed instead of a version from the list. Choose the radio model in step 2.',
     err_customRead: 'The file could not be read.',
     needVersion: 'Choose a version first.',
     needModel: 'Choose the radio model first.',
@@ -134,7 +139,7 @@ const TEXT = {
     erasing: 'Erasing: {done}/{total} sectors',
     writing: 'Writing: {pct}%',
     dryRunDone: 'Dry-run image downloaded: {name} ({size} bytes)\nSHA-256: {hash}',
-    flashDone: 'Done. You can unplug the cable and power-cycle the radio.',
+    flashDone: 'Done. You can unplug the cable and power-cycle the radio. If the screen stays dark, the wrong model was chosen: do not transmit (PTT), choose the right one and load again.',
     leaveWarning: 'Flashing in progress. Do not leave the page.',
     err_donorHash: 'The donor file arrived corrupt (SHA-256 mismatch). Reload the page and try again.',
     err_officialFirmware: 'This file is TYT\'s original firmware and cannot be flashed here.',
@@ -148,6 +153,7 @@ const TEXT = {
     err_notTytBootloader: 'The connected device is not in TYT loader mode ({detail}). Nothing was flashed.',
     err_dfuFailed: 'The radio rejected a command: {detail}. Turn it off, put it back in loader mode and try again.',
     err_unknown: 'Unexpected error: {detail}',
+    supportDone: 'Your radio is ready. If you like it, a star on GitHub or a coffee is the best help for the next version.',
     supportText: 'The firmware is free and always will be. If it has been useful, you can buy me a coffee; a donation is a gift and buys no license, support or warranty.',
     footer: 'TA8BMO All Mode (based on OpenGD77) · <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO">GitHub</a> · Use at your own risk.'
   }
@@ -155,7 +161,7 @@ const TEXT = {
 
 const $ = id => document.getElementById(id);
 const DONOR_PATH = 'donor/MD9600-CSV-2571V5-V26.45.bin';
-const state = { lang: 'en', releases: [], donor: null, dfu: null, connectMsg: null, radioLang: null, custom: null };
+const state = { lang: 'en', releases: [], trials: [], donor: null, dfu: null, connectMsg: null, radioLang: null, custom: null };
 
 function t(key, vars = {}) {
   const s = TEXT[state.lang][key] ?? TEXT.tr[key] ?? key;
@@ -203,25 +209,44 @@ async function loadVersions() {
   try {
     const res = await fetch('firmware/index.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(res.status);
-    state.releases = (await res.json()).releases;
+    const list = await res.json();
+    state.releases = list.releases;
+    state.trials = list.trials || [];
   } catch (e) {
     state.releases = [];
+    state.trials = [];
   }
+  // yukleyici.html#deneme: a link for the people who try them
+  if (/^#(deneme|trial)$/.test(location.hash) && state.trials.length) $('trialShow').checked = true;
   renderVersions();
 }
 
 function renderVersions() {
   const sel = $('version');
   const prev = sel.value;
+  const trials = $('trialShow').checked ? state.trials : [];
+  $('trialPick').hidden = state.trials.length === 0;
   sel.textContent = '';
-  state.releases.forEach((rel, i) => {
+  const add = (box, rel, note) => {
     const opt = document.createElement('option');
     opt.value = rel.tag;
     const edition = parseInt(rel.tag.replace(/^v/, ''), 10) >= 2 ? t('editionAllMode') : t('editionClassic');
-    opt.textContent = `${rel.tag} · ${edition}` + (i === 0 ? ` (${t('versionLatest')})` : '');
-    sel.appendChild(opt);
-  });
-  if (prev && state.releases.some(r => r.tag === prev)) sel.value = prev;
+    opt.textContent = `${rel.tag} · ${edition}${note}`;
+    box.appendChild(opt);
+  };
+  const group = label => {
+    if (!trials.length) return sel;
+    const box = document.createElement('optgroup');
+    box.label = label;
+    return sel.appendChild(box);
+  };
+  const stable = group(t('versionStable'));
+  state.releases.forEach((rel, i) => add(stable, rel, i === 0 ? ` (${t('versionLatest')})` : ''));
+  if (trials.length) {
+    const box = group(t('versionTrial'));
+    trials.forEach(rel => add(box, rel, ''));
+  }
+  if (prev && [...state.releases, ...trials].some(r => r.tag === prev)) sel.value = prev;
   renderVersionInfo();
   renderLangs();
   renderCustom();
@@ -267,6 +292,7 @@ function assetFor(rel, model) {
 function renderVersionInfo() {
   const info = $('versionInfo');
   const rel = selectedRelease();
+  $('trialWarn').hidden = !!state.custom || !state.trials.includes(rel);
   if (!rel) {
     info.textContent = t('versionLoadFailed');
     return;
@@ -280,7 +306,7 @@ function renderVersionInfo() {
   info.appendChild(a);
 }
 
-const selectedRelease = () => state.releases.find(r => r.tag === $('version').value);
+const selectedRelease = () => [...state.releases, ...state.trials].find(r => r.tag === $('version').value);
 const selectedModel = () => document.querySelector('input[name="model"]:checked')?.value;
 
 // ---- The user's own file ----
@@ -291,6 +317,7 @@ function renderCustom() {
   $('customClear').hidden = !c;
   if (c) $('customInfo').textContent = t('customChosen', { name: c.name, size: c.bytes.length, hash: c.hash });
   $('versionInfo').hidden = !!c;
+  if (c) $('trialWarn').hidden = true;
   // The DM-1701: with the user's own file, or when the chosen version has DM-1701 files.
   $('modelDm1701').hidden = !(c || releaseHasDm1701(selectedRelease()));
   const dm = document.querySelector('input[name="model"][value="DM1701"]');
@@ -484,6 +511,8 @@ async function runFlash() {
       else progress(t('writing', { pct: Math.floor(100 * done / total) }), 0.05 + 0.95 * done / total);
     });
     showResult('ok', t('flashDone'));
+    $('supportLine').dataset.i18n = 'supportDone';
+    $('supportLine').textContent = t('supportDone');
   } catch (e) {
     showError(e);
   } finally {
@@ -519,6 +548,7 @@ function init() {
 
   document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
   $('version').addEventListener('change', () => { clearCustom(); renderVersionInfo(); renderLangs(); });
+  $('trialShow').addEventListener('change', renderVersions);
   $('customBtn').addEventListener('click', () => $('customFile').click());
   $('customFile').addEventListener('change', onCustomFile);
   $('customClear').addEventListener('click', () => { clearCustom(); renderVersionInfo(); renderLangs(); });
@@ -527,7 +557,7 @@ function init() {
   if ('usb' in navigator) navigator.usb.addEventListener('disconnect', onUsbDisconnect);
   $('dryRunBtn').addEventListener('click', runDryRun);
   // Switching model means the model has to be confirmed again.
-  document.querySelectorAll('input[name="model"]').forEach(r => r.addEventListener('change', () => { $('confirmModel').checked = false; }));
+  document.querySelectorAll('input[name="model"]').forEach(r => r.addEventListener('change', () => { $('confirmModel').checked = false; $('dmTest').hidden = r.value !== 'DM1701'; }));
   // Remember the menu language, so it survives a look at an older version.
   $('langs').addEventListener('change', () => { state.radioLang = selectedRadioLang(); });
 

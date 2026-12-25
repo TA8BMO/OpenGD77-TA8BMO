@@ -22,14 +22,55 @@ const DSTAR_RPT = { AT: 0x6120, LENGTH: 16, MAGIC: 0x31525444 }; // "DTR1", call
 const DSTAR_RPT_PIECE = [DSTAR_RPT.AT, DSTAR_RPT.LENGTH, AREA.EEPROM, DSTAR_RPT.AT];
 const CODEPLUG_READ_MAP = [...CODEPLUG_MAP.slice(0, 2), DSTAR_RPT_PIECE, ...CODEPLUG_MAP.slice(2)]; // same 4 KB sector as LUCZ
 
-function crc16Ccitt(bytes) {
+// The records of the v2.1 firmware's settings, in the same sector, which the official CPS does not use either. crc: where
+// its checksum is and the polynomial (digModes.c has another one than the rest); without one, only the mark at the
+// start is looked at here, the radio checks the rest. A radio says it has them with CPS_FEATURE_NEW_SETTINGS.
+const NEW_SETTINGS = {
+  modes: { at: 0x6100, length: 28, magic: 'TGM1', crc: [14, 0x1021] },    // digModes_t: the talk groups and codes of the digital modes
+  mic: { at: 0x6130, length: 12, magic: 'MIC1', crc: [10, 0x1021] },      // digMic_t
+  keys: { at: 0x6140, length: 16, magic: 'KEY1', crc: [14, 0x1021] },     // digKeys_t
+  auto: { at: 0x6160, length: 20, magic: 'AAP1', crc: [18, 0x5935] },     // autoRecord_t (aprsAuto.c)
+  keep: { at: 0x6190, length: 8, magic: 'TGK1', crc: [6, 0x1021] },       // digKeep_t
+  sstv: { at: 0x61A0, length: 12, magic: 'SST1' },                        // uiSstv.c, and the two below
+  battery: { at: 0x61B0, length: 12, magic: 'BAT1', crc: [10, 0x5935] },  // btRecord_t (batteryTime.c)
+  net: { at: 0x61C0, length: 40, magic: 'NET1', crc: [38, 0x5935] },      // netRecord_t (netReminder.c)
+  sstvOwn: { at: 0x61F0, length: 56, magic: 'SSF1' },
+  sstvSend: { at: 0x6228, length: 16, magic: 'SSX2' },
+  priority: { at: 0x6238, length: 12, magic: 'SPR1', crc: [10, 0x5935] }, // spRecord_t (scanPriority.c)
+  digi: { at: 0x6248, length: 140, magic: 'ADG1', crc: [138, 0x5935] },   // digiRecord_t (aprsDigi.c)
+};
+const CPS_FEATURE_NEW_SETTINGS = 0x4000;
+const CPS_FEATURE_10W = 0x2000; // the MD-UV390 Plus 10W, from v2.1 on: its radio type is that of the 5 W models
+const newSettingsPiece = (r) => [r.at, r.length, AREA.EEPROM, r.at];
+
+function crc16(bytes, polynomial) {
   let crc = 0xFFFF;
   for (const b of bytes) {
     crc ^= b << 8;
-    for (let i = 0; i < 8; i++) crc = ((crc & 0x8000) ? (crc << 1) ^ 0x1021 : crc << 1) & 0xFFFF;
+    for (let i = 0; i < 8; i++) crc = ((crc & 0x8000) ? (crc << 1) ^ polynomial : crc << 1) & 0xFFFF;
   }
   return crc;
 }
+
+// The record's bytes, or null when the image has none that is good
+function newSettingsRecord(image, key) {
+  const r = NEW_SETTINGS[key], rec = image.slice(r.at, r.at + r.length);
+  if (String.fromCharCode(...rec.subarray(0, 4)) !== r.magic) return null;
+  if (r.crc && (rec[r.crc[0]] | (rec[r.crc[0] + 1] << 8)) !== crc16(rec.subarray(0, r.crc[0]), r.crc[1])) return null;
+  return rec;
+}
+
+function writeNewSettingsRecord(image, key, rec) {
+  const r = NEW_SETTINGS[key];
+  for (let i = 0; i < 4; i++) rec[i] = r.magic.charCodeAt(i);
+  const crc = crc16(rec.subarray(0, r.crc[0]), r.crc[1]);
+  rec[r.crc[0]] = crc & 0xFF; rec[r.crc[0] + 1] = crc >> 8;
+  image.set(rec, r.at);
+}
+
+const imageHasNewSettings = (image) => Object.keys(NEW_SETTINGS).some((key) => newSettingsRecord(image, key));
+
+function crc16Ccitt(bytes) { return crc16(bytes, 0x1021); }
 
 // { mode: 0 own callsign / 1 channel name / 2 call, call }, or null when the image has no valid record
 function readDstarRpt(image) {
@@ -46,19 +87,33 @@ function writeDstarRpt(image, rpt) {
   dv.setUint32(0, DSTAR_RPT.MAGIC, true);
   for (let i = 0; i < Math.min(rpt.call.length, 7); i++) rec[4 + i] = rpt.call.charCodeAt(i);
   rec[12] = rpt.mode;
+  if (readDstarRpt(image)) rec[13] = image[DSTAR_RPT.AT + 13]; // YSF's and NXDN's options in the radio's menu: as they are
   dv.setUint16(14, crc16Ccitt(rec.subarray(0, 14)), true);
   image.set(rec, DSTAR_RPT.AT);
 }
 
-function codeplugWriteMap(image) { return readDstarRpt(image) ? CODEPLUG_READ_MAP : CODEPLUG_MAP; }
+// The pieces to write. newSettings: the radio has the v2.1 settings; then each record that the image has, too.
+// all: a backup going back to its own radio, so also the records it did not have (0xFF: never set).
+function codeplugWriteMap(image, newSettings = false, all = false) {
+  const map = (readDstarRpt(image) || all) ? [...CODEPLUG_READ_MAP] : [...CODEPLUG_MAP];
+  if (newSettings) {
+    const pieces = Object.keys(NEW_SETTINGS).filter((key) => all || newSettingsRecord(image, key)).map((key) => newSettingsPiece(NEW_SETTINGS[key]));
+    // In the order of their places: all of one sector together
+    map.splice(2, 0, ...pieces);
+    const at = map.slice(2).findIndex((m) => m[2] !== AREA.EEPROM);
+    map.splice(2, at, ...map.slice(2, 2 + at).sort((a, b) => a[0] - b[0]));
+  }
+  return map;
+}
 
 const mapTotal = (map) => map.reduce((n, m) => n + m[1], 0);
 
-async function readCodeplug(link, progress) {
+async function readCodeplug(link, progress, newSettings = false) {
   const image = new Uint8Array(CODEPLUG_SIZE).fill(0xFF);
   let done = 0;
-  const total = mapTotal(CODEPLUG_READ_MAP);
-  for (const [offset, length, area, address] of CODEPLUG_READ_MAP) {
+  const map = codeplugWriteMap(image, newSettings, true);
+  const total = mapTotal(map);
+  for (const [offset, length, area, address] of map) {
     const data = await link.read(area, address, length, (n) => {
       done += n;
       if (progress) progress(done, total);
@@ -66,6 +121,7 @@ async function readCodeplug(link, progress) {
     image.set(data, offset);
   }
   if (!readDstarRpt(image)) image.fill(0xFF, DSTAR_RPT.AT, DSTAR_RPT.AT + DSTAR_RPT.LENGTH); // never set on this radio
+  for (const [key, r] of Object.entries(NEW_SETTINGS)) if (!newSettingsRecord(image, key)) image.fill(0xFF, r.at, r.at + r.length);
   // The official CPS writes this signature at the start of its files (bytes not read from the radio).
   for (let i = 0; i < 7; i++) image[i] = 'MD-760P'.charCodeAt(i);
   return image;
@@ -80,9 +136,9 @@ const CALIBRATION_START = 0x10000, CALIBRATION_END = 0x11000;
 const WRITE_CHUNK = 48;
 const WRITE_ATTEMPTS = 4;
 
-async function writeCodeplug(link, image, progress) {
+async function writeCodeplug(link, image, progress, map = codeplugWriteMap(image)) {
   if (image.length !== CODEPLUG_SIZE) throw new LinkError('badImage');
-  const map = codeplugWriteMap(image), total = mapTotal(map);
+  const total = mapTotal(map);
   for (const [, length, , address] of map) {
     if (address < CALIBRATION_END && (address + length) > CALIBRATION_START) throw new LinkError('calibrationGuard');
   }
@@ -168,9 +224,9 @@ function codeplugProblem(image, deep = true) {
 }
 
 // Returns the file offsets that differ (empty = verified).
-function compareForVerify(written, readBack) {
+function compareForVerify(written, readBack, map = codeplugWriteMap(written)) {
   const bad = [];
-  for (const [offset, length] of codeplugWriteMap(written)) {
+  for (const [offset, length] of map) {
     for (let i = offset; i < offset + length; i++) {
       if (written[i] === readBack[i]) continue;
       if (VERIFY_SKIP.some(([a, b]) => i >= a && i < b)) continue;

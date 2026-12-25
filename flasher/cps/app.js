@@ -4,12 +4,9 @@
 
 const CPS_TEXT = {
   tr: {
-    home: '← Ana sayfa',
-    pageTitle: 'Kodplug\'ınız, tarayıcıda.',
-    pageLead: 'MD-UV380/390 ve uyumlu TA8BMO firmware yüklü Baofeng DM-1701 RGB telsizinizin kodplug’ını okuyun, düzenleyin ve geri yazın. Her yazmadan önce otomatik yedek alınır; kalibrasyon alanına dokunulmaz.',
+    replaceAsk: 'Kaydedilmemiş değişiklikler var. Devam ederseniz silinirler. Devam edilsin mi?',
     phase: 'Telsize yazmadan önce her seferinde otomatik yedek alınır. Kalibrasyon alanına hiçbir zaman yazılmaz.',
     noSerial: 'Bu tarayıcı telsize bağlanamıyor (Web Serial yok). Bilgisayarda Chrome veya Edge kullanın.',
-    connectTitle: 'Telsizi bağla',
     c1: 'Telsizi normal şekilde açın (yükleme modunda değil).',
     c2: 'Programlama kablosunu takın. Windows\'ta sürücü gerekmez.',
     c3: 'Açık olan resmi CPS veya başka bir program varsa kapatın; telsizi aynı anda yalnızca bir program kullanabilir.',
@@ -20,16 +17,11 @@ const CPS_TEXT = {
     connecting: 'Bağlanıyor…',
     connected: '✓ Bağlandı',
     model: 'Model', build: 'Firmware derleme tarihi', revision: 'Sürüm (git)', flash: 'Flash çipi',
-    readTitle: 'Kodplug\'ı oku ve yedekle',
-    readHint: 'Kanallar, bölgeler, kişiler, TG listeleri ve ayarlar okunur. Dosya resmi OpenGD77 CPS ile açılabilen .g77 biçimindedir.',
     readBtn: 'Kodplug\'ı oku',
     reading: 'Okunuyor… %{p}',
     readDone: '✓ Okundu ({n} bayt). Yedeği indirin ve saklayın.',
     saveBtn: 'Yedeği indir (.g77)',
     callsign: 'Çağrı adı', dmrId: 'DMR ID', channels: 'Kanal', zones: 'Bölge', contacts: 'Kişi',
-    firstChannels: 'İlk kanallar',
-    chNo: 'No', chName: 'Ad', chFreq: 'RX frekansı',
-    openTitle: 'Bilgisayardaki bir kodplug dosyasına bak',
     openHint: 'Bir .g77 dosyası seçin; özeti gösterilir ve düzenleyicide açılır. Dosya bilgisayarınızdan çıkmaz.',
     openBtn: 'Dosya seç',
     badFile: 'Bu dosya 128 KB\'lık bir OpenGD77 kodplug dosyası değil ({n} bayt).',
@@ -57,7 +49,6 @@ const CPS_TEXT = {
     err_writeRefused: 'Telsiz yazma isteğini reddetti.',
     err_calibrationGuard: 'Kalibrasyon alanına yazma engellendi.',
     err_badImage: 'Yazılacak kodplug geçersiz.',
-    writeTitle: 'Telsize yaz',
     writeHint: 'Düzenleyicideki kodplug telsize yazılır. Önce telsiz baştan okunur ve yedek bilgisayara indirilir; sonra yazılır, geri okunup karşılaştırılır. Her şey tutarsa telsiz kaydedip yeniden başlar. Kalibrasyon alanına hiçbir zaman yazılmaz.',
     writeWarn: 'Yazma sürerken kabloyu çıkarmayın, telsizi kapatmayın, PTT\'ye basmayın.',
     writeBtn: 'Telsize yaz',
@@ -81,12 +72,9 @@ const CPS_TEXT = {
     restoreDone: '✓ Yedek geri yazıldı ve doğrulandı. Telsiz yeniden başlıyor.',
   },
   en: {
-    home: '← Home',
-    pageTitle: 'Your codeplug, in the browser.',
-    pageLead: 'Read and edit codeplugs on MD-UV380/390 radios and compatible Baofeng DM-1701 RGB firmware. A backup is taken before every write; the calibration area is never touched.',
+    replaceAsk: 'There are unsaved changes. They will be lost if you go on. Continue?',
     phase: 'A backup is taken automatically before every write. The calibration area is never written.',
     noSerial: 'This browser cannot reach the radio (no Web Serial). Use Chrome or Edge on a computer.',
-    connectTitle: 'Connect the radio',
     c1: 'Turn the radio on normally (not in loader mode).',
     c2: 'Plug in the programming cable. No driver is needed on Windows.',
     c3: 'Close the official CPS or any other program using the radio; only one program can use it at a time.',
@@ -97,16 +85,11 @@ const CPS_TEXT = {
     connecting: 'Connecting…',
     connected: '✓ Connected',
     model: 'Model', build: 'Firmware build date', revision: 'Revision (git)', flash: 'Flash chip',
-    readTitle: 'Read and back up the codeplug',
-    readHint: 'Channels, zones, contacts, TG lists and settings are read. The file is a .g77 the official OpenGD77 CPS opens.',
     readBtn: 'Read codeplug',
     reading: 'Reading… {p}%',
     readDone: '✓ Read ({n} bytes). Download the backup and keep it.',
     saveBtn: 'Download backup (.g77)',
     callsign: 'Callsign', dmrId: 'DMR ID', channels: 'Channels', zones: 'Zones', contacts: 'Contacts',
-    firstChannels: 'First channels',
-    chNo: 'No', chName: 'Name', chFreq: 'RX frequency',
-    openTitle: 'Look at a codeplug file on this computer',
     openHint: 'Pick a .g77 file to see its summary and open it in the editor. The file does not leave your computer.',
     openBtn: 'Choose file',
     badFile: 'This is not a 128 KB OpenGD77 codeplug file ({n} bytes).',
@@ -129,12 +112,11 @@ const CPS_TEXT = {
     err_readRefused: 'The radio refused the read.',
     err_readEmpty: 'The radio sent an empty answer.',
     err_badRadioInfo: 'Could not read the radio info; the radio may not run OpenGD77.',
-    err_wrongRadio: 'Unsupported radio ({name}). Use an MD-UV380/390 or DM-1701 RGB running compatible TA8BMO firmware.',
+    err_wrongRadio: 'Unsupported radio ({name}). Use an MD-UV380/390 or DM-1701 running compatible TA8BMO firmware.',
     err_unknown: 'Unexpected error: {msg}',
     err_writeRefused: 'The radio refused the write.',
     err_calibrationGuard: 'Writing to the calibration area was blocked.',
     err_badImage: 'The codeplug to write is not valid.',
-    writeTitle: 'Write to the radio',
     writeHint: 'The codeplug in the editor is written to the radio. First the radio is read again and a backup is downloaded; then it is written, read back and compared. If everything matches, the radio saves and restarts. The calibration area is never written.',
     writeWarn: 'While writing: do not unplug the cable, do not turn the radio off, do not press PTT.',
     writeBtn: 'Write to radio',
@@ -161,7 +143,12 @@ const CPS_TEXT = {
 
 const CPS_FEATURE_CHANNEL_MODES = 0x8000;
 
-const cps = { lang: 'en', link: null, info: null, image: null, imageName: '', busy: false, backup: null, backupName: '' };
+// The language chosen last. Read here, before editor.js applies it: with 'en' until the page was ready, every visit went back to English.
+function keptLang() {
+  try { return localStorage.getItem('flasherLang') || 'en'; } catch (e) { return 'en'; }
+}
+
+const cps = { lang: keptLang(), link: null, info: null, image: null, imageName: '', busy: false, backup: null, backupName: '' };
 
 const $ = (id) => document.getElementById(id);
 
@@ -173,6 +160,7 @@ function t(key, vars) {
 
 function errorText(e) {
   if (e && e.code && CPS_TEXT.tr['err_' + e.code]) return t('err_' + e.code, e.vars) + (e.detail ? ' [' + e.detail + ']' : '');
+  if (e && e.told) return e.message;
   return t('err_unknown', { msg: (e && e.message) || String(e) });
 }
 
@@ -214,7 +202,7 @@ function renderInfo() {
 function setConnected(on) {
   // While reading or writing, the editor and file opening are locked: the result loaded at the
   // end can then never overwrite edits made meanwhile.
-  for (const id of ['editor', 'openBtn', 'fileInput', 'saveBtn']) { const e = $(id); if (e) e.inert = cps.busy; }
+  for (const id of ['editor', 'general', 'openBtn', 'startFileBtn', 'fileInput', 'saveBtn', 'edSaveBtn', 'edCsv']) { const e = $(id); if (e) e.inert = cps.busy; }
   $('editor')?.classList.toggle('locked', cps.busy);
   $('connectBtn').hidden = on;
   $('disconnectBtn').hidden = !on;
@@ -223,6 +211,7 @@ function setConnected(on) {
   $('writeBtn').disabled = !on || cps.busy;
   renderInfo();
   refreshExtras();
+  if (typeof shellState === 'function') shellState();
 }
 
 async function connect() {
@@ -244,7 +233,9 @@ async function connect() {
     cps.info = info;
     const powerModel = $('edPowerModel');
     if (powerModel) {
-      powerModel.value = [8, 10].includes(info.radioType) ? 'DM1701' : '10W';
+      // A radio from before v2.1 does not say which of the two it is: then what was chosen on the page stays
+      powerModel.value = [8, 10].includes(info.radioType) ? 'DM1701' : supportsNewSettings(info) ? ((info.features & CPS_FEATURE_10W) ? '10W' : '5W') :
+        powerModel.value === '5W' ? '5W' : '10W';
       powerModel.dispatchEvent(new Event('change'));
     }
     banner($('connectStatus'), 'ok', t('connected'));
@@ -303,17 +294,23 @@ function modeMismatch(cp, image) {
   return 0;
 }
 
-async function writeAndVerify(link, image, expected) {
-  cps.retries = await writeCodeplug(link, image, progressTo('wWriting'));
-  const back = await readCodeplug(link, progressTo('wVerifying'));
-  const bad = compareForVerify(image, back).concat(await verifyVfos(link, image));
+async function writeAndVerify(link, image, expected, restore) {
+  const map = codeplugWriteMap(image, supportsNewSettings(cps.info), restore);
+  cps.retries = await writeCodeplug(link, image, progressTo('wWriting'), map);
+  const back = await readCodeplug(link, progressTo('wVerifying'), supportsNewSettings(cps.info));
+  const bad = compareForVerify(image, back, map).concat(await verifyVfos(link, image));
   const mismatch = expected && modeMismatch(expected, back);
-  if (mismatch) throw new Error(t('modeMismatch', { n: mismatch }));
+  if (mismatch) throw toldError(t('modeMismatch', { n: mismatch }));
   return bad;
 }
 
 function supportsChannelModes(info) {
   return !!(info && (info.features & CPS_FEATURE_CHANNEL_MODES));
+}
+
+// The records of v2.1: read and written only on a radio that has them
+function supportsNewSettings(info) {
+  return !!(info && (info.features & CPS_FEATURE_NEW_SETTINGS));
 }
 
 function codeplugNeedsChannelModes(cp) {
@@ -328,6 +325,8 @@ async function writeRadio(restore) {
     banner(status, 'error', t('writeNeedsChannelModes'));
     return;
   }
+  const encrypted = !restore && editorCodeplug && !supportsNewSettings(cps.info) ? aesFirstChannel(editorCodeplug) : 0;
+  if (encrypted) { banner(status, 'error', t('writeNeedsAes', { n: encrypted })); return; }
   // A backup is written back only to the radio it was read from, in the same connection.
   if (restore && (!cps.backup || cps.backupLink !== cps.link)) { forgetBackup(); banner(status, 'error', t('restoreOtherLink')); return; }
   const image = restore ? cps.backup : editorCodeplug?.toImage();
@@ -346,7 +345,7 @@ async function writeRadio(restore) {
   $('writeBtn').disabled = true;
   $('restoreBtn').hidden = true;
   $('wProgressWrap').hidden = false;
-  banner(status, '', '');
+  oldNews();
   let finished = false;
   try {
     await link.command(0);    // CPS screen
@@ -360,14 +359,14 @@ async function writeRadio(restore) {
       banner(status, '', t('wBackupKept', { name: cps.backupName }));
     } else if (!restore) {
       // A fresh backup of what is in the radio right now, downloaded before anything is written.
-      const backup = await readCodeplug(link, progressTo('wBackup'));
+      const backup = await readCodeplug(link, progressTo('wBackup'), supportsNewSettings(cps.info));
       cps.backup = backup;
       cps.backupLink = link;
       cps.backupName = 'backup_before_write_' + stamp() + '.g77';
       downloadFile(backup, cps.backupName);
       banner(status, '', t('wBackupSaved', { name: cps.backupName }));
     }
-    const bad = await writeAndVerify(link, image, expected);
+    const bad = await writeAndVerify(link, image, expected, restore);
     if (bad.length) {
       banner(status, 'error', t('writeVerifyFail', { n: bad.length, at: bad[0].toString(16) }));
     } else {
@@ -410,7 +409,7 @@ async function readRadio() {
   const link = cps.link;
   $('progressWrap').hidden = false;
   $('progressBar').style.width = '0%';
-  banner($('readStatus'), '', '');
+  oldNews();
   try {
     await link.command(0); // CPS screen on the radio
     await link.command(1); // clear it
@@ -419,7 +418,7 @@ async function readRadio() {
       const p = Math.floor(done * 100 / total);
       $('progressBar').style.width = p + '%';
       $('progressText').textContent = t('reading', { p });
-    });
+    }, supportsNewSettings(cps.info));
     cps.image = image;
     cps.imageName = backupName(image);
     banner($('readStatus'), 'ok', t('readDone', { n: image.length }));
@@ -456,16 +455,6 @@ async function showSummary() {
     [t('callsign'), s.callsign || '-'], [t('dmrId'), s.dmrId || '-'],
     [t('channels'), s.channels.length], [t('zones'), s.zones], [t('contacts'), s.contacts],
   ]);
-  const body = $('channelRows');
-  body.innerHTML = '';
-  for (const ch of s.channels.slice(0, 12)) {
-    const tr = document.createElement('tr');
-    const freq = (ch.rxHz === null) ? '?' : (ch.rxHz / 1e6).toFixed(5) + ' MHz';
-    for (const v of [ch.number, ch.name, freq]) {
-      const td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
-    }
-    body.appendChild(tr);
-  }
   $('summaryName').textContent = cps.imageName;
   $('summaryHash').textContent = 'SHA-256 ' + await sha256Hex(cps.image);
 }
@@ -482,6 +471,16 @@ function saveBackup() {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+// Reading the radio or opening a file takes the place of what is being edited
+function mayReplace() {
+  return !(typeof ed !== 'undefined' && ed.cp && ed.cp.dirty) || window.confirm(t('replaceAsk'));
+}
+
+// What the last read, write or file said does not belong to the next one
+function oldNews(keep) {
+  for (const id of ['readStatus', 'writeStatus', 'openStatus']) if (id !== keep) banner($(id), '', '');
+}
+
 async function openFile(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const problem = codeplugProblem(bytes);
@@ -493,6 +492,7 @@ async function openFile(file) {
   banner($('openStatus'), problem ? 'warn' : '', problem ? t(problem) : '');
   cps.image = bytes;
   cps.imageName = file.name;
+  oldNews('openStatus');
   await showSummary();
   if (typeof editorLoad === 'function') { editorLoad(bytes); if (problem) explainBad($('openStatus'), problem); }
 }
@@ -512,6 +512,8 @@ function setLang(lang) {
   renderInfo();
   showSummary();
   if (typeof editorRefresh === 'function') editorRefresh();
+  if (typeof memoryTexts === 'function') memoryTexts();
+  if (typeof shellTexts === 'function') shellTexts();
 }
 
 function init() {
@@ -519,11 +521,11 @@ function init() {
   document.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
   $('connectBtn').addEventListener('click', connect);
   $('disconnectBtn').addEventListener('click', disconnect);
-  $('readBtn').addEventListener('click', readRadio);
+  $('readBtn').addEventListener('click', () => { if (mayReplace()) readRadio(); });
   $('writeBtn').addEventListener('click', () => writeRadio(false));
   $('restoreBtn').addEventListener('click', () => writeRadio(true));
   $('saveBtn').addEventListener('click', saveBackup);
-  $('openBtn').addEventListener('click', () => $('fileInput').click());
+  $('openBtn').addEventListener('click', () => { if (mayReplace()) $('fileInput').click(); });
   $('fileInput').addEventListener('change', (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; });
   if ('serial' in navigator) {
     navigator.serial.addEventListener('disconnect', (e) => {
@@ -539,9 +541,7 @@ function init() {
     $('noSerial').hidden = false;
     $('connectBtn').disabled = true;
   }
-  let lang = 'en';
-  try { lang = localStorage.getItem('flasherLang') || 'en'; } catch (e) { /* default */ }
-  setLang(lang);
+  setLang(keptLang());
   setConnected(false);
 }
 

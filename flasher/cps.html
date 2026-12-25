@@ -4,216 +4,238 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TA8BMO Web CPS</title>
-<meta name="description" content="Read, edit, back up and write codeplugs on MD-UV380/390 and compatible Baofeng DM-1701 RGB radios in your browser.">
+<meta name="description" content="Read, edit, back up and write codeplugs on MD-UV380/390 and compatible Baofeng DM-1701 radios in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f3d33'/%3E%3Cpath fill='%23fff' d='M7 9h18v5h-6v11h-6V14H7z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
-<link rel="stylesheet" href="cps/editor.css?v=13">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..750&display=swap">
+<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="cps/editor.css?v=18">
 </head>
-<body>
+<body class="cps">
 <header class="top">
-  <div class="wrap top-row">
-    <a class="brand" href="./" aria-label="TA8BMO">
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="#3ee6a8" stroke-width="2.2" stroke-linecap="round"><path d="M15 26V12"/><circle cx="15" cy="10" r="2.2" fill="#3ee6a8" stroke="none"/><path d="M9.5 15.5a7.5 7.5 0 0 1 0-11" stroke="#8b7cff"/><path d="M20.5 4.5a7.5 7.5 0 0 1 0 11" stroke="#8b7cff"/><path d="M6 19a12 12 0 0 1 0-18"/><path d="M24 1a12 12 0 0 1 0 18"/></svg>
-      <span class="brand-name">TA8BMO</span>
-      <span class="brand-tag">Web CPS</span>
-    </a>
+  <div class="wide top-row">
+    <a class="brand" href="./">TA8BMO</a>
     <nav class="nav" aria-label="Site">
-      <a href="./" data-nav="navHome"></a>
       <a href="yukleyici.html" data-nav="navLoader"></a>
       <a href="cps.html" aria-current="page" data-nav="navCps"></a>
       <a href="telefon.html" data-nav="navPhone"></a>
       <a href="https://github.com/TA8BMO/OpenGD77-TA8BMO#readme" target="_blank" rel="noopener" data-nav="navGuide"></a>
-      <div class="lang" role="group" aria-label="Dil / Language">
-        <button type="button" data-lang="tr">TR</button>
-        <button type="button" data-lang="en">EN</button>
-      </div>
     </nav>
-  </div>
-  <div class="wrap page-head">
-    <h1 data-i18n="pageTitle"></h1>
-    <p data-i18n="pageLead"></p>
+    <div class="top-side">
+      <a class="star" href="https://github.com/TA8BMO/OpenGD77-TA8BMO" target="_blank" rel="noopener" data-nav-label="navStar"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 2.500 2.900 6.200 6.800.8-5 4.700 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.700 6.800-.8z"/></svg><span data-nav="navStar"></span><b data-stars></b></a>
+      <a class="coffee" href="https://buymeacoffee.com/ta8bmo" target="_blank" rel="noopener" data-nav-label="navCoffee"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 9h12l-1.300 12H6.300zM4 9l1-4h12l1 4M7 5l.6-2h6.800l.6 2M5.500 14h11"/></svg><span data-nav="navCoffee"></span></a>
+      <div class="lang" role="group" aria-label="Dil / Language">
+        <button type="button" data-lang="tr" title="Türkçe">TR</button>
+        <button type="button" data-lang="en" title="English">EN</button>
+      </div>
+    </div>
   </div>
 </header>
 
-<main class="wrap">
-  <p class="banner error" id="noSerial" hidden data-i18n="noSerial"></p>
-
-  <section class="card">
-    <h2><span class="num">1</span><span data-i18n="connectTitle"></span></h2>
-    <ol class="steps">
-      <li data-i18n="c1"></li>
-      <li data-i18n="c2"></li>
-      <li data-i18n="c3"></li>
-      <li data-i18n="c4"></li>
-    </ol>
-    <p class="banner warn" data-i18n="txWarning"></p>
-    <div class="actions connect">
-      <button type="button" class="primary" id="connectBtn" data-i18n="connectBtn"></button>
-      <button type="button" class="secondary" id="disconnectBtn" data-i18n="disconnectBtn" hidden></button>
-    </div>
-    <p id="connectStatus" class="banner" hidden aria-live="polite"></p>
-    <dl id="radioInfo" class="facts" hidden></dl>
-  </section>
-
-  <section class="card">
-    <h2><span class="num">2</span><span data-i18n="readTitle"></span></h2>
-    <p class="hint" data-i18n="readHint"></p>
-    <div class="actions connect">
-      <button type="button" class="primary" id="readBtn" data-i18n="readBtn" disabled></button>
-    </div>
-    <div class="progress" id="progressWrap" hidden>
-      <div class="bar"><div id="progressBar"></div></div>
-      <p id="progressText" class="status" aria-live="polite"></p>
-    </div>
-    <p id="readStatus" class="banner" hidden aria-live="polite"></p>
-  </section>
-
-  <section class="card" id="summary" hidden>
-    <h2 id="summaryName"></h2>
-    <dl id="summaryFacts" class="facts"></dl>
-    <h3 class="sub" data-i18n="firstChannels"></h3>
-    <div class="table-wrap">
-      <table class="list">
-        <thead><tr><th data-i18n="chNo"></th><th data-i18n="chName"></th><th data-i18n="chFreq"></th></tr></thead>
-        <tbody id="channelRows"></tbody>
-      </table>
-    </div>
-    <p class="hint mono" id="summaryHash"></p>
-    <div class="actions connect">
-      <button type="button" class="primary" id="saveBtn" data-i18n="saveBtn"></button>
-    </div>
-  </section>
-
-  <section class="card" id="editor" hidden>
-    <header class="ed-head">
-      <div class="ed-title">
-        <h2 data-i18n="edTitle"></h2>
-        <span id="edDirty" class="badge" role="status"></span>
+<div class="bar-top" id="toolbar">
+  <div class="bar-group">
+    <span id="radioState" class="radio-state" role="status"></span>
+    <button type="button" id="connectBtn" data-i18n="connectBtn"></button>
+    <button type="button" id="readBtn" data-i18n="barRead" disabled></button>
+    <button type="button" id="writeBtn" data-i18n="writeBtn" disabled></button>
+    <button type="button" class="secondary" id="restoreBtn" data-i18n="restoreBtn" hidden></button>
+    <button type="button" class="quiet" id="disconnectBtn" data-i18n="disconnectBtn" hidden></button>
+  </div>
+  <div class="bar-group bar-file">
+    <span id="edFilename"></span>
+    <span id="edDirty" class="badge" role="status" hidden></span>
+    <button type="button" class="secondary" id="openBtn" data-i18n="barOpen"></button>
+    <input type="file" id="fileInput" accept=".g77,application/octet-stream" hidden>
+    <button type="button" class="secondary" id="edSaveBtn" data-i18n="edSave" hidden></button>
+    <details id="edCsv" hidden>
+      <summary>CSV</summary>
+      <div class="ed-pop">
+        <button type="button" id="edImportBtn" data-i18n="edImportCsv"></button>
+        <button type="button" id="edExportBtn" data-i18n="edExportCsv"></button>
+        <p class="hint" data-i18n="edCsvHint"></p>
       </div>
-      <div class="ed-buttons">
-        <details id="edCsv">
-          <summary>CSV</summary>
-          <div class="ed-pop">
-            <button type="button" id="edImportBtn" data-i18n="edImportCsv"></button>
-            <button type="button" id="edExportBtn" data-i18n="edExportCsv"></button>
-            <p class="hint" data-i18n="edCsvHint"></p>
-          </div>
-        </details>
-        <input type="file" id="csvInput" accept=".csv,text/csv" multiple hidden>
-        <button type="button" class="primary" id="edSaveBtn" data-i18n="edSave"></button>
-        <button type="button" class="secondary" id="edExpand" aria-pressed="false"></button>
+    </details>
+    <input type="file" id="csvInput" accept=".csv,text/csv" multiple hidden>
+  </div>
+</div>
+
+<div class="shell">
+  <nav class="side" id="side" aria-label="CPS">
+    <select id="sidePick" data-i18n-label="sidePick"></select>
+    <div class="side-list">
+      <section>
+        <h2 data-i18n="grpCodeplug"></h2>
+        <button type="button" data-tab="channels"><span data-i18n="tabChannels"></span><span class="ed-total"></span></button>
+        <button type="button" data-tab="zones"><span data-i18n="tabZones"></span><span class="ed-total"></span></button>
+        <button type="button" data-tab="contacts"><span data-i18n="tabContacts"></span><span class="ed-total"></span></button>
+        <button type="button" data-tab="tgLists"><span data-i18n="tabTgLists"></span><span class="ed-total"></span></button>
+      </section>
+      <section>
+        <h2 data-i18n="grpSettings"></h2>
+        <button type="button" data-tool="general"><span data-i18n="viewGeneral"></span></button>
+        <button type="button" data-tab="aprs"><span data-i18n="tabAprs"></span></button>
+        <button type="button" data-tab="radio"><span data-i18n="tabRadio"></span></button>
+        <button type="button" data-tab="features"><span data-i18n="tabFeatures"></span></button>
+        <button type="button" data-tab="colours"><span data-i18n="tabColours"></span></button>
+      </section>
+      <section>
+        <h2 data-i18n="grpRadio"></h2>
+        <button type="button" data-tool="dmrdb"><span data-i18n="dmrDb"></span></button>
+        <button type="button" data-tool="repeaters"><span data-i18n="toolRpt"></span></button>
+        <button type="button" data-tool="sstv"><span data-i18n="sstvTitle"></span></button>
+        <button type="button" data-tool="aes"><span data-i18n="aesTitle"></span></button>
+        <button type="button" data-tool="calls"><span data-i18n="toolLog"></span></button>
+        <button type="button" data-tool="clock"><span data-i18n="toolClock"></span></button>
+      </section>
+    </div>
+  </nav>
+
+  <main>
+    <div class="msgs">
+      <p class="banner error" id="noSerial" hidden data-i18n="noSerial"></p>
+      <div class="progress" id="progressWrap" hidden>
+        <div class="bar"><div id="progressBar"></div></div>
+        <p id="progressText" class="status" aria-live="polite"></p>
       </div>
-    </header>
-    <p id="csvStatus" class="banner pre" hidden aria-live="polite"></p>
+      <div class="progress" id="wProgressWrap" hidden>
+        <div class="bar"><div id="wProgressBar"></div></div>
+        <p id="wProgressText" class="status" aria-live="polite"></p>
+        <p class="banner warn" data-i18n="writeWarn"></p>
+      </div>
+      <div class="msg"><p id="connectStatus" class="banner" hidden aria-live="polite"></p><button type="button" class="msg-close" data-i18n-label="msgClose">×</button></div>
+      <div class="msg"><p id="readStatus" class="banner" hidden aria-live="polite"></p><button type="button" class="msg-close" data-i18n-label="msgClose">×</button></div>
+      <div class="msg"><p id="writeStatus" class="banner pre" hidden aria-live="polite"></p><button type="button" class="msg-close" data-i18n-label="msgClose">×</button></div>
+      <div class="msg"><p id="openStatus" class="banner" hidden aria-live="polite"></p><button type="button" class="msg-close" data-i18n-label="msgClose">×</button></div>
+      <div class="msg"><p id="csvStatus" class="banner pre" hidden aria-live="polite"></p><button type="button" class="msg-close" data-i18n-label="msgClose">×</button></div>
+      <div class="msg"><p id="bulkStatus" class="banner pre" hidden aria-live="polite"></p><button type="button" class="msg-close" data-i18n-label="msgClose">×</button></div>
+    </div>
+
+    <section class="view start" data-view="start">
+      <h1 data-i18n="startTitle"></h1>
+      <p class="lead" data-i18n="startLead"></p>
+      <div class="start-ways">
+        <section>
+          <h2 data-i18n="startRadio"></h2>
+          <ol class="steps">
+            <li data-i18n="c1"></li>
+            <li data-i18n="c2"></li>
+            <li data-i18n="c3"></li>
+            <li data-i18n="c4"></li>
+          </ol>
+          <button type="button" class="primary" id="startRadioBtn"></button>
+          <p class="banner warn" data-i18n="txWarning"></p>
+        </section>
+        <section>
+          <h2 data-i18n="startFile"></h2>
+          <p data-i18n="openHint"></p>
+          <button type="button" class="secondary" id="startFileBtn" data-i18n="openBtn"></button>
+          <p class="hint" data-i18n="startDrop"></p>
+        </section>
+      </div>
+      <p class="hint" data-i18n="writeHint"></p>
+      <p class="hint legal">Codeplug layout and USB protocol from the OpenGD77 firmware (OpenGD77 firmware developers). Use for commercial purposes is strictly forbidden. THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT ANY WARRANTY. · <a href="THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener">Third-party licenses</a></p>
+    </section>
+
+    <section class="view general" data-view="general" id="general" hidden>
+      <h1 data-i18n="viewGeneral"></h1>
     <div class="ed-general">
       <label class="field"><span data-i18n="edCallsign"></span><input id="edCallsign" maxlength="8" autocomplete="off"></label>
       <label class="field"><span data-i18n="edDmrId"></span><input id="edDmrId" inputmode="numeric" autocomplete="off"></label>
       <label class="field"><span data-i18n="edModel"></span>
         <select id="edPowerModel"><option value="10W">MD-UV390 Plus 10W</option><option value="5W">MD-UV390 / MD-UV380 5W</option><option value="DM1701">Baofeng DM-1701 5W</option></select>
       </label>
+      <label class="field"><span data-i18n="edLetters"></span>
+        <select id="edLetters"><option value="english" data-i18n="lettersEnglish"></option><option value="latin" data-i18n="lettersLatin"></option><option value="cyrillic" data-i18n="lettersCyrillic"></option></select>
+      </label>
     </div>
-    <div class="tabs" role="tablist">
-      <button type="button" role="tab" data-tab="channels"><span data-i18n="tabChannels"></span><span class="ed-total"></span></button>
-      <button type="button" role="tab" data-tab="zones"><span data-i18n="tabZones"></span><span class="ed-total"></span></button>
-      <button type="button" role="tab" data-tab="contacts"><span data-i18n="tabContacts"></span><span class="ed-total"></span></button>
-      <button type="button" role="tab" data-tab="tgLists"><span data-i18n="tabTgLists"></span><span class="ed-total"></span></button>
-      <button type="button" role="tab" data-tab="aprs"><span data-i18n="tabAprs"></span></button>
-      <button type="button" role="tab" data-tab="radio"><span data-i18n="tabRadio"></span></button>
-    </div>
-    <div class="ed-tools">
-      <label class="ed-search"><input id="edFilter" type="search" autocomplete="off"></label>
-      <select id="edMode"></select>
-      <select id="edZone"></select>
-      <button type="button" class="primary" id="edAddBtn"></button>
-    </div>
-    <div class="ed-bulk" id="edBulk" hidden></div>
-    <p id="bulkStatus" class="banner pre" hidden aria-live="polite"></p>
-    <section id="edRadioSettings" class="radio-settings" hidden></section>
-    <div class="table-wrap ed-table">
-      <table class="list"><thead id="edHead"></thead><tbody id="edBody"></tbody></table>
-    </div>
-    <footer class="ed-foot">
-      <span id="edCount" aria-live="polite"></span>
-      <button type="button" id="edReset" data-i18n="edReset" hidden></button>
-      <span id="edFilename"></span>
-    </footer>
-  </section>
+      <div class="facts-pair">
+        <section id="summary" hidden>
+          <h2 data-i18n="genFile"></h2>
+          <p id="summaryName"></p>
+          <dl id="summaryFacts" class="facts"></dl>
+          <button type="button" class="secondary" id="saveBtn" data-i18n="saveBtn"></button>
+          <p class="hint" data-i18n="genBackup"></p>
+          <p class="hint mono" id="summaryHash"></p>
+        </section>
+        <section>
+          <h2 data-i18n="genRadio"></h2>
+          <dl id="radioInfo" class="facts" hidden></dl>
+          <p class="hint" id="noRadio" data-i18n="writeNeedsRadio"></p>
+        </section>
+      </div>
+    </section>
 
-  <dialog id="editDialog" class="editor-dialog"></dialog>
-
-  <section class="card">
-    <h2><span class="num">3</span><span data-i18n="writeTitle"></span></h2>
-    <p class="hint" data-i18n="writeHint"></p>
-    <p class="banner warn" data-i18n="writeWarn"></p>
-    <div class="actions connect">
-      <button type="button" class="primary" id="writeBtn" data-i18n="writeBtn" disabled></button>
-      <button type="button" class="secondary" id="restoreBtn" data-i18n="restoreBtn" hidden></button>
-    </div>
-    <div class="progress" id="wProgressWrap" hidden>
-      <div class="bar"><div id="wProgressBar"></div></div>
-      <p id="wProgressText" class="status" aria-live="polite"></p>
-    </div>
-    <p id="writeStatus" class="banner pre" hidden aria-live="polite"></p>
-  </section>
-
-  <section class="card">
-    <h2 data-i18n="openTitle"></h2>
-    <p class="hint" data-i18n="openHint"></p>
-    <div class="actions connect">
-      <button type="button" class="secondary" id="openBtn" data-i18n="openBtn"></button>
-      <input type="file" id="fileInput" accept=".g77,application/octet-stream" hidden>
-    </div>
-    <p id="openStatus" class="banner" hidden aria-live="polite"></p>
-  </section>
-
-  <section class="card" id="extras">
-    <h2 data-i18n="extrasTitle"></h2>
-    <div class="extras-grid">
-      <section>
-        <h3><label for="extraDbFile" data-i18n="dmrDb"></label></h3>
-        <label class="field">
-          <span data-i18n="dmrDbPrefix"></span>
-          <input id="extraDbPrefix" type="text" inputmode="numeric" maxlength="8" value="286" aria-describedby="extraDbPrefixHint">
-        </label>
-        <p id="extraDbPrefixHint" class="hint" data-i18n="dmrDbPrefixHint"></p>
-        <div class="actions">
-          <button id="extraDbFetch" class="secondary" type="button" data-i18n="dmrDbFetch"></button>
-          <a href="https://radioid.net/static/user.csv" target="_blank" rel="noopener noreferrer" data-i18n="dmrDbDownload"></a>
+    <div class="view" data-view="editor" id="viewEditor" hidden>
+      <section id="editor" hidden>
+        <header class="ed-head">
+          <h1 id="edHeading"></h1>
+          <span id="edCount" aria-live="polite"></span>
+          <button type="button" id="edReset" class="quiet" data-i18n="edReset" hidden></button>
+          <button type="button" class="secondary" id="edAddBtn"></button>
+        </header>
+        <div class="ed-tools">
+          <label class="ed-search"><input id="edFilter" type="search" autocomplete="off"></label>
+          <select id="edMode"></select>
+          <select id="edZone"></select>
         </div>
-        <p class="hint" data-i18n="dmrDbHint"></p>
-        <input id="extraDbFile" type="file" accept=".csv,text/csv">
-        <button id="extraDbWrite" class="secondary" type="button" data-i18n="dmrDbWrite" disabled></button>
-        <p id="extraDbStatus" class="banner" aria-live="polite" hidden></p>
-      </section>
-      <section>
-        <h3 data-i18n="radioTools"></h3>
-        <div class="actions">
-          <button id="extraClock" class="secondary" type="button" data-i18n="clockSync" disabled></button>
-          <button id="extraCapture" class="secondary" type="button" data-i18n="screenshot" disabled></button>
+        <div class="ed-bulk" id="edBulk" hidden></div>
+        <section id="edRadioSettings" class="radio-settings" hidden></section>
+        <div class="ed-table">
+          <table class="list"><thead id="edHead"></thead><tbody id="edBody"></tbody></table>
         </div>
-        <p class="hint" data-i18n="radioToolsHint"></p>
-        <p id="extraRadioStatus" class="banner" aria-live="polite" hidden></p>
       </section>
     </div>
-  </section>
-</main>
 
-<footer class="site-foot">
-<div class="wrap">
-  <p class="legal">Codeplug layout and USB protocol from the OpenGD77 firmware (OpenGD77 firmware developers). Use for commercial purposes is strictly forbidden. THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT ANY WARRANTY. · <a href="THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener">Third-party licenses</a></p>
+    <div class="view tools" data-view="tools" id="extras" hidden>
+      <h1 id="toolHeading"></h1>
+      <div class="extras-grid">
+        <section data-tool-page="dmrdb">
+          <p data-i18n="dmrDbHint"></p>
+          <label class="field">
+            <span data-i18n="dmrDbPrefix"></span>
+            <input id="extraDbPrefix" type="text" inputmode="numeric" maxlength="8" value="286" aria-describedby="extraDbPrefixHint">
+          </label>
+          <p id="extraDbPrefixHint" class="hint" data-i18n="dmrDbPrefixHint"></p>
+          <div class="actions">
+            <button id="extraDbFetch" class="secondary" type="button" data-i18n="dmrDbFetch"></button>
+            <a href="https://radioid.net/static/user.csv" target="_blank" rel="noopener noreferrer" data-i18n="dmrDbDownload"></a>
+          </div>
+          <input id="extraDbFile" type="file" accept=".csv,text/csv" aria-label="CSV">
+          <div class="actions"><button id="extraDbWrite" class="primary" type="button" data-i18n="dmrDbWrite" disabled></button></div>
+          <p id="extraDbStatus" class="banner" aria-live="polite" hidden></p>
+        </section>
+        <section data-tool-page="clock">
+          <p data-i18n="radioToolsHint"></p>
+          <div class="actions">
+            <button id="extraClock" class="secondary" type="button" data-i18n="clockSync" disabled></button>
+            <button id="extraCapture" class="secondary" type="button" data-i18n="screenshot" disabled></button>
+          </div>
+          <p id="extraRadioStatus" class="banner" aria-live="polite" hidden></p>
+        </section>
+      </div>
+    </div>
+  </main>
 </div>
-</footer>
 
-<script src="nav.js?v=2"></script>
+<dialog id="editDialog" class="editor-dialog"></dialog>
+
+<script src="nav.js?v=5"></script>
 <script src="cps/link.js?v=20261212-4"></script>
-<script src="cps/codeplug.js?v=20261217-1"></script>
-<script src="cps/model.js?v=20261220-1"></script>
-<script src="cps/csv.js?v=20261221-1"></script>
-<script defer src="cps/app.js?v=20261220-1"></script>
-<script defer src="cps/editor.js?v=18"></script>
-<script defer src="cps/extras.js?v=6"></script>
+<script src="cps/codeplug.js?v=20261223-1"></script>
+<script src="cps/model.js?v=20261223-2"></script>
+<script src="cps/csv.js?v=20261223-1"></script>
+<script defer src="cps/repeaters.js?v=1"></script>
+<script defer src="cps/app.js?v=20261223-4"></script>
+<script defer src="cps/arrange.js?v=2"></script>
+<script defer src="cps/editor.js?v=21"></script>
+<script defer src="cps/newset.js?v=1"></script>
+<script defer src="cps/colourpics.js?v=1"></script>
+<script defer src="cps/colours.js?v=1"></script>
+<script defer src="cps/extras.js?v=8"></script>
+<script defer src="cps/radiomem.js?v=3"></script>
+<script defer src="cps/aes.js?v=1"></script>
+<script defer src="cps/shell.js?v=1"></script>
 </body>
 </html>
 

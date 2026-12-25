@@ -39,11 +39,40 @@ function writeName(b, at, len, s) {
   const pad = (b[at + len - 1] === 0x00) ? 0x00 : 0xFF;
   for (let i = 0; i < len; i++) b[at + i] = (i < s.length) ? (s.charCodeAt(i) & 0xFF) : pad;
 }
-// Names are stored as single bytes; keep to printable ASCII so the radio's font shows them.
+// An error whose text is already what the user should read
+function toldError(text) { return Object.assign(new Error(text), { told: true }); }
+
+// Names are stored as single bytes; keep to printable ASCII so the radio's font shows them. A letter that is not of that kind
+// becomes the nearest one that is: ş s, Ł L, Ж Zh. Bytes 0x80..0xFF already in a codeplug (written by other programs) stay.
+const PLAIN_LETTERS = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', ł: 'l', ø: 'o', đ: 'd', ð: 'd', ß: 'ss', æ: 'ae', œ: 'oe',
+  ...Object.fromEntries([...'абвгдеёжзийклмнопрстуфхцчшщъыьэюяіїєґ'].map((c, i) => [c, 'a b v g d e e zh z i y k l m n o p r s t u f h c ch sh sch  y  e yu ya i yi ye g'.split(' ')[i]])) };
+function plainLetter(c) {
+  const small = c.toLocaleLowerCase('tr'), p = PLAIN_LETTERS[small] ?? PLAIN_LETTERS[c.toLowerCase()];
+  if (p !== undefined) return c === small ? p : p.charAt(0).toUpperCase() + p.slice(1);
+  return c.normalize('NFD').replace(/[^\x20-\x7E]/g, '');
+}
 function cleanName(s, len) {
-  const map = { 'ç': 'c', 'Ç': 'C', 'ğ': 'g', 'Ğ': 'G', 'ı': 'i', 'İ': 'I', 'ö': 'o', 'Ö': 'O', 'ş': 's', 'Ş': 'S', 'ü': 'u', 'Ü': 'U' };
-  // Bytes 0x80..0xFF already in a codeplug (written by other programs) are kept as they are.
-  return String(s).replace(/[çÇğĞıİöÖşŞüÜ]/g, (c) => map[c]).replace(/[^\x20-\x7E\x80-\xFF]/g, '').slice(0, len);
+  return String(s).normalize('NFC').replace(/[^\x20-\x7E]/g, (c) => (/[çÇöÖüÜ]/.test(c) || c > '\xFF' ? plainLetter(c) : c >= '\x80' ? c : '')).slice(0, len);
+}
+
+// The names of channels, contacts, zones and TG lists can have national letters too, when the user asks for them. The radio has one
+// page of letters for all the languages it writes in Latin letters, and in Russian the Cyrillic ones in their place.
+const FONT_LETTERS = 'čĆćĄąĘęŁłŃŠńŚśŽŹźŻżıİŞşĞğŘšřĚěžŸŮů\xA2\xA3\xA4\xA5Ňň\xA8Ďď'; // from 0x80, as in the font (HX8353E_charset.h); its bold one has no Hungarian ő ű
+const letterCodes = { english: new Map(), latin: new Map([...FONT_LETTERS].map((c, i) => [0x80 + i, c]).filter(([, c]) => c > '\xFF')), cyrillic: new Map([[0xA8, 'Ё'], [0xB8, 'ё'], ...Array.from({ length: 63 }, (_, i) => [0xC0 + i, String.fromCharCode(0x410 + i)])]) }; // no я: 0xFF ends a name
+const letterBytes = Object.fromEntries(Object.entries(letterCodes).map(([page, map]) => [page, new Map([...map].map(([b, c]) => [c, b]))]));
+let nameLetters = 'english';
+const labelOf = (s, page = nameLetters) => s.replace(/[\x80-\xFF]/g, (c) => letterCodes[page].get(c.charCodeAt(0)) || c); // the bytes as letters
+const labelBytes = (s, page = nameLetters) => s.replace(/[^\x20-\x7E]/g, (c) => (letterBytes[page].has(c) ? String.fromCharCode(letterBytes[page].get(c)) : c));
+const readLabel = (b, at, len) => labelOf(readName(b, at, len));
+const writeLabel = (b, at, len, s) => writeName(b, at, len, labelBytes(s));
+function cleanLabel(s, len) {
+  if (nameLetters === 'english') return cleanName(s, len);
+  const codes = letterCodes[nameLetters], bytes = letterBytes[nameLetters];
+  return String(s).normalize('NFC').replace(/[^\x20-\x7E]/g, (c) => {
+    if (bytes.has(c)) return c;
+    if (c === 'я' && nameLetters === 'cyrillic') return 'Я';
+    return c >= '\x80' && c <= '\xFF' && !codes.has(c.charCodeAt(0)) && nameLetters === 'latin' ? c : plainLetter(c);
+  }).slice(0, len);
 }
 
 function bcdDigits(bytes) { // big-endian BCD bytes -> number, null if not BCD
@@ -82,7 +111,7 @@ const CTCSS_TONES = [670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974,
 const DCS_CODES = [0x023, 0x025, 0x026, 0x031, 0x032, 0x043, 0x047, 0x051, 0x054, 0x065, 0x071, 0x072, 0x073, 0x074,
   0x114, 0x115, 0x116, 0x125, 0x131, 0x132, 0x134, 0x143, 0x152, 0x155, 0x156, 0x162, 0x165, 0x172, 0x174,
   0x205, 0x223, 0x226, 0x243, 0x244, 0x245, 0x251, 0x261, 0x263, 0x265, 0x271,
-  0x306, 0x311, 0x315, 0x331, 0x343, 0x345, 0x351, 0x364, 0x365, 0x371,
+  0x306, 0x311, 0x315, 0x325, 0x331, 0x343, 0x346, 0x351, 0x364, 0x365, 0x371,
   0x411, 0x412, 0x413, 0x423, 0x431, 0x432, 0x445, 0x464, 0x465, 0x466,
   0x503, 0x506, 0x516, 0x532, 0x546, 0x565,
   0x606, 0x612, 0x624, 0x627, 0x631, 0x632, 0x654, 0x662, 0x664,
@@ -95,6 +124,7 @@ function toneToText(v) {
     const n = bcdDigits([v >> 8, v & 0xFF]);
     return (n === null) ? '?' : (n / 10).toFixed(1);
   }
+  if ((v & 0x0FFF) === 0x345) v += 1; // the lists had D345 for D346 up to v2.1, and the radio could not send it (codeplug.c)
   return 'D' + (v & 0x0FFF).toString(16).padStart(3, '0') + ((v & 0x4000) ? 'I' : 'N');
 }
 function textToTone(s) {
@@ -109,7 +139,8 @@ function textToTone(s) {
   }
   m = s.match(/^D?([0-7]{3})([NI])?$/);
   if (m) {
-    const code = parseInt(m[1], 16);
+    let code = parseInt(m[1], 16);
+    if (code === 0x345) code = 0x346;
     if (!DCS_CODES.includes(code)) return null;
     return 0x8000 | code | ((m[2] === 'I') ? 0x4000 : 0);
   }
@@ -128,12 +159,17 @@ const POWER_LABELS = {
 // TA8BMO channel extension, mirrored by firmware codeplugChannelDigitalMode().
 // The normal digital bit and slot size stay compatible with existing CPS files.
 // An older radio sees an RX-only digital channel. Its DMR engine cannot TX on it.
-const CHANNEL_MODES = ['analog', 'DMR', 'P25', 'YSF', 'NXDN', 'M17', 'D-STAR'];
+const CHANNEL_MODES = ['analog', 'DMR', 'P25', 'YSF', 'NXDN', 'M17', 'D-STAR', 'ALL'];
+const hasModeSettings = (mode) => mode >= 2 && mode <= 6;
+// ALL (v2.1): the radio finds out the mode by itself. A DMR channel with a mark (firmware digModeIsAll()): its settings are
+// DMR's, and any other firmware sees an ordinary DMR channel.
+const CH_MODE_ALL = 7, CH_ALL_MARK = 0x7C;
+const channelIsAll = (raw) => raw[24] !== 0 && (raw[42] & 0xFC) === CH_ALL_MARK;
 
 function extendedChannelMode(raw) {
   const mode = (raw[42] >> 2) & 7;
   return raw[24] && (raw[42] & 0xE0) === 0xA0 && (raw[37] & 0x80) &&
-    mode >= 2 && mode < CHANNEL_MODES.length ? mode : 0;
+    hasModeSettings(mode) ? mode : 0;
 }
 
 function channelModeSettings(raw, mode) {
@@ -154,11 +190,13 @@ function channelModeSettings(raw, mode) {
 
 function encodeChannelMode(ch) {
   const raw = ch.raw;
-  if (ch.mode < 2) {
+  if (!hasModeSettings(ch.mode)) {
     if (extendedChannelMode(raw)) {
       raw[42] &= 3;
       for (const byte of [37, 39, 40, 41, 52, 53]) raw[byte] = 0;
     }
+    if (ch.mode === CH_MODE_ALL) raw[42] = (raw[42] & 3) | CH_ALL_MARK;
+    else if ((raw[42] & 0xFC) === CH_ALL_MARK) raw[42] &= 3;
     return;
   }
   const s = ch.modeSettings;
@@ -184,18 +222,29 @@ function encodeChannelMode(ch) {
   raw[53] = value >> 8;
 }
 
+// The AES key of a DMR channel (v2.1, dmrAes.c dmrAesChannelSlot()): 0 none, else its place 1..4. The keys are only in the radio (aes.js).
+const CH_AES_TAG = 0x58, CH_AES_MASK = 0xFC;
+const channelAes = (raw) => (raw[24] && !extendedChannelMode(raw) && (raw[37] & CH_AES_MASK) === CH_AES_TAG ? (raw[37] & 3) + 1 : 0);
+
+function encodeChannelAes(ch) {
+  const raw = ch.raw, dmr = ch.mode === 1 || ch.mode === CH_MODE_ALL;
+  if (dmr && ch.aes) raw[37] = CH_AES_TAG | (ch.aes - 1);
+  else if ((raw[37] & CH_AES_MASK) === CH_AES_TAG) raw[37] = 0;
+}
+
 function decodeChannel(raw, number) {
   const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const extended = extendedChannelMode(raw);
   return {
     number,
     raw,
-    name: readName(raw, 0, 16),
+    name: readLabel(raw, 0, 16),
     rxHz: readFreq(raw, 16),
     txHz: readFreq(raw, 20),
     digital: raw[24] !== 0,
-    mode: extended || (raw[24] ? 1 : 0),
+    mode: extended || (channelIsAll(raw) ? CH_MODE_ALL : raw[24] ? 1 : 0),
     modeSettings: channelModeSettings(raw, extended),
+    aes: channelAes(raw),
     aprsConfigIndex: raw[45],
     power: raw[25],
     tot: raw[27],                       // x15 s, 0 = off
@@ -220,10 +269,11 @@ function decodeChannel(raw, number) {
 function encodeChannel(ch) {
   const raw = ch.raw;
   const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  writeName(raw, 0, 16, ch.name);
+  writeLabel(raw, 0, 16, ch.name);
   writeFreq(raw, 16, ch.rxHz);
   writeFreq(raw, 20, ch.txHz);
   encodeChannelMode(ch);
+  encodeChannelAes(ch);
   raw[24] = ch.digital ? 1 : 0;
   raw[25] = ch.power;
   raw[27] = ch.tot;
@@ -235,7 +285,7 @@ function encodeChannel(ch) {
   raw[45] = ch.aprsConfigIndex;
   dv.setUint16(46, ch.contact, true);
   raw[49] = (raw[49] & ~0x40) | (ch.ts2 ? 0x40 : 0);
-  raw[51] = (raw[51] & ~0x76) | (ch.wide ? 0x02 : 0) | ((ch.rxOnly || ch.mode >= 2) ? 0x04 : 0) | (ch.allSkip ? 0x10 : 0)
+  raw[51] = (raw[51] & ~0x76) | (ch.wide ? 0x02 : 0) | ((ch.rxOnly || hasModeSettings(ch.mode)) ? 0x04 : 0) | (ch.allSkip ? 0x10 : 0)
     | (ch.zoneSkip ? 0x20 : 0) | (ch.vox ? 0x40 : 0);
   raw[55] = ch.sql;
 }
@@ -253,7 +303,7 @@ function decodeContact(raw, number) {
   return {
     number,
     raw,
-    name: readName(raw, 0, 16),
+    name: readLabel(raw, 0, 16),
     id: bcdDigits([raw[16], raw[17], raw[18], raw[19]]),
     callType: raw[20],                                   // 0 group, 1 private, 2 all call
     tsOverride: (r & 0x01) ? 0 : (((r >> 1) & 1) + 1),    // 0 none, 1 TS1, 2 TS2
@@ -262,7 +312,7 @@ function decodeContact(raw, number) {
 }
 function encodeContact(c) {
   const raw = c.raw;
-  writeName(raw, 0, 16, c.name);
+  writeLabel(raw, 0, 16, c.name);
   raw.set(toBcdBytes(c.id, 4), 16);
   raw[20] = c.callType;
   raw[23] = (raw[23] & ~0x03) | ((c.tsOverride === 0) ? 0x01 : ((c.tsOverride === 2) ? 0x02 : 0x00));
@@ -285,7 +335,7 @@ function decodeNumberList(raw, max) {
 }
 function encodeNamedList(raw, name, list, max) {
   const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  writeName(raw, 0, 16, name);
+  writeLabel(raw, 0, 16, name);
   for (let i = 0; i < max; i++) dv.setUint16(16 + (i * 2), (i < list.length) ? list[i] : 0, true);
 }
 
@@ -368,6 +418,73 @@ function encodeAprsProfile(profile) {
   view.setUint16(62, modern ? 0x4153 : 0x4152, true);
 }
 
+// ---- the settings of the v2.1 firmware (codeplug.js NEW_SETTINGS), as the editor has them ----
+// [field, offset in the record, 'u8' | 'u16' | 'u32' | a number: that many bytes of text with a zero after it, the value of a radio
+// where it was never set (the firmware's ...Defaults()), the largest value it takes, the smallest]
+
+const NET_REMINDERS = 4, DIGI_CALLS = 8, KEY_SLOTS = 5, KEY_ACTIONS = 15, MIC_MODES = 5;
+const range = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).flat();
+const NEW_SETTINGS_FIELDS = {
+  keys: range(KEY_SLOTS, (i) => [['act' + i, 4 + i, 'u8', [0, 0, 1, 3, 0][i], KEY_ACTIONS - 1]]),
+  mic: range(MIC_MODES, (i) => [['gain' + i, 4 + i, 'u8', 0xFF, 15]]), // 0xFF: not set
+  keep: [['temporary', 4, 'u8', 0, 1]],
+  modes: [['p25Nac', 8, 'u16', 0xFFFF, 0xFFF]], // the VFO's; 0xFFFF: automatic
+  auto: [['freq', 4, 'u32', 14480000, 60000000, 10000000], ['on', 8, 'u8', 0, 1], ['interval', 9, 'u8', 1, 7], ['freqBusy', 10, 'u8', 0, 2],
+    ['chanBusy', 11, 'u8', 0, 1], ['maxWait', 12, 'u8', 2, 3], ['position', 13, 'u8', 1, 2], ['profile', 14, 'u8', 0, 8], ['power', 15, 'u8', 0, 9]],
+  battery: [['warnAt', 4, 'u8', 30, 50], ['stretch', 5, 'u8', 1, 1], ['screenUp', 6, 'u8', 0, 8]],
+  net: range(NET_REMINDERS, (i) => [['on' + i, 4 + i * 8, 'u8', 0, 1], ['day' + i, 5 + i * 8, 'u8', 0, 7], ['hour' + i, 6 + i * 8, 'u8', 21, 23], ['minute' + i, 7 + i * 8, 'u8', 0, 59],
+    ['channel' + i, 8 + i * 8, 'u16', 0, 1024], ['before' + i, 10 + i * 8, 'u8', 0, 3], ['go' + i, 11 + i * 8, 'u8', 1, 1]]),
+  priority: [['channel', 4, 'u16', 0, 1024], ['every', 6, 'u8', 1, 4], ['inTalk', 7, 'u8', 0, 1], ['nearest', 8, 'u8', 0, 1], ['roam', 9, 'u8', 0, 1]],
+  digi: [['freq', 4, 'u32', 14480000, 60000000, 10000000], ['power', 8, 'u8', 4, 9], ['ssid', 9, 'u8', 1, 15], ['path', 10, 'u8', 0, 1], ['distance', 11, 'u8', 0, 5],
+    ['noPosition', 12, 'u8', 1, 1], ['listMode', 13, 'u8', 0, 2], ['beacon', 14, 'u8', 3, 4], ['position', 15, 'u8', 1, 2], ['symbol', 16, 'u8', 0, 7],
+    ['beaconWide', 17, 'u8', 0, 1], ['perHour', 18, 'u8', 1, 3], ...range(DIGI_CALLS, (i) => [['call' + i, 20 + i * 10, 10, '']]), ['comment', 100, 33, 'OpenGD77 digi']],
+};
+
+function newSettingOk(key, [name, , kind, , max, min = 0], v) {
+  if (typeof kind === 'number') {
+    return typeof v === 'string' && v.length < kind && (name.startsWith('call') ? /^[!-`{-~]*$/ : /^[ -~]*$/).test(v);
+  }
+  if (!Number.isInteger(v)) return false;
+  if ((key === 'mic' && v === 0xFF) || (key === 'modes' && v === 0xFFFF)) return true;
+  if (name === 'warnAt') return [0, 20, 30, 40, 50].includes(v);
+  return v >= min && v <= max;
+}
+
+// { field: value }, with "stored": the image has the record. One value the radio would not take: it uses the defaults, so they are shown
+function readNewSettings(image, key) {
+  const rec = newSettingsRecord(image, key), fields = NEW_SETTINGS_FIELDS[key], out = { stored: !!rec };
+  if (rec) {
+    const dv = new DataView(rec.buffer, rec.byteOffset, rec.length);
+    for (const [name, at, kind] of fields) {
+      if (typeof kind === 'number') {
+        const end = rec.subarray(at, at + kind).indexOf(0);
+        out[name] = String.fromCharCode(...rec.subarray(at, end < 0 ? at + kind : at + end));
+      } else out[name] = kind === 'u8' ? rec[at] : kind === 'u16' ? dv.getUint16(at, true) : dv.getUint32(at, true);
+    }
+    if (fields.every((f) => newSettingOk(key, f, out[f[0]]))) return out;
+    out.stored = false;
+  }
+  for (const f of fields) out[f[0]] = f[3];
+  return out;
+}
+
+function writeNewSettings(image, key, values) {
+  const stored = values.stored && newSettingsRecord(image, key); // what is not edited here stays (the DMR filters, the battery's rate)
+  const rec = stored || new Uint8Array(NEW_SETTINGS[key].length);
+  if (!stored && key === 'mic') rec.fill(0xFF, 4, 4 + MIC_MODES);
+  if (!stored && key === 'modes') rec[10] = 0xFF; // NXDN RAN: automatic. The D-STAR part has no mark of its own then: the radio's defaults
+  const dv = new DataView(rec.buffer, rec.byteOffset, rec.length);
+  for (const f of NEW_SETTINGS_FIELDS[key]) {
+    const [name, at, kind] = f, v = values[name];
+    if (!newSettingOk(key, f, v)) throw new Error(key + '.' + name + ' = ' + v);
+    if (typeof kind === 'number') { rec.fill(0, at, at + kind); for (let i = 0; i < v.length; i++) rec[at + i] = v.charCodeAt(i); }
+    else if (kind === 'u8') rec[at] = v;
+    else if (kind === 'u16') dv.setUint16(at, v, true);
+    else dv.setUint32(at, v, true);
+  }
+  writeNewSettingsRecord(image, key, rec);
+}
+
 class Codeplug {
   constructor(image) {
     if (image.length !== CODEPLUG_SIZE) throw new Error('size');
@@ -390,16 +507,20 @@ class Codeplug {
       bootType: image[M.BOOT_TYPE] === 1 ? 1 : 0,
       passwordEnabled: !!(image[M.PASSWORD] & 1),
       password: pinNibbles.join(''),
-      bootLine1: readName(image, M.BOOT_LINE_1, 16),
-      bootLine2: readName(image, M.BOOT_LINE_2, 16),
+      bootLine1: readLabel(image, M.BOOT_LINE_1, 16),
+      bootLine2: readLabel(image, M.BOOT_LINE_2, 16),
       vfo: [M.VFO_A, M.VFO_B].map(at => ({rxHz: readFreq(image, at + 16), txHz: readFreq(image, at + 20)})),
     };
     this.vfoBoot = this.readVfoBoot();
     this.dstarRpt = readDstarRpt(image); // null: not in this codeplug, the radio keeps its own
+    this.extra = Object.fromEntries(Object.keys(NEW_SETTINGS_FIELDS).map((key) => [key, readNewSettings(image, key)])); // v2.1
+    this.extraDirty = new Set();
     this.aprsProfiles = new Map();
     this.aprsRemoved = new Set();
     this.aprsDirty = false;
     this.vfoAprs = [M.VFO_A, M.VFO_B].map(at => image[at + 45]);
+    this.vfoLinks = [M.VFO_A, M.VFO_B].map(at => ({ tgList: image[at + 43], contact: image[at + 46] | (image[at + 47] << 8) }));
+    this.vfoLinksDirty = false;
     for (let i = 1; i <= M.APRS_MAX; i++) {
       const at = M.APRS + (i - 1) * M.APRS_SIZE;
       const raw = image.slice(at, at + M.APRS_SIZE);
@@ -438,7 +559,7 @@ class Codeplug {
       if (!hasName(image, at)) continue;
       if (i >= M.ZONE_MAX) { zonesPastEnd = true; continue; }
       const raw = image.slice(at, at + zoneSize);
-      this.zones.set(i + 1, { number: i + 1, raw, name: readName(raw, 0, 16), channels: decodeNumberList(raw, zoneChannels), dirty: false });
+      this.zones.set(i + 1, { number: i + 1, raw, name: readLabel(raw, 0, 16), channels: decodeNumberList(raw, zoneChannels), dirty: false });
     }
     // The old layout is turned into the 80-channel one here, in memory, and can then be edited and written like any
     // other. Only a codeplug with a zone past number 68, which has no place in the new layout, stays read-only.
@@ -453,7 +574,7 @@ class Codeplug {
       const at = M.TGL + (i * M.TGL_SIZE);
       if (!hasName(image, at)) continue;
       const raw = image.slice(at, at + M.TGL_SIZE);
-      this.tgLists.set(i + 1, { number: i + 1, raw, name: readName(raw, 0, 16), contacts: decodeNumberList(raw, M.TGL_CONTACT_MAX), dirty: false });
+      this.tgLists.set(i + 1, { number: i + 1, raw, name: readLabel(raw, 0, 16), contacts: decodeNumberList(raw, M.TGL_CONTACT_MAX), dirty: false });
     }
   }
 
@@ -561,7 +682,7 @@ class Codeplug {
     }
   }
   get dirty() {
-    if (this.generalDirty || this.settingsDirty || this.customDirty || this.aprsDirty) return true;
+    if (this.generalDirty || this.settingsDirty || this.customDirty || this.aprsDirty || this.vfoLinksDirty || this.extraDirty.size) return true;
     for (const k of ['channels', 'contacts', 'zones', 'tgLists']) {
       if (this.removed[k].size) return true;
       for (const v of this[k].values()) if (v.dirty) return true;
@@ -587,6 +708,30 @@ class Codeplug {
     for (const z of this.zones.values()) {
       if (z.channels.includes(n)) { z.channels = z.channels.filter((x) => x !== n); z.dirty = true; }
     }
+    this.repointChannel(n, 0);
+  }
+  // The names in memory written in other letters: the bytes stay the same
+  changeLetters(from, to) {
+    const turn = (o, key) => { o[key] = labelOf(labelBytes(o[key], from), to); };
+    for (const kind of ['channels', 'contacts', 'zones', 'tgLists']) for (const item of this[kind].values()) turn(item, 'name');
+    turn(this.radio, 'bootLine1'); turn(this.radio, 'bootLine2');
+  }
+  // The settings that name a channel by its number (v2.1): its new one, 0: there is none any more
+  repointChannel(from, to) { this.repointChannels((n) => (n === from ? to : n)); }
+  repointChannels(to) {
+    const { priority, net } = this.extra;
+    if (priority.channel && to(priority.channel) !== priority.channel) { priority.channel = to(priority.channel); this.extraDirty.add('priority'); }
+    for (let i = 0; i < NET_REMINDERS; i++) {
+      const n = net['channel' + i];
+      if (!n || to(n) === n) continue;
+      net['channel' + i] = to(n);
+      if (!to(n)) net['on' + i] = 0;
+      this.extraDirty.add('net');
+    }
+  }
+  // The contact and the TG list of the two VFOs
+  repointVfo(key, to) {
+    for (const v of this.vfoLinks) if (v[key] && to(v[key]) !== v[key]) { v[key] = to(v[key]); this.vfoLinksDirty = true; }
   }
   // Channel edits repoint the selected channel, never rewrite a shared contact.
   ensureChannelContact(id, callType, preferredNumber) {
@@ -614,6 +759,7 @@ class Codeplug {
       if (t.contacts.includes(n)) { t.contacts = t.contacts.filter((x) => x !== n); t.dirty = true; }
     }
     for (const ch of this.channels.values()) if (ch.contact === n) { ch.contact = 0; ch.dirty = true; }
+    this.repointVfo('contact', (x) => (x === n ? 0 : x));
   }
   addZone() {
     const n = this.freeNumber(this.zones, M.ZONE_MAX);
@@ -633,6 +779,7 @@ class Codeplug {
   deleteTgList(n) {
     this.tgLists.delete(n); this.removed.tgLists.add(n);
     for (const ch of this.channels.values()) if (ch.tgList === n) { ch.tgList = 0; ch.dirty = true; }
+    this.repointVfo('tgList', (x) => (x === n ? 0 : x));
   }
 
   // Build the .g77 image: the original bytes, with changed and removed items written over them.
@@ -651,8 +798,8 @@ class Codeplug {
         const digit = Number(this.radio.password[i]);
         img[at] = (i & 1) ? ((img[at] & 0xF0) | digit) : ((img[at] & 0x0F) | (digit << 4));
       }
-      writeName(img, M.BOOT_LINE_1, 16, cleanName(this.radio.bootLine1, 16));
-      writeName(img, M.BOOT_LINE_2, 16, cleanName(this.radio.bootLine2, 16));
+      writeLabel(img, M.BOOT_LINE_1, 16, cleanLabel(this.radio.bootLine1, 16));
+      writeLabel(img, M.BOOT_LINE_2, 16, cleanLabel(this.radio.bootLine2, 16));
       [M.VFO_A, M.VFO_B].forEach((at, i) => {
         const vfo = this.radio.vfo[i];
         if (Number.isFinite(vfo.rxHz)) writeFreq(img, at + 16, vfo.rxHz);
@@ -660,6 +807,7 @@ class Codeplug {
       });
     }
     if (this.dstarRpt && this.settingsDirty) writeDstarRpt(img, this.dstarRpt);
+    for (const key of this.extraDirty) writeNewSettings(img, key, this.extra[key]);
     if (this.customDirty) this.writeCustomData(img);
     if (this.aprsDirty) {
       for (const number of this.aprsRemoved) img.fill(0xFF, M.APRS + (number - 1) * M.APRS_SIZE, M.APRS + number * M.APRS_SIZE);
@@ -667,6 +815,7 @@ class Codeplug {
       for (const profile of this.aprsProfiles.values()) img.set(profile.raw, M.APRS + (profile.number - 1) * M.APRS_SIZE);
       [M.VFO_A, M.VFO_B].forEach((at, index) => { img[at + 45] = this.vfoAprs[index]; });
     }
+    if (this.vfoLinksDirty) [M.VFO_A, M.VFO_B].forEach((at, i) => { const v = this.vfoLinks[i]; img[at + 43] = v.tgList; img[at + 46] = v.contact & 0xFF; img[at + 47] = v.contact >> 8; });
     // Channels: slot bytes, then each bank's in-use bitmap
     for (const n of this.removed.channels) {
       const at = chSlotAddr(n);

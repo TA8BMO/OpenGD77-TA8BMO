@@ -4,13 +4,11 @@
 'use strict';
 
 Object.assign(CPS_TEXT.tr, {
-  edTitle: 'Kodplug düzenleyici',
   new_channels: 'Kanal ekle', new_contacts: 'Kişi ekle', new_zones: 'Bölge ekle', new_tgLists: 'TG listesi ekle',
-  edExpand: 'Tam ekran', edShrink: 'Küçült', editItem: 'Düzenle', edReset: 'Filtreleri temizle',
+  editItem: 'Düzenle', edReset: 'Filtreleri temizle',
   channelSearch: 'Kanal adı, numara veya frekans ara', allModes: 'Tüm modlar', allZones: 'Tüm bölgeler',
   records: 'kayıt', noMatches: 'Aramanıza uygun kayıt bulunamadı.', noRecords: 'Henüz kayıt yok.',
   modeSettings: 'Mod ayarları', options: 'Kanal seçenekleri',
-  edHint: 'Değişiklikler önce bu sayfada kalır. "Kodplug\'ı kaydet" ile .g77 dosyası olarak indirin ya da aşağıdan telsize yazın.',
   edDirty: 'Kaydedilmedi',
   edClean: 'Güncel', edApply: 'Ayarları kaydet',
   edSave: '.g77 indir',
@@ -31,6 +29,7 @@ Object.assign(CPS_TEXT.tr, {
   targetEcho: 'Yankı', targetInfo: 'Bilgi', targetLink: 'Bağlan', targetUnlink: 'Ayrıl', targetChannel: 'Kanal adı',
   trunkTg: 'Seçili TG', trunkAll: 'Tüm TG’ler', numberAuto: 'Boş = otomatik',
   eModeNumber: '{field} için {min}–{max} arasında bir değer girin.',
+  autoModeHint: 'Telsiz frekanstaki modu kendisi bulur ve çözer: FM, DMR, P25, YSF, NXDN, M17, D-STAR. PTT son duyulan modda cevap verir. Buradaki DMR ayarları DMR çağrıları içindir. v2.1 gerekir; daha eski bir firmware bunu normal bir DMR kanalı olarak kullanır.',
   allModeFirmware: 'Bu kanal için kanal başına modları destekleyen TA8BMO firmware’i gerekir. All Mode’a geçiş, varsa kanala özel DMR kimliğini ve 5-Ton ANI kaydını sıfırlar.',
   group: 'Grup', private: 'Özel', allCall: 'Herkese',
   fName: 'Ad', fRx: 'RX frekansı (MHz)', fTx: 'TX frekansı (MHz)', fMode: 'Mod', fPower: 'Güç', fTot: 'TOT (saniye)',
@@ -69,15 +68,14 @@ Object.assign(CPS_TEXT.tr, {
 });
 Object.assign(CPS_TEXT.en, {
   new_channels: 'Add channel', new_contacts: 'Add contact', new_zones: 'Add zone', new_tgLists: 'Add TG list',
-  edExpand: 'Full screen', edShrink: 'Exit full screen', editItem: 'Edit', edReset: 'Clear filters',
+  editItem: 'Edit', edReset: 'Clear filters',
   channelSearch: 'Search name, number or frequency', allModes: 'All modes', allZones: 'All zones',
   records: 'records', noMatches: 'No matching records.', noRecords: 'No records yet.',
   modeSettings: 'Mode settings', options: 'Channel options',
-  edTitle: 'Codeplug editor',
-  edHint: 'Changes stay on this page first. Download them as a .g77 with "Save codeplug", or write them to the radio below.',
+  
   edDirty: 'Unsaved changes',
   edClean: 'No changes', edApply: 'Save settings',
-  edSave: 'Save codeplug (.g77)',
+  edSave: 'Save .g77',
   edExportCsv: 'Export CSV',
   edImportCsv: 'Import CSV',
   edCsvHint: 'The CSV files are those of the official CPS: Channels.csv, Contacts.csv, TG_Lists.csv, Zones.csv. On import, only the tables you select change. Use .g77 to transfer All Mode settings.',
@@ -96,6 +94,7 @@ Object.assign(CPS_TEXT.en, {
   targetEcho: 'Echo', targetInfo: 'Info', targetLink: 'Link', targetUnlink: 'Unlink', targetChannel: 'Channel name',
   trunkTg: 'Selected TG', trunkAll: 'All TGs', numberAuto: 'Blank = automatic',
   eModeNumber: 'Enter a value from {min} to {max} for {field}.',
+  autoModeHint: 'The radio finds out the mode on the frequency by itself and plays it: FM, DMR, P25, YSF, NXDN, M17, D-STAR. PTT answers in the mode heard last. The DMR settings here are for DMR calls. Needs v2.1; older firmware uses it as an ordinary DMR channel.',
   allModeFirmware: 'This channel needs TA8BMO firmware with per-channel mode support. Switching to All Mode clears any optional DMR ID and 5-tone ANI stored on this channel.',
   group: 'Group', private: 'Private', allCall: 'All call',
   fName: 'Name', fRx: 'RX frequency (MHz)', fTx: 'TX frequency (MHz)', fMode: 'Mode', fPower: 'Power', fTot: 'TOT (seconds)',
@@ -133,6 +132,10 @@ Object.assign(CPS_TEXT.en, {
 });
 
 Object.assign(CPS_TEXT.tr, {
+  rptHintRadio: 'Röle alanına yazılacak çağrı adını telsizdeki "DST Röle" ayarı belirler (Telsiz ayarları sekmesi).', rptHintName: 'Röle çağrı adı: {call} (kanalın adından).', rptHintOwn: 'Alma ve gönderme frekansı aynı: röle alanına kendi çağrı adın yazılır (hotspot).',
+  rptHintCall: 'Röle çağrı adı: {call} (Telsiz ayarları sekmesinden, bütün röle kanalları için aynı).', rptHintNoName: 'Kanalın adında röle çağrı adı yok. Telsizde röle listesi varsa bu frekanstaki rölenin adı kullanılır, yoksa göndermez. Örnek ad: TA1XYZ ANKARA.',
+  rptHintOwnShift: 'Telsizde röle listesi varsa bu frekanstaki rölenin çağrı adı kullanılır; yoksa kendi çağrı adın yazılır ve röle açılmayabilir.', rptHintUseName: 'Kanalın adındaki {call} için Telsiz ayarları sekmesinde "Kanalın adından" seç.',
+  edLetters: 'Adlardaki harfler', lettersEnglish: 'İngilizce (a–z)', lettersLatin: 'Ulusal: ç ğ ş ł é ñ…', lettersCyrillic: 'Kiril (telsiz Rusçayken)',
   new_aprs: 'Profil ekle', aprsPrimary: 'Birincil', aprsAlternate: 'İkincil',
   aprsBaud: 'Paket hızı', aprsChannelTx: 'Kanal frekansı',
   aprsCommonSymbols: 'Yaygın semboller', aprsOtherSymbols: 'Diğer sembol kodları',
@@ -145,6 +148,10 @@ Object.assign(CPS_TEXT.tr, {
   pAprs: 'APRS profili bulunamadı',
 });
 Object.assign(CPS_TEXT.en, {
+  rptHintRadio: 'The radio’s "DST Rptr" setting chooses the callsign for the repeater field (Radio settings tab).', rptHintName: 'Repeater callsign: {call} (from the channel’s name).', rptHintOwn: 'Same frequency both ways: your own callsign goes into the repeater field (hotspot).',
+  rptHintCall: 'Repeater callsign: {call} (from the Radio settings tab, the same for every repeater channel).', rptHintNoName: 'There is no repeater callsign in the channel’s name. With a repeater list in the radio the callsign of the one on this frequency is used, otherwise it will not transmit. An example of a name: DB0XYZ BERLIN.',
+  rptHintOwnShift: 'With a repeater list in the radio the callsign of the one on this frequency is used; otherwise your own goes out and the repeater may stay closed.', rptHintUseName: 'To use {call} from the channel’s name, choose "From the channel name" on the Radio settings tab.',
+  edLetters: 'Letters in names', lettersEnglish: 'English (a–z)', lettersLatin: 'National: ç ğ ş ł é ñ…', lettersCyrillic: 'Cyrillic (radio in Russian)',
   new_aprs: 'Add profile', aprsPrimary: 'Primary', aprsAlternate: 'Alternate',
   aprsBaud: 'Packet rate', aprsChannelTx: 'Channel frequency',
   aprsCommonSymbols: 'Common symbols', aprsOtherSymbols: 'Other symbol codes',
@@ -159,7 +166,7 @@ Object.assign(CPS_TEXT.en, {
 
 Object.assign(CPS_TEXT.tr, {
   bulkAll: 'Görünenlerin tümünü seç', bulkOne: 'Seç', bulkCount: '{n} seçili', bulkDelete: 'Seçilenleri sil', bulkClear: 'Seçimi kaldır',
-  bulkHint: 'Birden çok kaydı silmek için soldaki kutuları işaretleyin. Aralık seçmek için Shift ile tıklayın.',
+  bulkHint: 'Kopyalamak, taşımak ya da silmek için soldaki kutuları işaretleyin. Aralık seçmek için Shift ile tıklayın.',
   bulkConfirm: 'Seçili {n} kayıt silinsin mi?\n\n{list}', bulkDone: '{n} kayıt silindi. Telsize yazana kadar telsiz değişmez.', bulkUndo: 'Silmeyi geri al', bulkUndone: 'Silme geri alındı.',
   bulkLinksChannels: 'Bu kanallar bölgelerden de çıkarılır.', bulkLinksContacts: 'Bu kişiler TG listelerinden ve kanallardan da çıkarılır.', bulkLinksTgLists: 'Bu listeleri kullanan kanallar listesiz kalır.',
   findBadchannels: 'Geçersiz frekans', findBadcontacts: 'Geçersiz DMR ID', findBand: 'Telsizin bantları dışında', findEmpty: 'Boş olanlar',
@@ -170,7 +177,7 @@ Object.assign(CPS_TEXT.tr, {
 });
 Object.assign(CPS_TEXT.en, {
   bulkAll: 'Select all shown', bulkOne: 'Select', bulkCount: '{n} selected', bulkDelete: 'Delete selected', bulkClear: 'Clear selection',
-  bulkHint: 'Tick the boxes on the left to delete several records at once. Shift-click selects a range.',
+  bulkHint: 'Tick the boxes on the left to copy, move or delete records. Shift-click selects a range.',
   bulkConfirm: 'Delete the {n} selected records?\n\n{list}', bulkDone: '{n} records deleted. The radio does not change until you write to it.', bulkUndo: 'Undo the deletion', bulkUndone: 'Deletion undone.',
   bulkLinksChannels: 'These channels are also taken out of the zones.', bulkLinksContacts: 'These contacts are also taken out of the TG lists and channels.', bulkLinksTgLists: 'Channels using these lists are left without one.',
   findBadchannels: 'Invalid frequency', findBadcontacts: 'Invalid DMR ID', findBand: 'Outside the radio’s bands', findEmpty: 'Empty ones',
@@ -209,6 +216,7 @@ function editorLoad(image) {
   $('edDmrId').value = ed.cp.dmrId || '';
   banner($('csvStatus'), ed.cp.legacyZones ? 'warn' : '', ed.cp.legacyZones ? t('legacyZonesOpen') : ed.cp.zonesConverted ? t('zonesConverted') : '');
   editorRender();
+  shellLoaded();
 }
 
 function editorRefresh() {
@@ -222,6 +230,7 @@ function markDirty() {
   const d = ed.cp && ed.cp.dirty;
   $('edDirty').textContent = d ? t('edDirty') : t('edClean');
   $('edDirty').className = 'badge' + (d ? ' warn' : '');
+  shellState();
 }
 
 const icons = {
@@ -231,14 +240,20 @@ const icons = {
   tgLists: 'M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11',
   aprs: 'M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0',
   radio: 'M4 7h4m4 0h8M4 17h8m4 0h4M8 5h4v4H8zM12 15h4v4h-4z',
+  colours: 'M12 3a9 9 0 0 0 0 18c1.500 0 2-1 1.500-2.200-.6-1.500.4-2.800 2-2.800H18a3 3 0 0 0 3-3.500C20.500 7 16.800 3 12 3zM7.500 11.500h.01M10 7.500h.01M15 7.500h.01',
+  features: 'M12 3l2.6 5.6 6 .7-4.4 4.1 1.2 6L12 16.4 6.600 19.4l1.200-6L3.400 9.300l6-.7z',
+  general: 'M4 5h16v14H4zM8 14h4M8 10a1.500 1.500 0 1 0 3 0 1.500 1.500 0 0 0-3 0M15 10h2M15 14h2',
+  dmrdb: 'M5 6c0-4 14-4 14 0v12c0 4-14 4-14 0zM5 6c0 4 14 4 14 0M5 12c0 4 14 4 14 0',
+  repeaters: 'M12 9v12M8 21h8M12 7.500h.01M8.500 11a5 5 0 0 1 0-7m7 0a5 5 0 0 1 0 7M5.500 14a9 9 0 0 1 0-13m13 0a9 9 0 0 1 0 13',
+  sstv: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.500 9h.01',
+  calls: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3',
+  aes: 'M6 11h12v10H6zM8.5 11V7a3.5 3.5 0 0 1 7 0v4M12 15v2',
+  clock: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
   edit: 'M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z',
   add: 'M5 12h14M12 5v14',
   download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
-  expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
-  shrink: 'M9 3v6H3m12-6v6h6m0 6h-6v6m-6 0v-6H3',
   close: 'M6 6l12 12M6 18L18 6',
-  tune: 'M4 7h4m4 0h8M4 17h8m4 0h4M8 5h4v4H8zM12 15h4v4h-4z',
 };
 
 function icon(name) {
@@ -260,15 +275,6 @@ function resetView() {
   ed.sort = 0;
   ed.direction = 1;
   document.querySelector('.ed-table').scrollTop = 0;
-}
-
-function updateExpand() {
-  const active = $('editor').classList.contains('expanded');
-  const btn = $('edExpand');
-  btn.replaceChildren(icon(active ? 'shrink' : 'expand'));
-  btn.title = t(active ? 'edShrink' : 'edExpand');
-  btn.setAttribute('aria-label', btn.title);
-  btn.setAttribute('aria-pressed', String(active));
 }
 
 function updateOptions(id, label, choices) {
@@ -423,18 +429,21 @@ function aprsDialog(profile, isNew = false) {
   }, isNew ? null : confirmDelete(profile, number => ed.cp.deleteAprsProfile(number)));
 }
 
+// Tabs that show settings instead of a table
+const SETTINGS_TABS = { radio: renderRadioSettings, features: () => renderNewSettings(), colours: () => renderColours() };
+
 function editorRender() {
-  const settingsTab = ed.tab === 'radio';
+  const settingsTab = ed.tab in SETTINGS_TABS;
   document.querySelectorAll('button[data-tab]').forEach((b)=>{
-    b.setAttribute('aria-selected',String(b.dataset.tab===ed.tab));
     const count=b.querySelector('.ed-total'); if(count) count.textContent=ed.cp[b.dataset.tab].size;
   });
   $('edRadioSettings').hidden=!settingsTab;
-  $('edRadioSettings').replaceChildren(...(settingsTab ? [renderRadioSettings()] : []));
+  $('edRadioSettings').replaceChildren(...(settingsTab ? [SETTINGS_TABS[ed.tab]()] : []));
   document.querySelector('.ed-tools').hidden=settingsTab;
   if(settingsTab) $('edBulk').hidden=true;
   document.querySelector('.ed-table').hidden=settingsTab;
-  document.querySelector('.ed-foot').hidden=settingsTab;
+  $('edHeading').textContent = document.querySelector('button[data-tab="' + ed.tab + '"] [data-i18n]').textContent;
+  for (const id of ['edCount', 'edReset', 'edAddBtn']) $(id).hidden = settingsTab;
   $('edFilter').placeholder = t(ed.tab === 'channels' ? 'channelSearch' : 'edFilter');
   $('edFilter').setAttribute('aria-label', $('edFilter').placeholder);
   $('edFilename').textContent = cps.imageName;
@@ -446,7 +455,6 @@ function editorRender() {
   $('edRadioSettings').inert = ed.cp.legacyZones;
   updateOptions('edMode', t('allModes'), CHANNEL_MODES.map((name, i) => [i, i ? name : t('analog')]));
   updateOptions('edZone', t('allZones'), [...ed.cp.zones.values()].map(z => [z.number, z.name]));
-  updateExpand();
   if (!settingsTab) renderTable();
   markDirty();
 }
@@ -549,8 +557,8 @@ async function importCsv(fileList) {
 function channelDetailsText(channel) {
   const s = channel.modeSettings;
   switch (channel.mode) {
-    case 1:
-      return 'CC' + channel.colorCode + ' TS' + (channel.ts2 ? 2 : 1) +
+    case 1: case CH_MODE_ALL:
+      return 'CC' + channel.colorCode + ' TS' + (channel.ts2 ? 2 : 1) + (channel.aes ? ' · AES ' + channel.aes : '') +
         (ed.cp.contacts.has(channel.contact) ? ' · ' + ed.cp.contacts.get(channel.contact).name : '');
     case 2: return 'TG ' + s.tg + (s.nac === 0xFFFF ? '' : ' · NAC ' + s.nac.toString(16).toUpperCase().padStart(3, '0'));
     case 3: return 'DG-ID ' + s.dgid;
@@ -667,6 +675,7 @@ function renderTable() {
         row.append(cell);
         return;
       }
+      if (channels && i === 4 && value === cells[3]) cell.className = 'same'; // no shift: said quietly
       if (channels && i === 2) cell.append(el('span', {class: 'mode mode-' + item.mode, text: value}));
       else cell.textContent = value || (value === 0 ? '0' : '—');
       row.append(cell);
@@ -724,12 +733,12 @@ function updateBulk() {
   all.checked = n > 0 && n === ed.shown.length;
   all.indeterminate = n > 0 && n < ed.shown.length;
   $('bulkCount').textContent = n ? t('bulkCount', { n }) : t('bulkHint');
-  $('bulkDelete').hidden = $('bulkClear').hidden = !n;
+  $('bulkDelete').hidden = $('bulkClear').hidden = $('arPicked').hidden = !n;
 }
 
 function renderBulk(canSelect) {
   const bar = $('edBulk');
-  bar.hidden = !canSelect || !TABLES[ed.tab].map().size;
+  bar.hidden = !canSelect || !(TABLES[ed.tab].map().size || (arClip && arClip.kind === ed.tab));
   if (bar.hidden) { bar.replaceChildren(); return; }
   const all = el('input', {type: 'checkbox', id: 'bulkAll'});
   all.addEventListener('change', () => { ed.selected = new Set(all.checked ? ed.shown : []); syncPicks(); });
@@ -743,6 +752,7 @@ function renderBulk(canSelect) {
     el('label', {class: 'check'}, all, el('span', {text: t('bulkAll')})),
     el('span', {id: 'bulkCount', class: 'hint', 'aria-live': 'polite'}),
     el('button', {type: 'button', id: 'bulkDelete', class: 'secondary danger', text: t('bulkDelete'), onclick: deleteSelected}),
+    ...arrangeButtons(),
     el('button', {type: 'button', id: 'bulkClear', class: 'secondary', text: t('bulkClear'), onclick: () => { ed.selected.clear(); syncPicks(); }}),
     ...finders].filter(Boolean));
   updateBulk();
@@ -788,7 +798,7 @@ function explainBad(box, problem) {
     resetView();
     ed.find = 'bad';
     editorRender();
-    $('editor').scrollIntoView({block: 'start'});
+    showView(tab);
   }}));
 }
 
@@ -885,7 +895,7 @@ function allModeFields(ch) {
           const valid = base === 16 ? /^(?:0x)?[0-9a-f]+$/i.test(text) : /^-?\d+$/.test(text);
           const value = base === 16 ? parseInt(text, 16) : Number(text);
           if (valid && Number.isInteger(value) && value >= min && value <= max) return value;
-          throw new Error(t('eModeNumber', { field: t(label), min: min.toString(base).toUpperCase(), max: max.toString(base).toUpperCase() }));
+          throw toldError(t('eModeNumber', { field: t(label), min: min.toString(base).toUpperCase(), max: max.toString(base).toUpperCase() }));
         },
       };
     });
@@ -901,7 +911,7 @@ function channelDialog(ch) {
   const tx = el('input', { value: mhz(ch.txHz), inputmode: 'decimal' });
   const mode = select(CHANNEL_MODES.map((name, index) => [index, index ? name : t('analog')]), ch.mode);
   const allMode = allModeFields(ch);
-  const modeHint = el('p', { class: 'hint', text: t('allModeFirmware') });
+  const modeHint = el('p', { class: 'hint', text: t('allModeFirmware') }), rptHint = el('p', { class: 'hint' });
   const power = select([[0, t('master')], ...POWER_LABELS[ed.powerModel].map((l, i) => [i + 1, l])], ch.power);
   const totOpts = [[0, t('off')]];
   for (let i = 1; i <= 32; i++) totOpts.push([i, String(i * 15)]);
@@ -942,21 +952,34 @@ function channelDialog(ch) {
   const tgl = select([[0, t('none')], ...[...ed.cp.tgLists.values()].sort((a, b) => a.number - b.number).map((l) => [l.number, l.name])], ch.tgList);
   const rxOnly = check('fRxOnly', ch.rxOnly), vox = check('fVox', ch.vox), zoneSkip = check('fZoneSkip', ch.zoneSkip),
     allSkip = check('fAllSkip', ch.allSkip), noBeep = check('fNoBeep', ch.noBeep), noEco = check('fNoEco', ch.noEco);
+  const aes = select([[0, t('aesNone')], ...[1, 2, 3, 4].map((n) => [n, t('aesSlot', { n })])], ch.aes), aesAll = el('p', { class: 'hint', text: t('fAesAll') });
   const warn = el('p', { class: 'hint warn-text' });
 
   const analogPart = el('div', { class: 'grid2' }, field('fBw', bw), field('fSql', sql),
     field('fRxTone', rxTone, t('fToneHint')), field('fTxTone', txTone), field('fAprsProfile', aprs));
   const digitalPart = el('div', { class: 'grid2' }, field('fCc', cc), field('fTs', ts), field('fChannelTg', channelTg), field('fChannelCall', callType), field('fContact', contact), field('fTgList', tgl),
     field('fAprsProfile', aprsDmr, t(qsyProfiles.length ? 'fAprsDmrHint' : 'fAprsDmrNone')),
+    field('fAes', aes, t('fAesHint')),
     noBeep.node, noEco.node);
   const showMode = () => {
     const selected = Number(mode.value);
     analogPart.hidden = selected !== 0;
-    digitalPart.hidden = selected !== 1;
+    digitalPart.hidden = selected !== 1 && selected !== CH_MODE_ALL;
     modeHint.hidden = selected < 2;
+    modeHint.textContent = t(selected === CH_MODE_ALL ? 'autoModeHint' : 'allModeFirmware');
+    aesAll.hidden = selected !== CH_MODE_ALL || aes.value === '0';
     for (const [key, section] of allMode.sections) section.hidden = selected !== key;
+    showRpt();
   };
-  mode.addEventListener('change', showMode);
+  // D-STAR: which callsign the radio puts in the repeater fields (firmware p25RxTest.c dtxRepeater())
+  const showRpt = () => {
+    const rpt = ed.cp.dstarRpt, call = dstarCallInName(name.value), shift = parseFloat(rx.value.replace(',', '.')) !== parseFloat(tx.value.replace(',', '.'));
+    rptHint.hidden = Number(mode.value) !== 6;
+    rptHint.textContent = !rpt ? t('rptHintRadio') : rpt.mode === 1 && call ? t('rptHintName', { call }) : !shift ? t('rptHintOwn') : rpt.mode === 2 ? t('rptHintCall', { call: rpt.call })
+      : rpt.mode === 1 ? t('rptHintNoName') : t('rptHintOwnShift') + (call ? ' ' + t('rptHintUseName', { call }) : '');
+  };
+  for (const input of [name, rx, tx]) input.addEventListener('input', showRpt);
+  mode.addEventListener('change', showMode); aes.addEventListener('change', showMode);
   const checkBand = () => {
     const out = [rx.value, tx.value].map((v) => parseFloat(String(v).replace(',', '.'))).some((f) => f && !((f >= 136 && f <= 174) || (f >= 400 && f <= 480)));
     warn.textContent = out ? t('wBand') : '';
@@ -966,12 +989,12 @@ function channelDialog(ch) {
 
   const body = el('div', {class:'ed-channel'}, toneList,
     el('div', { class: 'grid2' }, field('fName', name), field('fMode', mode), field('fRx', rx), field('fTx', tx), field('fPower', power), field('fTot', tot)),
-    warn, el('h3', {text:t('modeSettings')}), analogPart, digitalPart, ...allMode.sections.values(), modeHint,
+    warn, el('h3', {text:t('modeSettings')}), analogPart, digitalPart, ...allMode.sections.values(), aesAll, rptHint, modeHint,
     el('h3', {text:t('options')}),
     el('div', { class: 'grid2' }, rxOnly.node, vox.node, zoneSkip.node, allSkip.node));
 
   openDialog('#' + ch.number + ' ' + ch.name, body, () => {
-    const n = cleanName(name.value, 16);
+    const n = cleanLabel(name.value, 16);
     if (!n) return t('eName');
     const r = parseFloat(rx.value.replace(',', '.')), x = parseFloat(tx.value.replace(',', '.'));
     if (!(r >= 100 && r <= 600) || !(x >= 100 && x <= 600)) return t('eFreq');
@@ -981,12 +1004,13 @@ function channelDialog(ch) {
     const selected = Number(mode.value);
     let modeSettings = {};
     try {
-      if (selected >= 2) modeSettings = Object.fromEntries(allMode.fields.get(selected).map((field) => [field.key, field.read()]));
+      if (hasModeSettings(selected)) modeSettings = Object.fromEntries(allMode.fields.get(selected).map((field) => [field.key, field.read()]));
     } catch (error) {
       return error.message;
     }
     let channelContact = null;
-    if (selected === 1) {
+    const isDmr = selected === 1 || selected === CH_MODE_ALL;
+    if (isDmr) {
       const id = Number(channelTg.value), kind = Number(callType.value);
       if (!Number.isInteger(id) || id < 1 || id > 16777215 || (kind === 2 && id !== 16777215)) return t('eChannelTg');
       channelContact = ed.cp.ensureChannelContact(id, kind, Number(contact.value));
@@ -998,9 +1022,9 @@ function channelDialog(ch) {
       power: +power.value, tot: +tot.value, rxOnly: rxOnly.box.checked, vox: vox.box.checked,
       zoneSkip: zoneSkip.box.checked, allSkip: allSkip.box.checked, dirty: true,
     });
-    if (selected === 1) {
+    if (isDmr) {
       Object.assign(ch, { colorCode: +cc.value, ts2: ts.value === '2', contact: channelContact.number, tgList: +tgl.value,
-        noBeep: noBeep.box.checked, noEco: noEco.box.checked, aprsConfigIndex: Number(aprsDmr.value) });
+        noBeep: noBeep.box.checked, noEco: noEco.box.checked, aprsConfigIndex: Number(aprsDmr.value), aes: +aes.value });
     } else if (selected === 0) {
       Object.assign(ch, { wide: bw.value === '1', rxTone: rt, txTone: tt, sql: +sql.value, aprsConfigIndex: Number(aprs.value) });
     }
@@ -1016,7 +1040,7 @@ function contactDialog(c) {
   openDialog('#' + c.number + ' ' + c.name,
     el('div', { class: 'grid2' }, field('fName', name), field('fId', id), field('fType', type), field('fTsOverride', tso)),
     () => {
-      const n = cleanName(name.value, 16);
+      const n = cleanLabel(name.value, 16);
       if (!n) return t('eName');
       const v = parseInt(id.value, 10);
       if (!(v >= 1 && v <= 16777215) || String(v) !== id.value.trim()) return t('eId');
@@ -1030,40 +1054,16 @@ function listDialog(item, kind) {
   const isZone = (kind === 'zone');
   const source = isZone ? ed.cp.channels : ed.cp.contacts;
   const max = isZone ? M.ZONE_CH_MAX : M.TGL_CONTACT_MAX;
-  const members = (isZone ? item.channels : item.contacts).slice();
-  const label = (n) => { const v = source.get(n); return v ? (isZone ? v.name + ' · ' + mhz(v.rxHz) : v.name + ' (' + v.id + ')') : '#' + n; };
   const name = el('input', { value: item.name, maxlength: '16', required: true });
-  const list = el('ol', { class: 'members' });
-  const picker = el('select');
-  const addBtn = el('button', { type: 'button', class: 'secondary', text: t('fAddItem') });
-
-  const draw = () => {
-    list.innerHTML = '';
-    members.forEach((n, i) => {
-      const move = (d) => { const j = i + d; if (j < 0 || j >= members.length) return; [members[i], members[j]] = [members[j], members[i]]; draw(); };
-      list.append(el('li', null, el('span', { class: 'grow', text: label(n) }),
-        el('button', { type: 'button', class: 'mini', text: t('up'), onclick: () => move(-1) }),
-        el('button', { type: 'button', class: 'mini', text: t('down'), onclick: () => move(1) }),
-        el('button', { type: 'button', class: 'mini', text: t('remove'), title: t('del'), onclick: () => { members.splice(i, 1); draw(); } })));
-    });
-    picker.innerHTML = '';
-    for (const v of [...source.values()].sort((a, b) => a.number - b.number)) {
-      if (!members.includes(v.number)) picker.append(el('option', { value: String(v.number), text: label(v.number) }));
-    }
-    addBtn.disabled = members.length >= max || !picker.options.length;
-  };
-  addBtn.addEventListener('click', () => { if (picker.value && members.length < max) { members.push(+picker.value); draw(); } });
-  draw();
+  const panes = membersPanes(source, isZone ? item.channels : item.contacts, max, isZone);
 
   openDialog('#' + item.number + ' ' + item.name,
-    el('div', null, field('fName', name),
-      el('p', { class: 'sub', text: t(isZone ? 'fZoneChannels' : 'fListContacts') }), list,
-      el('div', { class: 'actions' }, picker, addBtn)),
+    el('div', null, field('fName', name), panes.node),
     () => {
-      const n = cleanName(name.value, 16);
+      const n = cleanLabel(name.value, 16);
       if (!n) return t('eName');
       item.name = n;
-      if (isZone) item.channels = members; else item.contacts = members;
+      if (isZone) item.channels = panes.read(); else item.contacts = panes.read();
       item.dirty = true;
       return null;
     }, confirmDelete(item, (n) => (isZone ? ed.cp.deleteZone(n) : ed.cp.deleteTgList(n))));
@@ -1076,21 +1076,13 @@ function editorInit() {
     b.prepend(icon(b.dataset.tab));
     b.addEventListener('click', () => {
       ed.tab = b.dataset.tab;
-      if (ed.tab !== 'radio') resetView();
+      if (!(ed.tab in SETTINGS_TABS)) resetView();
       editorRender();
     });
   });
   document.querySelector('.ed-search').prepend(icon('search'));
-  document.querySelector('.ed-title').prepend(icon('tune'));
-  $('edExpand').addEventListener('click', () => {
-    $('editor').classList.toggle('expanded');
-    updateExpand();
-    if (!$('editor').classList.contains('expanded')) $('editor').scrollIntoView({block:'nearest'});
-  });
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || $('editDialog').open || $('editor').hidden) return;
-    if ($('edCsv').open) $('edCsv').open = false;
-    else if ($('editor').classList.contains('expanded') && !(e.target === $('edFilter') && ed.filter)) $('edExpand').click();
+    if (e.key === 'Escape' && !$('editDialog').open) $('edCsv').open = false;
   });
   document.addEventListener('click', e => {
     if (!e.target.closest('#edCsv summary')) $('edCsv').open = false;
@@ -1104,7 +1096,7 @@ function editorInit() {
     });
   }
   $('edAddBtn').addEventListener('click', () => {
-    if (ed.tab === 'radio') return;
+    if (ed.tab in SETTINGS_TABS) return;
     if (ed.tab === 'aprs') {
       const profile = ed.cp.newAprsProfile();
       if (profile) aprsDialog(profile, true);
@@ -1130,7 +1122,19 @@ function editorInit() {
   $('edExportBtn').addEventListener('click', exportCsv);
   $('edImportBtn').addEventListener('click', () => $('csvInput').click());
   $('csvInput').addEventListener('change', (e) => { if (e.target.files.length) importCsv(e.target.files); e.target.value = ''; });
-  $('edPowerModel').addEventListener('change', (e) => { ed.powerModel = e.target.value; renderTable(); });
+  $('edPowerModel').addEventListener('change', (e) => { ed.powerModel = e.target.value; if (ed.cp) renderTable(); });
+  const letters = $('edLetters');
+  try { const kept = localStorage.getItem('cpsLetters'); if (kept in letterCodes) nameLetters = kept; } catch (e) { /* not stored */ }
+  letters.value = nameLetters;
+  letters.addEventListener('change', () => {
+    const from = nameLetters;
+    nameLetters = letters.value;
+    try { localStorage.setItem('cpsLetters', nameLetters); } catch (e) { /* not stored */ }
+    arClip = null;
+    if (!ed.cp) return;
+    ed.cp.changeLetters(from, nameLetters);
+    endBulkUndo(); banner($('csvStatus'), '', ''); editorRender();
+  });
   $('edCallsign').addEventListener('change', (e) => {
     ed.cp.callsign = cleanName(e.target.value, 8).toUpperCase(); e.target.value = ed.cp.callsign; ed.cp.generalDirty = true; endBulkUndo(); markDirty();
   });
