@@ -1,0 +1,427 @@
+<!doctype html>
+<!--
+  Copyright (C) 2026 TA8BMO
+  Original author: TA8BMO, https://github.com/TA8BMO/OpenGD77-TA8BMO
+  SPDX-License-Identifier: GPL-3.0-or-later
+  Additional terms under GPLv3 section 7 apply: see NOTICE. Do not remove this notice.
+-->
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0c1311">
+<title>TA8BMO</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1311;--panel:#141d1a;--band:#1a2522;--line:#24312d;--line2:#40524b;--strong:#f7faf9;--text:#dfe7e4;--soft:#bac7c2;--grey:#93a49d;--action:#e9f1ee;--red:#c9372c;--note:#efbf5b;--ok:#74d08f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overscroll-behavior:none}
+body{background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+[hidden]{display:none!important}
+main,#kapi{height:100dvh;max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:11px;padding:calc(12px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom))}
+h1{margin:0;font-size:27px;line-height:1.2;color:var(--strong);font-weight:650;text-wrap:balance}p{margin:0;color:var(--soft)}.sm{font-size:13.5px;color:var(--grey)}
+button{font:inherit;font-weight:600;color:var(--strong);background:none;border:1px solid var(--line2);border-radius:6px;min-height:44px;padding:8px 14px;touch-action:manipulation}
+button:active:not(:disabled){background:var(--band)}button:disabled{opacity:.45}button.ana{background:var(--action);border-color:var(--action);color:#0c1311;min-height:54px;font-size:18px}
+:focus-visible{outline:3px solid #e2711d;outline-offset:2px}
+.ust{display:flex;align-items:center;font-size:14px;color:var(--soft)}.ust b{color:#fff;font-size:16px;font-weight:750;margin-right:auto}
+.nokta{width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--note);flex:none}.nokta.ok{background:var(--ok)}.nokta.yok{background:var(--red)}
+/* the radio: black textured body, orange button, channel knob, speaker grille, screen and the 4x4 keypad as on the MD-UV390 */
+#radyo{display:flex;flex-direction:column;gap:10px;flex:0 1 auto;min-height:0;background:#1c1c1c radial-gradient(#2a2a2a 1px,transparent 1.2px) 0 0/4px 4px;border-radius:26px;padding:12px 14px 8px;box-shadow:0 6px 18px #0008,inset 0 0 0 2px #0c0c0c}
+.tepe{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:8px;align-items:center;flex:none}
+.tepe button,.yan button{min-height:40px;border:0;border-radius:20px;padding:0 12px;color:#eee;font-size:14px;touch-action:none;background:linear-gradient(#3a3a3a,#232323);box-shadow:0 2px 0 #090909;white-space:nowrap}
+.tepe .tur{background:linear-gradient(#f08a24,#c2610f);color:#fff}.topuz{width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#555,#111 70%);box-shadow:0 0 0 3px #0a0a0a}
+.izgara{display:grid;gap:7px;padding:0 14px;flex:none}.izgara i{height:13px;border-radius:8px;background:#101010;box-shadow:inset 0 2px 3px #000,0 1px 0 #333}
+.cerceve{position:relative;flex:0 1 calc((min(100vw,480px) - 76px)*.8 + 16px);min-height:112px;background:#0a0a0a;border-radius:14px;padding:8px;box-shadow:inset 0 0 0 2px #050505}
+#ekran{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}#txr{position:absolute;top:12px;right:12px;background:var(--red);color:#fff;font-size:13px;font-weight:700;padding:1px 9px;border-radius:6px}
+.fr{display:flex;align-items:center;gap:12px;flex:none;min-height:36px}.fr b{display:block;font-size:21px;line-height:1.15;color:var(--strong);font-weight:640;font-variant-numeric:tabular-nums}.fr span{display:block;color:var(--soft);font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fr>div:first-child{min-width:0;flex:1.3}
+#ab{min-height:36px;padding:0 10px;border:0;border-radius:18px;background:linear-gradient(#3a3a3a,#232323);box-shadow:0 2px 0 #090909;display:flex;gap:7px;align-items:center;flex:none;font-size:15px}#ab i{font-style:normal;color:var(--grey);padding:1px 7px;border-radius:10px}#ab i.on{background:#a8d4c5;color:#0c1311;font-weight:700}
+.olcu{height:8px;border-radius:4px;background:#0b0d10;flex:1;overflow:hidden}.olcu i{display:block;height:100%;width:0;border-radius:4px;background:var(--line2);transition:width .15s}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;flex:none}.pad button{height:var(--tus,48px);min-height:0;padding:0;border:1px solid #0b0b0b;border-radius:13px;background:linear-gradient(#3c3c3c,#262626);box-shadow:0 3px 0 #080808;color:#f2f2f2;font-size:24px;font-weight:500;touch-action:none;display:flex;align-items:center;justify-content:center;gap:4px}
+.pad button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #080808;background:linear-gradient(#333,#202020)}.pad small{font-size:10.5px;font-weight:600;letter-spacing:.4px;margin-top:6px}.pad svg{width:38px;height:21px}
+.marka{text-align:center;color:#bbb;font-size:13px;letter-spacing:1px;opacity:.7;line-height:1.3;flex:none}
+.yan{display:grid;grid-template-columns:66px 1fr 66px;gap:10px;flex:1 0 74px;max-height:140px;margin-top:auto}.yan button{border-radius:16px;padding:0}.sec{outline:3px solid #86b6ff;outline-offset:1px}
+.yan #ptt{border-radius:18px;font-size:20px;font-weight:700;color:var(--strong);background:linear-gradient(#47525f,#333c47);white-space:normal}.yan #ptt.on{background:var(--red);color:#fff}
+#disli{min-height:36px;width:42px;padding:0;margin:0 -6px 0 12px;border:0;color:var(--soft)}#disli svg{width:22px;height:22px;display:block;margin:auto}
+.ayar{display:flex;flex-direction:column;overflow:auto;flex:1}.ayar label{display:flex;align-items:center;gap:16px;min-height:58px;border-bottom:1px solid var(--line)}.ayar label>span{flex:1;color:var(--strong)}.ayar input[type=range]{flex:1.3;accent-color:#a8d4c5;background:none}.ayar input[type=checkbox]{width:22px;height:22px;accent-color:#a8d4c5}.ayar button,.ayar a{margin-top:12px}
+.dugme{display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--strong);text-decoration:none;border:1px solid var(--line2);border-radius:6px;min-height:46px;padding:8px 14px;text-align:center}
+#tara{position:fixed;inset:0;background:#000;z-index:5}#tara video{width:100%;height:100%;object-fit:cover}#tara i{position:absolute;left:50%;top:46%;width:min(72vw,340px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 100vmax #0008}#tara p{position:absolute;left:24px;right:24px;top:calc(24px + env(safe-area-inset-top));text-align:center;color:#fff;font-size:17px}#tara button{position:absolute;left:24px;right:24px;bottom:calc(24px + env(safe-area-inset-bottom));background:#0009}
+select,input[type=text]{font:inherit;font-size:18px;color:var(--strong);background:#0f1715;border:1px solid var(--line2);border-radius:6px;height:46px;padding:0 12px;min-width:0}
+.uyari{background:#2e2510;color:#f3d596;padding:10px 14px;border-radius:6px;font-size:14px}
+.onay{display:flex;gap:12px;align-items:flex-start;color:var(--soft)}.onay input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:#a8d4c5}
+#fyaz{display:flex;gap:8px}#fyaz input{flex:1}
+main{gap:10px;padding-left:10px;padding-right:10px}.ust{padding:0 6px;flex:none}
+@media (max-height:830px){.marka,.izgara i+i{display:none}}
+@media (max-height:760px){main{--tus:43px;gap:8px}#radyo{gap:8px;padding-top:10px}.pad{gap:7px}}
+@media (max-height:640px){.izgara{display:none}main{--tus:38px}.yan{flex-basis:62px}}
+</style>
+</head>
+<body>
+<section id="kapi">
+  <div class="ust"><b>TA8BMO</b></div>
+  <h1 id="kBas" style="margin-top:12vh"></h1><p id="kMetin"></p>
+  <label class="onay" id="kOnay"><input type="checkbox" id="kKutu"><span data-t="onay"></span></label>
+  <button class="ana" id="kBaglan" style="margin-top:auto"></button><button id="kKal" data-t="eskideKal" hidden></button>
+  <button class="ana app" id="kTara" data-yap="tara" data-t="kodOkut"></button><button class="app" id="kEski" data-yap="eski" data-t="eskiAdres"></button><a class="dugme ac" data-t="uygulamadaAc" hidden></a>
+  <p class="sm" id="kDip" data-t="mikrofonIzni"></p>
+</section>
+<section id="tara" hidden><video playsinline muted></video><i></i><p id="tMetin"></p><button id="tVazgec" data-t="vazgec"></button></section>
+<main id="uyg" hidden>
+  <div class="ust"><b>TA8BMO</b><i class="nokta" id="nokta"></i><span id="durum"></span><button id="disli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
+  <div class="uyari" id="uyari" hidden></div>
+  <button class="ana" id="apkYeni" hidden></button>
+  <div id="radyo">
+    <div class="tepe"><button class="tur" data-mod="4" data-t="turuncu"></button><button data-dugme="-1" data-t="kGeri"></button><i class="topuz"></i><button data-dugme="1" data-t="kIleri"></button></div>
+    <div class="izgara"><i></i><i></i></div>
+    <div class="cerceve"><canvas id="ekran" width="160" height="128"></canvas><b id="txr" hidden>TX</b></div>
+    <div class="fr" id="fsat"><div><b id="frek">---.-----</b><span id="ad"></span></div><div class="olcu"><i id="cubuk"></i></div><button id="ab" data-a="abTusu"><i>A</i><i>B</i></button></div>
+    <div id="fyaz" hidden><input type="text" inputmode="decimal" id="fgir" placeholder="145.500"><button id="fgit" data-t="git"></button></div>
+    <div class="pad" id="pad">
+      <button data-tus="13" data-a="yesil"><svg viewBox="0 0 40 22"><path d="M6 3h8v9h20v7H6z" fill="#35d06a"/></svg></button><button data-tus="9" data-a="yukari"><svg viewBox="0 0 40 22"><path d="M8 17l12-11 12 11" stroke="#f2f2f2" stroke-width="3" fill="none"/></svg></button><button data-tus="10" data-a="asagi"><svg viewBox="0 0 40 22"><path d="M8 6l12 11 12-11" stroke="#f2f2f2" stroke-width="3" fill="none"/></svg></button><button data-tus="27" data-a="kirmizi"><svg viewBox="0 0 40 22"><path d="M5 4h7v5h6V4h17v13H5z" fill="#e8322e"/></svg></button>
+      <button data-tus="49">1<small>,.?</small></button><button data-tus="50">2<small>ABC</small></button><button data-tus="51">3<small>DEF</small></button><button data-tus="42">*</button>
+      <button data-tus="52">4<small>GHI</small></button><button data-tus="53">5<small>JKL</small></button><button data-tus="54">6<small>MNO</small></button><button data-tus="48">0</button>
+      <button data-tus="55">7<small>PQRS</small></button><button data-tus="56">8<small>TUV</small></button><button data-tus="57">9<small>WXYZ</small></button><button data-tus="35">#</button>
+    </div>
+    <div class="marka">DMR Transceiver</div>
+  </div>
+  <div class="ayar" id="ayar" hidden>
+    <label><span data-t="hoparlor"></span><input type="range" id="ses" min="0" max="300"></label>
+    <label><span data-t="mikrofon"></span><input type="range" id="mik" min="0" max="300"></label>
+    <label id="lUyanik"><span data-t="acikKalsin"></span><input type="checkbox" id="uyanik"></label>
+    <label class="app"><span data-t="sesPtt"></span><input type="checkbox" id="sesPtt"></label>
+    <label class="app"><span data-t="arka"></span><input type="checkbox" id="arka"></label>
+    <label><span data-t="dil"></span><select id="dil"><option value="tr">Türkçe</option><option value="en">English</option></select></label>
+    <label><span data-t="gecikme"></span><em id="gec" style="font-style:normal"></em></label>
+    <button class="app" data-yap="tara" data-t="yeniKod"></button><button class="app" data-yap="eski" data-t="eskiAdres"></button><a class="dugme ac" data-t="uygulamadaAc" hidden></a>
+    <a class="dugme" data-git="https://buymeacoffee.com/ta8bmo" data-t="kahve"></a><a class="dugme" data-git="https://github.com/TA8BMO/OpenGD77-TA8BMO" data-t="github"></a>
+    <p id="yapan" data-t="yapan" style="margin:0;font-size:12px;opacity:.7;text-align:center"></p>
+    <p class="sm" style="margin-top:14px" data-t="ayarDip"></p>
+  </div>
+  <div class="yan" id="yan"><button data-mod="1">SK1</button><button id="ptt" disabled></button><button data-mod="2">SK2</button></div>
+</main>
+<script src="ses.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const M = {
+  tr: { baslik: 'Telsizine bağlan', metin: 'Bilgisayarındaki telsizi buradan dinler ve konuşursun.', onay: 'Amatör telsiz belgem var. Telsizin anteni bilgisayardan uzakta, tercihen dışarıda.', baglan: 'Bağlan', mikrofonIzni: 'Telefon mikrofon izni soracak.', kodYok: 'Önce kodu okut', kodYokM: 'Bilgisayardaki TA8BMO penceresinde "Telefonu bağla"ya bas ve çıkan kodu telefonun kamerasıyla okut.', kodEski: 'Bu kod artık geçerli değil', kodEskiM: 'Bilgisayarda kodlar yenilenmiş. Oradaki yeni kodu okut.', bulunamadi: 'Bilgisayar bulunamadı', bulunamadiM: 'Bilgisayardaki TA8BMO kapalı ya da internete bağlı değil.', yeniden: 'Yeniden dene',
+    kGeri: '◀ Kanal', kIleri: 'Kanal ▶', git: 'Git', turuncu: 'Turuncu', yesil: 'Yeşil', kirmizi: 'Kırmızı', hoparlor: 'Hoparlör', mikrofon: 'Mikrofon', acikKalsin: 'Ekran açık kalsın', dil: 'Dil', gecikme: 'Gecikme', ayarDip: 'Doğrudan yolda ses telefonla bilgisayar arasında şifreli gider. O yol kurulamazsa Cloudflare\'in sunucularından geçer. SK tuşları telsizdeki gibidir: bir parmakla basılı tutup öbürüyle bir tuşa basabilirsin. Bağlantı koparsa telsiz kendiliğinden susar; bir gönderme en çok 3 dakika sürer.', ayarlar: 'Ayarlar', yukari: 'Yukarı', asagi: 'Aşağı', kodOkut: 'Kodu okut', yeniKod: 'Başka kod okut', eskiAdres: 'Eski adresle bağlan (START.cmd)', uygulamadaAc: 'Android uygulamasında aç (yoksa indirir)', vazgec: 'Vazgeç', kodTut: 'Bilgisayardaki kodu çerçeveye getir', kodDegil: 'Bu, TA8BMO kodu değil', kameraYok: 'Kamera açılamadı. Uygulamanın kamera iznini ver.', kodYokA: 'Bilgisayardaki TA8BMO penceresinde "Telefonu bağla"ya bas, sonra buradan kodu okut. Bir kez yeter.', sesPtt: 'Ses kısma tuşu PTT olsun', arka: 'Ekran kapalıyken dinle',
+    yapan: '© 2026 TA8BMO. Özgür yazılım, GPL-3.0. Garantisi yoktur.', ptt: 'Bas konuş', pttOn: 'Yayında', pttSon: 'Gönderiliyor', txYok: 'Telsiz yayında değil', dinle: 'Yalnız dinleme', baglaniyor: 'bağlanıyor', bagli: 'bağlı', radyoYok: 'telsiz bekleniyor', verildi: 'telsiz bilgisayarda kullanılıyor', kopuk: 'bağlantı yok', pil: 'pil %', mikYok: 'Mikrofon kapalı: tarayıcı ayarlarından bu sayfaya izin ver. Dinleme çalışır.', mikYokA: 'Mikrofon kapalı: telefonun ayarlarından TA8BMO Link uygulamasına mikrofon izni ver. Dinleme çalışır.', baskasi: 'Başka bir telefon konuşuyor', kesildi: 'Bağlantı takıldı, gönderme durdu', kanal: 'Kanal', sn: ' sn', abTusu: 'A/B taraf değiştir', baskaPc: 'Başka bir bilgisayara bağlan', baskaPcM: 'Bu telefon şimdiye kadar başka bir bilgisayara bağlıydı. Bu bağlantıyı sen açmadıysan eskisinde kal.', eskideKal: 'Eskisinde kal', kahve: 'Projeye destek ol: kahve ısmarla', github: 'GitHub sayfası', dogrudan: 'doğrudan', tunel: 'Cloudflare üzerinden', apkYeni: (v) => 'Uygulamanın yeni sürümü var (' + v + '): güncelle', apkIniyor: 'İndiriliyor', apkOlmadi: 'Güncelleme indirilemedi' },
+  en: { baslik: 'Connect to your radio', metin: 'Listen to and talk on the radio at your computer from here.', onay: 'I have an amateur radio licence. The radio\'s antenna is away from the computer, best outdoors.', baglan: 'Connect', mikrofonIzni: 'The phone will ask for the microphone.', kodYok: 'Scan the code first', kodYokM: 'Press "Connect a phone" in the TA8BMO window on the computer and scan the code with the phone\'s camera.', kodEski: 'This code is no longer valid', kodEskiM: 'The codes were renewed on the computer. Scan the new one there.', bulunamadi: 'The computer was not found', bulunamadiM: 'TA8BMO on the computer is off, or has no internet.', yeniden: 'Try again',
+    kGeri: '◀ Ch', kIleri: 'Ch ▶', git: 'Go', turuncu: 'Orange', yesil: 'Green', kirmizi: 'Red', hoparlor: 'Speaker', mikrofon: 'Microphone', acikKalsin: 'Keep the screen on', dil: 'Language', gecikme: 'Delay', ayarDip: 'On the direct way the sound goes encrypted between the phone and the computer. Where that cannot be had it passes through Cloudflare\'s servers. The SK keys are as on the radio: hold one and press another key. If the connection drops the radio stops by itself; one transmission lasts 3 minutes at most.', ayarlar: 'Settings', yukari: 'Up', asagi: 'Down', kodOkut: 'Scan the code', yeniKod: 'Scan another code', eskiAdres: 'Use the old address (START.cmd)', uygulamadaAc: 'Open in the Android app (or download it)', vazgec: 'Cancel', kodTut: 'Hold the code on the computer in the frame', kodDegil: 'This is not a TA8BMO code', kameraYok: 'The camera did not open. Allow it for the app.', kodYokA: 'Press "Connect a phone" in the TA8BMO window on the computer, then scan the code here. Once is enough.', sesPtt: 'Volume-down key is PTT', arka: 'Listen with the screen off',
+    yapan: '© 2026 TA8BMO. Free software under the GPL-3.0, without any warranty.', ptt: 'Push to talk', pttOn: 'On the air', pttSon: 'Sending the rest', txYok: 'The radio is not on the air', dinle: 'Listen only', baglaniyor: 'connecting', bagli: 'connected', radyoYok: 'waiting for the radio', verildi: 'the radio is in use on the computer', kopuk: 'no connection', pil: 'battery ', mikYok: 'No microphone: allow it for this page in the browser\'s settings. Listening works.', mikYokA: 'No microphone: allow it for the TA8BMO Link app in the phone\'s settings. Listening works.', baskasi: 'Another phone is talking', kesildi: 'The connection stalled, transmission ended', kanal: 'Channel', sn: ' s', abTusu: 'Swap A/B', baskaPc: 'Connect to another computer', baskaPcM: 'Until now this phone was connected to another computer. If you did not open this link yourself, stay with the old one.', eskideKal: 'Stay with the old one', kahve: 'Support the project: buy me a coffee', github: 'GitHub page', dogrudan: 'direct', tunel: 'through Cloudflare', apkYeni: (v) => 'A new version of the app is there (' + v + '): update', apkIniyor: 'Downloading', apkOlmadi: 'The update could not be fetched' },
+};
+const kayit = { oku(k, d) { try { return localStorage.getItem('ta8bmo.' + k) ?? d; } catch (e) { return d; } }, yaz(k, v) { try { localStorage.setItem('ta8bmo.' + k, v); } catch (e) { /* private window */ } } };
+const APP = window.TA8BMOApp || null, uyg = APP ? JSON.parse(APP.bilgi()) : null;
+let dil = kayit.oku('dil', (navigator.language || 'tr').startsWith('tr') ? 'tr' : 'en');
+const t = (k) => M[dil][k];
+
+// ---------- the key out of the code, and what is made of it (tunel.py has the other side)
+const NTFY = 'https://ntfy.sh', SABIT = !!APP || !/\.trycloudflare\.com$|^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+let anahtar = null, bekleyen = null;
+const metinB = new TextEncoder();
+const hmacK = (raw) => crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+async function parca(ne) { return new Uint8Array(await crypto.subtle.sign('HMAC', await hmacK(anahtar), metinB.encode(ne))); }
+let altlar = {}; // the keys made of it, one for each use
+async function muhur(is, metin) { return hex(new Uint8Array(await crypto.subtle.sign('HMAC', await (altlar[is] ||= parca(is).then(hmacK)), metinB.encode(metin)))); }
+const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+let degisir = false, adres0 = null;
+async function anahtarOku() {
+  const m = /[#&]k=([\w-]{22})(?![\w-])/.exec(location.hash), h = /[#&]h=([a-z0-9-]+\.trycloudflare\.com)(?![\w.-])/.exec(location.hash), s = m ? m[1] : (SABIT ? kayit.oku('k', '') : '');
+  if (!s) return false;
+  if (m && SABIT) {
+    // a code read with the camera counts at once; one that came with a link (any page can have one) only when the user says so
+    const yaz = () => { kayit.yaz('k', s); kayit.yaz('adres', h ? JSON.stringify({ u: 'https://' + h[1], t: Date.now() / 1000 }) : ''); if (APP) history.replaceState(null, '', location.pathname); };
+    const once = kayit.oku('k', ''); if (kayit.oku('tarandi', '') === '1' || once === s) yaz(); else { bekleyen = yaz; degisir = once !== ''; adres0 = h ? { u: 'https://' + h[1], t: Date.now() / 1000 } : null; }
+  }
+  anahtar = b64(s);
+  return true;
+}
+async function ac(zarf) {
+  const z = b64(zarf.trim()), n = z.slice(0, 16), ct = z.slice(16, -32), imza = z.slice(-32);
+  const hm = async (raw, kul) => crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, [kul]);
+  if (!(await crypto.subtle.verify('HMAC', await hm(await parca('muhur'), 'verify'), imza, z.slice(0, -32)))) throw new Error('seal');
+  const a = await hm(await parca('sifre'), 'sign'), out = new Uint8Array(ct.length);
+  for (let i = 0; i * 32 < ct.length; i++) {
+    const c = new Uint8Array(20); c.set(n); new DataView(c.buffer).setUint32(16, i);
+    const s = new Uint8Array(await crypto.subtle.sign('HMAC', a, c));
+    for (let k = i * 32; k < Math.min(ct.length, i * 32 + 32); k++) out[k] = ct[k] ^ s[k - i * 32];
+  }
+  return JSON.parse(new TextDecoder().decode(out));
+}
+async function adresBul() {
+  if (!SABIT) return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
+  // the newest address the computer has left, and the one from the code; if one leads nowhere the next try takes the other
+  const bilinen = []; try { bilinen.push(JSON.parse(kayit.oku('adres', ''))); } catch (e) { /* none yet */ }
+  try {
+    const r = await fetch(NTFY + '/ta8bmo-' + hex(await parca('konu')).slice(0, 32) + '/json?poll=1&since=12h', { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    for (const l of (await r.text()).split('\n')) { try { const o = JSON.parse(l); if (o.event === 'message') bilinen.push(await ac(o.message)); } catch (e) { /* somebody else's line */ } }
+  } catch (e) { if (!bilinen.length) throw e; }
+  const son = new Map(); for (const v of bilinen) if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(v.u) && !(son.get(v.u) >= v.t)) son.set(v.u, v.t);
+  const sirali = [...son].sort((a, b) => b[1] - a[1]).slice(0, 2); if (!sirali.length) throw new Error('no address');
+  const [u, t] = sirali[deneme % sirali.length]; if (sirali[0][0] === u) kayit.yaz('adres', JSON.stringify({ u, t }));
+  return u.replace('https', 'wss') + '/ws';
+}
+
+// ---------- the radio's screen: runs of [count, colour hi, colour lo]
+const cx = $('ekran').getContext('2d'), img = cx.createImageData(160, 128);
+function ekranCiz(d) {
+  const rgb = (d[1] & 2) !== 0, px = img.data; let p = 0;
+  for (let i = 2; i + 2 < d.length && p < 20480; i += 3) {
+    const c = (d[i + 1] << 8) | d[i + 2]; let r = (c >> 11) & 31, b = c & 31, g = (c >> 5) & 63;
+    if (!rgb) [r, b] = [b, r];
+    r = (r << 3) | (r >> 2); g = (g << 2) | (g >> 4); b = (b << 3) | (b >> 2);
+    for (let k = 0; k < d[i] && p < 20480; k++, p++) { const o = p * 4; px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255; }
+  }
+  cx.putImageData(img, 0, 0);
+}
+
+// ---------- sound: both ends are in the sound thread (ses.js); here the frames only change hands
+let ac1 = null, kazanc = null, calan = null, mikNode = null, modul = null, mikVar = false, akis = null;
+const LE = (d, i) => (d[i] | (d[i + 1] << 8) | (d[i + 2] << 16) | (d[i + 3] << 24)) >>> 0;
+async function sesHazir() {
+  if (calan) return;
+  if (!modul) modul = ac1.audioWorklet.addModule(URL.createObjectURL(new Blob([SES_KODU], { type: 'application/javascript' })));
+  await modul; if (calan) return; calan = new AudioWorkletNode(ac1, 'cal', { numberOfInputs: 0, outputChannelCount: [1] }); calan.connect(kazanc);
+}
+function sesGeldi(d) {
+  const n = d[1]; if (!calan || ptt || d[0] !== 0x91 || !n || d.length !== 6 + n * 160) return;
+  const f = []; for (let i = 0; i < n; i++) f.push(d.slice(6 + i * 160, 166 + i * 160)); calan.port.postMessage({ n: LE(d, 2), f });
+}
+let once = [], sonN = 0;
+function sesGitti(m) {
+  if ('bitti' in m) { if (birakan) birakan(m.bitti); return; }
+  if (!ptt && !birakan) return;
+  sonN = m.n; once.unshift(m.f); if (once.length > 3) once.pop();
+  const paket = (k) => { const x = new Uint8Array(6 + k * 160); x[0] = 0x91; x[1] = k; new DataView(x.buffer).setUint32(2, m.n, true); for (let i = 0; i < k; i++) x.set(once[i], 6 + i * 160); return x; };
+  if (dogru() && kanal.bufferedAmount < 6000) kanal.send(paket(once.length));
+  if (!canli() && tunel && ws && ws.readyState === 1 && ws.bufferedAmount < 16000) ws.send(paket(1));
+}
+async function mikAc() {
+  if (mikVar || yalniz) return;
+  try {
+    akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    await sesHazir(); const kay = ac1.createMediaStreamSource(akis), sus = ac1.createGain(); mikNode = new AudioWorkletNode(ac1, 'cap');
+    mikNode.port.onmessage = (e) => sesGitti(e.data); mikNode.port.postMessage({ k: $('mik').value / 100 });
+    sus.gain.value = 0; kay.connect(mikNode); mikNode.connect(sus); sus.connect(ac1.destination); mikVar = true;
+    akis.getAudioTracks()[0].onended = () => { pttBirak(); mikVar = false; akis = null; try { kay.disconnect(); mikNode.disconnect(); } catch (e) { /* gone */ } ciz(); setTimeout(mikAc, 800); }; // the headset was pulled out: the next microphone
+  } catch (e) { mikVar = false; }
+  ciz();
+}
+
+// ---------- the connection: the tunnel (a websocket) carries everything; beside it, where it can be had, a direct way for the sound and the keys
+const SESSIZ = 7000, ACILMA = 12000, ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+let ws = null, son = 0, basla = 0, tunel = false, bagliMi = false, radyo = false, verildi = false, yalniz = false, baskasi = false, istenen = false, tekrar = null, st = null, deneme = 0, gecikme = null;
+let oturum = '', nonce = '', pc = null, kanal = null, rtcT = null, rtcKez = 0, sayac = 0, kok = '', tur = 0, ben = '', kanalSon = 0;
+const iste = (v) => { istenen = v; if (APP) APP.dinle(v); if (!v) rtcKapat(); };
+const dogru = () => kanal !== null && kanal.readyState === 'open', canli = () => dogru() && performance.now() - kanalSon < 1400; // open says little: a way that has died says nothing for long
+const gizli = () => document.hidden && APP && !uyg.arka;
+const gonder = (m) => { if (dogru()) kanal.send(m); if (ws && ws.readyState === 1 && tunel) ws.send(m); };
+let sirada = Promise.resolve(), hazirBirak = null;
+async function zarf(o) { const m = JSON.stringify({ ...o, i: ++sayac }); return JSON.stringify({ m, h: await muhur('komut', nonce + '|' + m) }); }
+// a command: signed, in the order given, by both ways; the computer takes the quicker one
+function yollaJ(o) { sirada = sirada.then(async () => gonder(await zarf(o))).catch(() => {}); }
+function birakWs() { tur++; if (ws) { const e = ws; ws = null; e.onopen = e.onmessage = e.onclose = e.onerror = null; try { e.close(); } catch (x) { /* gone */ } } tunel = false; durumla(); }
+function durumla() { bagliMi = tunel || dogru(); if (!bagliMi) { radyo = false; pttBirak(); } }
+function yenidenBagla(ms) { birakWs(); ciz(); clearTimeout(tekrar); if (istenen) tekrar = setTimeout(baglan, ms); }
+async function baglan() {
+  clearTimeout(tekrar); birakWs(); ciz(); const bu = tur;
+  let adres;
+  try { adres = await adresBul(); } catch (e) { if (bu !== tur) return; deneme++; if (deneme >= 3 && !$('kapi').hidden) { iste(false); return kapi('bulunamadi'); } return yenidenBagla(Math.min(15000, 2000 * deneme)); }
+  if (!istenen || bu !== tur) return; // meanwhile another try began, or it is not wanted any more
+  const s = new WebSocket(adres); ws = s; s.binaryType = 'arraybuffer'; basla = Date.now(); son = 0; kok = adres.replace(/^ws/, 'http').replace(/\/ws$/, '');
+  s.onopen = () => { son = Date.now(); };
+  s.onmessage = (e) => { if (s !== ws) return; son = Date.now(); geldi(e.data, false); };
+  s.onclose = () => { if (s === ws) { deneme++; if (deneme >= 4 && !$('kapi').hidden) { iste(false); return kapi('bulunamadi'); } yenidenBagla(Math.min(10000, 1000 * deneme)); } };
+}
+function geldi(data, dogrudanMi) {
+  if (typeof data !== 'string') { const d = new Uint8Array(data); if (d[0] === 0x91) sesGeldi(d); else if (d[0] === 0x83) ekranCiz(d); return; }
+  let m; try { m = JSON.parse(data); } catch (e) { return; }
+  if ('soru' in m && !dogrudanMi) { const s = ws; parca('giris|' + m.soru).then((x) => { if (s === ws && s.readyState === 1) s.send(JSON.stringify({ auth: hex(x), oturum })); }); return; }
+  if (m.auth === false && !dogrudanMi) { iste(false); birakWs(); return kapi('kodEski'); }
+  if (m.auth === true && !dogrudanMi) {
+    tunel = true; deneme = 0; yalniz = m.role === 'listen'; radyo = !!m.radio; if (m.oturum !== oturum || !dogru()) rtcKapat(); if (m.oturum !== oturum) sayac = 0; oturum = m.oturum || ''; nonce = m.nonce || ''; ben = m.ben || ''; durumla();
+    if ('owner' in m) baskasi = m.owner; $('kapi').hidden = true; $('uyg').hidden = false; if (m.apk) apkVar(m.apk.kod, m.apk.surum, kok + '/ta8bmo.apk');
+    if (yalniz) sesHazir().catch(() => {}); else { sesHazir().catch(() => {}); mikAc(); } uyanikTut(); if (!yalniz && !pc) { rtcKez = 0; rtcAc(); }
+  }
+  if ('rtc' in m) { rtcCevap(m.rtc); return; }
+  if ('radio' in m) { radyo = m.radio; if (!radyo) st = null; }
+  if ('verildi' in m) verildi = m.verildi;
+  if ('owner' in m && m.auth === undefined) { // whose PTT, and which: a word about an earlier one may come late
+    baskasi = m.owner && m.kim !== ben; if (baskasi && ptt) { pttBirak(); kisa(t('baskasi')); }
+    if (!m.owner && m.kim === ben && m.no === pttNo) { if (ptt) { pttBirak(); kisa(t('kesildi')); } bitti(); }
+  }
+  if ('pong' in m) { gecikme = performance.now() - m.pong; $('gec').textContent = (gecikme / 1000).toFixed(2).replace('.', dil === 'tr' ? ',' : '.') + t('sn') + ' · ' + t(dogrudanMi ? 'dogrudan' : 'tunel'); return; }
+  if (m.st) { st = m.st; radyo = true; verildi = false; }
+  ciz();
+}
+
+// the direct way. What each side says of itself goes through the tunnel, signed with the key of the code: whoever carries it cannot put himself in between
+const imza = (ne, sdp) => muhur('dogrudan', ne + '|' + nonce + '|' + sdp);
+function rtcKapat(sonra = 0) {
+  clearTimeout(rtcT); const p = pc; pc = kanal = null; if (p) { p.onconnectionstatechange = null; try { p.close(); } catch (e) { /* gone */ } }
+  if (sonra && istenen) rtcT = setTimeout(rtcAc, sonra);
+}
+const rtcYine = () => rtcKapat(Math.min(120000, 4000 * 2 ** Math.min(5, rtcKez++)));
+async function rtcAc() {
+  clearTimeout(rtcT); if (gizli() || !window.RTCPeerConnection || yalniz || !tunel || pc) return;
+  const p = pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' }), k = p.createDataChannel('ses', { ordered: false, maxRetransmits: 0 }); k.binaryType = 'arraybuffer';
+  k.onopen = () => { if (p !== pc) return; kanal = k; kanalSon = performance.now(); rtcKez = 0; clearTimeout(rtcT); durumla(); ciz(); };
+  k.onmessage = (e) => { if (p === pc) { kanalSon = performance.now(); geldi(e.data, true); } };
+  k.onclose = () => { if (p === pc) { rtcYine(); durumla(); ciz(); } };
+  p.onconnectionstatechange = () => { if (p !== pc) return; if (p.connectionState === 'failed') { rtcYine(); durumla(); ciz(); } else if (p.connectionState === 'disconnected') setTimeout(() => { if (p === pc && p.connectionState !== 'connected') { rtcYine(); durumla(); ciz(); } }, 4000); };
+  try {
+    const hazir = new Promise((ok) => { p.onicecandidate = (e) => { if (!e.candidate) ok(); }; setTimeout(ok, 2000); });
+    await p.setLocalDescription(await p.createOffer()); await hazir; if (p !== pc) return; const sdp = p.localDescription.sdp;
+    const i = await imza('teklif', sdp); if (p !== pc || !ws || ws.readyState !== 1) return rtcYine(); ws.send(JSON.stringify({ rtc: { sdp, imza: i } })); rtcT = setTimeout(() => { if (p === pc && !dogru()) rtcYine(); }, 20000);
+  } catch (e) { if (p === pc) rtcYine(); }
+}
+async function rtcCevap(m) {
+  const p = pc; if (!p || dogru()) return; if (!m) return rtcYine();
+  try { if (typeof m.sdp !== 'string' || m.imza !== await imza('cevap', m.sdp)) throw new Error('seal'); if (p === pc && p.signalingState === 'have-local-offer') await p.setRemoteDescription({ type: 'answer', sdp: m.sdp }); } catch (e) { if (p === pc) rtcYine(); }
+}
+setInterval(() => {
+  if (!istenen) return; const s = Date.now();
+  if (ws && ((ws.readyState === 1 && son && s - son > SESSIZ) || (ws.readyState === 0 && s - basla > ACILMA))) yenidenBagla(100);
+  if (dogru() && performance.now() - kanalSon > 6000) { rtcKapat(300); durumla(); ciz(); } // dead: a new one
+  const z = '{"ping":' + performance.now().toFixed(1) + '}'; if (dogru()) kanal.send(z); if (!canli() && tunel && ws && ws.readyState === 1) ws.send(z);
+}, 500);
+addEventListener('online', () => { if (istenen && !gizli()) { if (!tunel) yenidenBagla(100); if (pc && !dogru()) { rtcKez = 0; rtcKapat(1500); } } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pttBirak(); if (APP && !uyg.arka && istenen) { clearTimeout(tekrar); rtcKapat(); birakWs(); ciz(); } return; }
+  if (ac1 && ac1.state !== 'running') ac1.resume(); if (calan) calan.port.postMessage({ yeni: true }); uyanikTut();
+  if (istenen && (!ws || (ws.readyState === 1 && Date.now() - son > 3000))) yenidenBagla(50);
+});
+addEventListener('pagehide', () => { if (ptt && hazirBirak) gonder(hazirBirak); pttBirak(); });
+document.addEventListener('pointerdown', () => { if (ac1 && ac1.state !== 'running') ac1.resume(); }, true);
+
+// ---------- PTT: said again four times a second while held; the computer and the radio both let go when it stops
+let ptt = false, pttSay = null, pttBas = 0, sonu = false, pttNo = 0, birakan = null, birakT = null;
+function pttBasil(e) {
+  if (e) e.preventDefault(); if (ptt || $('ptt').disabled) return; if (birakan) birakan(sonN);
+  ptt = true; sonu = false; pttBas = Date.now(); once = []; const no = ++pttNo; calan.port.postMessage({ sus: true }); yollaJ({ ptt: true, no }); mikNode.port.postMessage({ on: true });
+  const hazirla = () => zarf({ ptt: false, no }).then((z) => { if (no === pttNo) hazirBirak = z; }).catch(() => {}); hazirBirak = null; hazirla();
+  pttSay = setInterval(() => { yollaJ({ ptt: true, no }); hazirla(); ciz(); }, 250); if (navigator.vibrate) navigator.vibrate(25); ciz();
+}
+function pttBirak(e) {
+  if (e && e.preventDefault) e.preventDefault(); if (!ptt) return; ptt = false; clearInterval(pttSay); const no = pttNo;
+  birakan = (n) => { clearTimeout(birakT); birakan = null; const m = once.length ? { ptt: false, no, son: n } : { ptt: false, no };
+    sirada = sirada.then(async () => { const z = await zarf(m); gonder(z); for (const ms of [60, 180]) setTimeout(() => { if (dogru()) kanal.send(z); }, ms); }).catch(() => {}); };
+  if (document.hidden && hazirBirak) gonder(hazirBirak);
+  mikNode.port.postMessage({ on: false }); if (document.hidden) birakan(sonN); else birakT = setTimeout(() => { if (birakan) birakan(sonN); }, 120); // the sound thread says which was the last frame
+  calan.port.postMessage({ sus: false }); sonu = bagliMi; setTimeout(bitti, 2500); ciz();
+}
+function bitti() { if (sonu) { sonu = false; ciz(); } }
+window.linkHwPtt = (d) => { if (d) pttBasil(); else pttBirak(); }; // the Android application's volume key
+$('ptt').addEventListener('pointerdown', (e) => { $('ptt').setPointerCapture(e.pointerId); pttBasil(e); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('ptt').addEventListener(ev, pttBirak);
+$('ptt').addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat && e.target.tagName !== 'INPUT') pttBasil(e); });
+addEventListener('keyup', (e) => { if (e.code === 'Space') pttBirak(e); });
+addEventListener('blur', () => pttBirak());
+
+// ---------- keys: held as long as they are held here. SK1, SK2 and orange are as on the radio: alone a press of their own, held with another finger they go with that key
+let tutulan = 0;
+function basili(b, f, bas) {
+  let t0 = null, m = 0; b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); t0 = performance.now(); m = tutulan; if (bas) bas(true); });
+  const son = (e, oldu) => { e.preventDefault(); if (t0 === null) return; const ms = performance.now() - t0; t0 = null; if (bas) bas(false); if (oldu) f(ms, m); };
+  b.addEventListener('pointerup', (e) => son(e, true)); b.addEventListener('pointercancel', (e) => son(e, false));
+}
+const sure = (ms) => Math.round(Math.max(100, Math.min(2500, ms)));
+document.querySelectorAll('[data-tus]').forEach((b) => basili(b, (ms, m) => { if (m) document.querySelectorAll('[data-mod]').forEach((x) => { if (+x.dataset.mod & m) x.kullanildi = true; }); yollaJ({ key: +b.dataset.tus, btn: m, hold: sure(ms) }); }));
+document.querySelectorAll('[data-mod]').forEach((b) => { const m = +b.dataset.mod; basili(b, (ms) => { if (!b.kullanildi) yollaJ({ key: 0, btn: m, hold: sure(ms) }); }, (v) => { if (v) { b.kullanildi = false; tutulan |= m; } else tutulan &= ~m; b.classList.toggle('sec', v); }); });
+$('ab').addEventListener('click', () => yollaJ({ ab: 1 }));
+document.querySelectorAll('[data-dugme]').forEach((b) => b.addEventListener('click', () => yollaJ({ rot: +b.dataset.dugme })));
+$('frek').addEventListener('click', () => { if (!yalniz && st && st.vfo) { $('fyaz').hidden = !$('fyaz').hidden; ciz(); if (!$('fyaz').hidden) $('fgir').focus(); } });
+$('fgit').addEventListener('click', () => { const f = $('fgir').value.trim(); if (f) yollaJ({ freq: f }); $('fgir').value = ''; $('fgir').blur(); $('fyaz').hidden = true; ciz(); });
+$('fgir').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('fgit').click(); });
+
+// ---------- what is seen
+let ayarda = false, kisaT = null;
+function kisa(m) { $('uyari').textContent = m; $('uyari').hidden = false; clearTimeout(kisaT); kisaT = setTimeout(() => { kisaT = null; ciz(); }, 5000); }
+function ciz() {
+  const hazir = bagliMi && radyo;
+  $('nokta').className = 'nokta ' + (!bagliMi ? (deneme > 1 ? 'yok' : '') : hazir ? 'ok' : '');
+  $('durum').textContent = !bagliMi ? t(deneme > 1 ? 'kopuk' : 'baglaniyor') : verildi ? t('verildi') : !radyo ? t('radyoYok') : t('bagli') + (st ? ' · ' + t('pil') + st.bat + (dil === 'en' ? '%' : '') : '');
+  $('radyo').hidden = $('yan').hidden = ayarda; $('ayar').hidden = !ayarda; $('disli').setAttribute('aria-pressed', ayarda); if (ptt) $('fyaz').hidden = true; $('fsat').hidden = !$('fyaz').hidden;
+  document.querySelectorAll('[data-tus],[data-mod],[data-dugme],#ab').forEach((b) => { b.disabled = yalniz || !hazir; }); $('ab').querySelectorAll('i').forEach((x, k) => x.classList.toggle('on', !!st && st.ab === 'ab'[k]));
+  const s = Math.floor((Date.now() - pttBas) / 1000), sure = ' ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); $('txr').hidden = !(ptt || (st && st.tx));
+  $('ptt').classList.toggle('on', ptt); $('ptt').disabled = !ptt && (yalniz || !hazir || !mikVar || !calan || baskasi);
+  $('ptt').textContent = yalniz ? t('dinle') : ptt ? t(s >= 2 && st && !st.tx ? 'txYok' : 'pttOn') + sure : baskasi ? t('baskasi') : sonu ? t('pttSon') : t('ptt');
+  if (!kisaT) { $('uyari').hidden = !(bagliMi && !yalniz && !mikVar && akis === null && mikSoruldu); $('uyari').textContent = t(APP ? 'mikYokA' : 'mikYok'); }
+  if (st) {
+    $('frek').textContent = (st.rx / 1e6).toFixed(5); $('ad').textContent = (st.vfo ? 'VFO' : (st.name || t('kanal'))) + ' · ' + (st.dmr ? 'DMR' : 'FM');
+    const c = $('cubuk'); c.style.width = (ptt ? 100 : Math.max(0, Math.min(100, (st.rssi + 130) * 1.25))) + '%'; c.style.background = st.tx ? '#ff8d82' : st.sig ? 'var(--ok)' : 'var(--line2)';
+  } else { $('frek').textContent = '---.-----'; $('ad').textContent = ''; $('cubuk').style.width = 0; }
+}
+$('disli').addEventListener('click', () => { pttBirak(); ayarda = !ayarda; ciz(); });
+window.linkGeri = () => { if (!$('tara').hidden) { taraBitir(); return true; } if (ayarda) { ayarda = false; ciz(); return true; } return false; }; // the back key
+function yazilar() { document.documentElement.lang = dil; document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); }); document.querySelectorAll('[data-a]').forEach((e) => e.setAttribute('aria-label', t(e.dataset.a))); $('disli').setAttribute('aria-label', t('ayarlar')); $('dil').value = dil; ciz(); }
+$('kKal').addEventListener('click', () => { history.replaceState(null, '', location.pathname); location.reload(); });
+let kapiHal = '';
+function kapi(hal) { // '' the way in, or what is wrong
+  kapiHal = hal; $('uyg').hidden = true; $('kapi').hidden = false; const baska = !hal && bekleyen && degisir; $('kKal').hidden = !baska;
+  $('kBas').textContent = t(baska ? 'baskaPc' : hal || 'baslik'); $('kMetin').textContent = t(baska ? 'baskaPcM' : !hal ? 'metin' : APP && hal === 'kodYok' ? 'kodYokA' : hal + 'M');
+  $('kOnay').hidden = hal !== '' || kayit.oku('onay', '') === '1'; $('kDip').hidden = hal !== ''; const b = $('kBaglan'); b.hidden = hal === 'kodYok' || hal === 'kodEski'; b.textContent = t(hal === 'bulunamadi' ? 'yeniden' : 'baglan'); b.disabled = !$('kOnay').hidden && !$('kKutu').checked;
+  if (APP) { $('kTara').hidden = hal === ''; $('kTara').style.marginTop = b.hidden ? 'auto' : ''; $('kEski').hidden = hal === ''; }
+}
+$('kKutu').addEventListener('change', () => kapi(kapiHal));
+let mikSoruldu = false, kilit = null;
+async function uyanikTut() { try { if ($('uyanik') && $('uyanik').checked && istenen && !document.hidden) kilit = await navigator.wakeLock.request('screen'); else if (kilit) { kilit.release(); kilit = null; } } catch (e) { /* not in this browser */ } }
+function baglaBas() {
+  if (bekleyen) { bekleyen(); bekleyen = null; } kayit.yaz('onay', '1'); iste(true); deneme = 0; $('kBaglan').disabled = true; $('kBaglan').textContent = t('baglaniyor'); mikSoruldu = true;
+  if (!ac1) { ac1 = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); kazanc = ac1.createGain(); kazanc.connect(ac1.destination); kazanc.gain.value = $('ses').value / 100; }
+  ac1.resume(); baglan();
+}
+$('kBaglan').addEventListener('click', baglaBas);
+
+// ---------- the code, read by the application's own camera
+let kamera = null, taraT = null;
+function taraBitir() { clearTimeout(taraT); if (kamera) kamera.getTracks().forEach((x) => x.stop()); kamera = null; $('tara').hidden = true; }
+async function tara() {
+  pttBirak(); $('tMetin').textContent = t('kodTut'); $('tara').hidden = false; const v = document.querySelector('#tara video');
+  try {
+    if (typeof qrOku === 'undefined') await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'qroku.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+    const k = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } }); if ($('tara').hidden) { k.getTracks().forEach((x) => x.stop()); return; } kamera = k; v.srcObject = k; await v.play(); // cancelled while it was opening
+  } catch (e) { $('tMetin').textContent = t('kameraYok'); return; }
+  const c = document.createElement('canvas'); c.width = c.height = 480; const x = c.getContext('2d', { willReadFrequently: true });
+  const bak = () => {
+    if (!kamera) return; const k = Math.min(v.videoWidth, v.videoHeight) * 0.9;
+    if (k) {
+      x.drawImage(v, (v.videoWidth - k) / 2, (v.videoHeight - k) / 2, k, k, 0, 0, 480, 480); const s = qrOku(x.getImageData(0, 0, 480, 480).data, 480, 480);
+      const m = s && /^https:\/\/([a-z0-9-]+\.trycloudflare\.com|ta8bmo\.github\.io)\/(?:[\w./-]*)#k=([\w-]{22})$/.exec(s);
+      if (m) { taraBitir(); iste(false); birakWs(); kayit.yaz('tarandi', '1'); location.hash = 'k=' + m[2] + (m[1].endsWith('.trycloudflare.com') ? '&h=' + m[1] : ''); return; } // hashchange loads anew with it
+      if (s) $('tMetin').textContent = t('kodDegil');
+    }
+    taraT = setTimeout(bak, 40);
+  };
+  bak();
+}
+$('tVazgec').addEventListener('click', taraBitir);
+document.querySelectorAll('[data-yap]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.yap === 'tara') tara(); else APP.eski(); }));
+document.querySelectorAll('.app').forEach((e) => { if (!APP) e.remove(); });
+document.querySelectorAll('[data-git]').forEach((a) => { if (APP) { a.href = '#'; a.addEventListener('click', (e) => { e.preventDefault(); APP.git(a.dataset.git); }); } else { a.href = a.dataset.git; a.target = '_blank'; a.rel = 'noopener noreferrer'; } });
+// a newer application: on the computer the phone is connected to, or on GitHub (the application looks there itself). Android takes it only if it is signed with the same key as this one
+let apk = null;
+function apkVar(kod, surum, url) { if (!APP || !uyg.kod || !(kod > uyg.kod) || (apk && apk.kod >= kod)) return; apk = { kod, surum: String(surum).slice(0, 12), url }; $('apkYeni').hidden = false; $('apkYeni').disabled = false; $('apkYeni').textContent = t('apkYeni')(apk.surum); }
+window.apkVar = apkVar; window.apkHal = (h) => { $('apkYeni').disabled = h === 'iniyor'; $('apkYeni').textContent = h === 'iniyor' ? t('apkIniyor') : h === 'olmadi' ? t('apkOlmadi') : t('apkYeni')(apk ? apk.surum : ''); };
+$('apkYeni').addEventListener('click', () => { if (apk) APP.guncelle(apk.url, apk.kod); });
+if (APP) {
+  $('lUyanik').remove(); // the application does that itself
+  for (const k of ['sesPtt', 'arka']) { $(k).checked = uyg[k]; $(k).addEventListener('change', () => { uyg[k] = $(k).checked; APP.ayar(k, uyg[k]); if (k === 'arka') APP.dinle(istenen); }); }
+} else if (/Android/.test(navigator.userAgent) && /\.trycloudflare\.com$/.test(location.hostname)) {
+  const k = /[#&]k=([\w-]{22})(?![\w-])/.exec(location.hash);
+  if (k) document.querySelectorAll('.ac').forEach((a) => { a.hidden = false; a.href = 'intent://bagla/' + location.hostname + '/' + k[1] + '#Intent;scheme=ta8bmo;package=tr.ta8bmo.link;S.browser_fallback_url=' + encodeURIComponent(location.origin + '/ta8bmo.apk') + ';end'; });
+}
+$('ses').value = kayit.oku('ses', 120); $('mik').value = kayit.oku('mik', 100); if ($('uyanik')) $('uyanik').checked = kayit.oku('uyanik', '1') === '1';
+$('ses').addEventListener('input', () => { if (kazanc) kazanc.gain.value = $('ses').value / 100; kayit.yaz('ses', $('ses').value); });
+$('mik').addEventListener('input', () => { kayit.yaz('mik', $('mik').value); if (mikNode) mikNode.port.postMessage({ k: $('mik').value / 100 }); });
+if ($('uyanik')) $('uyanik').addEventListener('change', () => { kayit.yaz('uyanik', $('uyanik').checked ? '1' : '0'); uyanikTut(); });
+$('dil').addEventListener('change', () => { dil = $('dil').value; kayit.yaz('dil', dil); yazilar(); });
+addEventListener('hashchange', () => location.reload());
+yazilar(); $('uyg').hidden = true;
+const yeniKod = location.hash !== '';
+anahtarOku().then((v) => { kapi(v ? '' : 'kodYok'); if (v && APP && !bekleyen && $('kOnay').hidden && (!yeniKod || kayit.oku('tarandi', '') === '1')) baglaBas(); kayit.yaz('tarandi', ''); }, () => kapi('kodYok'));
+</script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!doctype html>
+<!--
+  Copyright (C) 2026 TA8BMO
+  Original author: TA8BMO, https://github.com/TA8BMO/OpenGD77-TA8BMO
+  SPDX-License-Identifier: GPL-3.0-or-later
+  Additional terms under GPLv3 section 7 apply: see NOTICE. Do not remove this notice.
+-->
+<html lang="tr">
+<head>
+<meta charset="utf-8"><title>TA8BMO</title><link rel="icon" href="/simge.png">
+<style>
+:root{color-scheme:dark;--bg:#0c1311;--panel:#141d1a;--band:#1a2522;--line:#24312d;--line2:#40524b;--strong:#f7faf9;--text:#dfe7e4;--soft:#bac7c2;--grey:#93a49d;--green:#0f3d33;--accent:#a8d4c5;--action:#e9f1ee;--note:#efbf5b;--ok:#74d08f}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+h1,h2,p{margin:0}h1,h2{color:var(--strong);font-weight:650;line-height:1.2;text-wrap:balance}h1{font-size:28px}h2{font-size:22px}
+button{font:inherit;font-weight:600;color:var(--strong);background:none;border:1px solid var(--line2);border-radius:6px;min-height:42px;padding:8px 18px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}button:disabled{opacity:.45;cursor:default}button.ana{background:var(--action);border-color:var(--action);color:#0c1311}button.ana:hover:not(:disabled){background:#fff;color:#0c1311}
+:focus-visible{outline:3px solid #e2711d;outline-offset:2px}
+header{background:var(--green);flex:none;height:58px;padding:0 26px;display:flex;align-items:stretch;gap:28px;color:#c3d6cf}header b{color:#fff;font-size:19px;font-weight:750;align-self:center;margin-right:8px}
+header button{border:0;border-radius:0;border-bottom:3px solid transparent;padding:3px 0 0;font-weight:400;color:#c3d6cf}header button:hover:not(:disabled){color:#fff;border-color:transparent}header button[aria-current=true]{color:#fff;font-weight:600;border-color:#fff}
+header span{margin-left:auto;align-self:center;display:flex;align-items:center;font-size:14px}
+.nokta{width:10px;height:10px;border-radius:50%;margin-right:10px;background:var(--ok);flex:none}.nokta.bekle{background:var(--note)}.nokta.bos{background:none;border:2px solid var(--grey)}
+main{flex:1;min-height:0;position:relative}iframe{border:0;width:100%;height:100%;display:block}section{height:100%}
+#telefon{overflow:auto;display:grid;grid-template-columns:minmax(330px,1fr) minmax(0,1.05fr);gap:56px;padding:44px 52px;align-content:start}#telefon>div{display:flex;flex-direction:column;gap:20px}
+.hal{border-top:1px solid var(--line)}.hal div{display:flex;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}.hal b{color:var(--strong);font-weight:600;margin-right:auto}.hal span{color:var(--soft);text-align:right}
+.soft{color:var(--soft)}.sm{font-size:14px;color:var(--grey)}.sira{display:flex;flex-wrap:wrap;gap:12px}
+#ekran{display:block;width:100%;max-width:560px;aspect-ratio:160/128;image-rendering:pixelated;border:10px solid #040706;border-radius:8px;background:#040706}
+dialog{border:1px solid var(--line2);border-radius:10px;background:var(--panel);color:var(--text);padding:28px 30px;width:min(480px,92vw);max-height:94vh}dialog::backdrop{background:#000a}dialog>form,dialog>div{display:flex;flex-direction:column;gap:16px}
+#qr{align-self:center;background:#fff;border-radius:8px}#qr svg{display:block;width:min(300px,42vh);height:min(300px,42vh);fill:#0c1311}
+.ayar label,.ayar div{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:12px 0;border-bottom:1px solid var(--line)}select{font:inherit;color:var(--strong);background:#0f1715;border:1px solid var(--line2);border-radius:6px;height:40px;padding:0 10px}
+.orta{display:flex;flex-direction:column;gap:18px;max-width:620px;padding:52px}
+#yeni{flex:none;display:flex;align-items:center;gap:16px;padding:10px 26px;background:#2e2510;color:#f3d596}#yeni.acil{background:#4a1712;color:#ffd9d2}#yeni span{flex:1}#yeni button{min-height:36px;padding:4px 16px}
+header a{display:flex;align-items:center;gap:7px;align-self:center;color:#c3d6cf;text-decoration:none;font-size:14px;cursor:pointer}header a:hover{color:#fff}header a svg{width:18px;height:18px}header span+a{margin-left:0}
+#igate{overflow:auto;display:grid;grid-template-columns:minmax(330px,1fr) minmax(0,1.05fr);gap:56px;padding:44px 52px;align-content:start}#igate>div{display:flex;flex-direction:column;gap:18px}
+.form{display:flex;flex-direction:column}.form label{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:54px;border-bottom:1px solid var(--line)}.form input:not([type=checkbox]){font:inherit;color:var(--strong);background:#0f1715;border:1px solid var(--line2);border-radius:6px;height:40px;padding:0 12px;width:190px}.form input[type=checkbox]{width:20px;height:20px;accent-color:#a8d4c5}.form input.yanlis{border-color:#ff8d82}
+.duyulan{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.duyulan li{display:flex;gap:16px;padding:9px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.duyulan b{color:var(--strong);flex:1;font-weight:600}
+#kapandi{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;text-align:center;gap:10px}
+@media (max-width:820px){#telefon,#igate{grid-template-columns:1fr;padding:28px;gap:28px}}
+</style>
+</head>
+<body>
+<header><b>TA8BMO</b><button data-bol="telefon" data-t="bTel"></button><button data-bol="kanallar" data-t="bKan"></button><button data-bol="yazilim" data-t="bYaz"></button><button data-bol="igate">iGate</button><span><i class="nokta" id="ustNokta"></i><em id="ustYazi" style="font-style:normal"></em></span>
+<a data-git="https://github.com/TA8BMO/OpenGD77-TA8BMO" title="GitHub"><svg viewBox="0 0 24 24"><path fill="currentColor" d="m12 2.500 2.900 6.200 6.800.8-5 4.700 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.700 6.800-.8z"/></svg>GitHub</a><a data-git="https://buymeacoffee.com/ta8bmo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 9h12l-1.300 12H6.300zM4 9l1-4h12l1 4M7 5l.6-2h6.800l.6 2M5.500 14h11"/></svg><i data-t="kahve" style="font-style:normal"></i></a></header>
+<div id="yeni" hidden><span id="yeniYazi"></span><button class="ana" id="yeniYap"></button></div>
+<main>
+  <section id="telefon">
+    <div><h1 id="bas"></h1><p class="soft" id="alt"></p>
+      <div class="hal"><div><i class="nokta" id="n1"></i><b data-t="telsiz"></b><span id="s1"></span></div><div><i class="nokta" id="n2"></i><b data-t="yol"></b><span id="s2"></span></div><div><i class="nokta" id="n3"></i><b data-t="telefon"></b><span id="s3"></span></div></div>
+      <div class="sira"><button class="ana" id="bagla"></button><button id="geri" data-t="geriAl" hidden></button><button id="ayarlar" data-t="ayarlar"></button></div>
+      <p class="sm" id="dip"></p></div>
+    <div><canvas id="ekran" width="160" height="128"></canvas></div>
+  </section>
+  <section id="kanallar" hidden></section>
+  <section id="yazilim" hidden></section>
+  <section id="igate" hidden>
+    <div><h1 data-t="igBas"></h1><p class="soft" data-t="igMetin"></p>
+      <form class="form" id="igForm" autocomplete="off">
+        <label><span data-t="igCall"></span><input id="igcall" maxlength="9" spellcheck="false" placeholder="N0CALL-10" style="text-transform:uppercase"></label>
+        <label><span data-t="igKod"></span><input id="igkod" maxlength="5" inputmode="numeric" type="password" autocomplete="off"></label>
+        <label><span data-t="igSunucu"></span><input id="igsunucu" maxlength="80" list="igListe" spellcheck="false"><datalist id="igListe"></datalist></label>
+        <label><span data-t="igKonum"></span><input id="igkonum" type="checkbox"></label>
+        <label class="yer"><span data-t="igEnlem"></span><input id="igenlem" maxlength="12" inputmode="decimal" placeholder="41.0082"></label>
+        <label class="yer"><span data-t="igBoylam"></span><input id="igboylam" maxlength="12" inputmode="decimal" placeholder="28.9784"></label>
+      </form>
+      <div class="sira"><button class="ana" id="igAc"></button><button id="igKaydet" data-t="kaydet"></button></div><p class="sm" id="igHata" role="status"></p><p class="sm" data-t="igDip"></p></div>
+    <div><div class="hal"><div><i class="nokta" id="n4"></i><b data-t="igDurum"></b><span id="s4"></span></div><div><i class="nokta" id="n5"></i><b data-t="telsiz"></b><span id="s5"></span></div><div><i class="nokta bos"></i><b data-t="igSayi"></b><span id="s6"></span></div></div><ul class="duyulan" id="igSon"></ul></div>
+  </section>
+</main>
+<dialog id="dQr"><div><h2 id="qBas"></h2><div id="qr"></div><p class="soft" id="qBekle" data-t="qrBekle"></p><p class="soft" id="qMetin"></p><p class="sm" data-t="qrUyari"></p><div class="sira"><button id="qRol"></button><button class="ana" id="qTamam" data-t="tamam"></button></div></div></dialog>
+<dialog id="dAyar"><div><h2 data-t="ayarlar"></h2><div class="ayar"><label><span data-t="dil"></span><select id="dil"><option value="tr">Türkçe</option><option value="en">English</option></select></label>
+  <div><span data-t="cikarM"></span><button id="cikar" data-t="cikar"></button></div><div><span data-t="kapatM"></span><button id="linkKapat" data-t="kapat"></button></div><div><span data-t="yeniBakM"></span><button id="yeniBak" data-t="bak"></button></div><div><span data-t="gunlukM"></span><button id="gunluk" data-t="ac"></button></div><div><span data-t="lisansM"></span><button id="lisans" data-t="ac"></button></div></div>
+  <p class="sm" id="surum"></p><p class="sm" id="yapan" data-t="yapan"></p><div class="sira"><button class="ana" id="aTamam" data-t="tamam"></button></div></div></dialog>
+<div id="kapandi" hidden><h1 data-t="kapandi"></h1><p class="soft" data-t="kapandiM"></p></div>
+<script src="/qr.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const M = {
+  tr: { bTel: 'Telefon', bKan: 'Kanallar', bYaz: 'Yazılım yükle', telsiz: 'Telsiz', yol: 'İnternet yolu', telefon: 'Telefon', ayarlar: 'Ayarlar', geriAl: 'Telsizi geri al',
+    tak: 'Telsizi USB kablosuyla bilgisayara tak ve aç', takM: 'Programlama kablosu yeterli. Telsizde All Mode v2.0 ya da yenisi olmalı.', hazir: 'Telsiz hazır', hazirM: 'Telefonunu bir kez bağla; sonra telsizi her yerden dinler ve konuşursun.', bagli: 'Telsiz telefonuna bağlı', baglM: 'Telefondan dinleyip konuşabilirsin.', kanalda: 'Telsizi Kanallar bölümü kullanıyor', kanaldaM: 'Orada işin bitince telefon bağlantısı kendiliğinden geri gelir.',
+    rBagli: 'bağlı', rAra: 'bekleniyor', rCevap: 'takılı, cevap vermiyor', rVer: 'Kanallar kullanıyor', pil: ', pil %', yKapali: 'kapalı', yAcil: 'hazırlanıyor', yHazir: 'hazır', yHata: 'kurulamadı, yeniden deneniyor', gec: ', gecikme ', sn: ' sn', tYok: 'bağlı değil', tVar: (n) => n + ' telefon bağlı', yayin: ', konuşuyor',
+    bagla: 'Telefonu bağla', ekle: 'Telefon ekle', dipAra: 'Telsizi taktın ama burada görünmüyor mu? Açık bir CPS varsa kapat. Kabloyu başka bir USB girişine tak.', dipCevap: 'Telsizde All Mode v2.0 ya da yenisi yüklü olmalı. Telsizi kapatıp aç.', dipAcik: 'Pencereyi kapatsan da çalışır; sağ alttaki simgeden durdurabilirsin.', dipTakil: 'Az önce bağlantı takıldığı için bir gönderme yarıda kesildi. Bu bilgisayar Wi-Fi kullanıyorsa modeme ağ kablosuyla bağla.', dipHata: 'İnternet bağlantını denetle. Güvenlik yazılımı cloudflared programını engelliyor olabilir.',
+    qrBas: 'Telefonunla okut', qrDinle: 'Yalnız dinleme kodu', qrTam: 'Konuşma kodu', qrMsabit: 'Açılan sayfayı telefonun ana ekranına ekle. Bir daha okutman gerekmez.', qrMgec: 'Telefonda TA8BMO Link uygulaması varsa uygulamadaki "Kodu okut" ile okut; bir kez yeter. Tarayıcıyla kullanırsan bu kodu program her açıldığında yeniden okutman gerekir.', qrMdinle: 'Bu kodu okutan yalnız dinler; konuşamaz ve tuşlara basamaz.', qrBekle: 'İnternet yolu hazırlanıyor. İlk seferde bir dakika kadar sürebilir.', qrUyari: 'Bu kodu yalnız kendi telefonunla okut: konuşma kodunu okutan herkes telsizinle yayın yapabilir.', tamam: 'Tamam',
+    yapan: '© 2026 TA8BMO. Özgür yazılım, GPL-3.0. Garantisi yoktur.', dil: 'Dil', cikarM: 'Bütün telefonları çıkar; eski kodlar geçersiz olur', cikar: 'Çıkar', kapatM: 'Telefon bağlantısını kapat', kapat: 'Kapat', gunlukM: 'Günlük dosyası (sorun bildirirken)', lisansM: 'İçindeki başka yazılımların lisansları', ac: 'Aç', surum: 'TA8BMO bilgisayar uygulaması ', kahve: 'Kahve ısmarla', kaydet: 'Kaydet', dogrudan: 'doğrudan', tunelden: 'Cloudflare üzerinden', yeniVar: (v) => 'Yeni sürüm hazır: ' + v, yeniYap: 'Güncelle', yeniIniyor: (p) => 'İndiriliyor, %' + p, yeniHazir: 'Yenileniyor; program kendisi yeniden açılacak', yeniOlmadi: 'Güncelleme yapılamadı, bu sürüm çalışmaya devam ediyor', yeniTekrar: 'Yeniden dene', yeniBakM: 'Uygulamanın yeni sürümü var mı', bak: 'Bak', yeniYok: 'Güncel', yeniBakilmadi: 'Bakılamadı', yenileniyor: 'Program yenileniyor', yenileniyorM: 'Bir dakika içinde yeniden açılır. Bu pencereyi kapatabilirsin.',
+    igBas: 'APRS iGate', igMetin: 'Telsizin duyduğu APRS paketlerini internete aktarır; istasyonlar aprs.fi gibi haritalarda görünür. İnternetten gelen hiçbir şey yayına çıkmaz.', igCall: 'Çağrı işareti ve SSID', igKod: 'APRS-IS şifresi (sayı)', igSunucu: 'Sunucu', igKonum: 'iGate haritada görünsün', igEnlem: 'Enlem', igBoylam: 'Boylam', igAc: 'iGate\'i aç', igKapat: 'iGate\'i kapat', igDip: 'Telsizi bölgendeki APRS frekansına al (Türkiye ve Avrupa: 144.800, FM). APRS-IS şifresi çağrı işaretine bağlı bir sayıdır ve ağda açık gider; başka bir yerde kullandığın şifreyi yazma. SSID için -10 alışılmıştır.', igDurum: 'APRS-IS', igSayi: 'Duyulan / gönderilen', igKayit: 'Kaydedildi',
+    igH: { kapali: 'kapalı', baglaniyor: 'bağlanıyor', bagli: 'bağlı', sifre: 'şifre bu çağrı işaretinin değil', hata: 'bağlanamadı, yeniden deneniyor' }, igYanlis: { call: 'Çağrı işareti geçerli değil (örnek: N0CALL-10)', kod: 'APRS-IS şifresi yalnız sayı olur', sunucu: 'Sunucu adı geçerli değil', yer: 'Enlem ve boylamı ondalık yaz (örnek: 41.0082)' }, igEski: 'yazılımı iGate için eski, yenisini yükle', igBaska: (f) => 'dinliyor: ' + f + ' MHz', gitmedi: 'gönderilmedi', gitti: 'gönderildi', kapandi: 'TA8BMO durdu', kapandiM: 'Bu pencereyi kapatabilirsin.' },
+  en: { bTel: 'Phone', bKan: 'Channels', bYaz: 'Load firmware', telsiz: 'Radio', yol: 'Internet path', telefon: 'Phone', ayarlar: 'Settings', geriAl: 'Take the radio back',
+    tak: 'Plug the radio into the computer and switch it on', takM: 'The programming cable is enough. The radio needs All Mode v2.0 or newer.', hazir: 'The radio is ready', hazirM: 'Connect your phone once; then listen and talk from anywhere.', bagli: 'The radio is on your phone', baglM: 'You can listen and talk from the phone.', kanalda: 'The Channels section is using the radio', kanaldaM: 'The phone connection comes back by itself when you are done there.',
+    rBagli: 'connected', rAra: 'waiting', rCevap: 'plugged in, no answer', rVer: 'in use by Channels', pil: ', battery ', yKapali: 'off', yAcil: 'getting ready', yHazir: 'ready', yHata: 'failed, trying again', gec: ', delay ', sn: ' s', tYok: 'not connected', tVar: (n) => n + (n === 1 ? ' phone connected' : ' phones connected'), yayin: ', talking',
+    bagla: 'Connect a phone', ekle: 'Add a phone', dipAra: 'Plugged in but not shown here? Close any CPS that is open. Try another USB port.', dipCevap: 'The radio needs All Mode v2.0 or newer. Switch it off and on.', dipAcik: 'It goes on when you close the window; stop it from the sign beside the clock.', dipTakil: 'A transmission was just cut short because the connection stalled. If this computer is on Wi-Fi, connect it to the router with a network cable.', dipHata: 'Check your internet connection. Security software may be blocking the program cloudflared.',
+    qrBas: 'Scan with your phone', qrDinle: 'Listen-only code', qrTam: 'Talk code', qrMsabit: 'Add the page to the phone\'s home screen. You need not scan again.', qrMgec: 'With the TA8BMO Link application on the phone, use its "Scan the code"; once is enough. In a browser the code must be scanned again each time this program starts.', qrMdinle: 'Whoever scans this code can only listen: no talking, no keys.', qrBekle: 'The internet path is getting ready. The first time can take a minute.', qrUyari: 'Scan it with your own phone only: whoever has the talk code can transmit with your radio.', tamam: 'Done',
+    yapan: '© 2026 TA8BMO. Free software under the GPL-3.0, without any warranty.', dil: 'Language', cikarM: 'Disconnect all phones; old codes stop working', cikar: 'Disconnect', kapatM: 'Turn the phone connection off', kapat: 'Turn off', gunlukM: 'Log file (for a bug report)', lisansM: 'Licences of the software inside', ac: 'Open', surum: 'TA8BMO for Windows ', kahve: 'Buy me a coffee', kaydet: 'Save', dogrudan: 'direct', tunelden: 'through Cloudflare', yeniVar: (v) => 'A new version is ready: ' + v, yeniYap: 'Update', yeniIniyor: (p) => 'Downloading, ' + p + '%', yeniHazir: 'Being renewed; the program opens again by itself', yeniOlmadi: 'The update could not be made; this version goes on', yeniTekrar: 'Try again', yeniBakM: 'Is there a newer version of this program', bak: 'Look', yeniYok: 'Up to date', yeniBakilmadi: 'Could not look', yenileniyor: 'The program is being renewed', yenileniyorM: 'It opens again within a minute. You can close this window.',
+    igBas: 'APRS iGate', igMetin: 'Passes the APRS packets the radio hears on to the internet; the stations show up on maps such as aprs.fi. Nothing from the internet goes on the air.', igCall: 'Call sign and SSID', igKod: 'APRS-IS passcode (a number)', igSunucu: 'Server', igKonum: 'Show the iGate on the map', igEnlem: 'Latitude', igBoylam: 'Longitude', igAc: 'Turn the iGate on', igKapat: 'Turn the iGate off', igDip: 'Tune the radio to the APRS frequency of your region (Europe 144.800, North America 144.390, FM). The APRS-IS passcode is a number that belongs to the call sign and travels in the clear; never type a password you use elsewhere. SSID -10 is the usual one.', igDurum: 'APRS-IS', igSayi: 'Heard / sent', igKayit: 'Saved',
+    igH: { kapali: 'off', baglaniyor: 'connecting', bagli: 'connected', sifre: 'the passcode is not the one of this call sign', hata: 'not connected, trying again' }, igYanlis: { call: 'The call sign is not valid (example: N0CALL-10)', kod: 'The APRS-IS passcode is a number', sunucu: 'The server name is not valid', yer: 'Write latitude and longitude as decimals (example: 41.0082)' }, igEski: 'its firmware is too old for the iGate, load a newer one', igBaska: (f) => 'listening on ' + f + ' MHz', gitmedi: 'not sent', gitti: 'sent', kapandi: 'TA8BMO has stopped', kapandiM: 'You can close this window.' },
+};
+let u = { dil: 'tr', radyo: 'araniyor', yol: 'kapali', telefon: 0, link: false }, rol = 'tam', cizilen = '';
+const t = (k) => M[u.dil][k];
+const yap = async (ne, veri) => { const r = await fetch('/yap/' + ne, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(veri || {}) }); return { ok: r.ok, ...(await r.json().catch(() => ({}))) }; };
+
+const cx = $('ekran').getContext('2d'), img = cx.createImageData(160, 128); let ekranVar = false;
+function ekranCiz(d) {
+  const rgb = (d[1] & 2) !== 0, px = img.data; let p = 0; ekranVar = true;
+  for (let i = 2; i + 2 < d.length && p < 20480; i += 3) {
+    const c = (d[i + 1] << 8) | d[i + 2]; let r = (c >> 11) & 31, b = c & 31, g = (c >> 5) & 63; if (!rgb) [r, b] = [b, r];
+    r = (r << 3) | (r >> 2); g = (g << 2) | (g >> 4); b = (b << 3) | (b >> 2);
+    for (let k = 0; k < d[i] && p < 20480; k++, p++) { const o = p * 4; px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255; }
+  }
+  cx.putImageData(img, 0, 0);
+}
+let bolum = 'telefon';
+function ciz() {
+  document.documentElement.lang = u.dil; document.querySelectorAll('[data-t]').forEach((e) => { const s = t(e.dataset.t); if (e.textContent !== s) e.textContent = s; });
+  document.querySelectorAll('[data-bol]').forEach((b) => b.setAttribute('aria-current', b.dataset.bol === bolum)); for (const s of ['telefon', 'kanallar', 'yazilim', 'igate']) $(s).hidden = s !== bolum;
+  const R = { bagli: ['', t('rBagli') + (u.pil != null ? t('pil') + u.pil + (u.dil === 'en' ? '%' : '') : '')], araniyor: ['bekle', t('rAra')], cevapsiz: ['bekle', t('rCevap')], verildi: ['', t('rVer')] }[u.radyo];
+  const sn = (x) => x.toFixed(1).replace('.', u.dil === 'tr' ? ',' : '.') + t('sn'), Y = { kapali: ['bos', t('yKapali')], aciliyor: ['bekle', t('yAcil')], hazir: ['', t('yHazir') + (u.gecikme ? t('gec') + sn(Math.max(0.1, u.gecikme)) : '')], hata: ['bekle', t('yHata')] }[u.yol];
+  const hal = (i, [c, s]) => { $('n' + i).className = 'nokta ' + c; $('s' + i).textContent = s; };
+  hal(1, R); hal(2, Y); hal(3, u.telefon ? ['', t('tVar')(u.telefon) + ', ' + (u.dogrudan ? t('dogrudan') + (u.dgec ? ' ' + Math.round(u.dgec * 1000) + ' ms' : '') : t('tunelden')) + (u.yayin ? t('yayin') : '')] : ['bos', t('tYok')]);
+  $('ustNokta').className = 'nokta ' + R[0]; $('ustYazi').textContent = t('telsiz') + ' ' + { bagli: t('rBagli'), araniyor: t('rAra'), cevapsiz: t('rCevap'), verildi: t('rVer') }[u.radyo];
+  const b = u.radyo === 'verildi' ? 'kanalda' : u.radyo !== 'bagli' ? 'tak' : u.telefon ? 'bagli' : 'hazir'; $('bas').textContent = t(b); $('alt').textContent = t({ kanalda: 'kanaldaM', tak: 'takM', bagli: 'baglM', hazir: 'hazirM' }[b]);
+  $('bagla').textContent = t(u.link ? 'ekle' : 'bagla'); $('geri').hidden = u.radyo !== 'verildi';
+  $('dip').textContent = u.yol === 'hata' ? t('dipHata') : u.radyo === 'araniyor' ? t('dipAra') : u.radyo === 'cevapsiz' ? t('dipCevap') : u.takildi ? t('dipTakil') : u.link ? t('dipAcik') : '';
+  $('ekran').style.opacity = u.radyo === 'bagli' ? 1 : 0.25; $('linkKapat').disabled = !u.link; $('dil').value = u.dil; $('surum').textContent = t('surum') + (u.surum || '');
+  if ($('dQr').open) qrCiz();
+  const y = u.yeni; $('yeni').hidden = !y; if (y) { $('yeni').classList.toggle('acil', y.acil); $('yeniYazi').textContent = y.hal === 'iniyor' ? t('yeniIniyor')(Math.round(y.pay * 100)) : y.hal === 'hazir' ? t('yeniHazir') : y.hal === 'olmadi' ? t('yeniOlmadi') : t('yeniVar')(y.surum) + (y.not ? '. ' + y.not : ''); $('yeniYap').hidden = ['iniyor', 'hazir'].includes(y.hal); $('yeniYap').textContent = t(y.hal === 'olmadi' ? 'yeniTekrar' : 'yeniYap'); }
+  igCiz();
+}
+function igCiz() {
+  const g = u.igate; if (!g) return; $('igAc').textContent = t(g.acik ? 'igKapat' : 'igAc'); $('igAc').className = g.acik ? '' : 'ana';
+  hal2(4, { kapali: 'bos', bagli: '' }[g.hal] ?? 'bekle', t('igH')[g.hal]); const f = g.rx ? (g.rx / 1e6).toFixed(3).replace('.', u.dil === 'tr' ? ',' : '.') : '';
+  hal2(5, u.radyo === 'bagli' && g.yazilim ? '' : 'bekle', u.radyo !== 'bagli' ? t('rAra') : g.yazilim === false ? t('igEski') : f ? t('igBaska')(f) : t('rBagli')); $('s6').textContent = g.duyulan + ' / ' + g.giden;
+  const imza = JSON.stringify([g.son, u.dil]); if (imza !== igCizilen) { igCizilen = imza; $('igSon').replaceChildren(...g.son.map((x) => { const l = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'), c = document.createElement('span'); a.textContent = x.saat; b.textContent = x.call; c.textContent = t(x.gitti ? 'gitti' : 'gitmedi'); c.className = 'soft'; l.append(a, b, c); return l; })); }
+}
+let igCizilen = '';
+const hal2 = (i, c, s) => { $('n' + i).className = 'nokta ' + c; $('s' + i).textContent = s; };
+async function igOku() {
+  const d = await yap('igateoku'); for (const k of ['call', 'sunucu', 'enlem', 'boylam']) $('ig' + k).value = d[k] ?? ''; if (!$('igsunucu').value) $('igsunucu').value = d.sunucular[0];
+  $('igkonum').checked = !!d.konum; $('igkod').value = ''; $('igkod').placeholder = d.kodVar ? '•••••' : ''; $('igListe').replaceChildren(...d.sunucular.map((x) => { const o = document.createElement('option'); o.value = x; return o; })); igYer();
+}
+const igYer = () => document.querySelectorAll('.yer').forEach((e) => { e.hidden = !$('igkonum').checked; });
+async function igYolla(acik) {
+  document.querySelectorAll('#igForm .yanlis').forEach((e) => e.classList.remove('yanlis')); const r = await yap('igate', { acik, call: $('igcall').value, kod: $('igkod').value, sunucu: $('igsunucu').value, konum: $('igkonum').checked, enlem: $('igenlem').value, boylam: $('igboylam').value });
+  if (!r.ok) { $('igHata').textContent = t('igYanlis')[r.neden] || ''; for (const k of { yer: ['enlem', 'boylam'] }[r.neden] || [r.neden]) if ($('ig' + k)) $('ig' + k).classList.add('yanlis'); return; }
+  $('igHata').textContent = t('igKayit'); igOku();
+}
+$('igkonum').addEventListener('change', igYer); $('igForm').addEventListener('submit', (e) => { e.preventDefault(); igYolla(!!u.igate.acik); }); $('igKaydet').addEventListener('click', () => igYolla(!!u.igate.acik)); $('igAc').addEventListener('click', async () => { if (u.igate.acik) { await yap('igate', { acik: false }); $('igHata').textContent = ''; } else igYolla(true); });
+$('yeniYap').addEventListener('click', () => yap('yenile')); $('yeniBak').addEventListener('click', async () => { const r = await yap('yenibak'); $('surum').textContent = t('surum') + (u.surum || '') + ' · ' + t(!r.oldu ? 'yeniBakilmadi' : u.yeni ? 'yeniYap' : 'yeniYok'); });
+document.querySelectorAll('[data-git]').forEach((a) => a.addEventListener('click', () => yap('git', { u: a.dataset.git })));
+async function qrCiz() {
+  const h = u.yol === 'hazir'; $('qBas').textContent = rol === 'dinle' ? t('qrDinle') : t('qrBas'); $('qRol').textContent = t(rol === 'dinle' ? 'qrTam' : 'qrDinle'); $('qBekle').hidden = h; $('qr').hidden = $('qMetin').hidden = !h; $('qRol').disabled = !h;
+  if (!h) { cizilen = ''; return; }
+  const r = await yap('qr', { rol }); if (!r.ok) return;
+  $('qMetin').textContent = rol === 'dinle' ? t('qrMdinle') : t(r.sabit ? 'qrMsabit' : 'qrMgec');
+  if (r.adres !== cizilen) { cizilen = r.adres; $('qr').innerHTML = qrSvg(r.adres); }
+}
+$('bagla').addEventListener('click', async () => { rol = 'tam'; cizilen = ''; if (!u.link) await yap('link', { ac: true }); $('dQr').showModal(); ciz(); });
+$('qRol').addEventListener('click', () => { rol = rol === 'dinle' ? 'tam' : 'dinle'; qrCiz(); });
+const qKapat = () => { cizilen = ''; $('qr').textContent = ''; }; $('dQr').addEventListener('close', qKapat); $('qTamam').addEventListener('click', () => $('dQr').close());
+$('ayarlar').addEventListener('click', () => $('dAyar').showModal()); $('aTamam').addEventListener('click', () => $('dAyar').close());
+$('dil').addEventListener('change', async () => { await yap('dil', { dil: $('dil').value }); });
+$('cikar').addEventListener('click', () => yap('cikar')); $('linkKapat').addEventListener('click', () => yap('link', { ac: false })); $('gunluk').addEventListener('click', () => yap('gunluk')); $('lisans').addEventListener('click', () => yap('lisans'));
+// The channel editor is the site's page; it is made once and stays, so nothing typed there is lost by looking at the phone section
+document.querySelectorAll('[data-bol]').forEach((b) => b.addEventListener('click', () => {
+  bolum = b.dataset.bol; const sayfa = { kanallar: ['cps.html', 'bKan'], yazilim: ['yukleyici.html', 'bYaz'] }[bolum];
+  if (sayfa && !$(bolum).firstChild) { const f = document.createElement('iframe'); f.src = '/site/' + sayfa[0]; f.allow = 'serial; usb'; f.title = t(sayfa[1]); $(bolum).append(f); } if (bolum === 'igate') { $('igHata').textContent = ''; igOku(); } ciz();
+}));
+$('geri').addEventListener('click', () => { const f = $('kanallar').querySelector('iframe'); if (f && f.contentWindow.ta8bmoBirak) f.contentWindow.ta8bmoBirak(); else yap('al', { bekle: 0 }); });
+let ws = null;
+function baglan() {
+  ws = new WebSocket('ws://' + location.host + '/olay'); ws.binaryType = 'arraybuffer'; let vardi = false;
+  ws.onopen = () => { vardi = true; $('kapandi').hidden = true; document.title = 'TA8BMO'; };
+  ws.onmessage = (e) => { if (typeof e.data !== 'string') { const d = new Uint8Array(e.data); if (d[0] === 0x83) ekranCiz(d); return; } const m = JSON.parse(e.data); if (m.uyg) { u = m.uyg; ciz(); } if (m.kapandi) { $('kapandi').hidden = false; document.title = 'TA8BMO (' + (u.dil === 'tr' ? 'durdu' : 'stopped') + ')'; setTimeout(() => window.close(), 1500); if (m.yenileniyor) { $('kapandi').querySelector('h1').textContent = t('yenileniyor'); $('kapandi').querySelector('p').textContent = t('yenileniyorM'); } ws.onclose = null; } };
+  ws.onclose = () => { document.title = 'TA8BMO …'; setTimeout(() => { if (!vardi || $('kapandi').hidden) $('kapandi').hidden = false; baglan(); }, 1500); };
+}
+ciz(); baglan();
+</script>
+</body>
+</html>

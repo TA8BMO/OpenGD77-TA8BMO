@@ -198,6 +198,8 @@ The OpenGD77 license applies: see [license.txt](opengd77/license.txt).
 texts with it. The `opengd77` folder in this repository holds the source of v1.2; the source
 of v2.0 and later is not in it.
 
+The Windows program and the Android app are open source, under a licence of their own: [GPL-3.0 with author attribution](apps/NOTICE). Their code is in the [apps](apps) folder.
+
 ## Support
 
 The firmware and the programs are free and will stay free. **[⭐ A star](https://github.com/TA8BMO/OpenGD77-TA8BMO)** helps most: on to 1,000. You can also share the project with your club, repeater group or on social media, or [☕ buy me a coffee](https://buymeacoffee.com/ta8bmo). A donation is a gift and comes with no licence, support or warranty.

@@ -1,0 +1,40 @@
+TA8BMO PC program and TA8BMO Link (Android)
+Copyright (C) 2026 TA8BMO
+
+Original author: TA8BMO
+Project: https://github.com/TA8BMO/OpenGD77-TA8BMO
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed WITHOUT ANY WARRANTY. See the LICENSE file.
+
+
+ADDITIONAL TERMS UNDER SECTION 7 OF THE GNU GPL, VERSION 3
+
+1. Author attribution (section 7(b))
+   You must keep this NOTICE file, all copyright notices in the source files,
+   and the author attribution below in every copy and in every work based on
+   this program. A work with a user interface must also keep the attribution in
+   its Appropriate Legal Notices (its "About" or "Credits" screen), where users
+   can easily see it:
+
+       Based on the TA8BMO PC program / TA8BMO Link
+       Original author: TA8BMO
+       https://github.com/TA8BMO/OpenGD77-TA8BMO
+
+2. No misrepresentation of origin (section 7(c))
+   You must not misrepresent the origin of this program. Modified versions must
+   be marked, in a reasonable way, as different from the original version.
+
+3. Names (section 7(e))
+   This license gives no right to use the call sign and name "TA8BMO", or the
+   project's logo, as the name of a modified version or to suggest that TA8BMO
+   made or approved it. Giving the credit required above is always allowed.
+
+
+WHAT THIS COVERS
+
+These terms cover only the parts written for this project. Third-party
+components keep their own authors and licenses; see lisanslar/LISANSLAR.txt.
+The radio firmware is not part of this program and is not covered by this file.

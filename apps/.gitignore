@@ -1,0 +1,13 @@
+__pycache__/
+ortam/
+derle/
+dagit/
+android/build/
+android/assets/index.html
+android/assets/ses.js
+kaynak/cloudflared.xz
+kaynak/web/TA8BMO-Link.apk
+*.jks
+*.pass
+*.pem
+*.key

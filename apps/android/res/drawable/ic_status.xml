@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 TA8BMO
+  Original author: TA8BMO, https://github.com/TA8BMO/OpenGD77-TA8BMO
+  SPDX-License-Identifier: GPL-3.0-or-later
+  Additional terms under GPLv3 section 7 apply: see NOTICE. Do not remove this notice.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FFFFFF" android:pathData="M20,36a4,4 0,1 0,8 0a4,4 0,1 0,-8 0z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4.5" android:strokeLineCap="round" android:pathData="M16,28a11.3,11.3 0,0 1,16 0" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4.5" android:strokeLineCap="round" android:pathData="M9,21a21.2,21.2 0,0 1,30 0" />
+</vector>

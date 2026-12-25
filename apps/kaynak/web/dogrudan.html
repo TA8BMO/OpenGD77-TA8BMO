@@ -1,0 +1,38 @@
+<!doctype html><!--
+  Copyright (C) 2026 TA8BMO
+  Original author: TA8BMO, https://github.com/TA8BMO/OpenGD77-TA8BMO
+  SPDX-License-Identifier: GPL-3.0-or-later
+  Additional terms under GPLv3 section 7 apply: see NOTICE. Do not remove this notice.
+-->
+<meta charset="utf-8"><title>TA8BMO</title><script>
+'use strict';
+// Runs in a browser without a window beside TA8BMO.exe: one WebRTC connection for each phone; what comes over it goes to the program as it is, and back.
+const ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }], P = new Map();
+const ws = new WebSocket('ws://' + location.host + '/dogrudan/ws'); ws.binaryType = 'arraybuffer';
+const de = (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+function kapat(rid) { const p = P.get(rid); if (!p) return; P.delete(rid); clearInterval(p.say); clearTimeout(p.sure); try { p.pc.close(); } catch (e) { /* gone */ } de({ rid, durum: 'kapali' }); }
+async function ac(rid, sdp) {
+  while (P.size >= 16) kapat(P.keys().next().value);
+  const pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' }), p = { pc, dc: null }; P.set(rid, p); p.sure = setTimeout(() => { if (!p.dc || p.dc.readyState !== 'open') kapat(rid); }, 25000);
+  pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) kapat(rid); };
+  pc.ondatachannel = ({ channel: dc }) => {
+    if (p.dc || dc.label !== 'ses') { dc.close(); return; }
+    p.dc = dc; dc.binaryType = 'arraybuffer'; dc.onclose = () => kapat(rid);
+    dc.onmessage = ({ data: d }) => { if (typeof d === 'string') { if (d.length < 2000) de({ rid, metin: d }); return; } if (d.byteLength > 2000 || ws.readyState !== 1) return; const x = new Uint8Array(4 + d.byteLength); new DataView(x.buffer).setUint32(0, rid, true); x.set(new Uint8Array(d), 4); ws.send(x); };
+    const oldu = () => { de({ rid, durum: 'acik' }); p.say = setInterval(olc, 3000); olc(); }; if (dc.readyState === 'open') oldu(); else dc.onopen = oldu;
+  };
+  async function olc() {
+    try { const s = await pc.getStats(); let c = null; s.forEach((r) => { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') c = r; }); if (c) { const l = s.get(c.localCandidateId), u = s.get(c.remoteCandidateId); de({ rid, gidis: c.currentRoundTripTime, tur: (l ? l.candidateType : '?') + '/' + (u ? u.candidateType : '?') }); } } catch (e) { /* closing */ }
+  }
+  try {
+    const bitti = new Promise((ok) => { pc.onicecandidate = (e) => { if (!e.candidate) ok(); }; setTimeout(ok, 1500); });
+    await pc.setRemoteDescription({ type: 'offer', sdp }); await pc.setLocalDescription(await pc.createAnswer()); await bitti; de({ rid, cevap: pc.localDescription.sdp });
+  } catch (e) { de({ rid, cevap: '' }); kapat(rid); }
+}
+ws.onmessage = ({ data }) => {
+  if (typeof data !== 'string') { const p = P.get(new DataView(data).getUint32(0, true)); if (p && p.dc && p.dc.readyState === 'open' && p.dc.bufferedAmount < 6000) p.dc.send(new Uint8Array(data, 4)); return; }
+  const m = JSON.parse(data); if ('teklif' in m) ac(m.rid, m.teklif); else if (m.kapat) kapat(m.rid);
+  else if ('metin' in m) { const p = P.get(m.rid); if (p && p.dc && p.dc.readyState === 'open') p.dc.send(m.metin); }
+};
+ws.onclose = () => window.close();
+</script>
