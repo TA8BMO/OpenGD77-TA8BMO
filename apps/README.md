@@ -18,7 +18,7 @@ python -m venv ortam
 ortam\Scripts\pip install -r requirements.txt
 ```
 
-1. Android app: set `ANDROID_SDK` and `JAVA_HOME`, then in Git Bash `android/build.sh ../kaynak/web/TA8BMO-Link.apk`. It is signed with a key of your own, made on the first run.
+1. Android app: set `ANDROID_SDK` and `JAVA_HOME`, then in Git Bash `bash android/build.sh ../kaynak/web/TA8BMO-Link.apk`. It is signed with a key of your own, made on the first run.
 2. Tunnel: download `cloudflared` for Windows from [its releases](https://github.com/cloudflare/cloudflared/releases), pack it with Python's `lzma` module as `kaynak/cloudflared.xz`, and put the SHA-256 of the unpacked exe in `kaynak/cloudflared.xz.sha256`.
 3. `ortam\Scripts\python yap.py` makes `dagit/TA8BMO.exe`.
 
