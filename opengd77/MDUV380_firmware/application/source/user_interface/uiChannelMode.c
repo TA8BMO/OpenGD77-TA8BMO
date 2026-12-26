@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -25,6 +26,10 @@
  * USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
  */
+#include "user_interface/uiAbMode.h"
+#include "user_interface/uiKeyShortcuts.h"
+#include "functions/scanPriority.h"
+#include "functions/aprsAuto.h"
 #include "user_interface/uiGlobals.h"
 #include "functions/trx.h"
 #include "user_interface/menuSystem.h"
@@ -36,7 +41,10 @@
 #include "functions/dtmfDecode.h"
 #include "functions/morseDecode.h"
 #include "functions/toneFinder.h"
+#include "functions/p25RxTest.h"
+#include "functions/digModes.h"
 #include "functions/voiceRecorder.h"
+#include "functions/dmrAes.h"
 #include "interfaces/adc.h"
 #if defined(PLATFORM_MD9600) || defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
 #include "hardware/radioHardwareInterface.h"
@@ -117,12 +125,17 @@ static void nsLiveUpdate(uint32_t now);
 static int      sqlSaveChannel = -1;
 static uint8_t  sqlSaveValue = 0;
 static uint32_t sqlSaveMs = 0;
+static int      targetSaveChannel = -1; // the same for a TG or an All Mode target: see targetNoteChange()
+static int      targetSaveContact = 0;  // 0: the mode's own target (digModeChannelSave())
 
 static void scanStart(bool longPressBeep);
 static void scanSearchForNextChannel(void);
 static void scanApplyNextChannel(void);
 static void scanStop(bool loadChannel);
+static void scanSetDwell(void);
+static void scanPriorityTake(void);
 static void updateTrxID(void);
+static bool channelTGNeedsDefault = true;
 static void initSortedChannels(void);
 
 static char currentZoneName[SCREEN_LINE_BUFFER_SIZE];
@@ -133,6 +146,51 @@ static uint32_t nsFooterTime = 0; // the colour screen's rows (NS_*) are in menu
 static struct_codeplugChannel_t scanNextChannelData = { .rxFreq = 0 };
 static bool scanNextChannelReady = false;
 static int scanNextChannelIndex = 0;
+// The priority channel (functions/scanPriority.c): the scan looks at it every few seconds, in between its own channels
+static struct
+{
+	uint16_t channel;         // the one the receiver is on for the priority look, 0: on a channel of the scan's own
+	bool     skipped;         // the user sent the scan on from it: no more of it in this scan
+	uint32_t lookedAt;
+	int      talkLeft;        // the look is out of a talk: what was left of the pause there. 0: it is not
+	uint32_t backAt;          // when it came back from the last such look
+} scanPrio;
+// The channels with an encrypted DMR call (#40): left out for a while, or the scan would spend most of its time on them
+static struct
+{
+	uint16_t channel[4];
+	uint32_t since[4];
+	uint8_t  next, passed;
+} scanSecret;
+// The channels of the zone by their distance (GitHub #21): the nearest one is the scan's priority channel, or the one the
+// radio changes over to. One channel is looked at per turn of the main loop, a new round begins every NEAR_ROUND_MS
+#define NEAR_ROUND_MS     10000u
+#define ROAM_QUIET_MS     15000u  // nobody talked and no key was pressed for that long
+#define ROAM_MOVED_X10    10      // km / 10 since the channel was chosen: standing still, the channel is the user's
+#define ROAM_GAIN_X10     5       // and that much nearer, or a tenth of the distance
+typedef struct
+{
+	uint16_t channel;         // 0: none
+	int16_t  place;           // in the zone, as codeplugSetLastUsedChannelInZone() takes it
+	int      distance;        // X10
+	bool     alike;           // the contact and the timeslot of the channel in use
+} nearChannel_t;
+static struct
+{
+	int           zone, forChannel, next; // what the round is of, and how far it is
+	bool          resting, ready;
+	uint32_t      restedAt;
+	nearChannel_t scanRound, roamRound;   // the best of the round so far
+	nearChannel_t scan, roam;             // of the last whole one
+} nearBy;
+static struct
+{
+	int      zone, channel;   // chosen when the radio was at lat, lon. 0: not known yet
+	uint32_t lat, lon, busyAt;
+} roamFrom;
+static void nearStep(void);
+static void roamStep(uiEvent_t *ev);
+static uint16_t scanPriorityChannel(void);
 static bool scobAlreadyTriggered = false;
 static bool quickmenuChannelFromVFOHandled = false; // Quickmenu new channel confirmation window
 
@@ -140,7 +198,12 @@ static menuStatus_t menuChannelExitStatus = MENU_STATUS_SUCCESS;
 static menuStatus_t menuQuickChannelExitStatus = MENU_STATUS_SUCCESS;
 
 
-static void checkChannelLocation(struct_codeplugChannel_t *channelData)
+// TA8BMO: the radio's position the shown distance was worked out for. The GPS can move it while the channel stays the
+// same: the distance was only worked out when the channel was loaded, and stayed at the old value.
+static uint32_t distanceForLat, distanceForLon;
+
+// In steps of 0.1 km, -1: the radio or the channel has no position
+static int channelDistanceX10(struct_codeplugChannel_t *channelData)
 {
 	if (nonVolatileSettings.locationLat != SETTINGS_UNITIALISED_LOCATION_LAT && codeplugChannelGetFlag(channelData, CHANNEL_FLAG_USE_LOCATION))
 	{
@@ -159,13 +222,38 @@ static void checkChannelLocation(struct_codeplugChannel_t *channelData)
 				double lat = latLongFixed24ToDouble(tmp1);
 				double lon = latLongFixed24ToDouble(tmp2);
 
-				channelData->NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 = distanceToLocation(lat, lon) * 10;
-				return;
+				return (int) (distanceToLocation(lat, lon) * 10);
 			}
 		}
 	}
 
-	channelData->NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 = -1;
+	return -1;
+}
+
+static void checkChannelLocation(struct_codeplugChannel_t *channelData)
+{
+	distanceForLat = nonVolatileSettings.locationLat;
+	distanceForLon = nonVolatileSettings.locationLon;
+	channelData->NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 = channelDistanceX10(channelData);
+}
+
+// Every 2 s at most. True when the distance on the screen has to be drawn again.
+static bool channelDistanceFollowsPosition(void)
+{
+	static ticksTimer_t timer = { 0, 0 };
+	int before = currentChannelData->NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10;
+
+	if ((currentChannelData != &channelScreenChannelData) || uiDataGlobal.Scan.active || (ticksTimerHasExpired(&timer) == false) ||
+			((nonVolatileSettings.locationLat == distanceForLat) && (nonVolatileSettings.locationLon == distanceForLon)))
+	{
+		return false;
+	}
+
+	ticksTimerStart(&timer, 2000U);
+	checkChannelLocation(currentChannelData);
+
+	return ((currentChannelData->NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 != before) &&
+			(settingsIsOptionBitSet(BIT_DISPLAY_CHANNEL_DISTANCE) || settingsIsOptionBitSet(BIT_SORT_CHANNEL_DISTANCE)));
 }
 
 menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
@@ -194,6 +282,11 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 		voicePromptsTerminate();
 #endif
 
+		if (nonVolatileSettings.initialMenuNumber == UI_VFO_MODE)
+		{
+			channelTGNeedsDefault = true;
+			uiVFOModeKeepTg(true); // the loader below clears it: the VFO gets it back
+		}
 		settingsSet(nonVolatileSettings.initialMenuNumber, (uint8_t) UI_CHANNEL_MODE);// This menu.
 		uiDataGlobal.displayChannelSettings = false;
 		scanNextChannelReady = false;
@@ -203,11 +296,12 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 
 		lastHeardClearLastID();
 		uiDataGlobal.displayQSOStatePrev = QSO_DISPLAY_IDLE;
+		bool abReload = uiAbBeforeScreenStart(); // A/B: the receiver back on the selected side
 		currentChannelData = &channelScreenChannelData;// Need to set this as currentChannelData is used by functions called by loadChannelData()
 
 		if (currentChannelData->rxFreq != 0x00)
 		{
-			uiChannelModeLoadChannelData(true, false);
+			uiChannelModeLoadChannelData((abReload == false), false);
 		}
 		else
 		{
@@ -217,6 +311,8 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 #endif
 			uiChannelModeLoadChannelData(false, false);
 		}
+		uiAbAfterScreenStart();
+		menuChannelDetailsApplyMode();
 
 		if ((uiDataGlobal.displayQSOState == QSO_DISPLAY_CALLER_DATA) && (trxGetMode() == RADIO_MODE_ANALOG))
 		{
@@ -280,10 +376,43 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 		uiChannelModeHeartBeatActivityForGD77S(ev);
 #endif
 
-		if ((sqlSaveChannel > 0) && ((ticksGetMillis() - sqlSaveMs) > SQL_SAVE_DELAY_MS))
+		// A decoder can be busy during a channel change. Recover after the
+		// receiver is available, only on the selected memory channel.
+		static uint32_t lastModeAttempt;
+		if ((ev->events == NO_EVENT) && !uiDataGlobal.Scan.active && !trxTransmissionEnabled &&
+				!trxIsTransmitting && !p25ModeIsOn() && !uiAbIsRunning() && (currentChannelData == &channelScreenChannelData) &&
+				(uiDataGlobal.currentSelectedChannelNumber > 0) && (trxGetMode() == RADIO_MODE_DIGITAL) &&
+				((ticksGetMillis() - lastModeAttempt) >= 750u) && codeplugChannelDigitalMode(currentChannelData))
+		{
+			lastModeAttempt = ticksGetMillis();
+			digModeChannelPrepare(currentChannelData, uiDataGlobal.currentSelectedChannelNumber);
+			digModeChannelStart();
+			if (p25ModeIsOn())
+			{
+				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+				uiChannelModeUpdateScreen(0);
+			}
+		}
+
+		if ((ev->events == NO_EVENT) && menuChannelDetailsRestoreVfoMode()) // side B as the VFO
+		{
+			uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+			uiChannelModeUpdateScreen(0);
+		}
+
+		if (((sqlSaveChannel > 0) || (targetSaveChannel > 0)) && ((ticksGetMillis() - sqlSaveMs) > SQL_SAVE_DELAY_MS))
 		{
 			uiChannelModeSaveSquelch();
 		}
+
+		if ((ev->events == NO_EVENT) && channelDistanceFollowsPosition() && (uiDataGlobal.displayQSOState == QSO_DISPLAY_IDLE) &&
+				(uiAbScreenActive() == false) && !trxTransmissionEnabled && (directChannelNumber <= 0))
+		{
+			uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+		}
+
+		nearStep();
+		roamStep(ev);
 
 		if (ev->events == NO_EVENT)
 		{
@@ -311,8 +440,16 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 			{
 				uiChannelModeUpdateScreen(0);
 			}
+			else if (uiAbScreenActive())
+			{
+				uiAbLiveUpdate(ev->time);
+			}
 			else
 			{
+				if (uiUtilityGpsStateChanged())
+				{
+					uiUtilityRedrawHeaderOnly(false, false);
+				}
 				if ((ev->time - m) > RSSI_UPDATE_COUNTER_RELOAD)
 				{
 					if (rxPowerSavingIsRxOn())
@@ -362,7 +499,7 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 		}
 
 #if defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
-		if (uiDataGlobal.Scan.active == true)
+		if ((uiDataGlobal.Scan.active == true) && (aprsAutoIsTransmitting() == false)) // the scan stands still while a packet goes out
 		{
 			scanning();
 		}
@@ -456,6 +593,18 @@ static bool canCurrentZoneBeScanned(int *availableChannels)
 	return (enabledChannels > 1);
 }
 
+static bool scanIsSecret(int channel)
+{
+	for (int i = 0; i < 4; i++)
+	{
+		if ((scanSecret.channel[i] == channel) && (channel != 0) && ((ticksGetMillis() - scanSecret.since[i]) < 10000u))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 static void scanSearchForNextChannel(void)
 {
 	int channel = 0;
@@ -517,23 +666,28 @@ static void scanSearchForNextChannel(void)
 		}
 	}
 
+	if (scanIsSecret(channel) && (scanSecret.passed < 4u)) // not for ever: there may be no other channel
+	{
+		scanSecret.passed++;
+		return;
+	}
+	scanSecret.passed = 0;
+
 	scanNextChannelReady = true;
 }
 
-static void scanApplyNextChannel(void)
+// How long to listen on the channel just tuned to
+static void scanSetDwell(void)
 {
-	codeplugSetLastUsedChannelInZone(currentZone.NOT_IN_CODEPLUGDATA_indexNumber, scanNextChannelIndex);
+	// The All Mode decoders need time to recognise a frame after retuning.
+	if (codeplugChannelDigitalMode(currentChannelData) != 0)
+	{
+		int dwellTime = ((codeplugChannelDigitalMode(currentChannelData) == 6U) ? SCAN_DSTAR_DWELL_TIME : SCAN_SHORT_PAUSE_TIME);
 
-	lastHeardClearLastID();
-
-	memcpy(&channelScreenChannelData, &scanNextChannelData, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE);
-
-	uiChannelModeLoadChannelData(true, false);
-	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
-	uiChannelModeUpdateScreen(0);
-
-	// In DIGITAL Slow mode, we need at least 120ms to see the HR-C6000 to start the TS ISR.
-	if (trxGetMode() == RADIO_MODE_DIGITAL)
+		uiDataGlobal.Scan.dwellTime = SAFE_MAX(dwellTime, uiDataGlobal.Scan.stepTimeMilliseconds);
+	}
+	// In DMR Slow mode, we need at least 120ms to see the HR-C6000 start the TS ISR.
+	else if (trxGetMode() == RADIO_MODE_DIGITAL)
 	{
 		int dwellTime;
 		if(uiDataGlobal.Scan.stepTimeMilliseconds > 150)				// if >150ms use DMR Slow mode
@@ -554,7 +708,36 @@ static void scanApplyNextChannel(void)
 
 	uiDataGlobal.Scan.timer.timeout = uiDataGlobal.Scan.dwellTime;
 	uiDataGlobal.Scan.state = SCAN_STATE_SCANNING;
+}
+
+static void scanApplyNextChannel(void)
+{
+	scanPrio.channel = 0;
+	codeplugSetLastUsedChannelInZone(currentZone.NOT_IN_CODEPLUGDATA_indexNumber, scanNextChannelIndex);
+
+	lastHeardClearLastID();
+
+	memcpy(&channelScreenChannelData, &scanNextChannelData, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE);
+
+	uiChannelModeLoadChannelData(true, false);
+	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+	uiChannelModeUpdateScreen(0);
+
+	scanSetDwell();
 	scanNextChannelReady = false;
+
+	if (scanPrio.talkLeft > 0)
+	{
+		// Back on the talk: the scan rests here as before the look, also between two overs
+		uiDataGlobal.Scan.state = SCAN_STATE_PAUSED;
+		uiDataGlobal.Scan.timer.timeout = scanPrio.talkLeft;
+		scanPrio.talkLeft = 0;
+		scanPrio.backAt = ticksGetMillis();
+	}
+	if (uiDataGlobal.currentSelectedChannelNumber == (int) scanPriorityChannel())
+	{
+		scanPrio.lookedAt = ticksGetMillis(); // its own turn in the zone: that was the look
+	}
 }
 
 // Squelch set with Up/Down is written to the channel itself, so it is still
@@ -564,8 +747,16 @@ static void scanApplyNextChannel(void)
 // switched off. Only the squelch is changed in the stored channel, read back
 // from the codeplug: anything else changed in memory stays a temporary change,
 // as before.
+static void targetSave(void);
+
 static void sqlNoteChange(void)
 {
+	if (uiAbSelectedIsVfo())
+	{
+		uiAbVfoStore();
+		return;
+	}
+
 	if ((uiDataGlobal.Scan.active == false) && (currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone > 0) &&
 			(currentChannelData == &channelScreenChannelData))
 	{
@@ -589,23 +780,253 @@ void uiChannelModeSaveSquelch(void)
 		}
 	}
 	sqlSaveChannel = -1;
+	targetSave(); // the same moments
+}
+
+// The timeslot set by hand (* key, contact list) belongs to the channel it was set on: another channel starts with the
+// timeslot of its own (GitHub issue #10). Not touched by menus, the VFO screen, PTT or a power cycle.
+#define TS_OWNER_UNKNOWN  -2 // since power on (-1 is CH_DETAILS_VFO_CHANNEL)
+static int tsOwnerChannelNumber = TS_OWNER_UNKNOWN;
+
+
+// The contact of a talk group: the current one when it is that already, one of the list, or a new one. 0: the list is full.
+// Never edits a contact that another channel or RX group can reference.
+int uiChannelModeContactForTalkgroup(uint32_t tg, int current)
+{
+	struct_codeplugContact_t c;
+	int index = 0;
+	uint8_t type = (tg == ALL_CALL_VALUE) ? CONTACT_CALLTYPE_ALL : CONTACT_CALLTYPE_TG;
+	// Preserve the channel's current contact if it already has this destination.
+	if (codeplugContactGetDataForIndex(current, &c) && c.tgNumber == tg && c.callType == type)
+		index = current;
+	else
+	{
+		// The lookup returns a cache index, not the flash record number.
+		int match = 0;
+		while ((match = codeplugContactIndexByTGorPCFromNumber(match, tg, type, &c, 0)) >= 0)
+		{
+			if (c.callType == type && (c.reserve1 & CODEPLUG_CONTACT_FLAG_NO_TS_OVERRIDE))
+			{
+				index = c.NOT_IN_CODEPLUGDATA_indexNumber;
+				break;
+			}
+			match++;
+		}
+	}
+	if (!index)
+	{
+		index = codeplugContactGetFreeIndex();
+		if (index < 1)
+			return 0;
+		memset(&c, 0, sizeof(c));
+		char name[17];
+		snprintf(name, sizeof(name), "TG %lu", (unsigned long)tg);
+		codeplugUtilConvertStringToBuf(name, c.name, sizeof(c.name));
+		c.tgNumber = tg;
+		c.callType = type;
+		c.reserve1 = 0xFF;
+		if (!codeplugContactSaveDataForIndex(index, &c))
+			return 0;
+	}
+	return index;
+}
+
+// A TG picked with the knob, or an All Mode target, waits a moment as the squelch does: it is written once
+static void targetNoteChange(int contact)
+{
+	if (digModesTgTemporary() || uiAbSelectedIsVfo() || uiDataGlobal.Scan.active || (uiDataGlobal.currentSelectedChannelNumber < 1) ||
+			(currentChannelData != &channelScreenChannelData) || (codeplugAllChannelsIndexIsInUse(uiDataGlobal.currentSelectedChannelNumber) == false))
+	{
+		return;
+	}
+	targetSaveChannel = uiDataGlobal.currentSelectedChannelNumber;
+	targetSaveContact = contact;
+	if (contact > 0)
+	{
+		currentChannelData->contact = contact;
+	}
+	sqlSaveMs = ticksGetMillis();
+}
+
+// 4000 unlinks, 4001 to 5000 link and ask (the reflectors of the DMR networks): sent once, never a channel's talk group
+bool uiChannelModeTgIsCommand(uint32_t tg)
+{
+	return ((tg >= 4000U) && (tg <= 5000U));
+}
+
+static void targetNotePick(void)
+{
+	int at = nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE];
+
+	if (uiChannelModeTgIsCommand(trxTalkGroupOrPcId))
+	{
+		targetSaveChannel = -1; // nor the one passed on the way to it
+		return;
+	}
+
+	if ((nonVolatileSettings.overrideTG == 0) && (at >= 0) && (at < currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup))
+	{
+		targetNoteChange(currentRxGroupData.contacts[at]);
+	}
+}
+
+static void targetSave(void)
+{
+	int number = targetSaveChannel;
+	struct_codeplugChannel_t stored;
+
+	targetSaveChannel = -1;
+	if (number < 1)
+	{
+		return;
+	}
+	if (targetSaveContact == 0)
+	{
+		(void) digModeChannelSave();
+		return;
+	}
+	codeplugChannelGetDataForIndex(number, &stored);
+	if ((stored.chMode == RADIO_MODE_DIGITAL) && (codeplugChannelDigitalMode(&stored) == 0) && (stored.contact != targetSaveContact))
+	{
+		stored.contact = targetSaveContact;
+		(void) codeplugChannelSaveDataForIndex(number, &stored);
+		uiAbContactChanged();
+	}
+}
+
+// The channel's contact was changed elsewhere (Channel Details): the channel starts from it again
+void uiChannelModeTargetChanged(void)
+{
+	targetSaveChannel = -1;
+	channelTGNeedsDefault = true;
+}
+
+// A/B went over to this channel without loading it: it is on its own target already. Left set, the TG or private call chosen
+// next was taken for an old one and dropped by the next load
+void uiChannelModeTargetIsDefault(void)
+{
+	channelTGNeedsDefault = false;
+}
+
+// Can the channel in use keep a DMR contact: one of the codeplug, stored as DMR
+static int targetChannelOfDmr(struct_codeplugChannel_t *stored)
+{
+	int number = uiDataGlobal.currentSelectedChannelNumber;
+	if (number < 1 || !codeplugAllChannelsIndexIsInUse(number) || uiAbSelectedIsVfo())
+		return 0;
+
+	codeplugChannelGetDataForIndex(number, stored);
+	if (stored->chMode != RADIO_MODE_DIGITAL || codeplugChannelDigitalMode(stored) != 0)
+		return 0;
+	return number;
+}
+
+static bool targetKeep(int number, struct_codeplugChannel_t *stored, int index)
+{
+	targetSaveChannel = -1;
+	if (stored->contact != index)
+	{
+		stored->contact = index;
+		if (!codeplugChannelSaveDataForIndex(number, stored))
+			return false;
+	}
+	channelScreenChannelData.contact = index;
+	channelTGNeedsDefault = true;
+	settingsSet(nonVolatileSettings.overrideTG, 0);
+	uiDataGlobal.tgBeforePcMode = 0;
+	uiAbContactChanged();
+	return true;
+}
+
+// Persist the TX destination by repointing this channel to a contact.
+bool uiChannelModeSaveTalkgroup(uint32_t tg)
+{
+	struct_codeplugChannel_t stored;
+	int number = targetChannelOfDmr(&stored);
+
+	if (tg == 0 || tg > ALL_CALL_VALUE || number == 0 || uiChannelModeTgIsCommand(tg))
+		return false;
+
+	int index = uiChannelModeContactForTalkgroup(tg, stored.contact);
+	return ((index >= 1) && targetKeep(number, &stored, index));
+}
+
+// The same for a talk group picked from the contact list (GitHub #43). A contact with a timeslot of its own brings it along
+bool uiChannelModeSaveContact(int index)
+{
+	struct_codeplugChannel_t stored;
+	struct_codeplugContact_t c;
+	int number = targetChannelOfDmr(&stored);
+
+	if (number == 0 || index < 1 || !codeplugContactGetDataForIndex(index, &c) || c.callType != CONTACT_CALLTYPE_TG ||
+			targetKeep(number, &stored, index) == false)
+		return false;
+	if ((c.reserve1 & CODEPLUG_CONTACT_FLAG_NO_TS_OVERRIDE) == 0x00)
+	{
+		tsSetManualOverride(CHANNEL_CHANNEL, TS_NO_OVERRIDE);
+		tsSetContactHasBeenOverriden(CHANNEL_CHANNEL, false);
+	}
+	return true;
+}
+
+void uiChannelModeSetTsOwner(int channelNumber)
+{
+	tsOwnerChannelNumber = channelNumber;
+}
+
+static void tsDropOverrideOfOtherChannel(int channelNumber)
+{
+	if ((tsOwnerChannelNumber != TS_OWNER_UNKNOWN) && (tsOwnerChannelNumber != channelNumber))
+	{
+		tsSetManualOverride(CHANNEL_CHANNEL, TS_NO_OVERRIDE);
+		tsSetContactHasBeenOverriden(CHANNEL_CHANNEL, false);
+	}
+	tsOwnerChannelNumber = channelNumber;
+}
+
+// Where the channel's contact is in its group list, so that the knob goes on from there; past the end when it is not in it
+static int targetPlaceInGroup(int contact)
+{
+	int i = 0;
+
+	while ((i < currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup) && (currentRxGroupData.contacts[i] != contact))
+	{
+		i++;
+	}
+	return i;
 }
 
 void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePromptAnnouncement)
 {
 	bool rxGroupValid = true;
 
+	uiAbBeforeLoad();
 	uiChannelModeSaveSquelch(); // the channel being left keeps what was set on it
 #if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 	bool wasLoadingZone = (currentChannelData->rxFreq == 0x00);
 #endif
 	int previousSelectedChannelNumber = uiDataGlobal.currentSelectedChannelNumber;
 
-	uiDataGlobal.currentSelectedChannelNumber = codeplugGetLastUsedChannelNumberInCurrentZone();
+	uiDataGlobal.currentSelectedChannelNumber = (uiAbSelectedIsVfo() ? CH_DETAILS_VFO_CHANNEL :
+			((uiDataGlobal.Scan.active && (scanPrio.channel != 0u)) ? (int) scanPrio.channel : codeplugGetLastUsedChannelNumberInCurrentZone()));
+	bool channelTargetReset = !uiAbSelectedIsVfo() &&
+		(channelTGNeedsDefault || !useChannelDataInMemory || previousSelectedChannelNumber != uiDataGlobal.currentSelectedChannelNumber);
+	if (!uiAbSelectedIsVfo())
+		channelTGNeedsDefault = false;
+	if (channelTargetReset)
+	{
+		settingsSet(nonVolatileSettings.overrideTG, 0);
+		uiDataGlobal.tgBeforePcMode = 0;
+	}
+	tsDropOverrideOfOtherChannel(uiDataGlobal.currentSelectedChannelNumber);
 
 	if (!useChannelDataInMemory)
 	{
-		if (currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone > 0)
+		if (uiAbSelectedIsVfo())
+		{
+			uiAbVfoLoad();
+		}
+		else if (currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone > 0)
 		{
 			codeplugChannelGetDataForIndex(uiDataGlobal.currentSelectedChannelNumber, &channelScreenChannelData);
 		}
@@ -626,6 +1047,12 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 		}
 	}
 
+	if (codeplugChannelDigitalMode(currentChannelData) == 0)
+	{
+		// FM or DMR: what the VFO had on does not come along. Side B as the VFO keeps its own.
+		digModeStopUnless(uiAbSelectedIsVfo() ? digModeVfoMode(currentChannelData) : 0);
+	}
+	digModeChannelPrepare(currentChannelData, uiDataGlobal.currentSelectedChannelNumber);
 	HRC6000ClearActiveDMRID();
 
 #if defined(PLATFORM_MD9600)
@@ -662,7 +1089,7 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 
 	if (currentChannelData->chMode == RADIO_MODE_ANALOG)
 	{
-		if (currentChannelData->aprsConfigIndex != 0)
+		if (codeplugAPRSChannelIsBeaconOnly(currentChannelData))
 		{
 			currentChannelData->rxTone = CODEPLUG_CSS_TONE_NONE;
 			currentChannelData->txTone = CODEPLUG_CSS_TONE_NONE;
@@ -703,7 +1130,7 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 			HRC6000ClearColorCodeSynchronisation();
 		}
 
-		if (currentChannelData->rxGroupList != lastLoadedRxGroup)
+		if (currentChannelData->rxGroupList != lastLoadedRxGroup || lastLoadedRxGroup <= 0)
 		{
 			rxGroupValid = codeplugRxGroupGetDataForIndex(currentChannelData->rxGroupList, &currentRxGroupData);
 			if (rxGroupValid)
@@ -713,11 +1140,17 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 			else
 			{
 				lastLoadedRxGroup = -1;// RxGroup Contacts are not valid
+				memset(&currentRxGroupData, 0, sizeof(currentRxGroupData));
 			}
 		}
 
+		// The stored channel contact is the default TX destination. The group list
+		// is available for temporary browsing; its extra position is the channel contact.
+		if (channelTargetReset)
+			settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE],
+				(rxGroupValid && currentChannelData->contact != 0) ? targetPlaceInGroup(currentChannelData->contact) : 0);
 		// Current contact index is out of group list bounds, select first contact
-		if (rxGroupValid && (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup - 1)))
+		if (rxGroupValid && (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup))
 		{
 			settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 0);
 			menuChannelExitStatus |= (MENU_STATUS_LIST_TYPE | MENU_STATUS_FORCE_FIRST);
@@ -745,11 +1178,12 @@ void uiChannelModeLoadChannelData(bool useChannelDataInMemory, bool loadVoicePro
 		}
 	}
 
+	digModeChannelStart();
 	int nextMenu = menuSystemGetPreviouslyPushedMenuNumber(false); // used to determine if this screen has just been loaded after Tx ended (in loadChannelData()))
 #if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 	if (((uiDataGlobal.VoicePrompts.inhibitInitial == false) || loadVoicePromptAnnouncement) &&
 			((uiDataGlobal.Scan.active == false) ||
-					(uiDataGlobal.Scan.active && ((uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED) || (uiDataGlobal.Scan.state = SCAN_STATE_PAUSED)))))
+					(uiDataGlobal.Scan.active && ((uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED) || (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED)))))
 	{
 		announceItem((wasLoadingZone ? PROMPT_SEQUENCE_ZONE_NAME_CHANNEL_NAME_AND_CONTACT_OR_VFO_FREQ_AND_MODE : PROMPT_SEQUENCE_CHANNEL_NAME_AND_CONTACT_OR_VFO_FREQ_AND_MODE),
 				((nextMenu == UI_TX_SCREEN) || (nextMenu == UI_LOCK_SCREEN) || (nextMenu == UI_PRIVATE_CALL) || uiDataGlobal.Scan.active) ? PROMPT_THRESHOLD_NEVER_PLAY_IMMEDIATELY : PROMPT_THRESHOLD_2);
@@ -1096,11 +1530,9 @@ static bool clockText(char *buf, size_t len)
 	}
 
 	// The same timezone arithmetic the Radio Infos screen uses.
-	// When no timezone has been set (bit 0x80 clear), default to Turkey - UTC+3,
-	// no daylight saving - rather than showing bare UTC, which read three hours
-	// behind. An explicitly chosen timezone still takes precedence.
+	// "Time: UTC" is UTC here as well (GitHub #45); the Turkish build starts with UTC+3 set (settings.c).
 	local = uiDataGlobal.dateTimeSecs +
-			((nonVolatileSettings.timezone & 0x80) ? (((nonVolatileSettings.timezone & 0x7F) - 64) * (15 * 60)) : (3 * 60 * 60));
+			((nonVolatileSettings.timezone & 0x80) ? (((nonVolatileSettings.timezone & 0x7F) - 64) * (15 * 60)) : 0);
 
 	gmtime_r_Custom(&local, &t);
 	snprintf(buf, len, "%02u:%02u", (unsigned int) t.tm_hour, (unsigned int) t.tm_min);
@@ -1343,6 +1775,22 @@ void uiChannelModeNsFooter(void)
 	nsDrawFooter();
 }
 
+// For the A/B screen (uiAbMode.c)
+bool uiChannelModeClockText(char *buf, size_t len)
+{
+	return clockText(buf, len);
+}
+
+void uiChannelModeToneText(char *buf, size_t len, char prefix, uint16_t tone)
+{
+	nsToneText(buf, len, prefix, tone);
+}
+
+int uiChannelModeTypedNumber(void)
+{
+	return directChannelNumber;
+}
+
 extern LinkItem_t *LinkHead; // uiUtilities.c: the Last Heard list, newest first
 
 // DMR: a call is coming in now, rather than the screen showing the last one.
@@ -1350,6 +1798,11 @@ extern LinkItem_t *LinkHead; // uiUtilities.c: the Last Heard list, newest first
 // is the call ending.
 static bool nsDmrInCall(void)
 {
+	if (p25ModeIsOn())
+	{
+		// All Mode: a P25 call; p25ModeUiTick() put its caller at the head of the Last Heard list
+		return ((trxTransmissionEnabled == false) && p25ModeInCall() && (LinkHead != NULL) && (LinkHead->id != 0));
+	}
 	return ((trxTransmissionEnabled == false) && (HRC6000GetReceivedTgOrPcId() != 0) && (LinkHead != NULL) && (LinkHead->id != 0) &&
 			((uiDataGlobal.displayQSOState == QSO_DISPLAY_CALLER_DATA) || (uiDataGlobal.displayQSOState == QSO_DISPLAY_CALLER_DATA_UPDATE)));
 }
@@ -1361,7 +1814,7 @@ static bool nsDmrInCall(void)
 static void nsDrawDmrTalkgroup(bool inCall)
 {
 	char buf[SCREEN_LINE_BUFFER_SIZE];
-	bool amber = (nonVolatileSettings.overrideTG != 0);
+	bool amber = ((nonVolatileSettings.overrideTG != 0) && (digModeEngineIsOn() == false));
 	bool red = false;
 	uint16_t pad;
 
@@ -1375,12 +1828,13 @@ static void nsDrawDmrTalkgroup(bool inCall)
 		else
 		{
 			snprintf(buf, sizeof(buf), "%s", LinkHead->talkgroup);
-			red = (((LinkHead->talkGroupOrPcId & 0xFFFFFF) != trxTalkGroupOrPcId) ||
+			red = (p25ModeIsOn() ? digModeCallIsOther(LinkHead->talkGroupOrPcId) :
+					(((LinkHead->talkGroupOrPcId & 0xFFFFFF) != trxTalkGroupOrPcId) ||
 					(((currentRadioDevice->trxDMRModeRx != DMR_MODE_DMO) && (dmrMonitorCapturedTS != -1)) && (dmrMonitorCapturedTS != trxGetDMRTimeSlot())) ||
-					(trxGetDMRColourCode() != currentChannelData->txColor));
+					(trxGetDMRColourCode() != currentChannelData->txColor)));
 		}
 	}
-	else if (amber)
+	else if (amber || digModeEngineIsOn())
 	{
 		uiUtilityBuildTgOrPCDisplayName(buf, SCREEN_LINE_BUFFER_SIZE);
 	}
@@ -1421,7 +1875,7 @@ static void nsDrawDmrCaller(bool inCall)
 
 	if (inCall == false)
 	{
-		nsPrint(3, (NS_DMR_CALL_Y + 4), LANG5("Son:", "Last:", "\xDAlt:", "\xCF\xEE\xF1\xEB:", "Zul:"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
+		nsPrint(3, (NS_DMR_CALL_Y + 4), LANG7("Son:", "Last:", "\xDAlt:", "\xCF\xEE\xF1\xEB:", "Zul:", "Dern:", "\xDAlt:", "Ost.:", "Ultimo:"), FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
 	}
 
 	if ((LinkHead == NULL) || (LinkHead->id == 0))
@@ -1612,12 +2066,34 @@ void uiChannelModeNsLowerHalf(int txTimeSecs)
 	displayThemeResetToDefault();
 }
 
+// The zone, then its number or distance: 26 letters fit on the row, 14 beside the other frequency. A longer zone name
+// ends in a dot, the way a shortened word does ("Tous Can. 1.1km").
+static void nsZoneAndMore(char *buf, size_t len, const char *zone, const char *more, bool otherFreqShown)
+{
+	int room = ((otherFreqShown ? 14 : 25) - 1 - (int) strlen(more));
+
+	if ((int) strlen(zone) <= room)
+	{
+		snprintf(buf, len, "%s %s", zone, more);
+		return;
+	}
+
+	int cut = MAX((room - 1), 1);
+
+	while ((cut > 1) && (zone[cut - 1] == ' '))
+	{
+		cut--;
+	}
+	snprintf(buf, len, "%.*s. %s", cut, zone, more);
+}
+
 static void drawNewChannelScreen(int txTimeSecs)
 {
-	char buf[SCREEN_LINE_BUFFER_SIZE];
+	char buf[28]; // a whole row of the small letters
 	char other[16];
 	uint32_t rxFreq = (uiDataGlobal.reverseRepeaterChannel ? currentChannelData->txFreq : currentChannelData->rxFreq);
 	uint32_t txFreq = (uiDataGlobal.talkaround ? rxFreq : (uiDataGlobal.reverseRepeaterChannel ? currentChannelData->rxFreq : currentChannelData->txFreq));
+	bool otherFreqShown = (trxTransmissionEnabled || (txFreq != rxFreq));
 
 	// Channel name, inverted for a reversed repeater channel as on the classic screen.
 	codeplugUtilConvertBufToString(currentChannelData->name, buf, 16);
@@ -1640,16 +2116,19 @@ static void drawNewChannelScreen(int txTimeSecs)
 	}
 	else if (settingsIsOptionBitSet(BIT_DISPLAY_CHANNEL_DISTANCE) && (currentChannelData->NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 != -1))
 	{
-		snprintf(buf, sizeof(buf), "%.8s %d.%dkm", currentZoneName,
+		snprintf(other, sizeof(other), "%d.%dkm",
 				(currentChannelData->NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 / 10), (currentChannelData->NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 % 10));
+		nsZoneAndMore(buf, sizeof(buf), currentZoneName, other, otherFreqShown);
 	}
 	else if (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone))
 	{
-		snprintf(buf, sizeof(buf), "%.10s %d", currentLanguage->all_channels, codeplugGetLastUsedChannelInCurrentZone());
+		snprintf(other, sizeof(other), "%d", codeplugGetLastUsedChannelInCurrentZone());
+		nsZoneAndMore(buf, sizeof(buf), currentLanguage->all_channels, other, otherFreqShown);
 	}
 	else
 	{
-		snprintf(buf, sizeof(buf), "%.8s %d/%d", currentZoneName, (codeplugGetLastUsedChannelInCurrentZone() + 1), currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone);
+		snprintf(other, sizeof(other), "%d/%d", (codeplugGetLastUsedChannelInCurrentZone() + 1), currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone);
+		nsZoneAndMore(buf, sizeof(buf), currentZoneName, other, otherFreqShown);
 	}
 	nsPrint(3, uiChannelModeNsInfoY(), buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0x9AA6BDU, 0x404858U);
 
@@ -1667,341 +2146,40 @@ static void drawNewChannelScreen(int txTimeSecs)
 	uiChannelModeNsLowerHalf(txTimeSecs);
 }
 
-// ---------------------------------------------------------------------------
-// DMR Finder (TA8BMO): long-press 0 on a DMR channel or the VFO.
-//
-// The DMR counterpart of the tone finder. While it is open the radio hears
-// every talkgroup, private call, timeslot and colour code on the frequency -
-// the destination and CC/TS filters are switched off, and put back by the exit
-// callback however the screen is left - and lists what it heard: TG or PC,
-// timeslot, colour code, the last caller, how many calls and how long ago.
-// Green puts the selected talkgroup and timeslot on the channel, as the Last
-// Heard screen does. PTT is blocked here (it sits after MENU_GAMES).
-//
-// The filters are changed in the live settings without marking them for saving,
-// so nothing reaches the flash unless something else saves while it is open.
-// ---------------------------------------------------------------------------
-#define DF_MAX   12
-#define DF_ROWS  6
-#define DF_ROW_Y 26
-
-typedef struct
+// The DMR Finder's knob (uiDmrFinder.c): the next DMR channel of the zone in that direction. The other ones are passed over
+bool uiChannelModeStepDmr(int direction)
 {
-	uint32_t tgOrPc;  // with the PC flag in the top byte for a private call
-	uint32_t lastMs;
-	uint32_t src;     // the last caller's DMR ID, for their position in the Last Heard list
-	uint16_t count;
-	uint8_t  ts;      // 0 or 1
-	uint8_t  cc;
-	char     who[11]; // the last caller, as the DMR ID database names them
-} dfEntry_t;
+	bool all = CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone);
+	int count = (all ? currentZone.NOT_IN_CODEPLUGDATA_highestIndex : currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone);
+	int start = (codeplugGetLastUsedChannelInCurrentZone() - (all ? 1 : 0));
+	int at = start;
 
-__attribute__((section(".ccmram"))) static dfEntry_t dfList[DF_MAX]; // CCM is not cleared at start: dfCount says what is valid
-static int dfCount = 0;
-static int dfSel = 0;
-static uint32_t dfActiveTg = 0;
-static uint32_t dfActiveSrc = 0;
-static uint32_t dfLastDraw = 0;
-static uint8_t dfSavedDestination = 0;
-static uint8_t dfSavedCcTs = 0;
-static bool dfFiltersOff = false;
-
-static void dfExitCallback(void *data)
-{
-	(void) data;
-
-	if (dfFiltersOff)
+	if ((menuSystemGetRootMenuNumber() != UI_CHANNEL_MODE) || uiAbSelectedIsVfo() || (count < 2) || (at < 0) || (at >= count))
 	{
-		nonVolatileSettings.dmrDestinationFilter = dfSavedDestination;
-		nonVolatileSettings.dmrCcTsFilter = dfSavedCcTs;
-		trxSetDMRColourCode(currentChannelData->txColor); // the CC probe may have moved it
-		dfFiltersOff = false;
-	}
-}
-
-// Most recently heard first.
-static void dfOrder(int order[DF_MAX])
-{
-	for (int i = 0; i < dfCount; i++)
-	{
-		order[i] = i;
-	}
-
-	for (int i = 1; i < dfCount; i++)
-	{
-		int v = order[i];
-		int j = (i - 1);
-
-		while ((j >= 0) && (dfList[order[j]].lastMs < dfList[v].lastMs))
-		{
-			order[j + 1] = order[j];
-			j--;
-		}
-		order[j + 1] = v;
-	}
-}
-
-// Notes the call being heard, if there is one. True when a new call started.
-static bool dfCollect(uint32_t now)
-{
-	uint32_t tg = HRC6000GetReceivedTgOrPcId();
-	uint32_t src = HRC6000GetReceivedSrcId();
-	dfEntry_t *e = NULL;
-	bool newCall;
-	uint8_t ts;
-
-	if ((tg == 0) || (src == 0) || trxTransmissionEnabled)
-	{
-		dfActiveTg = 0;
-		dfActiveSrc = 0;
 		return false;
 	}
 
-	ts = (uint8_t) ((dmrMonitorCapturedTS >= 0) ? dmrMonitorCapturedTS : trxGetDMRTimeSlot());
-
-	for (int i = 0; i < dfCount; i++)
+	for (int i = 1; i < count; i++)
 	{
-		if ((dfList[i].tgOrPc == tg) && (dfList[i].ts == ts))
+		struct_codeplugChannel_t c;
+		int index;
+
+		at = ((at + count + ((direction > 0) ? 1 : -1)) % count);
+		index = (all ? (at + 1) : currentZone.channels[at]);
+		if (codeplugAllChannelsIndexIsInUse(index) == false)
 		{
-			e = &dfList[i];
-			break;
+			continue;
+		}
+		codeplugChannelGetDataForIndex(index, &c);
+		if ((c.chMode == RADIO_MODE_DIGITAL) && (codeplugChannelDigitalMode(&c) == 0))
+		{
+			codeplugSetLastUsedChannelInZone(currentZone.NOT_IN_CODEPLUGDATA_indexNumber, (all ? index : at));
+			lastHeardClearLastID();
+			uiChannelModeLoadChannelData(false, true);
+			return true;
 		}
 	}
-
-	if (e == NULL)
-	{
-		if (dfCount < DF_MAX)
-		{
-			e = &dfList[dfCount++];
-		}
-		else
-		{
-			e = &dfList[0]; // full: the one heard longest ago makes room
-			for (int i = 1; i < DF_MAX; i++)
-			{
-				if (dfList[i].lastMs < e->lastMs)
-				{
-					e = &dfList[i];
-				}
-			}
-		}
-		memset(e, 0, sizeof(*e));
-		e->tgOrPc = tg;
-		e->ts = ts;
-	}
-
-	newCall = ((tg != dfActiveTg) || (src != dfActiveSrc));
-	if (newCall)
-	{
-		e->count++;
-	}
-
-	// Looked up all through the call: the talker alias only arrives a moment
-	// after the call starts. A name from the DMR ID database first, else the
-	// talker alias, else the ID ("ID:..." is the database saying it does not know).
-	{
-		LinkItem_t *item = lastHeardFindInList(src);
-
-		if ((item != NULL) && (item->contact[0] != 0) && (strncmp(item->contact, "ID:", 3) != 0))
-		{
-			snprintf(e->who, sizeof(e->who), "%s", item->contact);
-		}
-		else if ((item != NULL) && (item->talkerAlias[0] != 0))
-		{
-			snprintf(e->who, sizeof(e->who), "%s", item->talkerAlias);
-		}
-		else
-		{
-			snprintf(e->who, sizeof(e->who), "%u", (unsigned) src);
-		}
-	}
-
-	e->lastMs = now;
-	e->src = src;
-	e->cc = trxGetDMRColourCode();
-	dfActiveTg = tg;
-	dfActiveSrc = src;
-
-	return newCall;
-}
-
-static void dfDraw(void)
-{
-	char buf[24];
-	int order[DF_MAX];
-	int top = ((dfSel < DF_ROWS) ? 0 : ((dfSel - DF_ROWS) + 1));
-	uint32_t now = ticksGetMillis();
-
-	dfOrder(order);
-	displayClearBuf();
-	menuDisplayTitle(LANG5("DMR BULUCU", "DMR FINDER", "BUSCADOR DMR", "\xCF\xCE\xC8\xD1\xCA DMR", "DMR SUCHE"));
-
-	// What the radio hears right now.
-	if (dmrMonitorCapturedTS >= 0)
-	{
-		snprintf(buf, sizeof(buf), "CC%u  TS%d  %ddBm", (unsigned) trxGetDMRColourCode(), (dmrMonitorCapturedTS + 1), trxGetRSSIdBm(RADIO_DEVICE_PRIMARY));
-	}
-	else
-	{
-		snprintf(buf, sizeof(buf), "CC%u  TS-  %ddBm", (unsigned) trxGetDMRColourCode(), trxGetRSSIdBm(RADIO_DEVICE_PRIMARY));
-	}
-	nsPrint(0, 16, buf, FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x7FD0FFU, 0x0B4A88U);
-
-	if (dfCount == 0)
-	{
-		nsPrint(0, 56, LANG5("Dinleniyor...", "Listening...", "Escuchando...", "\xD1\xEB\xF3\xF8\xE0\xFE...", "H\xF6re..."), FONT_SIZE_3, TEXT_ALIGN_CENTER, 0xC8D2E6U, 0x203050U);
-		nsPrint(0, 80, LANG5("Duyulan TG'ler burada", "Heard TGs appear here", "Aqu\xED salen los TG", "\xC7\xE4\xE5\xF1\xFC \xE1\xF3\xE4\xF3\xF2 TG", "Geh\xF6rte TGs hier"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
-	}
-
-	for (int r = 0; r < DF_ROWS; r++)
-	{
-		int k = (top + r);
-		const dfEntry_t *e;
-		int16_t y = (int16_t) (DF_ROW_Y + (r * 16));
-		bool focused;
-		uint16_t bg;
-		uint32_t secs;
-
-		if (k >= dfCount)
-		{
-			break;
-		}
-
-		e = &dfList[order[k]];
-		focused = (k == dfSel);
-		bg = nsThemeBg();
-
-		if (focused)
-		{
-			bg = uiUtilityScreenColour(0x1F4F8FU, 0x1F5FC0U);
-			displaySetForegroundAndBackgroundColours(bg, bg);
-			displayFillRoundRect(3, y, 151, 16, 3, false);
-			displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(0x4FD8FFU, 0x0B2A60U), bg);
-			displayFillRect(3, y, 3, 16, false);
-		}
-
-		// TG 91 / PC 2864001, and its timeslot and colour code.
-		snprintf(buf, sizeof(buf), "%s %u", (((e->tgOrPc >> 24) == PC_CALL_FLAG) ? "PC" : "TG"), (unsigned) (e->tgOrPc & 0x00FFFFFFU));
-		displaySetForegroundAndBackgroundColours((focused ? uiUtilityScreenColour(0xFFFFFFU, 0xFFFFFFU) : uiUtilityScreenColour(0x7FE3FFU, 0x0B4A70U)), bg);
-		displayPrintCore(8, y, buf, FONT_SIZE_2, TEXT_ALIGN_LEFT, false);
-
-		snprintf(buf, sizeof(buf), "TS%u CC%u", (unsigned) (e->ts + 1), (unsigned) e->cc);
-		displaySetForegroundAndBackgroundColours((focused ? uiUtilityScreenColour(0xFFD84AU, 0xFFE38AU) : uiUtilityScreenColour(0xFFB347U, 0xA05A00U)), bg);
-		displayPrintCore((int16_t) (152 - (strlen(buf) * 6)), y, buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-
-		// The last caller - and how far and which way, when they sent a position -
-		// then how many calls and how long ago.
-		{
-			LinkItem_t *item = lastHeardFindInList(e->src);
-			char dist[16];
-			char who[12];
-			bool haveDist = ((item != NULL) && uiAprsDistanceText(item->locationLat, item->locationLon, dist, sizeof(dist)));
-
-			secs = ((now - e->lastMs) / 1000U);
-			if (secs < 60)
-			{
-				snprintf(buf, sizeof(buf), "%ux %us", (unsigned) e->count, (unsigned) secs);
-			}
-			else
-			{
-				snprintf(buf, sizeof(buf), "%ux %um", (unsigned) e->count, (unsigned) (secs / 60U));
-			}
-
-			// The name gets what is left of the line's 24 characters.
-			snprintf(who, sizeof(who), "%.*s", (24 - (int) strlen(buf) - 1 - (haveDist ? ((int) strlen(dist) + 1) : 0)), e->who);
-			displaySetForegroundAndBackgroundColours((focused ? uiUtilityScreenColour(0xFFFFFFU, 0xFFFFFFU) : uiUtilityScreenColour(0xC8D2E6U, 0x203050U)), bg);
-			displayPrintCore(8, (int16_t) (y + 8), who, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-
-			if (haveDist)
-			{
-				displaySetForegroundAndBackgroundColours((focused ? uiUtilityScreenColour(0xFFD84AU, 0xFFE38AU) : uiUtilityScreenColour(0xFFB347U, 0xA05A00U)), bg);
-				displayPrintCore((int16_t) (152 - ((strlen(buf) + 1 + strlen(dist)) * 6)), (int16_t) (y + 8), dist, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-			}
-		}
-		displaySetForegroundAndBackgroundColours((focused ? uiUtilityScreenColour(0xFFFFFFU, 0xFFFFFFU) : uiUtilityScreenColour(0x9AA6BDU, 0x404858U)), bg);
-		displayPrintCore((int16_t) (152 - (strlen(buf) * 6)), (int16_t) (y + 8), buf, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-	}
-
-	displayThemeResetToDefault();
-	displayRender();
-}
-
-menuStatus_t menuDMRFinder(uiEvent_t *ev, bool isFirstRun)
-{
-	bool redraw = false;
-
-	if (isFirstRun)
-	{
-		if (dfFiltersOff == false)
-		{
-			dfSavedDestination = nonVolatileSettings.dmrDestinationFilter;
-			dfSavedCcTs = nonVolatileSettings.dmrCcTsFilter;
-			nonVolatileSettings.dmrDestinationFilter = DMR_DESTINATION_FILTER_NONE;
-			nonVolatileSettings.dmrCcTsFilter = DMR_CCTS_FILTER_NONE;
-			dfFiltersOff = true;
-		}
-
-		dfCount = 0;
-		dfSel = 0;
-		dfActiveTg = 0;
-		dfActiveSrc = 0;
-		menuDataGlobal.numItems = 0;
-		menuSystemRegisterExitCallback(dfExitCallback, NULL);
-
-		dfDraw();
-		dfLastDraw = ticksGetMillis();
-		return MENU_STATUS_SUCCESS;
-	}
-
-	redraw = dfCollect(ev->time);
-
-	if (ev->hasEvent && (ev->events & KEY_EVENT))
-	{
-		if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
-		{
-			menuSystemPopPreviousMenu();
-			return MENU_STATUS_SUCCESS;
-		}
-		else if ((KEYCHECK_SHORTUP(ev->keys, KEY_DOWN) || KEYCHECK_SHORTUP(ev->keys, KEY_RIGHT)) && (dfCount > 0))
-		{
-			dfSel = ((dfSel + 1) % dfCount);
-			redraw = true;
-		}
-		else if ((KEYCHECK_SHORTUP(ev->keys, KEY_UP) || KEYCHECK_SHORTUP(ev->keys, KEY_LEFT)) && (dfCount > 0))
-		{
-			dfSel = ((dfSel == 0) ? (dfCount - 1) : (dfSel - 1));
-			redraw = true;
-		}
-		else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN) && (dfCount > 0))
-		{
-			// The talkgroup (or private call) and timeslot onto the channel, as Last Heard does.
-			int order[DF_MAX];
-			const dfEntry_t *e;
-
-			dfOrder(order);
-			e = &dfList[order[dfSel]];
-
-			setOverrideTGorPC((e->tgOrPc & 0x00FFFFFFU), ((e->tgOrPc >> 24) == PC_CALL_FLAG));
-			if (e->ts != trxGetDMRTimeSlot())
-			{
-				trxSetDMRTimeSlot(e->ts, true);
-				tsSetManualOverride(((menuSystemGetRootMenuNumber() == UI_CHANNEL_MODE) ? CHANNEL_CHANNEL : (CHANNEL_VFO_A + nonVolatileSettings.currentVFONumber)), (e->ts + 1));
-			}
-
-			announceItem(PROMPT_SEQUENCE_CONTACT_TG_OR_PC, PROMPT_THRESHOLD_3);
-			menuSystemPopAllAndDisplayRootMenu();
-			return MENU_STATUS_SUCCESS;
-		}
-	}
-
-	// Once a second as well, for the ages and the live line.
-	if (redraw || ((ev->time - dfLastDraw) > 1000))
-	{
-		dfDraw();
-		dfLastDraw = ev->time;
-	}
-
-	return MENU_STATUS_SUCCESS;
+	return false;
 }
 
 void uiChannelModeUpdateScreen(int txTimeSecs)
@@ -2038,6 +2216,13 @@ void uiChannelModeUpdateScreen(int txTimeSecs)
 			uiDataGlobal.displayQSOStatePrev = QSO_DISPLAY_DEFAULT_SCREEN;
 			uiDataGlobal.isDisplayingQSOData = false;
 			uiDataGlobal.receivedPcId = 0x00;
+
+			if (uiAbScreenActive())
+			{
+				uiAbDraw(txTimeSecs);
+				displayRender();
+				break;
+			}
 
 			if (nsActive())
 			{
@@ -2142,7 +2327,11 @@ void uiChannelModeUpdateScreen(int txTimeSecs)
 			{
 				if (!uiDataGlobal.displayChannelSettings)
 				{
-					if (nonVolatileSettings.overrideTG != 0)
+					if (digModeEngineIsOn())
+					{
+						digModeTargetText(nameBuf, SCREEN_LINE_BUFFER_SIZE); // All Mode: the mode's own target
+					}
+					else if (nonVolatileSettings.overrideTG != 0)
 					{
 						uiUtilityBuildTgOrPCDisplayName(nameBuf, SCREEN_LINE_BUFFER_SIZE);
 						uiUtilityDisplayInformation(NULL, DISPLAY_INFO_CONTACT_OVERRIDE_FRAME, (trxTransmissionEnabled ? DISPLAY_Y_POS_CONTACT_TX_FRAME : -1));
@@ -2172,6 +2361,13 @@ void uiChannelModeUpdateScreen(int txTimeSecs)
 			uiDataGlobal.isDisplayingQSOData = true; // kept: SK2 then takes the caller's talkgroup
 			uiDataGlobal.displayChannelSettings = false;
 
+			if (uiAbScreenActive())
+			{
+				uiAbDraw(0);
+				displayRender();
+				break;
+			}
+
 			// The colour screen stays up while a DMR call comes in; the caller is
 			// on its "Last:" line, as the Last Heard list has them.
 			if (nsActive())
@@ -2198,6 +2394,53 @@ void uiChannelModeUpdateScreen(int txTimeSecs)
 	uiDataGlobal.displayQSOState = QSO_DISPLAY_IDLE;
 }
 
+#if !defined(PLATFORM_GD77S)
+// A key shortcut (uiKeyShortcuts.c) on the channel screen. False: the key is on "Standard", it does what it did before.
+static bool channelShortcut(int action)
+{
+	switch (action)
+	{
+		case KEYS_ACT_AB_SWAP:
+			if (uiAbEnabled())
+			{
+				uiAbToggle();
+			}
+			else
+			{
+				soundSetMelody(MELODY_ERROR_BEEP); // no A/B screen to swap
+			}
+			return true;
+
+		case KEYS_ACT_VFO_CHANNEL:
+			// As a long Red: the VFO screen
+			directChannelNumber = 0;
+			uiAbGoSelected();
+			keyboardReset();
+			menuSystemSetCurrentMenu(UI_VFO_MODE);
+			return true;
+
+		case KEYS_ACT_SCAN:
+			directChannelNumber = 0;
+			if (uiDataGlobal.Scan.active)
+			{
+				uiChannelModeStopScanning();
+			}
+			else
+			{
+				scanStart(false);
+			}
+			return true;
+
+		case KEYS_ACT_QUICK_MENU:
+			menuSystemPushNewMenu(UI_CHANNEL_QUICK_MENU);
+			return true;
+
+		default:
+			return keyShortcutsRun(action, true);
+	}
+}
+#endif
+
 static void handleEvent(uiEvent_t *ev)
 {
 #if defined(PLATFORM_GD77S)
@@ -2220,6 +2463,19 @@ static void handleEvent(uiEvent_t *ev)
 #endif
 			)
 			{
+				if (scanPrio.channel != 0u)
+				{
+					scanPrio.skipped = true;
+					uiDataGlobal.Scan.timer.timeout = SCAN_SKIP_CHANNEL_INTERVAL;
+					uiDataGlobal.Scan.state = SCAN_STATE_SCANNING;
+					keyboardReset();
+					return;
+				}
+				if (uiDataGlobal.currentSelectedChannelNumber == (int) scanPriorityChannel())
+				{
+					scanPrio.skipped = true; // nor by the looks
+				}
+
 				// There is two channels available in the Zone, just stop scanning
 				if (uiDataGlobal.Scan.nuisanceDeleteIndex == (uiDataGlobal.Scan.availableChannelsCount - 2))
 				{
@@ -2297,20 +2553,36 @@ static void handleEvent(uiEvent_t *ev)
 
 	if (ev->events & BUTTON_EVENT)
 	{
+		int keysSlot = keyShortcutsButtonSlot(ev); // first: it follows every button change
+
 		if (rebuildVoicePromptOnExtraLongSK1(ev))
 		{
 			return;
 		}
 
-		if (repeatVoicePromptOnSK1(ev))
+		// A short SK1 given a shortcut is no longer the voice prompt's repeat
+		if (((keysSlot != KEYS_SLOT_SK1_SHORT) || (digModesKeyAction(KEYS_SLOT_SK1_SHORT) == KEYS_ACT_STANDARD)) && repeatVoicePromptOnSK1(ev))
 		{
 			return;
 		}
 
 		uint32_t tg = (LinkHead->talkGroupOrPcId & 0xFFFFFF);
 
+		// All Mode: the same in P25 and NXDN, into the mode's own talk group
+		// Not of the other A/B side's call: there SK2 goes over to it
+		if (uiDataGlobal.isDisplayingQSOData && uiAbIsOnSelected() && BUTTONCHECK_SHORTUP(ev, BUTTON_SK2) && digModeCallIsOther(LinkHead->talkGroupOrPcId))
+		{
+			lastHeardClearLastID();
+			(void) digModeSetTarget(LinkHead->talkGroupOrPcId, false);
+			uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+			uiChannelModeUpdateScreen(0);
+			uiDataGlobal.displayQSOState = QSO_DISPLAY_CALLER_DATA_UPDATE;
+			soundSetMelody(MELODY_ACK_BEEP);
+			return;
+		}
+
 		// If Blue button is pressed during reception it sets the Tx TG to the incoming TG
-		if (uiDataGlobal.isDisplayingQSOData && BUTTONCHECK_SHORTUP(ev, BUTTON_SK2) && (trxGetMode() == RADIO_MODE_DIGITAL) &&
+		if ((p25ModeIsOn() == false) && uiDataGlobal.isDisplayingQSOData && uiAbIsOnSelected() && BUTTONCHECK_SHORTUP(ev, BUTTON_SK2) && (trxGetMode() == RADIO_MODE_DIGITAL) &&
 				((trxTalkGroupOrPcId != tg) ||
 						((dmrMonitorCapturedTS != -1) && (dmrMonitorCapturedTS != trxGetDMRTimeSlot())) ||
 						(trxGetDMRColourCode() != currentChannelData->txColor)))
@@ -2358,6 +2630,10 @@ static void handleEvent(uiEvent_t *ev)
 		else if ((uiDataGlobal.displayChannelSettings == true) && (BUTTONCHECK_DOWN(ev, BUTTON_SK1) == 0))
 		{
 			hidesChannelDetails();
+			if (keysSlot >= 0)
+			{
+				(void) channelShortcut(digModesKeyAction(keysSlot)); // a short SK1: its shortcut, once the details are gone
+			}
 			return;
 		}
 
@@ -2383,6 +2659,12 @@ static void handleEvent(uiEvent_t *ev)
 			return;
 		}
 #endif
+
+		// SK1 (short or long) or SK2 on its own: the key shortcuts
+		if ((keysSlot >= 0) && channelShortcut(digModesKeyAction(keysSlot)))
+		{
+			return;
+		}
 	}
 
 	if (ev->events & KEY_EVENT)
@@ -2408,7 +2690,30 @@ static void handleEvent(uiEvent_t *ev)
 #endif
 		if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 		{
-			if (directChannelNumber > 0)
+			if ((directChannelNumber > 0) && uiAbSelectedIsVfo())
+			{
+				// The VFO as side B: 145500 is 145.50000
+				int freq = directChannelNumber;
+
+				while (freq < 10000000)
+				{
+					freq *= 10;
+				}
+				directChannelNumber = 0;
+
+				if (uiAbVfoSetFrequency((uint32_t) freq))
+				{
+					lastHeardClearLastID();
+					uiChannelModeLoadChannelData(true, true);
+				}
+				else
+				{
+					soundSetMelody(MELODY_ERROR_BEEP);
+				}
+				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+				uiChannelModeUpdateScreen(0);
+			}
+			else if (directChannelNumber > 0)
 			{
 				if(CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone))
 				{
@@ -2483,6 +2788,20 @@ static void handleEvent(uiEvent_t *ev)
 			uiChannelModeOrVFOModeThemeDaytimeChange(false, true);
 			return;
 		}
+		else if (KEYCHECK_LONGDOWN(ev->keys, KEY_RED) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_RED) == false) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0))
+		{
+			if (channelShortcut(digModesKeyAction(KEYS_SLOT_RED_LONG)))
+			{
+				return;
+			}
+			// Standard - TA8BMO: always the same - a short Red is A/B, a long one the VFO
+			// screen (it used to depend on whether A/B was on)
+			directChannelNumber = 0;
+			uiAbGoSelected();
+			keyboardReset();
+			menuSystemSetCurrentMenu(UI_VFO_MODE);
+			return;
+		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 		{
 			if (BUTTONCHECK_DOWN(ev, BUTTON_SK1))
@@ -2490,7 +2809,7 @@ static void handleEvent(uiEvent_t *ev)
 				uiChannelModeOrVFOModeThemeDaytimeChange(true, true);
 				return;
 			}
-			else if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) && (uiDataGlobal.tgBeforePcMode != 0))
+			else if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) && (uiDataGlobal.tgBeforePcMode != 0) && (p25ModeIsOn() == false))
 			{
 				settingsSet(nonVolatileSettings.overrideTG, uiDataGlobal.tgBeforePcMode);
 				menuPrivateCallClear();
@@ -2508,6 +2827,18 @@ static void handleEvent(uiEvent_t *ev)
 				directChannelNumber = 0;
 				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 				uiChannelModeUpdateScreen(0);
+			}
+			else if ((BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0) && channelShortcut(digModesKeyAction(KEYS_SLOT_RED_SHORT)))
+			{
+				return;
+			}
+			else if (uiAbEnabled()) // Standard: short Red selects the other A/B side in every channel mode.
+			{
+				if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0)
+				{
+					uiAbToggle();
+				}
+				return;
 			}
 			else
 			{
@@ -2587,14 +2918,26 @@ static void handleEvent(uiEvent_t *ev)
 				}
 				else
 				{
-					if (trxGetMode() == RADIO_MODE_DIGITAL)
+					if (p25ModeIsOn())
 					{
-						if (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup > 1)
+						// All Mode: M17's next destination, or a hint: DMR's talk group is not changed here
+						digModeStepTarget(true);
+						if (digModeKind() == DIGMODE_M17)
+						{
+							targetNoteChange(0);
+						}
+						uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+						uiChannelModeUpdateScreen(0);
+						announceItem(PROMPT_SEQUENCE_CONTACT_TG_OR_PC,PROMPT_THRESHOLD_3);
+					}
+					else if (trxGetMode() == RADIO_MODE_DIGITAL)
+					{
+						if (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup > 0)
 						{
 							if (nonVolatileSettings.overrideTG == 0)
 							{
 								settingsIncrement(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 1);
-								if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup - 1))
+								if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup)
 								{
 									settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 0);
 									menuChannelExitStatus |= (MENU_STATUS_LIST_TYPE | MENU_STATUS_FORCE_FIRST);
@@ -2604,6 +2947,7 @@ static void handleEvent(uiEvent_t *ev)
 						settingsSet(nonVolatileSettings.overrideTG, 0);// setting the override TG to 0 indicates the TG is not overridden
 						menuPrivateCallClear();
 						updateTrxID();
+						targetNotePick();
 						// We're in digital mode, RXing, and current talker is already at the top of last heard list,
 						// hence immediately display complete contact/TG info on screen
 						uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;//(isQSODataAvailableForCurrentTalker() ? QSO_DISPLAY_CALLER_DATA : QSO_DISPLAY_DEFAULT_SCREEN);
@@ -2654,9 +2998,21 @@ static void handleEvent(uiEvent_t *ev)
 			}
 			else
 			{
-				if (trxGetMode() == RADIO_MODE_DIGITAL)
+				if (p25ModeIsOn())
 				{
-					if (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup > 1)
+					// All Mode: M17's next destination, or a hint: DMR's talk group is not changed here
+					digModeStepTarget(false);
+					if (digModeKind() == DIGMODE_M17)
+					{
+						targetNoteChange(0);
+					}
+					uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+					uiChannelModeUpdateScreen(0);
+					announceItem(PROMPT_SEQUENCE_CONTACT_TG_OR_PC,PROMPT_THRESHOLD_3);
+				}
+				else if (trxGetMode() == RADIO_MODE_DIGITAL)
+				{
+					if (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup > 0)
 					{
 						// To Do change TG in on same channel freq
 						if (nonVolatileSettings.overrideTG == 0)
@@ -2665,7 +3021,7 @@ static void handleEvent(uiEvent_t *ev)
 							if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] < 0)
 							{
 								settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE],
-										(int16_t) (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup - 1));
+										(int16_t) currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup);
 							}
 
 							if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] == 0)
@@ -2677,6 +3033,7 @@ static void handleEvent(uiEvent_t *ev)
 					settingsSet(nonVolatileSettings.overrideTG, 0);// setting the override TG to 0 indicates the TG is not overridden
 					menuPrivateCallClear();
 					updateTrxID();
+					targetNotePick();
 					// We're in digital mode, RXing, and current talker is already at the top of last heard list,
 					// hence immediately display complete contact/TG info on screen
 					uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;//(isQSODataAvailableForCurrentTalker() ? QSO_DISPLAY_CALLER_DATA : QSO_DISPLAY_DEFAULT_SCREEN);
@@ -2713,7 +3070,35 @@ static void handleEvent(uiEvent_t *ev)
 		{
 			if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))  // Toggle Channel Mode
 			{
-				if (trxGetMode() == RADIO_MODE_ANALOG)
+				if (uiDataGlobal.currentSelectedChannelNumber > 0)
+				{
+					uint8_t mode = codeplugChannelDigitalMode(currentChannelData);
+					if (digModeIsAll(currentChannelData))
+					{
+						mode = DIGMODE_ALL;
+					}
+					else if (mode == 0 && currentChannelData->chMode == RADIO_MODE_DIGITAL)
+					{
+						mode = p25ModeIsOn() ? (uint8_t)digModeKind() + 1u : 1u;
+					}
+					digModeChannelSetMode(currentChannelData, (mode + 1u) % (DIGMODE_ALL + 1u));
+					dmrAesChannelFollow(currentChannelData, uiDataGlobal.currentSelectedChannelNumber);
+					uiDataGlobal.VoicePrompts.inhibitInitial = true;
+					uiChannelModeLoadChannelData(true, false);
+					uiDataGlobal.VoicePrompts.inhibitInitial = false;
+					announceItem(PROMPT_SEQUENCE_MODE, PROMPT_THRESHOLD_1);
+					uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+					uiChannelModeUpdateScreen(0);
+					return;
+				}
+				if (digModeIsAll(currentChannelData)) // side B as the VFO: the last one
+				{
+					menuChannelDetailsVfoSetAll(false);
+					currentChannelData->chMode = RADIO_MODE_ANALOG;
+					trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+					trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
+				}
+				else if (trxGetMode() == RADIO_MODE_ANALOG)
 				{
 					currentChannelData->chMode = RADIO_MODE_DIGITAL;
 					uiDataGlobal.VoicePrompts.inhibitInitial = true;// Stop VP playing in loadChannelData
@@ -2723,10 +3108,55 @@ static void handleEvent(uiEvent_t *ev)
 				}
 				else
 				{
-					currentChannelData->chMode = RADIO_MODE_ANALOG;
-					trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
-					trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
+					// All Mode: FM -> DMR -> P25 -> C4FM -> NXDN -> M17 -> D-STAR -> ALL -> FM. P25, C4FM, NXDN and M17 keep this
+					// screen (p25RxTest.c): DMR's set-up with their receiver in the DMR engine's place
+					bool nextOn = false;
+
+					if (p25ModeIsOn() == false)
+					{
+						nextOn = p25ModeStart();
+					}
+					else if ((c4fmModeIsOn() == false) && (nxdnModeIsOn() == false) && (m17ModeIsOn() == false) && (dstarModeIsOn() == false))
+					{
+						p25ModeStop();
+						nextOn = c4fmModeStart();
+					}
+					else if (c4fmModeIsOn())
+					{
+						p25ModeStop();
+						nextOn = nxdnModeStart();
+					}
+					else if (nxdnModeIsOn())
+					{
+						p25ModeStop();
+						nextOn = m17ModeStart();
+					}
+					else if (m17ModeIsOn())
+					{
+						p25ModeStop();
+						menuChannelDetailsVfoSetAll(true); // no D-STAR in this source: ALL is next
+						nextOn = true;
+					}
+					else
+					{
+						menuChannelDetailsVfoSetAll(true); // allMode.c starts it
+						nextOn = true;
+					}
+
+					if (nextOn)
+					{
+						lastHeardClearLastID();
+					}
+					else
+					{
+						p25ModeStop();
+						currentChannelData->chMode = RADIO_MODE_ANALOG;
+						trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+						trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
+					}
 				}
+				uiAbVfoStore();
+				menuChannelDetailsRememberMode();
 
 				announceItem(PROMPT_SEQUENCE_MODE, PROMPT_THRESHOLD_1);
 				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
@@ -2734,27 +3164,14 @@ static void handleEvent(uiEvent_t *ev)
 			}
 			else
 			{
-				if (trxGetMode() == RADIO_MODE_DIGITAL)
+				if (digModeEngineIsOn())
 				{
-					// Toggle timeslot
-					trxSetDMRTimeSlot(1 - trxGetDMRTimeSlot(), true);
-					tsSetManualOverride(CHANNEL_CHANNEL, (trxGetDMRTimeSlot() + 1));
-
-					if ((nonVolatileSettings.overrideTG == 0) && (currentContactData.reserve1 & CODEPLUG_CONTACT_FLAG_NO_TS_OVERRIDE) == 0x00)
-					{
-						tsSetContactHasBeenOverriden(CHANNEL_CHANNEL, true);
-					}
-
-					disableAudioAmp(AUDIO_AMP_MODE_RF);
-					lastHeardClearLastID();
-					uiDataGlobal.displayQSOState = uiDataGlobal.displayQSOStatePrev;
-					uiChannelModeUpdateScreen(0);
-
-					if (trxGetDMRTimeSlot() == 0)
-					{
-						menuChannelExitStatus |= MENU_STATUS_FORCE_FIRST;
-					}
-					announceItem(PROMPT_SEQUENCE_TS,PROMPT_THRESHOLD_3);
+					// P25 ... D-STAR and ALL: no timeslots. It turned the call being heard off, and DMR's timeslot over
+				}
+				else if (trxGetMode() == RADIO_MODE_DIGITAL)
+				{
+					// STAR on DMR writes a text message, as it does the Morse text on analog. The timeslot: hold it
+					menuSystemPushNewMenu(UI_DMR_SMS_WRITE);
 				}
 				else
 				{
@@ -2763,9 +3180,35 @@ static void handleEvent(uiEvent_t *ev)
 				}
 			}
 		}
-		else if (KEYCHECK_LONGDOWN(ev->keys, KEY_STAR) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0))
+		else if (KEYCHECK_LONGDOWN(ev->keys, KEY_STAR) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_STAR) == false) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0))
 		{
-			if (trxGetMode() == RADIO_MODE_DIGITAL)
+			if (digModeEngineIsOn())
+			{
+				// P25 ... D-STAR and ALL: no timeslots
+			}
+			else if ((trxGetMode() == RADIO_MODE_DIGITAL) && (tsIsManualOverridden(CHANNEL_CHANNEL) == false))
+			{
+				// The other timeslot. Held once more: the one of the channel and its talk group again
+				trxSetDMRTimeSlot(1 - trxGetDMRTimeSlot(), true);
+				tsSetManualOverride(CHANNEL_CHANNEL, (trxGetDMRTimeSlot() + 1));
+
+				if ((nonVolatileSettings.overrideTG == 0) && (currentContactData.reserve1 & CODEPLUG_CONTACT_FLAG_NO_TS_OVERRIDE) == 0x00)
+				{
+					tsSetContactHasBeenOverriden(CHANNEL_CHANNEL, true);
+				}
+
+				disableAudioAmp(AUDIO_AMP_MODE_RF);
+				lastHeardClearLastID();
+				uiDataGlobal.displayQSOState = uiDataGlobal.displayQSOStatePrev;
+				uiChannelModeUpdateScreen(0);
+
+				if (trxGetDMRTimeSlot() == 0)
+				{
+					menuChannelExitStatus |= MENU_STATUS_FORCE_FIRST;
+				}
+				announceItem(PROMPT_SEQUENCE_TS,PROMPT_THRESHOLD_3);
+			}
+			else if (trxGetMode() == RADIO_MODE_DIGITAL)
 			{
 				tsSetManualOverride(CHANNEL_CHANNEL, TS_NO_OVERRIDE);
 				tsSetContactHasBeenOverriden(CHANNEL_CHANNEL, false);
@@ -2871,20 +3314,26 @@ static void handleEvent(uiEvent_t *ev)
 			{
 				if (keyval == 1)
 				{
-					aprsBeaconingToggles();
+					aprsKeyToggle();
 				}
 				else if (keyval == 2)
 				{
-					if (aprsBeaconingGetMode() == APRS_BEACONING_MODE_MANUAL)
-					{
-						aprsBeaconingSendBeacon(false);
-					}
+					aprsKeySend();
 				}
 			}
 			else if ((keyval < 10) && (!BUTTONCHECK_DOWN(ev, BUTTON_SK2)))
 			{
 				directChannelNumber = (directChannelNumber * 10) + keyval;
-				if (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone))
+
+				if (uiAbSelectedIsVfo())
+				{
+					if (directChannelNumber > 99999999)
+					{
+						directChannelNumber = 0;
+						soundSetMelody(MELODY_ERROR_BEEP);
+					}
+				}
+				else if (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone))
 				{
 					// All Channels virtual zone
 					if(directChannelNumber > CODEPLUG_CONTACTS_MAX)
@@ -2905,7 +3354,7 @@ static void handleEvent(uiEvent_t *ev)
 				if (directChannelNumber > 0)
 				{
 					voicePromptsInit();
-					if (directChannelNumber < 10)
+					if ((directChannelNumber < 10) && (uiAbSelectedIsVfo() == false))
 					{
 						voicePromptsAppendLanguageString(currentLanguage->gotoChannel);
 					}
@@ -2954,8 +3403,29 @@ static void selectPrevNextZone(bool nextZone)
 	currentChannelData->rxFreq = 0x00; // Flag to the Channel screen that the channel data is now invalid and needs to be reloaded
 }
 
+// Side B is the VFO and selected: Up/Down step the frequency, and it has no zone.
+static void abVfoUpDown(uiEvent_t *ev, int direction)
+{
+	if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) || (uiAbVfoStep(direction) == false))
+	{
+		menuChannelExitStatus |= MENU_STATUS_ERROR;
+		return;
+	}
+
+	lastHeardClearLastID();
+	uiChannelModeLoadChannelData(true, true);
+	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+	uiChannelModeUpdateScreen(0);
+}
+
 static void handleUpKey(uiEvent_t *ev)
 {
+	if (uiAbSelectedIsVfo())
+	{
+		abVfoUpDown(ev, 1);
+		return;
+	}
+
 	if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
 	{
 		selectPrevNextZone(true);
@@ -3027,6 +3497,8 @@ static void handleUpKey(uiEvent_t *ev)
 		if (uiDataGlobal.Scan.active && (nextChan != -1))
 		{
 			scanNextChannelIndex = nextChan;
+			// Its own data: what the scan had ready is another channel's when this one is skipped by the scan
+			codeplugChannelGetDataForIndex((CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone) ? nextChan : currentZone.channels[nextChan]), &scanNextChannelData);
 			scanNextChannelReady = true;
 		}
 
@@ -3042,6 +3514,12 @@ static void handleUpKey(uiEvent_t *ev)
 
 static void handleDownKey(uiEvent_t *ev)
 {
+	if (uiAbSelectedIsVfo())
+	{
+		abVfoUpDown(ev, -1);
+		return;
+	}
+
 	if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
 	{
 		selectPrevNextZone(false);
@@ -3114,6 +3592,7 @@ static void handleDownKey(uiEvent_t *ev)
 		if (uiDataGlobal.Scan.active && (prevChan != -1))
 		{
 			scanNextChannelIndex = prevChan;
+			codeplugChannelGetDataForIndex((CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone) ? prevChan : currentZone.channels[prevChan]), &scanNextChannelData);
 			scanNextChannelReady = true;
 		}
 
@@ -3189,6 +3668,7 @@ static bool validateOverwriteChannel(void)
 
 		uiVFOLoadContact(&vfoContact);
 		memcpy(&currentChannelData->rxFreq, &settingsVFOChannel[nonVolatileSettings.currentVFONumber].rxFreq, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE - 16);// Don't copy the name of the vfo, which are in the first 16 bytes
+		digModeVfoToChannel(currentChannelData);
 		// Find out which TS was in use.
 		if ((nonVolatileSettings.overrideTG == 0) && (vfoContact.reserve1 & CODEPLUG_CONTACT_FLAG_NO_TS_OVERRIDE) == 0x00)
 		{
@@ -3219,7 +3699,7 @@ static bool validateOverwriteChannel(void)
 static void updateQuickMenuScreen(bool isFirstRun)
 {
 	int mNum = 0;
-	char buf[SCREEN_LINE_BUFFER_SIZE];
+	char buf[SCREEN_LINE_BUFFER_SIZE * 2]; // label and value
 	const char *leftSide;// initialise to please the compiler
 	const char *rightSideConst;// initialise to please the compiler
 	char rightSideVar[SCREEN_LINE_BUFFER_SIZE];
@@ -3298,7 +3778,7 @@ static void updateQuickMenuScreen(bool isFirstRun)
 
 			if (leftSide != NULL)
 			{
-				snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : rightSideConst));
+				snprintf(buf, sizeof(buf), "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : rightSideConst));
 			}
 			else
 			{
@@ -3436,13 +3916,27 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 		{
 			quickKeyApply: // branching here when to quickkey was used.
 
+			if (uiAbSelectedIsVfo() && ((menuDataGlobal.currentItemIndex == CH_SCREEN_QUICK_MENU_COPY2VFO) ||
+					(menuDataGlobal.currentItemIndex == CH_SCREEN_QUICK_MENU_COPY_FROM_VFO)))
+			{
+				menuQuickChannelExitStatus |= MENU_STATUS_ERROR; // it is the VFO
+				return;
+			}
+
 			switch(menuDataGlobal.currentItemIndex)
 			{
 				case CH_SCREEN_QUICK_MENU_COPY2VFO:
 				{
 					int8_t currentTS = trxGetDMRTimeSlot();
+					uint8_t ownStep = (settingsVFOChannel[nonVolatileSettings.currentVFONumber].VFOflag5 & 0x70);
 
 					memcpy(&settingsVFOChannel[nonVolatileSettings.currentVFONumber].rxFreq, &currentChannelData->rxFreq, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE - 16);// Don't copy the name of channel, which are in the first 16 bytes
+					if ((settingsVFOChannel[nonVolatileSettings.currentVFONumber].VFOflag5 >> 4) > 7) // some CPS leave this unset in a channel: there is no such step
+					{
+						settingsVFOChannel[nonVolatileSettings.currentVFONumber].VFOflag5 = ((currentChannelData->VFOflag5 & 0x0F) | ownStep);
+					}
+					codeplugChannelClearDigitalMode(&settingsVFOChannel[nonVolatileSettings.currentVFONumber]);
+					digModeVfoSetMode(&settingsVFOChannel[nonVolatileSettings.currentVFONumber], (digModeIsAll(currentChannelData) ? DIGMODE_ALL : codeplugChannelDigitalMode(currentChannelData))); // a P25 channel gives a P25 VFO
 					settingsVFOChannel[nonVolatileSettings.currentVFONumber].rxTone = currentChannelData->rxTone;
 					settingsVFOChannel[nonVolatileSettings.currentVFONumber].txTone = currentChannelData->txTone;
 
@@ -3450,6 +3944,8 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 					{
 						nonVolatileSettings.overrideTG = trxTalkGroupOrPcId;
 					}
+
+					uiVFOModeKeepTg(false); // the channel's goes with it, not the one the VFO had
 
 					// Set TS override
 					tsSetManualOverride(((Channel_t)nonVolatileSettings.currentVFONumber), currentTS + 1);
@@ -3505,6 +4001,8 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 						settingsSet(nonVolatileSettings.dmrCcTsFilter, uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel);
 						if (trxGetMode() == RADIO_MODE_DIGITAL)
 						{
+							if (nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN)
+								trxSetDMRColourCode(currentChannelData->txColor);
 							HRC6000InitDigitalDmrRx();
 							HRC6000ResyncTimeSlot();
 							disableAudioAmp(AUDIO_AMP_MODE_RF);
@@ -3712,7 +4210,7 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 static void scanStart(bool longPressBeep)
 {
 	// At least two channels are needed to run a scan process.
-	if (canCurrentZoneBeScanned(&uiDataGlobal.Scan.availableChannelsCount) == false)
+	if (uiAbSelectedIsVfo() || (canCurrentZoneBeScanned(&uiDataGlobal.Scan.availableChannelsCount) == false))
 	{
 		menuChannelExitStatus |= MENU_STATUS_ERROR;
 		return;
@@ -3733,6 +4231,8 @@ static void scanStart(bool longPressBeep)
 		uiDataGlobal.Scan.nuisanceDelete[i] = -1;
 	}
 	uiDataGlobal.Scan.nuisanceDeleteIndex = 0;
+	memset(&scanPrio, 0, sizeof(scanPrio)); // looked at right away
+	scanPrio.lookedAt = (ticksGetMillis() - 60000u);
 
 	uiDataGlobal.Scan.active = true;
 	uiDataGlobal.Scan.state = SCAN_STATE_SCANNING;
@@ -3808,13 +4308,329 @@ static void updateTrxID(void)
 	menuPrivateCallClear();
 }
 
+// Is the scan on, or about to go to, a channel of the zone being scanned
+static int scanPriorityPlaceInZone(int channel)
+{
+	if (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone))
+	{
+		return channel;
+	}
+	for (int i = 0; i < currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone; i++)
+	{
+		if (currentZone.channels[i] == channel)
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+// The scan ends on the priority channel: it becomes the channel in use, in this zone or, not being in it, in All Channels.
+// Without this the radio would go back to the zone's last channel under the user's hands, or answer there
+static void scanPriorityTake(void)
+{
+	int channel = scanPrio.channel;
+	int place;
+
+	if ((channel == 0) || (uiDataGlobal.Scan.active == false))
+	{
+		return;
+	}
+	scanPrio.channel = 0;
+	if (scanPrio.talkLeft > 0)
+	{
+		// Only a look away from a talk: the scan ends on the talk's channel, and the receiver goes back there
+		scanPrio.talkLeft = 0;
+		uiDataGlobal.Scan.active = false;
+		uiChannelModeLoadChannelData(false, true);
+		uiDataGlobal.Scan.active = true;
+		return;
+	}
+	place = scanPriorityPlaceInZone(channel);
+	if (place < 0)
+	{
+		settingsSet(nonVolatileSettings.currentZone, (int16_t) (codeplugZonesGetCount() - 1)); // All Channels
+		uiChannelInitializeCurrentZone();
+		place = channel;
+	}
+	codeplugSetLastUsedChannelInZone(currentZone.NOT_IN_CODEPLUGDATA_indexNumber, (int16_t) place);
+}
+
+static void nearTake(nearChannel_t *best, int channel, int place, int distance, bool alike)
+{
+	if ((best->channel == 0u) || (distance < best->distance) || ((distance == best->distance) && alike && (best->alike == false)))
+	{
+		best->channel = (uint16_t) channel;
+		best->place = (int16_t) place;
+		best->distance = distance;
+		best->alike = alike;
+	}
+}
+
+// The next channel of the zone from *next on, 0: that was the last one
+static int nearNextOfZone(int *next, int *place)
+{
+	bool all = CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone);
+	int end = (all ? (currentZone.NOT_IN_CODEPLUGDATA_highestIndex + 1) : currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone);
+
+	for (int i = ((all && (*next == 0)) ? 1 : *next); i < end; i++)
+	{
+		int channel = (all ? i : currentZone.channels[i]);
+
+		if (codeplugAllChannelsIndexIsInUse(channel))
+		{
+			*next = (i + 1);
+			*place = i;
+			return channel;
+		}
+	}
+	return 0;
+}
+
+static void nearLookAt(int channel, int place, nearChannel_t *scan, nearChannel_t *roam)
+{
+	struct_codeplugChannel_t c;
+	int distance;
+
+	codeplugChannelGetDataForIndex(channel, &c);
+	distance = channelDistanceX10(&c);
+	if (distance < 0)
+	{
+		return;
+	}
+	if (codeplugChannelGetFlag(&c, (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone) ? CHANNEL_FLAG_ALL_SKIP : CHANNEL_FLAG_ZONE_SKIP)) == 0)
+	{
+		nearTake(scan, channel, place, distance, false);
+	}
+	// Over to a channel of another mode by itself, nobody would expect
+	if ((roam != NULL) && (c.chMode == channelScreenChannelData.chMode) && (codeplugChannelDigitalMode(&c) == codeplugChannelDigitalMode(&channelScreenChannelData)))
+	{
+		nearTake(roam, channel, place, distance, ((c.contact == channelScreenChannelData.contact) &&
+				(codeplugChannelGetFlag(&c, CHANNEL_FLAG_TIMESLOT_TWO) == codeplugChannelGetFlag(&channelScreenChannelData, CHANNEL_FLAG_TIMESLOT_TWO))));
+	}
+}
+
+static void nearStep(void)
+{
+	const scanPrioritySettings_t *s = scanPriorityGet();
+	int zone = currentZone.NOT_IN_CODEPLUGDATA_indexNumber;
+	int forChannel = (uiDataGlobal.Scan.active ? 0 : uiDataGlobal.currentSelectedChannelNumber);
+	int channel, place;
+
+	if (((s->nearest == 0u) && (s->roam == 0u)) || uiAbSelectedIsVfo() || (nonVolatileSettings.locationLat == SETTINGS_UNITIALISED_LOCATION_LAT))
+	{
+		nearBy.scan.channel = 0u;
+		nearBy.roam.channel = 0u;
+		nearBy.zone = -3; // no zone's number
+		return;
+	}
+	if ((zone != nearBy.zone) || (forChannel != nearBy.forChannel))
+	{
+		if (zone != nearBy.zone)
+		{
+			nearBy.scan.channel = 0u;
+		}
+		nearBy.roam.channel = 0u; // it was looked for from another channel
+		nearBy.zone = zone;
+		nearBy.forChannel = forChannel;
+		nearBy.resting = false;
+		nearBy.next = 0;
+	}
+	if (nearBy.resting)
+	{
+		if ((ticksGetMillis() - nearBy.restedAt) < NEAR_ROUND_MS)
+		{
+			return;
+		}
+		nearBy.resting = false;
+		nearBy.next = 0;
+	}
+	if (nearBy.next == 0)
+	{
+		nearBy.scanRound.channel = 0u;
+		nearBy.roamRound.channel = 0u;
+	}
+	channel = nearNextOfZone(&nearBy.next, &place);
+	if (channel != 0)
+	{
+		nearLookAt(channel, place, &nearBy.scanRound, ((forChannel != 0) ? &nearBy.roamRound : NULL));
+		return;
+	}
+	nearBy.scan = nearBy.scanRound;
+	nearBy.roam = nearBy.roamRound;
+	nearBy.ready = true;
+	nearBy.resting = true;
+	nearBy.restedAt = ticksGetMillis();
+}
+
+// For the page of the priority scan: the nearest channel of the zone now, 0: none
+int uiChannelModeNearest(int *distanceX10)
+{
+	nearChannel_t best = { 0 };
+	int next = 0, place, channel;
+
+	if (nonVolatileSettings.locationLat != SETTINGS_UNITIALISED_LOCATION_LAT)
+	{
+		while ((channel = nearNextOfZone(&next, &place)) != 0)
+		{
+			nearLookAt(channel, place, &best, NULL);
+		}
+	}
+	*distanceX10 = best.distance;
+	return best.channel;
+}
+
+// On the move, not scanning: over to the nearer channel of the zone when the one in use is left behind. Never while there is
+// anything to hear or the user is doing something, and never away from a channel chosen where the radio still is
+static void roamStep(uiEvent_t *ev)
+{
+	uint32_t now = ticksGetMillis();
+	int channel = uiDataGlobal.currentSelectedChannelNumber;
+	int zone = currentZone.NOT_IN_CODEPLUGDATA_indexNumber;
+	int here, gain;
+	char name[17];
+	char buf[SCREEN_LINE_BUFFER_SIZE * 2];
+
+	if (ev->hasEvent || uiDataGlobal.Scan.active || trxTransmissionEnabled || trxIsTransmitting || aprsAutoIsTransmitting() || uiNotificationIsVisible() ||
+			((getAudioAmpStatus() & (AUDIO_AMP_MODE_RF | AUDIO_AMP_MODE_PROMPT)) != 0) || (slotState != DMR_STATE_IDLE) || p25ModeInCall() || trxCarrierDetected(RADIO_DEVICE_PRIMARY))
+	{
+		roamFrom.busyAt = now;
+	}
+	if ((scanPriorityGet()->roam == 0u) || (nonVolatileSettings.locationLat == SETTINGS_UNITIALISED_LOCATION_LAT) || (channel < 1) ||
+			uiAbSelectedIsVfo() || uiAbIsRunning() || (currentChannelData != &channelScreenChannelData))
+	{
+		roamFrom.channel = 0;
+		return;
+	}
+	if (uiDataGlobal.Scan.active)
+	{
+		return;
+	}
+	if ((channel != roamFrom.channel) || (zone != roamFrom.zone))
+	{
+		roamFrom.channel = channel;
+		roamFrom.zone = zone;
+		roamFrom.lat = nonVolatileSettings.locationLat;
+		roamFrom.lon = nonVolatileSettings.locationLon;
+		return;
+	}
+	if (nearBy.ready == false)
+	{
+		return; // once a round
+	}
+	nearBy.ready = false;
+	if (((now - roamFrom.busyAt) < ROAM_QUIET_MS) || (nearBy.roam.channel == 0u) || (nearBy.roam.channel == channel) || (directChannelNumber > 0) ||
+			(nonVolatileSettings.overrideTG != 0u) || uiDataGlobal.talkaround || uiDataGlobal.reverseRepeaterChannel ||
+			((int) (distanceToLocation(latLongFixed32ToDouble(roamFrom.lat), latLongFixed32ToDouble(roamFrom.lon)) * 10) < ROAM_MOVED_X10))
+	{
+		return;
+	}
+	here = channelDistanceX10(&channelScreenChannelData);
+	gain = (((here / 10) > ROAM_GAIN_X10) ? (here / 10) : ROAM_GAIN_X10);
+	if ((here < 0) || ((here - nearBy.roam.distance) < gain))
+	{
+		return; // a channel without a position is not one to be left behind
+	}
+
+	uiChannelModeSaveSquelch();
+	codeplugSetLastUsedChannelInZone(zone, nearBy.roam.place);
+	lastHeardClearLastID();
+	uiChannelModeLoadChannelData(false, true);
+	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+	uiChannelModeUpdateScreen(0);
+	codeplugUtilConvertBufToString(channelScreenChannelData.name, name, 16);
+	snprintf(buf, sizeof(buf), "%s\n%s", LANG7("Yak\223n kanal", "Nearer channel", "Canal cercano", "\301\353\350\346\355\350\351 \352\340\355\340\353", "N\344herer Kanal", "Canal proche", "Canal pr\363ximo", "Bli\222szy kana\210", "Canale vicino"), name);
+	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, buf, true);
+}
+
+// The one of the settings, or the nearest
+static uint16_t scanPriorityChannel(void)
+{
+	const scanPrioritySettings_t *s = scanPriorityGet();
+
+	return (((s->nearest != 0u) && (nearBy.scan.channel != 0u)) ? nearBy.scan.channel : s->channel);
+}
+
+// Time for a look at the priority channel
+static bool scanPriorityIsDue(void)
+{
+	const scanPrioritySettings_t *s = scanPriorityGet();
+	uint16_t channel = scanPriorityChannel();
+
+	return ((channel != 0u) && (scanPrio.skipped == false) && (scanPrio.channel == 0u) && (uiDataGlobal.Scan.lastIteration == false) &&
+			(uiDataGlobal.currentSelectedChannelNumber != (int) channel) && (scanIsSecret(channel) == false) &&
+			((ticksGetMillis() - scanPrio.lookedAt) >= (scanPrioritySeconds(s->every) * 1000u)) && codeplugAllChannelsIndexIsInUse(channel));
+}
+
+static void scanPriorityLook(bool outOfTalk)
+{
+	scanPrio.lookedAt = ticksGetMillis();
+	scanPrio.channel = scanPriorityChannel();
+
+	lastHeardClearLastID();
+	codeplugChannelGetDataForIndex(scanPrio.channel, &channelScreenChannelData);
+	uiChannelModeLoadChannelData(true, false);
+	if (outOfTalk == false)
+	{
+		uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+		uiChannelModeUpdateScreen(0);
+	}
+	scanSetDwell();
+}
+
+// While somebody talks on an FM channel: away for a moment, and back to it when the priority channel is quiet
+static void scanPriorityLookInTalk(void)
+{
+	const scanPrioritySettings_t *s = scanPriorityGet();
+	struct_codeplugChannel_t prio;
+
+	if ((s->inTalk == 0u) || (trxGetMode() != RADIO_MODE_ANALOG) || (codeplugChannelDigitalMode(currentChannelData) != 0) || (scanPriorityIsDue() == false))
+	{
+		return;
+	}
+	codeplugChannelGetDataForIndex(scanPriorityChannel(), &prio);
+	if ((prio.chMode != RADIO_MODE_ANALOG) || (codeplugChannelDigitalMode(&prio) != 0))
+	{
+		scanPrio.lookedAt = ticksGetMillis(); // a digital one takes too long to look at: the talk would lose words
+		return;
+	}
+	// Next, whatever the scan had in mind, is the channel it is on now
+	scanNextChannelIndex = (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone) ? uiDataGlobal.currentSelectedChannelNumber : codeplugGetLastUsedChannelInCurrentZone());
+	memcpy(&scanNextChannelData, &channelScreenChannelData, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE);
+	scanNextChannelReady = true;
+	scanPrio.talkLeft = ((uiDataGlobal.Scan.timer.timeout > 0) ? uiDataGlobal.Scan.timer.timeout : 1);
+	scanPriorityLook(true);
+}
+
+// The looks out of a talk are not heard: no beep for a carrier that ends and begins with them
+bool uiChannelModeScanIsLooking(void)
+{
+	return (uiDataGlobal.Scan.active && ((scanPrio.talkLeft > 0) || ((scanPrio.backAt != 0u) && ((ticksGetMillis() - scanPrio.backAt) < SCAN_SHORT_PAUSE_TIME))));
+}
+
 static void scanning(void)
 {
+	if (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED)
+	{
+		scanPriorityLookInTalk();
+	}
+
 	// After initial settling time
 	if((uiDataGlobal.Scan.state == SCAN_STATE_SCANNING) && (uiDataGlobal.Scan.timer.timeout > SCAN_SKIP_CHANNEL_INTERVAL) && (uiDataGlobal.Scan.timer.timeout < (uiDataGlobal.Scan.dwellTime - SCAN_FREQ_CHANGE_SETTLING_INTERVAL)))
 	{
-		//Signal detect for DMR channels
-		if (trxGetMode() == RADIO_MODE_DIGITAL)
+		if (codeplugChannelDigitalMode(currentChannelData) != 0)
+		{
+			// Frames of the mode are enough: who is calling comes up to a second later in a call already going on, and the scan
+			// had passed it by. The pause is long enough to hear them
+			if (p25ModeInCall() || digModeHasSync())
+			{
+				uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED;
+				uiDataGlobal.Scan.timer.timeout = SCAN_SHORT_PAUSE_TIME;
+				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+			}
+		}
+		// Signal detect for DMR channels
+		else if (trxGetMode() == RADIO_MODE_DIGITAL)
 		{
 			if(uiDataGlobal.Scan.stepTimeMilliseconds > 150)  // if >150ms use DMR Slow mode
 			{                                                 // DMR Scan Slow mode for signal detect
@@ -3847,6 +4663,8 @@ static void scanning(void)
 			{
 				if(trxCarrierDetected(RADIO_DEVICE_PRIMARY))
 				{
+					// Before the reload below: the prompt is only prepared while paused (GitHub issue #18)
+					uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED;		//state 1 = pause and test for valid signal that produces audio
 #if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 					// Reload the channel as voice prompts aren't set while scanning
 					if (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD)
@@ -3865,7 +4683,6 @@ static void scanning(void)
 						uiDataGlobal.Scan.timer.timeout = SCAN_SHORT_PAUSE_TIME;	//start short delay to allow full detection of signal
 					}
 
-					uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED;		//state 1 = pause and test for valid signal that produces audio
 #if defined(PLATFORM_MD9600)
 					uiDataGlobal.Scan.clickDiscriminator = CLICK_DISCRIMINATOR;
 #endif
@@ -3876,6 +4693,8 @@ static void scanning(void)
 		{
 			if(trxCarrierDetected(RADIO_DEVICE_PRIMARY))
 			{
+				// Before the reload below: the prompt is only prepared while paused (GitHub issue #18)
+				uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED;		//state 1 = pause and test for valid signal that produces audio
 #if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 				// Reload the channel as voice prompts aren't set while scanning
 				if (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD)
@@ -3886,7 +4705,6 @@ static void scanning(void)
 				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // Force screen refresh
 
 				uiDataGlobal.Scan.timer.timeout = SCAN_SHORT_PAUSE_TIME;	//start short delay to allow full detection of signal
-				uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED;		//state 1 = pause and test for valid signal that produces audio
 #if defined(PLATFORM_MD9600)
 				uiDataGlobal.Scan.clickDiscriminator = CLICK_DISCRIMINATOR;
 #endif
@@ -3915,6 +4733,7 @@ static void scanning(void)
 				else
 				{
 					uiDataGlobal.Scan.timer.timeout = nonVolatileSettings.scanDelay * 1000;
+					scanPrio.talkLeft = 0; // staying: on the priority channel after all, or on a talk
 
 					if ((uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED) &&
 							(settingsIsOptionBitSet(BIT_DISPLAY_CHANNEL_DISTANCE) || settingsIsOptionBitSet(BIT_SORT_CHANNEL_DISTANCE)))
@@ -3930,6 +4749,19 @@ static void scanning(void)
 #endif
 	}
 
+	// Nothing of an encrypted DMR call can be understood: on to the next channel (#40)
+	if (((uiDataGlobal.Scan.state == SCAN_STATE_PAUSED) || (uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED)) &&
+			(trxGetMode() == RADIO_MODE_DIGITAL) && scanNextChannelReady && HRC6000RxIsEncrypted())
+	{
+		if (scanIsSecret(uiDataGlobal.currentSelectedChannelNumber) == false)
+		{
+			scanSecret.channel[scanSecret.next] = (uint16_t) uiDataGlobal.currentSelectedChannelNumber;
+			scanSecret.since[scanSecret.next] = ticksGetMillis();
+			scanSecret.next = ((scanSecret.next + 1u) & 3u);
+		}
+		uiDataGlobal.Scan.timer.timeout = 0;
+	}
+
 	if(uiDataGlobal.Scan.timer.timeout > 0)
 	{
 		if (scanNextChannelReady == false)
@@ -3941,6 +4773,15 @@ static void scanning(void)
 	}
 	else
 	{
+		uiDataGlobal.Scan.state = SCAN_STATE_SCANNING; // before a channel is applied: back on a talk it is left as paused
+
+		if (scanPriorityIsDue())
+		{
+			hidesChannelDetails();
+			scanPriorityLook(false); // what the scan had ready comes after it
+			return;
+		}
+
 		if (scanNextChannelReady)
 		{
 			hidesChannelDetails();
@@ -3954,13 +4795,12 @@ static void scanning(void)
 				return;
 			}
 		}
-
-		uiDataGlobal.Scan.state = SCAN_STATE_SCANNING;
 	}
 }
 
 static void scanStop(bool loadChannel)
 {
+	scanPriorityTake();
 	int prevTS = dmrMonitorCapturedTS; // Always -1 on Simplex
 	bool wasRXingDigital = ((trxGetMode() == RADIO_MODE_DIGITAL) && (slotState != DMR_STATE_IDLE) && (prevTS != -1));
 
@@ -3999,8 +4839,15 @@ static void scanStop(bool loadChannel)
 
 void uiChannelModeStopScanning(void)
 {
+	bool wasActive = uiDataGlobal.Scan.active;
+
+	scanPriorityTake();
 	uiDataGlobal.Scan.active = false;
 	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // Force screen refresh
+	if (wasActive) // the quick menu comes here without a scan too
+	{
+		aprsBeaconingResetTimers(); // the beacon is this channel's now: it went on with the one the scan had begun on
+	}
 
 #if ! defined(PLATFORM_GD77S) // GD77S handle voice prompts on its own
 	// Reload the channel as voice prompts aren't set while scanning
@@ -4663,7 +5510,7 @@ static void handleEventForGD77S(uiEvent_t *ev)
 						if (nonVolatileSettings.overrideTG == 0)
 						{
 							settingsIncrement(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 1);
-							if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup - 1))
+							if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] > currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup)
 							{
 								settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 0);
 							}
@@ -4855,7 +5702,7 @@ static void handleEventForGD77S(uiEvent_t *ev)
 							settingsDecrement(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], 1);
 							if (nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE] < 0)
 							{
-								settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], (int16_t) (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup - 1));
+								settingsSet(nonVolatileSettings.currentIndexInTRxGroupList[SETTINGS_CHANNEL_MODE], (int16_t) currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup);
 							}
 						}
 						settingsSet(nonVolatileSettings.overrideTG, 0);// setting the override TG to 0 indicates the TG is not overridden

@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Colin, G4EML
  *                         Daniel Caujolle-Bert, F1RMB
@@ -35,6 +36,7 @@
 #include "functions/trx.h"
 #include "functions/rxPowerSaving.h"
 #include "functions/aprs.h"
+#include "functions/fiveToneDecode.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include <FreeRTOS.h>
@@ -77,7 +79,7 @@ const frequencyHardwareBand_t RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BANDS_TOTAL_N
 													{
 														.calIQTableMinFreq = 40000000,
 														.calPowerTableMinFreq = 40000000,
-														.minFreq=38000000,
+														.minFreq=UHF_RX_MIN_FREQ,
 														.maxFreq=56400000
 													}// UHF
 };
@@ -97,13 +99,13 @@ const uint16_t TRX_CTCSSTones[] = {
 };
 
 const uint16_t TRX_DCS_TONE = 13440;  // 134.4Hz is the data rate of the DCS bitstream (and a reason not to use that tone for CTCSS)
-const uint8_t TRX_NUM_DCS = 83U;
+const uint8_t TRX_NUM_DCS = 84U;
 
 const uint16_t TRX_DCSCodes[] = {
 		0x023, 0x025, 0x026, 0x031, 0x032, 0x043, 0x047, 0x051, 0x054, 0x065, 0x071, 0x072, 0x073, 0x074,
 		0x114, 0x115, 0x116, 0x125, 0x131, 0x132, 0x134, 0x143, 0x152, 0x155, 0x156, 0x162, 0x165, 0x172, 0x174,
 		0x205, 0x223, 0x226, 0x243, 0x244, 0x245, 0x251, 0x261, 0x263, 0x265, 0x271,
-		0x306, 0x311, 0x315, 0x331, 0x343, 0x345, 0x351, 0x364, 0x365, 0x371,
+		0x306, 0x311, 0x315, 0x325, 0x331, 0x343, 0x346, 0x351, 0x364, 0x365, 0x371,
 		0x411, 0x412, 0x413, 0x423, 0x431, 0x432, 0x445, 0x464, 0x465, 0x466,
 		0x503, 0x506, 0x516, 0x532, 0x546, 0x565,
 		0x606, 0x612, 0x624, 0x627, 0x631, 0x632, 0x654, 0x662, 0x664,
@@ -267,6 +269,10 @@ void trxSetModeAndBandwidth(int mode, bool bandwidthIs25kHz)
 				trxUpdateC6000Calibration();
 				radioSetIF(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND], currentRadioDevice->currentBandWidthIs25kHz);
 				trxUpdateRadioCalibration();
+				if (volumeInUse() != -99)
+				{
+					radioSetFMRxAudioGain(volumeInUse()); // radioSetMode() put the full level back: FM was loud until the knob was turned
+				}
 				break;
 			case RADIO_MODE_DIGITAL:
 				currentRadioDevice->currentBandWidthIs25kHz = BANDWIDTH_12P5KHZ;// DMR bandwidth is 12.5kHz
@@ -353,8 +359,25 @@ uint32_t trxGetBandFromFrequency(uint32_t frequency)
 	return FREQUENCY_OUT_OF_BAND;
 }
 
+bool trxFrequencyIsRxOnly(uint32_t frequency)
+{
+	return ((frequency >= UHF_RX_MIN_FREQ) && (frequency < UHF_TX_MIN_FREQ));
+}
+
+// May the radio transmit: the channel's frequency as the band limits say, and the one that is tuned for transmitting
+// (the other one of the two with the repeater reversed or with talkaround) not a listening one
+bool trxMayTransmit(uint32_t frequency)
+{
+	return (trxCheckFrequencyInAmateurBand(frequency) && (trxFrequencyIsRxOnly(currentRadioDevice->currentTxFrequency) == false));
+}
+
 bool trxCheckFrequencyInAmateurBand(uint32_t frequency)
 {
+	if (trxFrequencyIsRxOnly(frequency))
+	{
+		return false;
+	}
+
 	if (nonVolatileSettings.txFreqLimited == BAND_LIMITS_FROM_CPS)
 	{
 		return ((frequency >= USER_FREQUENCY_BANDS[RADIO_BAND_VHF].minFreq) && (frequency <= USER_FREQUENCY_BANDS[RADIO_BAND_VHF].maxFreq)) ||
@@ -425,6 +448,24 @@ bool trxCarrierDetected(RadioDevice_t deviceId)
 	return (radioDevice->trxRxNoise < squelch);
 }
 
+// Is someone on the frequency the receiver is on now? For a look at a frequency
+// that is not the channel's: the band's default squelch decides, not the
+// channel's, and neither the LED nor the audio is touched. A default squelch set
+// fully open would call every frequency busy, so the factory one stands in.
+bool trxFrequencyIsBusy(void)
+{
+	uint8_t level = nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]];
+
+	if (level <= 1U)
+	{
+		level = 10U;
+	}
+
+	trxReadRSSIAndNoise(true);
+
+	return (currentRadioDevice->trxRxNoise < (TRX_SQUELCH_MAX - ((level - 1U) * TRX_SQUELCH_INC)));
+}
+
 bool trxCheckDigitalSquelch(RadioDevice_t deviceId)
 {
 	TRXDevice_t *radioDevice = &radioDevices[deviceId];// Get pointer to device to make code below more efficient
@@ -491,7 +532,7 @@ bool trxCheckAnalogSquelch(void)
 		return false;
 	}
 
-	if (uiVFOModeSweepScanning(false) || (currentRadioDevice->currentMode == RADIO_MODE_NONE))
+	if (uiVFOModeSweepScanning(false) || uiCloseCallIsSweeping() || (currentRadioDevice->currentMode == RADIO_MODE_NONE))
 	{
 		return false;
 	}
@@ -520,7 +561,11 @@ bool trxCheckAnalogSquelch(void)
 				LedWrite(LED_GREEN, 1);
 
 				// FM: Replace Carrier beeps with Talker beeps if Caller beep option is selected.
-				if (((nonVolatileSettings.beepOptions & BEEP_RX_CARRIER) == 0) && (nonVolatileSettings.beepOptions & BEEP_RX_TALKER))
+				if (soundAprsRxMuted())
+				{
+					uiDataGlobal.rxBeepState = 0; // only a verified packet should beep
+				}
+				else if (((nonVolatileSettings.beepOptions & BEEP_RX_CARRIER) == 0) && (nonVolatileSettings.beepOptions & BEEP_RX_TALKER))
 				{
 					if ((uiDataGlobal.rxBeepState & RX_BEEP_TALKER_HAS_STARTED) == 0)
 					{
@@ -547,7 +592,11 @@ bool trxCheckAnalogSquelch(void)
 				LedWrite(LED_GREEN, 0);
 
 				// FM: Replace Carrier beeps with Talker beeps if Caller beep option is selected.
-				if (((nonVolatileSettings.beepOptions & BEEP_RX_CARRIER) == 0) && (nonVolatileSettings.beepOptions & BEEP_RX_TALKER))
+				if (soundAprsRxMuted())
+				{
+					uiDataGlobal.rxBeepState = 0; // only a verified packet should beep
+				}
+				else if (((nonVolatileSettings.beepOptions & BEEP_RX_CARRIER) == 0) && (nonVolatileSettings.beepOptions & BEEP_RX_TALKER))
 				{
 					if (uiDataGlobal.rxBeepState & RX_BEEP_TALKER_HAS_STARTED)
 					{
@@ -579,6 +628,8 @@ bool trxCheckAnalogSquelch(void)
 					if (!voicePromptsIsPlaying())
 					{
 						radioSetAudioPath(true);						//Select the FM Audio Path
+						if (soundAprsRxMuted() && (getAudioAmpStatus() & AUDIO_AMP_MODE_BEEP))
+							HRC6000MuteFmAudio(true);
 						enableAudioAmp(AUDIO_AMP_MODE_RF);
 						displayLightTrigger(false);
 						currentRadioDevice->analogTriggeredAudio = false;
@@ -712,6 +763,38 @@ void trxSetFrequency(uint32_t fRx, uint32_t fTx, int dmrMode)
 	}
 }
 
+// Receive-only retune for the near signal finder (TA8BMO).
+//
+// trxSetFrequency() does a full channel change on every call: the HR-C6000
+// reference/MOD2 calibration (3 SPI writes), the TX I/Q gain lookups, the AT1846S
+// frequency, RX mode (GPIO, reg 0x30, the C6000 FM RX setup) and the bandwidth
+// table. Within one band, in FM receive, only the PLL changes: the calibration
+// values depend on the band alone, the gains are only used for TX, and mode and
+// bandwidth stay as they are. So this writes only the AT1846S frequency (reg
+// 0x30 RX off, 0x29/0x2A, 0x30 RX on - the others hit the register cache).
+// Anything else (another band, DMR, eco sleep, TX) takes the full path. The TX
+// frequency is set to the RX one so the pair never points anywhere unexpected;
+// nothing here ever enables the transmitter.
+void trxSetRxFrequencyFast(uint32_t fRx)
+{
+	if ((trxGetBandFromFrequency(fRx) != currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]) ||
+			(currentRadioDevice->currentMode != RADIO_MODE_ANALOG) || (rxPowerSavingIsRxOn() == false) ||
+			trxTransmissionEnabled || trxIsTransmitting)
+	{
+		trxSetFrequency(fRx, fRx, DMR_MODE_DMO);
+		return;
+	}
+
+	if (currentRadioDevice->currentRxFrequency != fRx)
+	{
+		taskENTER_CRITICAL();
+		currentRadioDevice->currentRxFrequency = fRx;
+		currentRadioDevice->currentTxFrequency = fRx;
+		radioSetFrequency(fRx, false);
+		taskEXIT_CRITICAL();
+	}
+}
+
 uint32_t trxGetFrequency(void)
 {
 	if (trxTransmissionEnabled)
@@ -742,6 +825,14 @@ void trxConfigurePA_DAC_ForFrequencyBand(void)
 
 void trxSetTX(void)
 {
+	// The receive decoders hold the codec while the squelch is open, and put its
+	// register back the way receive had it when they let go: microphone off. Left
+	// to their own tick, that came after the transmitter had opened the microphone
+	// and closed it again, so keying up with the squelch still open (a repeater's
+	// tail, or SQL fully open) sent a carrier and the tone but no voice. They let
+	// go here, before anything is set up for transmit, whoever is keying the radio.
+	fiveToneDecodeReleaseCapture();
+
 	trxConfigurePA_DAC_ForFrequencyBand();
 
 	trxTransmissionEnabled = true;
@@ -1223,7 +1314,7 @@ bool trxPowerUpDownRxAndC6000(bool powerUp, bool includeC6000, bool includeMic)
 
 			SPI0WritePageRegByte(0x04, 0x06, 0x21); // Use SPI vocoder under MCU control
 
-			HRC6000SetDmrRxGain(getVolumeControl());			//restore gain to the volume control setting
+			HRC6000SetDmrRxGain(volumeInUse());			//restore gain to the volume control setting
 
 			// Needs to reset all the audio (I2S BUS/buffering and sound counters).
 			vTaskDelay((10 / portTICK_PERIOD_MS));

@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -28,6 +29,73 @@
 #include "main.h"
 #include "user_interface/uiLocalisation.h"
 
+#if defined(LANGUAGE_BUILD_SINGLE)
+#if (LANGUAGE_BUILD_ONLY == 1)
+#include "user_interface/languages/turkish.h" // the only language in this build
+#define LANGUAGE_ONLY_TABLE turkishLanguage
+#elif (LANGUAGE_BUILD_ONLY == 2)
+#include "user_interface/languages/spanish.h"
+#define LANGUAGE_ONLY_TABLE spanishLanguage
+#elif (LANGUAGE_BUILD_ONLY == 3)
+#include "user_interface/languages/russian.h"
+#define LANGUAGE_ONLY_TABLE russianLanguage
+#elif (LANGUAGE_BUILD_ONLY == 4)
+#include "user_interface/languages/german.h"
+#define LANGUAGE_ONLY_TABLE germanLanguage
+#elif (LANGUAGE_BUILD_ONLY == 5)
+#include "user_interface/languages/french.h"
+#define LANGUAGE_ONLY_TABLE frenchLanguage
+#elif (LANGUAGE_BUILD_ONLY == 6)
+#include "user_interface/languages/portugues_brazil.h" // Portuguese (Brazil)
+#define LANGUAGE_ONLY_TABLE portuguesBrazilLanguage
+#elif (LANGUAGE_BUILD_ONLY == 7)
+#include "user_interface/languages/polish.h" // OpenGD77's (SQ7PTE), with the All Mode fields added
+#define LANGUAGE_ONLY_TABLE polishLanguage
+#elif (LANGUAGE_BUILD_ONLY == 8)
+#include "user_interface/languages/italian.h" // OpenGD77's, with the All Mode fields added
+#define LANGUAGE_ONLY_TABLE italianLanguage
+#else
+#include "user_interface/languages/english.h"
+#define LANGUAGE_ONLY_TABLE englishLanguage
+#endif
+#include "functions/settings.h"
+#include "hardware/HX8353E.h"
+
+const stringsTable_t languages[] __attribute__((section(".hiconst"))) =
+{
+		LANGUAGE_ONLY_TABLE
+};
+const stringsTable_t *currentLanguage;
+
+uint8_t languagesGetCount(void)
+{
+	return 1;
+}
+
+int languageGetSavedIndex(void)
+{
+	return 0;
+}
+
+void languageSetIndex(int index)
+{
+	(void) index;
+	// Leave the option bits saying this build's language, so going back to the
+	// five-language build keeps the radio in it.
+	settingsSetOptionBit(BIT_SECONDARY_LANGUAGE, (LANGUAGE_BUILD_ONLY == 1));
+	settingsSetOptionBit(BIT_LANGUAGE_SPANISH, (LANGUAGE_BUILD_ONLY == 2));
+	settingsSetOptionBit(BIT_LANGUAGE_RUSSIAN, (LANGUAGE_BUILD_ONLY == 3));
+	settingsSetOptionBit(BIT_LANGUAGE_GERMAN, (LANGUAGE_BUILD_ONLY == 4));
+	languageApply(0);
+}
+
+void languageApply(int index)
+{
+	(void) index;
+	currentLanguage = &languages[0];
+	displaySetCyrillic(LANGUAGE_BUILD_ONLY == 3); // Russian text is Windows-1251
+}
+#else
 #include "user_interface/languages/english.h"
 #if defined(LANGUAGE_BUILD_JAPANESE)
 #include "user_interface/languages/japanese.h"
@@ -55,10 +123,9 @@
  * Add new languages at the end of the list
  *
  */
-// Five tables, about 4.7KB each. They sit in the normal flash before the codec:
-// the manuals now fill the flash after the codec (.hiconst), so the five language
-// tables go back here where there is still room.
-const stringsTable_t languages[] =
+// Five tables, about 4.7KB each, in the flash after the codec (.hiconst): the
+// flash before it is for code, and the packed manuals leave room there.
+const stringsTable_t languages[] __attribute__((section(".hiconst"))) =
 {
 		englishLanguage,        // englishLanguageName
 #if defined(LANGUAGE_BUILD_JAPANESE)
@@ -155,6 +222,7 @@ bool languageIsGerman(void)
 	return (currentLanguage == &languages[LANGUAGE_INDEX_GERMAN]);
 }
 #endif
+#endif // LANGUAGE_BUILD_SINGLE
 
 char currentLanguageGetSymbol(LanguageSymbol_t s)
 {

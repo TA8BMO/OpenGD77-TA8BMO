@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -334,6 +335,34 @@ typedef struct
    const char userManual[LANGUAGE_TEXTS_LENGTH]; // main menu entry, string 276
    const char channelZone[LANGUAGE_TEXTS_LENGTH]; // main menu entry, string 277
    const char fiveToneContacts[LANGUAGE_TEXTS_LENGTH]; // Contacts menu entry, string 278
+   const char p25Test[LANGUAGE_TEXTS_LENGTH]; // main menu entry, string 279
+   const char digitalModes[LANGUAGE_TEXTS_LENGTH]; // Options menu entry, string 280
+   const char abListen[LANGUAGE_TEXTS_LENGTH]; // Options menu entry, string 281
+   const char grpChannel[LANGUAGE_TEXTS_LENGTH]; // menu, string 282
+   const char grpTools[LANGUAGE_TEXTS_LENGTH]; // menu, string 283
+   const char grpAprs[LANGUAGE_TEXTS_LENGTH]; // menu, string 284
+   const char grpGps[LANGUAGE_TEXTS_LENGTH]; // menu, string 285
+   const char grpSound[LANGUAGE_TEXTS_LENGTH]; // menu, string 286
+   const char grpDisplay[LANGUAGE_TEXTS_LENGTH]; // menu, string 287
+   const char grpRadio[LANGUAGE_TEXTS_LENGTH]; // menu, string 288
+   const char grpSystem[LANGUAGE_TEXTS_LENGTH]; // menu, string 289
+   const char logBook[LANGUAGE_TEXTS_LENGTH]; // menu, string 290
+   const char toolFiveTone[LANGUAGE_TEXTS_LENGTH]; // menu, string 291
+   const char toolDmrFinder[LANGUAGE_TEXTS_LENGTH]; // menu, string 292
+   const char toolMorse[LANGUAGE_TEXTS_LENGTH]; // menu, string 293
+   const char toolFoxHunt[LANGUAGE_TEXTS_LENGTH]; // menu, string 294
+   const char keyShortcuts[LANGUAGE_TEXTS_LENGTH]; // menu, string 295
+   const char aprsAuto[LANGUAGE_TEXTS_LENGTH]; // menu, string 296
+   const char help[LANGUAGE_TEXTS_LENGTH]; // main menu, string 297
+   const char toolSstv[LANGUAGE_TEXTS_LENGTH]; // menu, string 298
+   const char netReminder[LANGUAGE_TEXTS_LENGTH]; // menu, string 299
+   const char scanPriority[LANGUAGE_TEXTS_LENGTH]; // menu, string 300
+   const char aprsInbox[LANGUAGE_TEXTS_LENGTH]; // menu, string 301
+   const char aprsDigi[LANGUAGE_TEXTS_LENGTH]; // menu, string 302
+   const char repeaters[LANGUAGE_TEXTS_LENGTH]; // menu, string 303
+   const char dmrAes[LANGUAGE_TEXTS_LENGTH]; // menu, string 304
+   const char wiresx[LANGUAGE_TEXTS_LENGTH]; // menu, string 305
+   const char dmrSms[LANGUAGE_TEXTS_LENGTH]; // menu, string 306
 } stringsTable_t;
 
 #endif // _OPENGD77_UILANGUAGE_H_

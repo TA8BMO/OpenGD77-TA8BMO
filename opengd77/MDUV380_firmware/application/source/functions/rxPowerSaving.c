@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2021-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -26,17 +27,20 @@
  *
  */
 
+#include "user_interface/uiAbMode.h"
 #include "functions/rxPowerSaving.h"
 #include "functions/trx.h"
 #include "functions/ticks.h"
 #include <interfaces/clockManager.h>
 #include "usb/usb_com.h"
 #include "functions/voiceRecorder.h"
+#include "functions/p25RxTest.h"
+#include "functions/aprs.h"
 
 
 #define LOW_SPEED_CLOCK_ECO_THRESHOLD 2
 
-// The APRS calling frequency, in the codeplug's units of 10Hz.
+// Eco mode and the APRS frequencies (aprsChannelIsPackets() knows which they are).
 //
 // Eco mode saves power by switching the receiver off for most of each cycle,
 // which is fine for voice - a caller holds the button long enough to be caught -
@@ -49,7 +53,6 @@
 // the radio is tuned here. Everywhere else it behaves exactly as before, so
 // battery life is untouched on normal channels. This covers the VFO as well,
 // since currentChannelData points at the VFO's own channel in that mode.
-#define APRS_CALLING_FREQUENCY  14480000 // 144.800MHz
 static ecoPhase_t rxPowerSavingState = ECOPHASE_POWERSAVE_INACTIVE;
 static ticksTimer_t ecoPhaseTimer = { 0, 0 };
 volatile static int powerSavingLevel = 1;
@@ -130,11 +133,18 @@ void rxPowerSavingTick(uiEvent_t *ev, bool hasSignal)
 	{
 		if (USB_DeviceIsResetting() || isCompressingAMBE || hasSignal || trxTransmissionEnabled || trxIsTransmitting ||
 				(menuSystemGetCurrentMenuNumber() == UI_TX_SCREEN) || (menuSystemGetCurrentMenuNumber() == UI_CPS) ||
+				(menuSystemGetCurrentMenuNumber() == UI_CLOSE_CALL) ||
+				aprsToolIsAway() || // SSTV, the digipeater
+				(menuSystemGetCurrentMenuNumber() == UI_DMR_FINDER) || // a call could start while the receiver is off
 				(uiDataGlobal.Scan.active && uiDataGlobal.Scan.scanType == SCAN_TYPE_NORMAL_STEP) || ev->hasEvent ||
 				// A recording being played back goes out through the C6000, which eco
 				// powers down: after its wait long recordings broke up into noise and
 				// beeps until a key press (ev->hasEvent) woke everything up again.
-				voiceRecorderIsPlaying())
+				voiceRecorderIsPlaying() ||
+				// The P25 mode's receiver must stay on: eco powers the C6000 down, and DMR's wake-up is not P25's
+				digModeEngineIsOn() ||
+				uiAbIsRunning() || // A/B listening changes frequency all the time
+				aprsMessageIsWaiting()) // the answer is a packet, and would land while the receiver is off
 		{
 			if (rxPowerSavingState != ECOPHASE_POWERSAVE_INACTIVE)
 			{
@@ -159,7 +169,7 @@ void rxPowerSavingTick(uiEvent_t *ev, bool hasSignal)
 		{
 			if (ticksTimerHasExpired(&ecoPhaseTimer) &&
 					((powerSavingLevel > 0) && (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_NO_ECO) == 0)) &&
-					((currentChannelData == NULL) || (currentChannelData->rxFreq != APRS_CALLING_FREQUENCY)) &&
+					(aprsChannelIsPackets() == false) &&
 					(melody_play == NULL) && (voicePromptsIsPlaying() == false)
 #if defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
 					&& (voxIsEnabled() == false)
@@ -202,5 +212,47 @@ void rxPowerSavingTick(uiEvent_t *ev, bool hasSignal)
 				}
 			}
 		}
+	}
+}
+
+// TA8BMO: nothing is heard, sent or decoded. The processor may only rest then: its current, on and off a thousand times a
+// second, must not get into the sound
+static bool isQuiet(bool hasSignal)
+{
+	return ((powerSavingLevel > 0) && (hasSignal == false) && (getAudioAmpStatus() == 0) &&
+			(trxTransmissionEnabled == false) && (trxIsTransmitting == false) && (menuSystemGetCurrentMenuNumber() != UI_TX_SCREEN) &&
+			((trxGetMode() != RADIO_MODE_DIGITAL) || (slotState == DMR_STATE_IDLE)) && (settingsUsbMode == USB_MODE_CPS) &&
+			(digModeEngineIsOn() == false) && (aprsToolIsAway() == false) && (aprsChannelIsPackets() == false) &&
+			(voiceRecorderIsPlaying() == false) && (melody_play == NULL) && (voicePromptsIsPlaying() == false) && (voxIsEnabled() == false));
+}
+
+static bool taskHasNothingToDo(TaskHandle_t handle)
+{
+	eTaskState state = eTaskGetState(handle);
+
+	return ((state == eBlocked) || (state == eSuspended));
+}
+
+// The main task's wait for its next millisecond. It was spent going round; now the processor sleeps until an interrupt
+void rxPowerSavingWait(uint32_t startTime, bool hasSignal)
+{
+	bool quiet = isQuiet(hasSignal);
+
+	while (ticksGetMillis() < (startTime + 1U))
+	{
+		if (quiet)
+		{
+			// Interrupts held off, so that none comes between the look and the sleep: a waiting one ends the sleep, and is served
+			// as soon as they are on again
+			__disable_irq();
+			if ((ticksGetMillis() < (startTime + 1U)) && taskHasNothingToDo(hrc6000Task.Handle) && taskHasNothingToDo(beepTask.Handle))
+			{
+				__DSB();
+				__WFI();
+			}
+			__enable_irq();
+			__ISB();
+		}
+		vTaskDelay(0);
 	}
 }

@@ -16,6 +16,10 @@
  * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden. This includes, without limitation,
  *    incorporation in a commercial product or incorporation into a product or project which allows commercial use.
  *
+ * 5. The conditions of LICENSE-TA8BMO.txt also apply (SPDX-License-Identifier: LicenseRef-TA8BMO-1.0). Among them: every firmware with
+ *    this code, or a part of it, shows "Based on TA8BMO All Mode - github.com/TA8BMO/OpenGD77-TA8BMO" on its Credits screen, and
+ *    the source code of changed versions is published under the same license.
+ *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
  * HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
@@ -64,10 +68,12 @@
 // It was my squelch, left at 90%. Check that before you blame the recorder :)
 // ---------------------------------------------------------------------------
 #include <string.h>
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include "main.h"
 #include "functions/voiceRecorder.h"
+#include "functions/modeArena.h"
 #include "functions/callLog.h"
 #include "functions/codeplug.h"
 #include "functions/sound.h"
@@ -80,8 +86,14 @@
 #include "hardware/SPI_Flash.h"
 #include "hardware/radioHardwareInterface.h"
 #include "interfaces/i2s.h"
+#include "functions/aprs.h"
 #include "user_interface/uiGlobals.h"
 #include "user_interface/uiUtilities.h"
+#if defined(LINK_EDITION)
+#include "functions/link.h"
+
+static void vrCleanReset(void); // the audio cleaning before AMBE, further down
+#endif
 
 #define VR_SECTOR_SIZE        4096U
 #define VR_SECTORS            ((int)((VOICE_RECORDER_FLASH_END - VOICE_RECORDER_FLASH_START) / VR_SECTOR_SIZE))
@@ -101,7 +113,6 @@
 #define VR_ERASE_GAP_MS       100
 #define VR_LIST_MAX           96
 #define VR_LATE_CALLER_MS     3000        // a DTMF code is only logged 2s after it ends
-#define VR_APRS_FREQ          14480000U   // 144.800MHz: packets, not speech
 #define VR_START_DELAY_MS     3000        // let the boot finish - the DMR ID database is read then
 #define VR_WS_PROBE_MS        6
 
@@ -140,9 +151,23 @@ typedef struct
 
 __attribute__((section(".ccmram"))) static vrEntry_t vrList[VR_LIST_MAX];
 __attribute__((section(".ccmram"))) static vrEntry_t vrPlayEntry;
-__attribute__((section(".ccmram"))) static int16_t vrPcm[VR_PCM_FRAMES][WAV_BUFFER_SIZE];
-__attribute__((section(".ccmram"))) static uint8_t vrPend[VR_PEND_FRAMES * VR_FRAME_BYTES];
-__attribute__((section(".ccmram"))) static uint8_t vrPage[VR_PAGE_SIZE];
+// A recording's work buffers - the PCM queue from the interrupt, the encoded frames not yet in the flash and the page
+// being filled - are in the mode arena (modeArena.h, RAM plan stage 3), held from vrStartRecording() to the end of
+// vrStopRecording(); nothing else uses them. The arena is not cleared and holds the last owner's leftovers: each is
+// written before it is read (vrPcm by the interrupt, vrPend by vrRecordTick, vrPage by vrBeginSector).
+typedef struct
+{
+	int16_t pcm[VR_PCM_FRAMES][WAV_BUFFER_SIZE];
+	uint8_t pend[VR_PEND_FRAMES * VR_FRAME_BYTES];
+	uint8_t page[VR_PAGE_SIZE];
+} vrWork_t;
+
+_Static_assert(sizeof(vrWork_t) <= MODE_ARENA_SIZE, "the recorder's buffers no longer fit the mode arena");
+
+#define vrWork (*(vrWork_t *)(void *)modeArenaMem)
+#define vrPcm  (vrWork.pcm)
+#define vrPend (vrWork.pend)
+#define vrPage (vrWork.page)
 __attribute__((section(".ccmram"))) static uint8_t vrPatch[VR_PAGE_SIZE];
 __attribute__((section(".ccmram"))) static char vrRecCaller[17];
 __attribute__((section(".ccmram"))) static char vrRecName[17];
@@ -213,6 +238,28 @@ static bool vrUsbIsLive(void)
 	return vrUsbLive;
 }
 
+// Is the computer on the USB perhaps the CPS, which may be using the flash? Then the recorder
+// neither writes, erases nor plays. The TA8BMO Link bridge is a computer on the USB too, but not
+// the CPS (it holds the port while the link is up): with it the radio records calls as usual, and
+// a recording played back is heard on the phone. Asked again before every flash write, so a CPS
+// plugged in after the link has gone is kept clear of as before.
+static bool vrCpsMayBeOnUsb(void)
+{
+#if defined(LINK_EDITION)
+	if (linkActive)
+	{
+		return false;
+	}
+#endif
+	return vrUsbIsLive();
+}
+
+// The SSTV gallery (sstvGallery.c) has the flash below the recordings, and keeps clear of the CPS in the same way
+bool voiceRecorderCpsMayBeOnUsb(void)
+{
+	return vrCpsMayBeOnUsb();
+}
+
 static bool vrFlashIsRightSize(void)
 {
 	return ((flashChipPartNumber == 0x4018U) || (flashChipPartNumber == 0x7018U)); // 128Mbit, 16MB
@@ -222,7 +269,7 @@ static bool vrFlashIsRightSize(void)
 // DMR ID database at any time.
 static bool vrSpaceIsOurs(void)
 {
-	return (vrFlashIsRightSize() && (dmrIDDatabaseEndAddress() <= VOICE_RECORDER_FLASH_START) && (vrUsbIsLive() == false));
+	return (vrFlashIsRightSize() && (dmrIDDatabaseEndAddress() <= VOICE_RECORDER_FLASH_START) && (vrCpsMayBeOnUsb() == false));
 }
 
 static uint32_t vrSectorAddr(int s)
@@ -677,6 +724,11 @@ static bool vrWriter(int keep)
 
 static void vrStartRecording(void)
 {
+	if (modeArenaAcquire(MODE_ARENA_RECORDER) == false)
+	{
+		return; // the P25 / YSF mode is still giving it back: the next pass tries again
+	}
+
 	vrPcmRd = vrPcmWr;
 	vrPendHead = 0;
 	vrPendCount = 0;
@@ -700,6 +752,7 @@ static void vrStartRecording(void)
 	}
 
 	codecInitInternalBuffers(); // a fresh encoder for each recording
+	vrCleanReset();
 
 	vrRecording = true; // the interrupt starts handing blocks over from here
 }
@@ -757,6 +810,110 @@ static void vrStopRecording(void)
 	vrLastRecEndMs = ticksGetMillis();
 
 	codecInitInternalBuffers(); // leave the encoder fresh, as DMR expects to find it
+
+	modeArenaRelease(MODE_ARENA_RECORDER); // the interrupt stopped handing blocks over above; the APRS decoder may have it
+}
+
+// The P25 / YSF mode wants the arena straight after a move from FM, before the main loop has closed the recording
+void voiceRecorderYieldArena(void)
+{
+	if (vrRecording)
+	{
+		vrStopRecording();
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Cleaning the audio before AMBE (TA8BMO). The encoder is made for a clean
+// microphone; FM audio brought the sub-audio tone, the hiss and whatever level
+// the station had, and the recordings came out robotic. So: a 4th order
+// high-pass at 340 Hz (88.5 Hz CTCSS -47 dB, 254 Hz -11 dB), a 2nd order
+// low-pass at 3 kHz, then a slow level control that brings speech to one
+// level without pumping up the noise between words. All in the flash after
+// the codec, as the space below it is full.
+// ---------------------------------------------------------------------------
+#define VR_HI __attribute__((section(".hiconst.vr"), noinline))
+#define VR_CLEAN_STAGES   3
+#define VR_AGC_TARGET     3000.0f // RMS the encoder gets speech at
+#define VR_AGC_NOISE      100.0f  // below this RMS a block is a pause: the gain is left as it is
+#define VR_AGC_MAX        6.0f
+#define VR_AGC_MIN        0.25f
+#define VR_AGC_PEAK       30000.0f
+
+static const float VR_CLEAN_COEF[VR_CLEAN_STAGES][5] __attribute__((section(".hiconst.vrc"))) =
+{
+	// b0, b1, b2, a1, a2 (fs 8 kHz)
+	{ 0.789750f, -1.579499f, 0.789750f, -1.551003f, 0.607995f }, // high-pass 340 Hz, Q 0.54
+	{ 0.892188f, -1.784376f, 0.892188f, -1.752185f, 0.816568f }, // high-pass 340 Hz, Q 1.31
+	{ 0.569034f,  1.138068f, 0.569034f,  0.942806f, 0.333329f }  // low-pass 3 kHz, Q 0.71
+};
+static float vrCleanZ[VR_CLEAN_STAGES][2];
+static float vrAgcGain = 1.0f;
+
+VR_HI static void vrCleanReset(void)
+{
+	memset(vrCleanZ, 0, sizeof(vrCleanZ));
+	vrAgcGain = 1.0f;
+}
+
+// One 20ms block, 160 samples, in place
+VR_HI static void vrCleanBlock(int16_t *pcm)
+{
+	const int n = WAV_BUFFER_SIZE; // the 160 samples voiceRecorderAudioBlock() put there (80 from each half)
+	float sum = 0.0f;
+	float peak = 0.0f;
+
+	for (int i = 0; i < n; i++)
+	{
+		float x = (float) pcm[i];
+
+		for (int st = 0; st < VR_CLEAN_STAGES; st++)
+		{
+			const float *c = VR_CLEAN_COEF[st];
+			float y = (c[0] * x) + vrCleanZ[st][0];
+
+			vrCleanZ[st][0] = (c[1] * x) - (c[3] * y) + vrCleanZ[st][1];
+			vrCleanZ[st][1] = (c[2] * x) - (c[4] * y);
+			x = y;
+		}
+		x = ((x > 32000.0f) ? 32000.0f : ((x < -32000.0f) ? -32000.0f : x));
+		pcm[i] = (int16_t) x; // filtered; the level is set in the second pass
+		sum += (x * x);
+		if (x > peak)
+		{
+			peak = x;
+		}
+		else if (-x > peak)
+		{
+			peak = -x;
+		}
+	}
+
+	float rms = sqrtf(sum / (float) n);
+
+	if (rms > VR_AGC_NOISE)
+	{
+		float want = VR_AGC_TARGET / rms;
+
+		want = ((want > VR_AGC_MAX) ? VR_AGC_MAX : ((want < VR_AGC_MIN) ? VR_AGC_MIN : want));
+		// Down quickly (a loud station), up slowly (no pumping)
+		vrAgcGain += ((want - vrAgcGain) * ((want < vrAgcGain) ? 0.5f : 0.05f));
+	}
+
+	float g = vrAgcGain;
+
+	if ((peak * g) > VR_AGC_PEAK)
+	{
+		g = (VR_AGC_PEAK / peak); // this block only: never clipped
+	}
+
+	for (int i = 0; i < n; i++)
+	{
+		float y = (float) pcm[i] * g;
+
+		y = ((y > 32000.0f) ? 32000.0f : ((y < -32000.0f) ? -32000.0f : y));
+		pcm[i] = (int16_t) y;
+	}
 }
 
 static void vrRecordTick(void)
@@ -769,6 +926,7 @@ static void vrRecordTick(void)
 	{
 		if (vrPendCount < VR_PEND_FRAMES)
 		{
+			vrCleanBlock(vrPcm[vrPcmRd % VR_PCM_FRAMES]);
 			codecEncodeBlockFromPCM(vrPendSlot(vrPendCount), (const uint8_t *) vrPcm[vrPcmRd % VR_PCM_FRAMES]);
 			vrPendCount++;
 			vrRecFrames++;
@@ -857,7 +1015,7 @@ static uint32_t vrFrameAddr(int firstSector, uint32_t k)
 bool voiceRecorderPlay(int index)
 {
 	if ((vrStatus != VOICE_RECORDER_STATUS_OK) || (index < 0) || (index >= vrListCount) || vrRecording || vrPlaying || vrSignal ||
-			(trxGetMode() != RADIO_MODE_ANALOG) || trxTransmissionEnabled || trxIsTransmitting || voicePromptsIsPlaying() || vrUsbIsLive())
+			(trxGetMode() != RADIO_MODE_ANALOG) || trxTransmissionEnabled || trxIsTransmitting || voicePromptsIsPlaying() || vrCpsMayBeOnUsb())
 	{
 		return false;
 	}
@@ -973,13 +1131,13 @@ void voiceRecorderTick(bool hasSignal)
 	}
 
 	vrSignal = hasSignal;
-	usb = vrUsbIsLive();
+	usb = vrCpsMayBeOnUsb();
 
 	if (vrPlaying)
 	{
 		// A live transmission comes first: the playback stops and that is heard,
 		// and recorded, instead.
-		if (hasSignal || trxTransmissionEnabled || trxIsTransmitting || (trxGetMode() != RADIO_MODE_ANALOG) || usb)
+		if (hasSignal || trxTransmissionEnabled || trxIsTransmitting || (trxGetMode() != RADIO_MODE_ANALOG) || vrCpsMayBeOnUsb())
 		{
 			voiceRecorderStop();
 		}
@@ -992,7 +1150,7 @@ void voiceRecorderTick(bool hasSignal)
 
 	canRecord = (voiceRecorderGetEnabled() && (usb == false) && (trxGetMode() == RADIO_MODE_ANALOG) &&
 			(trxTransmissionEnabled == false) && (trxIsTransmitting == false) && (voicePromptsIsPlaying() == false) &&
-			(currentChannelData != NULL) && (currentChannelData->rxFreq != VR_APRS_FREQ));
+			(currentChannelData != NULL) && (aprsChannelIsPackets() == false));
 
 	if (vrRecording)
 	{

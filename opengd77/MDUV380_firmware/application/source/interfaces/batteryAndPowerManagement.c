@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2021-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -26,6 +27,7 @@
  *
  */
 
+#include "user_interface/uiAbMode.h"
 #include "main.h"
 #include "usb_device.h"
 #include "interfaces/batteryAndPowerManagement.h"
@@ -41,6 +43,11 @@
 #include "hardware/radioHardwareInterface.h"
 #include "interfaces/gps.h"
 #include "interfaces/settingsStorage.h"
+#include "functions/batteryTime.h"
+#include "functions/morseDecode.h"
+#if defined(LINK_EDITION)
+#include "functions/link.h"
+#endif
 
 //#define DEBUG_HARDWARE_SCREEN 1
 
@@ -144,7 +151,7 @@ void batteryChecking(uiEvent_t *ev)
 #if defined(PLATFORM_GD77S)
 			(trxTransmissionEnabled == false) &&
 #else
-			(menuSystemGetCurrentMenuNumber() != UI_TX_SCREEN) &&
+			(menuSystemGetCurrentMenuNumber() != UI_TX_SCREEN) && (trxTransmissionEnabled == false) && // the beep would go on the air, or into the picture being sent
 #endif
 			batIsLow &&
 			ticksTimerHasExpired(&lowBatteryBeepTimer))
@@ -266,6 +273,7 @@ void batteryUpdate(void)
 			if (batteryVoltageCallbackTick >= BATTERY_VOLTAGE_CALLBACK_TICK_RELOAD)
 			{
 				menuRadioInfosPushBackVoltage(averageBatteryVoltage);
+				batteryTimeSample((int) (averageBatteryVoltage * 10.0f), getBatteryPercentage(), trxTransmissionEnabled, ticksGetMillis());
 				batteryVoltageCallbackTick = 0;
 			}
 		}
@@ -287,6 +295,8 @@ void powerDown(bool doNotSavePowerOffState)
 	}
 
 	uiChannelModeSaveSquelch();
+	uiAbSave();
+	morseDecodeSave();
 	settingsSaveSettings(true);
 	codeplugSaveLastUsedChannelInZone();
 
@@ -417,6 +427,9 @@ void die(bool usbMonitoring, bool maintainRTC, bool forceSuspend, bool safeBoot)
 
 		while(true)
 		{
+#if defined(LINK_EDITION)
+			linkWatchdogFeed(); // switched off but still on USB: no restart
+#endif
 			tick_com_request();
 			vTaskDelay((0 / portTICK_PERIOD_MS));
 
@@ -459,13 +472,13 @@ void die(bool usbMonitoring, bool maintainRTC, bool forceSuspend, bool safeBoot)
 #if defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701)
 					if (rotaryData.Direction != 0)
 					{
-						rotDir = ((rotaryData.Direction == 1) ? '+' : '-');
+						rotDir = ((rotaryData.Direction > 0) ? '+' : '-');
 
 						nonVolatileSettings.displayBacklightPercentage[DAY] += ((rotaryData.Direction > 0) ?
 								(nonVolatileSettings.displayBacklightPercentage[DAY] >= 10 ? 10 : 1)
 								:
 								(nonVolatileSettings.displayBacklightPercentage[DAY] >= 20 ? -10 : -1));
-						nonVolatileSettings.displayBacklightPercentage[DAY] = CLAMP(nonVolatileSettings.displayBacklightPercentage[DAY], 0, 100);
+						nonVolatileSettings.displayBacklightPercentage[DAY] = CLAMP(nonVolatileSettings.displayBacklightPercentage[DAY], BACKLIGHT_MIN_KNOB_VALUE, 100);
 						gpioSetDisplayBacklightIntensityPercentage(nonVolatileSettings.displayBacklightPercentage[DAY]);
 						rotaryData.Direction = 0;
 					}
@@ -552,6 +565,9 @@ void die(bool usbMonitoring, bool maintainRTC, bool forceSuspend, bool safeBoot)
 
 		while(true)
 		{
+#if defined(LINK_EDITION)
+			linkWatchdogFeed(); // suspended: no restart
+#endif
 			batteryUpdate();
 
 #if !defined(PLATFORM_GD77S)
@@ -705,7 +721,7 @@ void wakeFromSleep(void)
 #endif
 
 #if defined(HAS_GPS)
-	if (nonVolatileSettings.gps >= GPS_MODE_OFF)
+	if (nonVolatileSettings.gps > GPS_MODE_OFF)
 	{
 		gpsOn();
 #if defined(LOG_GPS_DATA)
@@ -757,6 +773,9 @@ void powerOffFinalStage(bool maintainRTC, bool forceSuspend)
 		nonVolatileSettings.dmrCcTsFilter = monitorModeData.savedDMRCcTsFilter;
 		nonVolatileSettings.dmrDestinationFilter = monitorModeData.savedDMRDestinationFilter;
 	}
+	// The same for the two finders: switched off on their screens the radio came back with the filters off
+	uiDmrFinderRestoreFilters();
+	uiCloseCallRestoreFilters();
 
 	// If user was in a private call when they turned the radio off we need to restore the last Tg prior to stating the Private call.
 	// to the nonVolatile Setting overrideTG, otherwise when the radio is turned on again it be in PC mode to that station.
@@ -775,6 +794,8 @@ void powerOffFinalStage(bool maintainRTC, bool forceSuspend)
 
 	m = ticksGetMillis();
 	uiChannelModeSaveSquelch();
+	uiAbSave();
+	morseDecodeSave();
 	settingsSaveSettings(true);
 
 	// Give it a bit of time before pulling the plug as DM-1801 EEPROM looks slower
@@ -815,9 +836,11 @@ void apoTick(bool eventFromOperator)
 		//   - when user has set a Satellite alarm
 		//   - when transmissing, while in hotspot mode or while using the CPS
 		//   - on RF activity
+		//   - while SSTV or the digipeater has the radio
 		if (eventFromOperator ||
 				uiDataGlobal.Scan.active ||
 				((currentMenu == UI_TX_SCREEN) || (currentMenu == UI_HOTSPOT_MODE) || (currentMenu == UI_CPS)) ||
+				aprsToolIsAway() || // waiting for a picture (SSTV), or the digipeater: left alone for hours
 				(uiDataGlobal.SatelliteAndAlarmData.alarmType != ALARM_TYPE_NONE))
 		{
 			if (uiNotificationIsVisible() && (uiNotificationGetId() == NOTIFICATION_ID_USER_APO))

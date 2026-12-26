@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -46,11 +47,20 @@ extern uint16_t initialIntervalsInSecs[];
 static void updateScreen(bool isFirstRun);
 static void handleEvent(uiEvent_t *ev);
 static void applySettings(void);
+static aprsBeaconingSettings_t aprsSettingsAtEntry; // to tell whether something was changed
 static void exitCallback(void *data);
 
 // See https://thewakesileave.wordpress.com/2017/06/14/rediscovering-the-smartbeaconing-parameters/
 #define SMART_BEACONING_PRESETS_MAX  7U
-static const char *sbPresetsStr[] = { "Default", "Car", "e-Bike", "Bike", "Walking", "Sailing", "APRSdroid" };
+static const char *sbPresetsStr[] = {
+	LANG7C("Varsay\223lan", "Default", "Predet.", "\xCE\xE1\xFB\xF7\xED\xFB\xE9", "Standard", "D\xE9""faut", "Padr\xE3o", "Domy\215lne", "Predefinito"),
+	LANG7C("Araba", "Car", "Coche", "\xC0\xE2\xF2\xEE", "Auto", "Voiture", "Carro", "Samoch\363d", "Auto"),
+	LANG7C("E-bisiklet", "e-Bike", "Bici electr.", "\xDD\xEB. \xE2\xE5\xEB\xEE", "E-Bike", "V\xE9lo \xE9lectr.", "Bicicleta el.", "e-Rower", "e-Bike"),
+	LANG7C("Bisiklet", "Bike", "Bicicleta", "\xC2\xE5\xEB\xEE", "Fahrrad", "V\xE9lo", "Bicicleta", "Rower", "Bici"),
+	LANG7C("Y\374r\374y\374\226", "Walking", "A pie", "\xCF\xE5\xF8\xEA\xEE\xEC", "Zu Fuss", "\xC0 pied", "A p\xE9", "Pieszo", "A piedi"),
+	LANG7C("Yelken", "Sailing", "Navegacion", "\xCF\xE0\xF0\xF3\xF1", "Segeln", "Navigation", "Vela", "\221egluga", "Vela"),
+	"APRSdroid"
+};
 static aprsSmartBeaconingSettings_t smartPresets[SMART_BEACONING_PRESETS_MAX] =
 {
 		{ // default
@@ -137,6 +147,8 @@ enum
 	OPTIONS_MENU_APRS_TURN_ANGLE,
 	OPTIONS_MENU_APRS_TURN_SLOPE,
 	OPTIONS_MENU_APRS_TURN_TIME,
+	OPTIONS_MENU_APRS_SILENT_RX,
+	OPTIONS_MENU_APRS_POPUP,
 	NUM_APRS_MENU_ITEMS
 };
 
@@ -167,6 +179,7 @@ menuStatus_t menuAPRSOptions(uiEvent_t *ev, bool isFirstRun)
 		{
 			// Store original APRS settings, used on cancel event.
 			aprsBeaconingGetSettings(&aprsSettingsCopy);
+			memcpy(&aprsSettingsAtEntry, &aprsSettingsCopy, sizeof(aprsSettingsAtEntry));
 		}
 
 		voicePromptsInit();
@@ -195,13 +208,14 @@ menuStatus_t menuAPRSOptions(uiEvent_t *ev, bool isFirstRun)
 static void updateScreen(bool isFirstRun)
 {
 	int mNum = 0;
-	char buf[SCREEN_LINE_BUFFER_SIZE];
+	char buf[SCREEN_LINE_BUFFER_SIZE * 2]; // label and value
 	const char *leftSide = NULL; // initialise to please the compiler
 	const char *rightSideConst = NULL; // initialise to please the compiler
 	char rightSideVar[SCREEN_LINE_BUFFER_SIZE];
 	voicePrompt_t rightSideUnitsPrompt;
 	const char *rightSideUnitsStr;
 
+	menuPageSetChanged(memcmp(&aprsSettingsAtEntry, &aprsSettingsCopy, sizeof(aprsSettingsAtEntry)) != 0);
 	displayClearBuf();
 	bool settingOption = uiQuickKeysShowChoices(buf, SCREEN_LINE_BUFFER_SIZE, currentLanguage->aprs_options);
 
@@ -228,6 +242,20 @@ static void updateScreen(bool isFirstRun)
 
 			switch (mNum)
 			{
+				case OPTIONS_MENU_APRS_SILENT_RX:
+					leftSide = LANG7("Sessiz RX", "Silent RX", "RX mudo", "\xD2\xE8\xF5\xE8\xE9 RX", "RX stumm", "RX muet", "RX mudo", "Cichy RX", "RX muto");
+					rightSideConst = aprsSettingsCopy.silentRx ? currentLanguage->on : currentLanguage->off;
+					break;
+
+				case OPTIONS_MENU_APRS_POPUP:
+					{
+						const char *popups[] = { currentLanguage->off, LANG7("5 sn", "5 s", "5 s", "5 \361", "5 s", "5 s", "5 s", "5 s", "5 s"), LANG7("10 sn", "10 s", "10 s", "10 \361", "10 s", "10 s", "10 s", "10 s", "10 s"),
+								LANG7("Tu\226a dek", "Until key", "Con tecla", "\304\356 \352\355\356\357\352\350", "Bis Taste", "Touche", "At\351 tecla", "Do klawisza", "Al tasto") };
+						leftSide = LANG7("Pencere", "Pop-up", "Ventana", "\316\352\355\356", "Fenster", "Fen\352tre", "Janela", "Okno", "Finestra");
+						rightSideConst = popups[aprsSettingsCopy.popup & 0x3];
+					}
+					break;
+
 				case OPTIONS_MENU_APRS_MODE:
 					{
 						const char *aprsModes[] = { currentLanguage->off, currentLanguage->manual, currentLanguage->ptt, currentLanguage->Auto, currentLanguage->aprs_smart };
@@ -341,7 +369,7 @@ static void updateScreen(bool isFirstRun)
 					break;
 			}
 
-			snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
+			snprintf(buf, sizeof(buf), "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
 
 			if (i == 0)
 			{
@@ -354,7 +382,10 @@ static void updateScreen(bool isFirstRun)
 
 				if (!wasPlaying || (menuDataGlobal.newOptionSelected || (menuDataGlobal.menuOptionsTimeout > 0)))
 				{
-					voicePromptsAppendLanguageString(leftSide);
+					if ((mNum == OPTIONS_MENU_APRS_SILENT_RX) || (mNum == OPTIONS_MENU_APRS_POPUP))
+						voicePromptsAppendString(leftSide);
+					else
+						voicePromptsAppendLanguageString(leftSide);
 				}
 
 				if ((rightSideVar[0] != 0) || ((rightSideVar[0] == 0) && (rightSideConst == NULL)))
@@ -507,6 +538,17 @@ static void handleEvent(uiEvent_t *ev)
 			menuDataGlobal.newOptionSelected = false;
 			switch (menuDataGlobal.currentItemIndex)
 			{
+				case OPTIONS_MENU_APRS_SILENT_RX:
+					aprsSettingsCopy.silentRx = true;
+					break;
+
+				case OPTIONS_MENU_APRS_POPUP:
+					if (aprsSettingsCopy.popup < APRS_POPUP_KEY)
+					{
+						aprsSettingsCopy.popup++;
+					}
+					break;
+
 				case OPTIONS_MENU_APRS_MODE:
 					if (aprsSettingsCopy.mode < APRS_BEACONING_MODE_SMART_BEACONING)
 					{
@@ -586,6 +628,17 @@ static void handleEvent(uiEvent_t *ev)
 			menuDataGlobal.newOptionSelected = false;
 			switch (menuDataGlobal.currentItemIndex)
 			{
+				case OPTIONS_MENU_APRS_SILENT_RX:
+					aprsSettingsCopy.silentRx = false;
+					break;
+
+				case OPTIONS_MENU_APRS_POPUP:
+					if (aprsSettingsCopy.popup > APRS_POPUP_OFF)
+					{
+						aprsSettingsCopy.popup--;
+					}
+					break;
+
 				case OPTIONS_MENU_APRS_MODE:
 					if (aprsSettingsCopy.mode > APRS_BEACONING_MODE_OFF)
 					{

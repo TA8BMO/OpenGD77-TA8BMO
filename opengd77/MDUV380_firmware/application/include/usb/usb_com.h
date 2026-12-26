@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  *
@@ -52,6 +53,7 @@ extern volatile int comRecvMMDVMIndexIn;
 extern volatile int comRecvMMDVMIndexOut;
 extern volatile int comRecvMMDVMFrameCount;
 extern volatile int com_request;
+void cpsAbandoned(void); // uiCPS.c: the computer went away in the middle of it
 extern volatile uint8_t com_requestbuffer[COM_REQUESTBUFFER_SIZE];
 
 #if defined(PLATFORM_MD9600) || defined(PLATFORM_MDUV380)  || defined(PLATFORM_MD380) || defined(PLATFORM_RT84_DM1701)

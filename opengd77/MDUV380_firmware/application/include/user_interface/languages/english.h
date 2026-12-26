@@ -1,6 +1,7 @@
 /* -*- coding: windows-1252-unix; -*- */
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -195,7 +196,7 @@ const stringsTable_t englishLanguage =
 .pwr					= "Pwr",
 .user_power				= "User Power",
 .temperature				= "Temperature", // MaxLen: 16 (with ':' + .celcius or .fahrenheit)
-.celcius				= "�C",
+.celcius				= "\xB0""C",
 .seconds				= "seconds",
 .radio_info				= "Radio info",
 .temperature_calibration		= "Temp Cal",
@@ -326,6 +327,34 @@ const stringsTable_t englishLanguage =
 .userManual				= "User Manual", // MaxLen 16
 .channelZone			= "Radio Setup", // MaxLen 16
 .fiveToneContacts		= "5T Contacts", // MaxLen 16
+.p25Test				= "P25 Test", // MaxLen 16
+.digitalModes			= "Digital Modes", // MaxLen 16
+.abListen				= "A/B Listening", // MaxLen 16
+.grpChannel = "Channels/Zones",
+.grpTools = "Tools",
+.grpAprs = "APRS",
+.grpGps = "GPS & Clock",
+.grpSound = "Sound",
+.grpDisplay = "Display",
+.grpRadio = "Radio",
+.grpSystem = "System",
+.logBook = "APRS/Calls/Morse",
+.toolFiveTone = "5-Tone Call",
+.toolDmrFinder = "DMR Finder",
+.toolMorse = "Morse",
+.toolFoxHunt = "Fox Hunt",
+.keyShortcuts = "Key shortcuts", // menu, string 295
+.aprsAuto = "Automatic APRS", // menu, string 296
+.help = "Help", // main menu, string 297
+.toolSstv = "SSTV", // menu, string 298
+.netReminder = "Net reminder", // menu, string 299
+.scanPriority = "Priority scan", // menu, string 300
+.aprsInbox = "Message box", // menu, string 301
+.aprsDigi = "Digipeater", // menu, string 302
+.repeaters = "Near repeaters", // menu, string 303
+.dmrAes = "DMR AES", // menu, string 304
+.wiresx = "Wires-X", // menu, string 305
+.dmrSms = "DMR SMS", // menu, string 306
 };
 /********************************************************************
  *

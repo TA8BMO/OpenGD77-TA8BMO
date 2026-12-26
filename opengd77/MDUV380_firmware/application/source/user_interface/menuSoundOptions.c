@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -59,6 +60,47 @@ static void exitCallback(void *data);
 
 static menuStatus_t menuSoundExitCode = MENU_STATUS_SUCCESS;
 
+// All Mode: while P25, YSF, NXDN, M17 or D-STAR is on, the DMR mic gain item is that mode's own (digModes.c)
+#if __has_include("functions/p25RxTest.h")
+#include "functions/p25RxTest.h"
+#include "functions/digModes.h"
+static uint32_t micKind;          // digModeKind_t at the menu's start; 0: DMR
+static uint8_t micKindOriginal;   // what the record held then, put back when the menu is left without saving
+static char micLabel[SCREEN_LINE_BUFFER_SIZE];
+
+static void micKindStart(void)
+{
+	micKind = (p25ModeIsOn() ? (uint32_t) digModeKind() : 0u);
+	micKindOriginal = digModesMicGainStored(micKind);
+}
+
+// The DMR item's own text with the mode's name in place of "DMR"
+static const char *micKindLabel(void)
+{
+	static const char *const NAMES[] = { "DMR", "P25", "YSF", "NXDN", "M17", "DSTAR" };
+	const char *text = currentLanguage->dmr_mic_gain;
+	const char *at = strstr(text, "DMR");
+
+	if (at == NULL)
+	{
+		snprintf(micLabel, sizeof(micLabel), "%s %s", NAMES[micKind], text);
+	}
+	else
+	{
+		snprintf(micLabel, sizeof(micLabel), "%.*s%s%s", (int) (at - text), text, NAMES[micKind], (at + 3));
+	}
+	return micLabel;
+}
+#else
+static const uint32_t micKind = 0u;
+#define DIGM_MIC_DSTAR 5u
+static const uint8_t micKindOriginal = 0u;
+static void micKindStart(void) {}
+static const char *micKindLabel(void) { return NULL; }
+static uint8_t digModesMicGain(uint32_t kind) { (void) kind; return 0u; }
+static void digModesSetMicGain(uint32_t kind, uint32_t gain) { (void) kind; (void) gain; }
+#endif
+
 enum
 {
 	OPTIONS_MENU_TIMEOUT_BEEP = 0,
@@ -91,6 +133,7 @@ menuStatus_t menuSoundOptions(uiEvent_t *ev, bool isFirstRun)
 		{
 			// Store original settings, used on cancel event.
 			memcpy(&originalNonVolatileSettings, &nonVolatileSettings, sizeof(settingsStruct_t));
+			micKindStart();
 		}
 
 		voicePromptsInit();
@@ -120,13 +163,16 @@ menuStatus_t menuSoundOptions(uiEvent_t *ev, bool isFirstRun)
 static void updateScreen(bool isFirstRun)
 {
 	int mNum = 0;
-	char buf[SCREEN_LINE_BUFFER_SIZE];
+	char buf[SCREEN_LINE_BUFFER_SIZE * 2]; // label and value
 	const char *leftSide = NULL;// initialise to please the compiler
 	const char *rightSideConst = NULL;// initialise to please the compiler
 	char rightSideVar[SCREEN_LINE_BUFFER_SIZE];
 	voicePrompt_t rightSideUnitsPrompt;
 	const char *rightSideUnitsStr;
 
+#if __has_include("functions/p25RxTest.h")
+	menuPageSetChanged(digModesMicGainStored(micKind) != micKindOriginal);
+#endif
 	displayClearBuf();
 	bool settingOption = uiQuickKeysShowChoices(buf, SCREEN_LINE_BUFFER_SIZE, currentLanguage->sound_options);
 
@@ -181,7 +227,7 @@ static void updateScreen(bool isFirstRun)
 					}
 					else
 					{
-						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%ddB", (2 - nonVolatileSettings.beepVolumeDivider) * 3);
+						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%ddB", (2 - nonVolatileSettings.beepVolumeDivider) * 6) /* a step is a shift: 6 dB */;
 						soundBeepVolumeDivider = nonVolatileSettings.beepVolumeDivider;
 					}
 
@@ -223,9 +269,17 @@ static void updateScreen(bool isFirstRun)
 						rightSideConst = beepRXTalker[((nonVolatileSettings.beepOptions & BEEP_RX_TALKER_BEGIN) >> 4)];
 					}
 					break;
-				case OPTIONS_MIC_GAIN_DMR: // DMR Mic gain
-					leftSide = currentLanguage->dmr_mic_gain;
-					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%ddB", (nonVolatileSettings.micGainDMR - SETTINGS_DMR_MIC_ZERO) * 3);
+				case OPTIONS_MIC_GAIN_DMR: // DMR Mic gain, or the All Mode mode's own
+					if (micKind != 0u)
+					{
+						leftSide = micKindLabel();
+						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%ddB", (digModesMicGain(micKind) - SETTINGS_DMR_MIC_ZERO) * ((micKind == DIGM_MIC_DSTAR) ? 1 : 3));
+					}
+					else
+					{
+						leftSide = currentLanguage->dmr_mic_gain;
+						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%ddB", (nonVolatileSettings.micGainDMR - SETTINGS_DMR_MIC_ZERO) * 3);
+					}
 					break;
 				case OPTIONS_MIC_GAIN_FM: // FM Mic gain
 					leftSide = currentLanguage->fm_mic_gain;
@@ -279,7 +333,7 @@ static void updateScreen(bool isFirstRun)
 #endif
 			}
 
-			snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
+			snprintf(buf, sizeof(buf), "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
 
 			if (i == 0)
 			{
@@ -292,7 +346,14 @@ static void updateScreen(bool isFirstRun)
 
 				if (!wasPlaying || (menuDataGlobal.newOptionSelected || (menuDataGlobal.menuOptionsTimeout > 0)))
 				{
-					voicePromptsAppendLanguageString(leftSide);
+					if ((micKind != 0u) && (mNum == OPTIONS_MIC_GAIN_DMR))
+					{
+						voicePromptsAppendString((char *) leftSide); // not a language string: spelt out
+					}
+					else
+					{
+						voicePromptsAppendLanguageString(leftSide);
+					}
 				}
 
 				if ((rightSideVar[0] != 0) || ((rightSideVar[0] == 0) && (rightSideConst == NULL)))
@@ -494,7 +555,14 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 				case OPTIONS_MIC_GAIN_DMR: // DMR Mic gain
-					if (nonVolatileSettings.micGainDMR < 15)
+					if (micKind != 0u)
+					{
+						if (digModesMicGain(micKind) < 15)
+						{
+							digModesSetMicGain(micKind, (digModesMicGain(micKind) + 1u)); // used at the next transmission
+						}
+					}
+					else if (nonVolatileSettings.micGainDMR < 15)
 					{
 						settingsIncrement(nonVolatileSettings.micGainDMR, 1);
 						HRC6000SetMicGainDMR(nonVolatileSettings.micGainDMR);
@@ -612,7 +680,14 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 				case OPTIONS_MIC_GAIN_DMR: // DMR Mic gain
-					if (nonVolatileSettings.micGainDMR > 0)
+					if (micKind != 0u)
+					{
+						if (digModesMicGain(micKind) > 0)
+						{
+							digModesSetMicGain(micKind, (digModesMicGain(micKind) - 1u));
+						}
+					}
+					else if (nonVolatileSettings.micGainDMR > 0)
 					{
 						settingsDecrement(nonVolatileSettings.micGainDMR, 1);
 						HRC6000SetMicGainDMR(nonVolatileSettings.micGainDMR);
@@ -699,6 +774,10 @@ static void applySettings(void)
 {
 	// All parameters has already been applied
 	settingsSaveIfNeeded(true);
+#if __has_include("functions/p25RxTest.h")
+	(void) digModesSave(); // a mode's mic gain alone leaves the settings clean: written here
+	micKindOriginal = digModesMicGainStored(micKind);
+#endif
 	resetOriginalSettingsData();
 }
 
@@ -712,7 +791,11 @@ static void exitCallback(void *data)
 		HRC6000SetMicGainDMR(nonVolatileSettings.micGainDMR);
 		trxSetMicGainFM(nonVolatileSettings.micGainFM);
 		voxSetParameters(nonVolatileSettings.voxThreshold, nonVolatileSettings.voxTailUnits);
+		digModesSetMicGain(micKind, micKindOriginal); // the mode's mic gain as it was too
 		settingsSaveIfNeeded(true);
+#if __has_include("functions/p25RxTest.h")
+		(void) digModesSave();
+#endif
 		resetOriginalSettingsData();
 	}
 }

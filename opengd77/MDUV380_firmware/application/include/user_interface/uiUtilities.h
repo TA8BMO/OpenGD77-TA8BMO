@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -203,6 +204,10 @@ bool dmrIDLookup(uint32_t targetId, dmrIdDataStruct_t *foundRecord);
 bool contactIDLookup(uint32_t id, uint32_t calltype, char *buffer);
 void uiUtilityRenderQSOData(void);
 void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning);
+int uiUtilityGpsState(void);
+bool uiUtilityGpsStateChanged(void);
+void uiUtilityDrawGpsIcon(int16_t cx, int16_t cy);
+void uiUtilityDrawAprsIcon(int16_t x, int16_t y);
 void uiUtilityRedrawHeaderOnly(bool isVFODualWatchScanning, bool isVFOSweepScanning);
 bool uiUtilityNewScreen(void); // the colour channel screen (TA8BMO), unless the classic one is chosen
 uint16_t uiUtilityScreenColour(uint32_t onDark, uint32_t onLight);
@@ -245,6 +250,7 @@ void acceptPrivateCall(uint32_t id, int timeslot);
 bool rebuildVoicePromptOnExtraLongSK1(uiEvent_t *ev);
 bool repeatVoicePromptOnSK1(uiEvent_t *ev);
 bool handleMonitorMode(uiEvent_t *ev);
+void monitorModeRestore(void);                         // only while monitorModeData.isEnabled
 void uiUtilityDisplayInformation(const char *str, displayInformation_t line, int8_t yOverride);
 void uiUtilityRenderQSODataAndUpdateScreen(void);
 
@@ -283,6 +289,8 @@ double latLongFixed24ToDouble(uint32_t fixedVal);
 uint32_t latLongDoubleToFixed24(double value);
 
 double distanceToLocation(double latitude, double longitude);
+int uiChannelFreeIndex(void);                            // uiDmrFinder.c: 0, no channel is left
+int uiChannelStoreNew(struct_codeplugChannel_t *c);      // uiDmrFinder.c: its number, 0 when it could not be written
 
 void uiSetUTCDateTimeInSecs(time_t_custom UTCdateTimeInSecs);
 
@@ -333,6 +341,12 @@ int sunriset(int year, int month, int day, double lon, double lat, double altit,
 void daytimeThemeChangeUpdate(bool startup);
 void daytimeThemeApply(DayTime_t daytime);
 void daytimeThemeTick(void);
+void daytimeThemeBoot(void);
+void uiUtilityTellEncryptedCall(void);
+// The call being heard is encrypted: UI_LOCK_SILENT, nothing of it is played; UI_LOCK_OPEN, it is, with one of our AES keys
+typedef enum { UI_LOCK_NONE = 0, UI_LOCK_SILENT, UI_LOCK_OPEN } uiLock_t;
+uiLock_t uiUtilityRxLock(void);
+bool uiUtilityDrawLockIcon(int16_t x, int16_t y);     // 7x8: amber or green. false: none is due, nothing drawn
 void uiChannelModeOrVFOModeThemeDaytimeChange(bool toggle, bool isChannelMode);
 #else
 #define uiChannelModeOrVFOModeThemeDaytimeChange(x, y) do { } while(0)

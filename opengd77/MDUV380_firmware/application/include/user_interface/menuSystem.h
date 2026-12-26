@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -182,9 +183,11 @@ void uiVFOModeStopScanning(void);
 bool uiVFOModeIsScanning(void);
 bool uiVFOModeDualWatchIsScanning(void);
 bool uiVFOModeSweepScanning(bool includePaused);
+bool uiCloseCallIsSweeping(void); // near signal finder is stepping the receiver (uiVFOMode.c)
 void uiVFOSweepScanModePause(bool pause, bool forceDigitalOnPause);
 bool uiVFOModeFrequencyScanningIsActiveAndEnabled(uint32_t *lowFreq, uint32_t *highFreq);
 void uiChannelModeStopScanning(void);
+bool uiChannelModeScanIsLooking(void); // away from a talk for a moment, at the priority channel
 bool uiChannelModeIsScanning(void);
 void uiChannelInitializeCurrentZone(void);
 
@@ -242,6 +245,10 @@ void menuSatelliteScreenClearPredictions(bool reloadKeps);
 bool menuSatelliteIsDisplayingHeader(void);
 void menuSatelliteTxScreen(uint32_t txTimeSecs);
 void menuSatelliteSetFullReload(void);
+// For a screen that follows a satellite on its own (SSTV). Find: its number, or -1 when its orbit is not in the codeplug, -2 when
+// this radio's place or the time is not known. Shift: to be added to the frequency, 10 Hz units, as it is now
+int menuSatelliteFind(const char *name);
+void menuSatelliteShift(int satellite, uint32_t freq, int32_t *shift, int *elevation, int *orbitDays);
 void menuSystemMenuIncrement(int32_t *O, int32_t M);
 void menuSystemMenuDecrement(int32_t *O, int32_t M);
 
@@ -314,6 +321,7 @@ enum MENU_SCREENS
 #if !defined(PLATFORM_GD77S)
 	MENU_APRS,
 #endif
+	MENU_DIGITAL_MODES, // All Mode: P25, C4FM, NXDN and M17 settings (menuDigitalModes.c)
 	// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 	UI_MESSAGE_BOX,
 	UI_HOTSPOT_MODE,
@@ -353,8 +361,49 @@ enum MENU_SCREENS
 	UI_USER_MANUAL,
 	UI_CHANNEL_ZONE, // after MENU_GAMES on purpose: PTT is blocked while it writes the codeplug
 	UI_DMR_FINDER,   // after MENU_GAMES on purpose: no TX while the DMR filters are off
+	UI_P25_TEST,     // after MENU_GAMES on purpose: no TX while the C6000 is set up for P25 receive
+	UI_CLOSE_CALL,   // after MENU_GAMES on purpose: the near signal finder must never transmit
+	UI_AB_OPTIONS,   // A/B listening settings (uiAbMode.c)
+	UI_KEY_SHORTCUTS, // what SK1, SK2 and Red do (uiKeyShortcuts.c)
+	UI_APRS_AUTO,    // automatic APRS (uiAprsAuto.c)
+	UI_HELP,         // the introduction and the help (uiHelp.c)
+	UI_QUICK_PANEL,  // GPS, APRS, power, scan, A/B and key lock in one place (uiHelp.c)
+	UI_BATTERY,      // battery warning and time left (uiDaily.c)
+	UI_NET_REMINDER, // net reminder (uiDaily.c)
+	UI_SCAN_PRIORITY, // priority channel of the scan (uiScanPriority.c)
+	UI_DMR_AES,      // the keys of DMR AES (uiDmrAes.c)
+	UI_WIRESX,       // C4FM: the rooms of a node (uiWiresx.c)
+	UI_REPEATERS,    // the repeaters nearby (uiRepeaters.c)
+	UI_APRS_INBOX,   // the APRS messages kept (uiAprsInbox.c)
+	UI_APRS_DIGI_SET, // the digipeater's settings (uiAprsDigi.c)
+	UI_APRS_DIGI,    // the APRS digipeater; after MENU_GAMES on purpose: no TX of the user's on its frequency
+	UI_SSTV,         // SSTV pictures (uiSstv.c); after MENU_GAMES on purpose: no TX on its frequency
+	UI_DMR_SMS,      // the DMR text messages kept, one to write, and one that has just come (uiDmrSms.c)
+	UI_DMR_SMS_WRITE,
+	UI_DMR_SMS_NEW,  // over the channel's screen: PTT works as there
+	UI_APRS_NEW,     // the same for an APRS station just heard (uiTxScreen.c)
+	// The main menu groups (TA8BMO menu layout): lists of the screens above. After
+	// MENU_GAMES, but PTT works in them like in the main menu (MENU_TX_BLOCKED)
+	MENU_GROUP_CHANNEL,
+	MENU_GROUP_LOGS,
+	MENU_GROUP_TOOLS,
+	MENU_GROUP_APRS,
+	MENU_GROUP_GPS,
+	MENU_GROUP_DISPLAY,
+	MENU_GROUP_RADIO,
+	MENU_GROUP_SYSTEM,
 	NUM_MENU_ENTRIES
 };
+
+#define MENU_IS_GROUP(m)    (((m) >= MENU_GROUP_CHANNEL) && ((m) <= MENU_GROUP_SYSTEM))
+// No TX from the screens from MENU_GAMES on, except the menu groups, and none on the frequency of the fox
+#define MENU_TX_BLOCKED(m)  (((m) == UI_FOX_HUNT) || (((m) >= MENU_GAMES) && (MENU_IS_GROUP(m) == false) && ((m) != UI_HELP) && ((m) != UI_QUICK_PANEL) && ((m) != UI_DMR_SMS_NEW) && ((m) != UI_APRS_NEW)))
+
+// The settings pages: whether something was changed since the page was opened. The pages with an edit copy of their own
+// say so before they draw; the ones that change nonVolatileSettings are compared with the copy made when they were opened.
+void menuPageSetChanged(bool changed);
+bool menuPageIsChanged(void);
+void menuPageTellDropped(int menu); // "Not saved"
 
 
 // QuickMenus
@@ -389,6 +438,8 @@ enum VFO_SCREEN_QUICK_MENU_ITEMS
 	VFO_SCREEN_QUICK_MENU_TONE_SCAN,
 	VFO_SCREEN_QUICK_MENU_DUAL_SCAN,
 	VFO_SCREEN_QUICK_MENU_FREQ_BIND_MODE,
+	VFO_SCREEN_QUICK_MENU_CLOSE_CALL, // near signal finder (last, so no saved QuickKey moves)
+	VFO_SCREEN_QUICK_MENU_DIGITAL_MONITOR, // retain all existing quickkey IDs
 	NUM_VFO_SCREEN_QUICK_MENU_ITEMS
 };
 
@@ -450,11 +501,13 @@ enum
 	RADIO_INFOS_BATTERY_GRAPH,
 	NUM_RADIO_INFOS_MENU_ITEMS,
 	RADIO_INFOS_UP_TIME,
-	RADIO_INFOS_TIME_ALARM
+	RADIO_INFOS_TIME_ALARM,
+	RADIO_INFOS_MEMORY // TA8BMO: after the battery graph (down arrow); last, so no value above moves (quick keys keep them)
 };
 
 extern menuDataGlobal_t 		menuDataGlobal;
 extern const menuItemsList_t 	menuDataMainMenu;
+const char *menuSystemGroupTitle(int menu);
 extern const menuItemsList_t 	menuDataContact;
 extern const menuItemsList_t 	menuDataOptions;
 extern bool lockscreenIsRearming;
@@ -472,6 +525,7 @@ menuStatus_t menuRadioInfos(uiEvent_t *event, bool isFirstRun);
 
 menuStatus_t menuFirmwareInfoScreen(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuNumericalEntry(uiEvent_t *event, bool isFirstRun);
+bool menuNumericalEntryPtt(void); // the PTT on that page: true, it may transmit, to what was typed
 menuStatus_t menuTxScreen(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuSelectiveCall5Tone(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuMorse(uiEvent_t *event, bool isFirstRun);
@@ -485,40 +539,61 @@ menuStatus_t menuAPRSEmail(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuUserManual(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuChannelZone(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuDMRFinder(uiEvent_t *event, bool isFirstRun); // uiChannelMode.c
+void uiDmrFinderRestoreFilters(void); // the DMR filters as they were before the DMR finder, if it is open
+menuStatus_t menuP25Test(uiEvent_t *event, bool isFirstRun); // p25RxTest.c
+menuStatus_t menuCloseCall(uiEvent_t *event, bool isFirstRun); // uiVFOMode.c
+void uiCloseCallRestoreFilters(void); // the same for the near signal finder
 void menuChannelZoneStartDelete(int channelIndex); // opens the delete confirmation for this channel
 const char *menuChannelZoneDeleteLabel(void);     // "Kanali Sil" / "Delete Channel"
 menuStatus_t menuMorseTrain(uiEvent_t *event, bool isFirstRun);
 int16_t menuEntryY(int loopOffset); // y of a list row, as menuDisplayEntry() draws it
+bool uiAprsOwnPosition(double *lat, double *lon);                       // uiTxScreen.c: a GPS fix, else the place in the settings
 bool uiAprsDistanceText(double lat, double lon, char *out, size_t len); // uiTxScreen.c: "2450km KD" from here to there
 void uiChannelModeDrawRSSIMeterStrip(void);
 void uiChannelModeDrawRxDecodeMarkers(void);
 
 // The colour screen (TA8BMO), drawn in uiChannelMode.c and shared with the VFO.
 // Rows: the layout is described in uiChannelMode.c.
-#define NS_NAME_Y    15
-#define NS_FREQ_Y    33
-#define NS_INFO_Y    67
-#define NS_CHIPS_Y   77
-#define NS_METER_Y   89
-#define NS_TIMER_Y   84
-#define NS_CALLER_Y  107
-#define NS_FOOT_Y    119
-#define NS_DMR_FREQ_Y   32 // DMR: the frequency, one 8x16 line, so the caller gets the room
-#define NS_DMR_INFO_Y   50 // DMR: zone | other frequency, under it
-#define NS_DMR_TG_Y     60 // DMR: the talkgroup band, 11 high
-#define NS_DMR_CALL_Y   73 // DMR: callsign in 8x16 (or the talk time)
-#define NS_DMR_NAME_Y   90 // DMR: the name, under it
-#define NS_DMR_METER_Y 108 // DMR: the S-meter, one 8 row line
+#define NS_NAME_Y    SCR_SEL(15, 14)
+#define NS_FREQ_Y    SCR_SEL(33, 30)
+#define NS_INFO_Y    SCR_SEL(67, 63)
+#define NS_CHIPS_Y   SCR_SEL(77, 72)
+#define NS_METER_Y   SCR_SEL(89, 83)
+#define NS_TIMER_Y   SCR_SEL(84, 78)
+#define NS_CALLER_Y  SCR_SEL(107, 101)
+#define NS_FOOT_Y    SCR_SEL(119, 112)
+#define NS_DMR_FREQ_Y   SCR_SEL(32, 30) // DMR: the frequency, one 8x16 line, so the caller gets the room
+#define NS_DMR_INFO_Y   SCR_SEL(50, 47) // DMR: zone | other frequency, under it
+#define NS_DMR_TG_Y     SCR_SEL(60, 56) // DMR: the talkgroup band, 11 high
+#define NS_DMR_CALL_Y   SCR_SEL(73, 69) // DMR: callsign in 8x16 (or the talk time)
+#define NS_DMR_NAME_Y   SCR_SEL(90, 85) // DMR: the name, under it
+#define NS_DMR_METER_Y SCR_SEL(108, 102) // DMR: the S-meter, one 8 row line
 bool uiChannelModeNewScreenActive(void);
+bool uiChannelModeSaveTalkgroup(uint32_t tg);
+bool uiChannelModeTgIsCommand(uint32_t tg);
+void uiVFOModeKeepTg(bool keep);            // the VFO's talk group, while the channel screen has nonVolatileSettings.overrideTG; false: forget it
+bool uiChannelModeSaveContact(int index);
+int uiChannelModeNearest(int *distanceX10);
+int uiChannelModeContactForTalkgroup(uint32_t tg, int current); // 0: the contact list is full
+bool uiChannelModeStepDmr(int direction); // the DMR Finder: to the next DMR channel of the zone
+void uiChannelModeTargetIsDefault(void);
+void uiChannelModeTargetChanged(void); // the channel's contact was changed elsewhere
+void uiChannelModeSetTsOwner(int channelNumber); // the timeslot set with the * key belongs to this channel (A/B swaps sides)
 void uiChannelModeSaveSquelch(void); // writes a squelch set with Up/Down that is still waiting to be saved
 int16_t uiChannelModeNsInfoY(void);    // NS_INFO_Y, or NS_DMR_INFO_Y in DMR
 int16_t uiChannelModeNsFreqMidY(void); // the middle of the frequency line, for the VFO's marker
 bool uiVFOModeNewScreenActive(void); // the VFO is in a state the colour screen draws
+bool uiVFOModeIsRangeScan(void); // the VFO in use is set to the range scan, running or not
+void uiVFOModeSideSelected(void); // A/B listening has made the other VFO the one in use
+void uiVFOModeStepText(char *buf, size_t len); // the tuning step: 12.5k
 void uiChannelModeNsPrint(int16_t x, int16_t y, const char *text, ucFont_t font, ucTextAlign_t align, uint32_t onDark, uint32_t onLight);
 int16_t uiChannelModeNsChip(int16_t x, int16_t y, int16_t maxX, const char *text, uint32_t padDark, uint32_t padLight, uint32_t textDark, uint32_t textLight);
 void uiChannelModeNsFrequency(uint32_t freq, uint32_t onDark, uint32_t onLight);
 void uiChannelModeNsLowerHalf(int txTimeSecs); // labels, S-meter and caller, or the talk time; then the footer
 void uiChannelModeNsFooter(void);
+bool uiChannelModeClockText(char *buf, size_t len); // "14:30"; false while the clock is not set
+void uiChannelModeToneText(char *buf, size_t len, char prefix, uint16_t tone);
+int uiChannelModeTypedNumber(void); // the channel number being typed, 0 when none is
 menuStatus_t menuRSSIScreen(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuLastHeard(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuGeneralOptions(uiEvent_t *event, bool isFirstRun);
@@ -527,6 +602,10 @@ menuStatus_t menuDisplayOptions(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuSoundOptions(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuCredits(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuChannelDetails(uiEvent_t *event, bool isFirstRun);
+void menuChannelDetailsApplyMode(void); // the digital mode chosen in Channel Details, once the channel is loaded
+void menuChannelDetailsVfoSetAll(bool on); // the VFO in use: the ALL mode, or DMR without it
+void menuChannelDetailsRememberMode(void); // the mode now on, for the next power-on
+bool menuChannelDetailsRestoreVfoMode(void); // idle: true when the VFO's digital mode had been lost and is on again
 menuStatus_t menuHotspotMode(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuLockScreen(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuContactList(uiEvent_t *event, bool isFirstRun);
@@ -543,6 +622,8 @@ menuStatus_t menuCalibration(uiEvent_t *ev, bool isFirstRun);
 #if !defined(PLATFORM_GD77S)
 menuStatus_t menuAPRSOptions(uiEvent_t *ev, bool isFirstRun);
 #endif
+menuStatus_t menuDigitalModes(uiEvent_t *ev, bool isFirstRun);
+menuStatus_t menuDigitalTarget(uiEvent_t *ev, bool isFirstRun); // the # key in those modes (menuNumericalEntry)
 #if defined(HAS_COLOURS)
 menuStatus_t menuThemeOptions(uiEvent_t *ev, bool isFirstRun);
 menuStatus_t menuThemeItemsBrowser(uiEvent_t *ev, bool isFirstRun);

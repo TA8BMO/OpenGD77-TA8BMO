@@ -16,6 +16,10 @@
  * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden. This includes, without limitation,
  *    incorporation in a commercial product or incorporation into a product or project which allows commercial use.
  *
+ * 5. The conditions of LICENSE-TA8BMO.txt also apply (SPDX-License-Identifier: LicenseRef-TA8BMO-1.0). Among them: every firmware with
+ *    this code, or a part of it, shows "Based on TA8BMO All Mode - github.com/TA8BMO/OpenGD77-TA8BMO" on its Credits screen, and
+ *    the source code of changed versions is published under the same license.
+ *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
  * HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
@@ -80,14 +84,14 @@ static struct
 	uint8_t  carrier;        // last pass had a carrier, for repainting when that changes
 } tf;
 
-#define TF(tr, en, es, ru, de) LANG5((tr), (en), (es), (ru), (de)) // Turkish, English, Spanish, Russian, German
+#define TF(tr, en, es, ru, de, fr, pt, pl, it) LANG7((tr), (en), (es), (ru), (de), (fr), (pt), (pl), (it)) // Turkish, English, Spanish, Russian, German, French, Portuguese
 
-static int tfCandidateCount(void)
+int tfCandidateCount(void)
 {
 	return (TRX_NUM_CTCSS + (2 * TRX_NUM_DCS));
 }
 
-static uint16_t tfCandidate(int i)
+uint16_t tfCandidate(int i)
 {
 	if (i < TRX_NUM_CTCSS)
 	{
@@ -123,7 +127,7 @@ static void tfRepaint(void)
 	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 }
 
-static void tfFormatTone(char *out, size_t len, uint16_t tone)
+void tfFormatTone(char *out, size_t len, uint16_t tone)
 {
 	if (codeplugGetCSSType(tone) == CSS_TYPE_CTCSS)
 	{
@@ -195,6 +199,11 @@ static struct
 static bool tpRunning(void)
 {
 	return ((tp.state == TP_WAIT_CLEAR) || (tp.state == TP_LISTEN));
+}
+
+bool toneFinderIsBusy(void)
+{
+	return (tfSearching() || tpRunning());
 }
 
 static void tpAddFirst(uint16_t tone)
@@ -416,7 +425,7 @@ static void toneProbeTick(void)
 			char message[24];
 
 			tfFormatTone(toneText, sizeof(toneText), tp.tone);
-			snprintf(message, sizeof(message), "%s %s", TF("Giris tonu", "Input tone", "Tono ent.", "\xC2\xF5. \xF2\xEE\xED", "Eing.-Ton"), toneText);
+			snprintf(message, sizeof(message), "%s %s", TF("Giri\226 tonu", "Input tone", "Tono ent.", "\xC2\xF5. \xF2\xEE\xED", "Eing.-Ton", "Ton entr\xE9""e", "Tom entr.", "Ton wej\215cia", "Tono ingr."), toneText);
 			soundSetMelody(MELODY_ACK_BEEP);
 			tpEnd(TONE_PROBE_FOUND, message);
 			return;
@@ -434,7 +443,7 @@ static void toneProbeTick(void)
 		tp.index++;
 		if (tp.index >= TRX_NUM_CTCSS)
 		{
-			tpEnd(TONE_PROBE_NOT_FOUND, TF("Giris tonu yok", "No input tone", "Sin tono ent.", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Eing.-Ton"));
+			tpEnd(TONE_PROBE_NOT_FOUND, TF("Giri\226 tonu yok", "No input tone", "Sin tono ent.", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Eing.-Ton", "Pas de ton", "Sem tom entr.", "Brak tonu wej.", "No tono ingr."));
 			return;
 		}
 		tp.state = TP_WAIT_CLEAR;
@@ -469,19 +478,19 @@ static bool tpGetText(char *buf, size_t len, uint32_t *ageMs, bool *active)
 
 	if (tpRunning() && tp.busy)
 	{
-		snprintf(buf, len, "%s %u/%u", TF("Role mesgul", "Rptr busy", "Rep. ocup.", "Ретр. занят", "Relais belegt"), (unsigned) (tp.index + 1), (unsigned) TRX_NUM_CTCSS);
+		snprintf(buf, len, "%s %u/%u", TF("R\366le me\226gul", "Rptr busy", "Rep. ocup.", "Ретр. занят", "Relais belegt", "Relais occ.", "Repet. ocup.", "Przem. zaj\206ty", "Ripet. occup."), (unsigned) (tp.index + 1), (unsigned) TRX_NUM_CTCSS);
 	}
 	else if (tpRunning())
 	{
-		snprintf(buf, len, "%s %s %u/%u", TF("Giris", "Input", "Entr.", "\xC2\xF5.", "Eing."), toneText, (unsigned) (tp.index + 1), (unsigned) TRX_NUM_CTCSS);
+		snprintf(buf, len, "%s %s %u/%u", TF("Giri\226", "Input", "Entr.", "\xC2\xF5.", "Eing.", "Entr.", "Entr.", "Wej.", "Ingr."), toneText, (unsigned) (tp.index + 1), (unsigned) TRX_NUM_CTCSS);
 	}
 	else if (tp.state == TONE_PROBE_FOUND)
 	{
-		snprintf(buf, len, "%s %s", TF("Giris tonu", "Input tone", "Tono ent.", "\xC2\xF5. \xF2\xEE\xED", "Eing.-Ton"), toneText);
+		snprintf(buf, len, "%s %s", TF("Giri\226 tonu", "Input tone", "Tono ent.", "\xC2\xF5. \xF2\xEE\xED", "Eing.-Ton", "Ton entr\xE9""e", "Tom entr.", "Ton wej\215cia", "Tono ingr."), toneText);
 	}
 	else
 	{
-		snprintf(buf, len, "%s", TF("Giris tonu yok", "No input tone", "Sin tono ent.", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Eing.-Ton"));
+		snprintf(buf, len, "%s", TF("Giri\226 tonu yok", "No input tone", "Sin tono ent.", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Eing.-Ton", "Pas de ton", "Sem tom entr.", "Brak tonu wej.", "No tono ingr."));
 	}
 	return true;
 }
@@ -516,6 +525,18 @@ void toneFinderToggle(void)
 	tf.resultMs = tf.stepStartMs;
 	trxArmRxCSSDetector(tfCandidate(0));
 	tfRepaint();
+}
+
+// Both searches off, whatever is running (the near signal finder takes the receiver).
+void toneFinderStop(void)
+{
+	toneProbeStop();
+	if (tfSearching())
+	{
+		tf.state = TF_OFF;
+		tfRestore();
+		tfRepaint();
+	}
 }
 
 void toneFinderTick(void)
@@ -606,7 +627,7 @@ void toneFinderTick(void)
 			tfRestore();
 
 			tfFormatTone(toneText, sizeof(toneText), candidate);
-			snprintf(message, sizeof(message), TF("Ton %s", "Tone %s", "Tono %s", "\xD2\xEE\xED %s", "Ton %s"), toneText);
+			snprintf(message, sizeof(message), TF("Ton %s", "Tone %s", "Tono %s", "\xD2\xEE\xED %s", "Ton %s", "Ton %s", "Tom %s", "Ton %s", "Tono %s"), toneText);
 			uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2500, message, false);
 			soundSetMelody(MELODY_ACK_BEEP);
 			tfRepaint();
@@ -626,7 +647,7 @@ void toneFinderTick(void)
 		tf.state = TF_NOT_FOUND;
 		tf.resultMs = now;
 		tfRestore();
-		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2500, TF("Ton yok", "No tone", "Sin tono", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Ton"), false);
+		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2500, TF("Ton yok", "No tone", "Sin tono", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Ton", "Sans ton", "Sem tom", "Brak tonu", "No tono"), false);
 		tfRepaint();
 		return;
 	}
@@ -664,11 +685,11 @@ bool toneFinderGetText(char *buf, size_t len, uint32_t *ageMs, bool *active)
 		case TF_CONFIRMING:
 			if (tf.carrier == 0)
 			{
-				snprintf(buf, len, "%s", TF("Ton: sinyal yok", "Tone: no signal", "Tono: sin se\xF1""al", "\xD2\xEE\xED: \xED\xE5\xF2 \xF1\xE8\xE3\xED.", "Ton: kein Signal"));
+				snprintf(buf, len, "%s", TF("Ton: sinyal yok", "Tone: no signal", "Tono: sin se\xF1""al", "\xD2\xEE\xED: \xED\xE5\xF2 \xF1\xE8\xE3\xED.", "Ton: kein Signal", "Ton: sans signal", "Tom: sem sinal", "Ton: brak sygna\210u", "Tono: nessun segn."));
 			}
 			else
 			{
-				snprintf(buf, len, "%s %s %d%%", TF("Ton", "Tone", "Tono", "\xD2\xEE\xED", "Ton"), ((tf.index < TRX_NUM_CTCSS) ? "CTCSS" : "DCS"),
+				snprintf(buf, len, "%s %s %d%%", TF("Ton", "Tone", "Tono", "\xD2\xEE\xED", "Ton", "Ton", "Tom", "Ton", "Tono"), ((tf.index < TRX_NUM_CTCSS) ? "CTCSS" : "DCS"),
 						((tf.index * 100) / tfCandidateCount()));
 			}
 			return true;
@@ -678,12 +699,12 @@ bool toneFinderGetText(char *buf, size_t len, uint32_t *ageMs, bool *active)
 			char toneText[12];
 
 			tfFormatTone(toneText, sizeof(toneText), tf.result);
-			snprintf(buf, len, "%s %s", TF("Ton", "Tone", "Tono", "\xD2\xEE\xED", "Ton"), toneText);
+			snprintf(buf, len, "%s %s", TF("Ton", "Tone", "Tono", "\xD2\xEE\xED", "Ton", "Ton", "Tom", "Ton", "Tono"), toneText);
 		}
 			return true;
 
 		case TF_NOT_FOUND:
-			snprintf(buf, len, "%s", TF("Ton yok", "No tone", "Sin tono", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Ton"));
+			snprintf(buf, len, "%s", TF("Ton yok", "No tone", "Sin tono", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Ton", "Sans ton", "Sem tom", "Brak tonu", "No tono"));
 			return true;
 
 		default:

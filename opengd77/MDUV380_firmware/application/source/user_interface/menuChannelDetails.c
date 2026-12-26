@@ -2,6 +2,7 @@
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Colin Durbridge, G4EML
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -27,19 +28,191 @@
  *
  */
 
+#include "user_interface/uiAbMode.h"
 #include "user_interface/uiGlobals.h"
 #include "functions/trx.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
 #include "functions/toneFinder.h"
+#include "functions/p25RxTest.h"
+#include "functions/digModes.h"
+#include "functions/dmrAes.h"
+#include "user_interface/uiModern.h"
 
+// Mode (TA8BMO): all the modes SK2+* steps through, not only FM and DMR.
+// Channel memory and Web CPS share the same mode tag. VFO uses the running mode.
+enum { DETAILS_MODE_FM = 0, DETAILS_MODE_DMR, DETAILS_MODE_P25, DETAILS_MODE_C4FM, DETAILS_MODE_NXDN, DETAILS_MODE_M17, DETAILS_MODE_DSTAR, DETAILS_MODE_ALL, DETAILS_MODE_NUM };
+#define DETAILS_IS_DMR ((detailsMode == DETAILS_MODE_DMR) || (detailsMode == DETAILS_MODE_ALL)) // ALL keeps DMR's settings
+static const char * const DETAILS_MODE_NAMES[DETAILS_MODE_NUM] __attribute__((section(".hiconst.cdm"))) = { "FM", "DMR", "P25", "YSF", "NXDN", "M17", "D-STAR", "ALL" };
+static int detailsMode = DETAILS_MODE_FM;
+static uint8_t detailsAesAtEntry = 0;
+static uint8_t detailsAes = 0; // the DMR key's place (dmrAes.c), on its own: the mode can be changed before or after it
+static int detailsModePending = -1;
+static int detailsModeAtEntry;
+static struct_codeplugChannel_t tmpChannel; // defined further down
+
+UM_CODE __attribute__((noinline)) static int detailsModeRunning(void)
+{
+	if (digModeIsAll(currentChannelData))
+	{
+		return DETAILS_MODE_ALL;
+	}
+	if (p25ModeIsOn() == false)
+	{
+		return ((currentChannelData->chMode == RADIO_MODE_ANALOG) ? DETAILS_MODE_FM : DETAILS_MODE_DMR);
+	}
+	if (c4fmModeIsOn())
+	{
+		return DETAILS_MODE_C4FM;
+	}
+	if (nxdnModeIsOn())
+	{
+		return DETAILS_MODE_NXDN;
+	}
+	if (m17ModeIsOn())
+	{
+		return DETAILS_MODE_M17;
+	}
+	if (dstarModeIsOn())
+	{
+		return DETAILS_MODE_DSTAR;
+	}
+	return DETAILS_MODE_P25;
+}
+
+UM_CODE __attribute__((noinline)) static void detailsModeStep(int inc)
+{
+	int m = detailsMode + inc;
+
+	if ((m < 0) || (m >= DETAILS_MODE_NUM))
+	{
+		return;
+	}
+	if ((detailsMode == DETAILS_MODE_FM) && (m != DETAILS_MODE_FM))
+	{
+		codeplugChannelSetFlag(&tmpChannel, CHANNEL_FLAG_BW_25K, 0);// clear 25kHz bit, as for DMR
+	}
+	detailsMode = m;
+	tmpChannel.chMode = ((m == DETAILS_MODE_FM) ? RADIO_MODE_ANALOG : RADIO_MODE_DIGITAL);
+}
+
+// The VFO in use: on the VFO screen, or as side B of the channel screen.
+UM_CODE __attribute__((noinline)) static bool detailsOnVfo(void)
+{
+	return (uiDataGlobal.currentSelectedChannelNumber == CH_DETAILS_VFO_CHANNEL);
+}
+
+UM_CODE __attribute__((noinline)) static void detailsVfoKeepMode(int m)
+{
+	uint8_t mode = ((m >= DETAILS_MODE_P25) ? (uint8_t) m : 0);
+
+	if ((digModeIsAll(currentChannelData) ? DETAILS_MODE_ALL : digModeVfoMode(currentChannelData)) != mode)
+	{
+		digModeVfoSetMode(currentChannelData, mode);
+		settingsSetVFODirty();
+		uiAbVfoStore();
+	}
+}
+
+// The VFO's ALL mark, with SK2+*: on, or off again
+UM_CODE __attribute__((noinline)) void menuChannelDetailsVfoSetAll(bool on)
+{
+	p25ModeStop();
+	detailsVfoKeepMode(on ? DETAILS_MODE_ALL : DETAILS_MODE_DMR);
+}
+
+UM_CODE __attribute__((noinline)) void menuChannelDetailsRememberMode(void)
+{
+	if (detailsOnVfo())
+	{
+		detailsVfoKeepMode(detailsModeRunning());
+	}
+}
+
+// The channel or VFO screen has loaded its channel: the digital mode that goes with it. A channel's own was started by
+// the channel loader; a VFO has the one it was left in, and not what the other VFO or the channel before it was using.
+UM_CODE __attribute__((noinline)) void menuChannelDetailsApplyMode(void)
+{
+	int m = detailsModePending; // chosen in Channel Details just now, else -1
+	int want = 0;
+	bool on = false;
+
+	detailsModePending = -1;
+	if (codeplugChannelDigitalMode(currentChannelData) != 0)
+	{
+		return; // The channel loader has already started the saved mode.
+	}
+	if (detailsOnVfo())
+	{
+		if (m >= 0)
+		{
+			detailsVfoKeepMode(m);
+		}
+		else if ((digModesBootMode() != 0) && (currentChannelData->chMode == RADIO_MODE_DIGITAL))
+		{
+			detailsVfoKeepMode(digModesBootMode()); // up to the first v2.0.1 there was one mode for both VFOs
+		}
+		digModesSetBootMode(0);
+		want = digModeVfoMode(currentChannelData);
+	}
+	if (p25ModeIsOn())
+	{
+		if (detailsModeRunning() == want)
+		{
+			return;
+		}
+		if (trxGetMode() == RADIO_MODE_DIGITAL) // on FM it ends by itself
+		{
+			p25ModeStop();
+		}
+	}
+	if ((want < DETAILS_MODE_P25) || (trxGetMode() != RADIO_MODE_DIGITAL))
+	{
+		return;
+	}
+	switch (want)
+	{
+		case DETAILS_MODE_P25:   on = p25ModeStart();   break;
+		case DETAILS_MODE_C4FM:  on = c4fmModeStart();  break;
+		case DETAILS_MODE_NXDN:  on = nxdnModeStart();  break;
+		case DETAILS_MODE_M17:   on = m17ModeStart();   break;
+		default:                 on = dstarModeStart(); break;
+	}
+	if (on)
+	{
+		lastHeardClearLastID();
+	}
+	else if (m >= 0)
+	{
+		soundSetMelody(MELODY_ERROR_BEEP); // stays on DMR
+	}
+}
+
+// Called while nothing happens: the monitor, the spectrum, a DTMF call or a busy decoder can leave the VFO on DMR. The
+// channel screen does the same for a channel with a mode of its own.
+UM_CODE __attribute__((noinline)) bool menuChannelDetailsRestoreVfoMode(void)
+{
+	static uint32_t lastTry = 0;
+
+	if ((detailsOnVfo() == false) || p25ModeIsOn() || uiAbIsRunning() || uiDataGlobal.Scan.active || uiDataGlobal.Scan.toneActive || monitorModeData.isEnabled ||
+			uiDataGlobal.DTMFContactList.isKeying || trxTransmissionEnabled || trxIsTransmitting || (settingsUsbMode == USB_MODE_HOTSPOT) ||
+			(trxGetMode() != RADIO_MODE_DIGITAL) || (digModeVfoMode(currentChannelData) == 0) || ((ticksGetMillis() - lastTry) < 750U))
+	{
+		return false;
+	}
+	lastTry = ticksGetMillis();
+	menuChannelDetailsApplyMode();
+	return p25ModeIsOn();
+}
+
+static void detailsTargetText(const char **left, char *buf, size_t len);
 static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate);
 static void updateCursor(bool moved);
 static void handleEvent(uiEvent_t *ev);
 static void cssDecrementFromEvent(uiEvent_t *ev, uint16_t *tone, uint8_t *index, CodeplugCSSTypes_t *type);
 static void cssIncrementFromEvent(uiEvent_t *ev, uint16_t *tone, uint8_t *index, CodeplugCSSTypes_t *type);
-static void saveChanges(uiEvent_t *ev);
+static bool saveChanges(uiEvent_t *ev);
 static void resetChannelData(void);
 static void applyShiftOffset(bool increase);
 static void exitCallback(void *data);
@@ -66,26 +239,11 @@ static int8_t shiftOffsetIndex = 0; // Beware, could be negative;
 static menuStatus_t menuChannelDetailsExitCode = MENU_STATUS_SUCCESS;
 
 // 5-Tone ANI on-radio editing state (ASELSAN-style direct 5-digit keypad entry).
-// Digits are edited in this buffer and only written to tmpChannel on save, so
+// Digits are edited in this buffer and only written to tmpChannel when complete, so
 // leading zeros are preserved and a cancel keeps the previous value.
 static bool    fiveToneEditActive = false;
 static uint8_t fiveToneEditDigits[5] = { 0, 0, 0, 0, 0 };
 static uint8_t fiveToneEditCursor = 0;
-
-// Persist the edited 5-Tone code + mode from tmpChannel into the live channel AND
-// to flash, so the setting takes effect immediately for TX and survives a power
-// cycle (stored per-channel). VFO has no flash slot, so it is only made live.
-static void fiveTonePersist(void)
-{
-	uint8_t d[5];
-	aniTxMode_t m = codeplugChannelGetFiveTone(&tmpChannel, d);
-
-	codeplugChannelSetFiveTone(currentChannelData, d, m); // active immediately for TX
-	if (uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL)
-	{
-		codeplugChannelSaveDataForIndex(uiDataGlobal.currentSelectedChannelNumber, currentChannelData); // permanent
-	}
-}
 
 enum
 {
@@ -119,8 +277,148 @@ enum
 	CH_DETAILS_DMR_FORCE_DMO,
 	CH_DETAILS_TONE_PROBE, // after the others, so their QuickKey numbers are unchanged
 	CH_DETAILS_DELETE, // last, so the QuickKey numbers of the items above are unchanged
+	CH_DETAILS_AES, // shown only when the radio has a key, or the channel asks for one
 	NUM_CH_DETAILS_ITEMS
-};// The last item in the list is used so that we automatically get a total number of items in the list
+};
+
+UM_CODE __attribute__((noinline)) static int detailsCount(void)
+{
+	return ((dmrAesHasKeys() || (detailsAes != 0u) || (detailsAesAtEntry != 0u)) ? NUM_CH_DETAILS_ITEMS : CH_DETAILS_AES);
+}
+
+// The channel's key: none, or the next one there is
+UM_CODE __attribute__((noinline)) static void detailsAesStep(int inc)
+{
+	int slot = detailsAes;
+
+	if (DETAILS_IS_DMR == false)
+	{
+		return;
+	}
+	do
+	{
+		slot += inc;
+	} while ((slot > 0) && (slot <= (int) DMRAES_SLOTS) && (dmrAesSlots()[slot - 1].id == 0u));
+	if ((slot >= 0) && (slot <= (int) DMRAES_SLOTS))
+	{
+		detailsAes = (uint8_t) slot;
+	}
+}
+// The last item in the list is used so that we automatically get a total number of items in the list
+
+// The TG row (CH_DETAILS_CONTACT): what the channel transmits to when it is chosen. In DMR a contact, whose number can
+// be typed; on a channel with a mode of its own that mode's target, as Web CPS has it.
+static char targetDigits[9];           // being typed; empty: not typing
+
+static bool detailsTargetIsOwn(void)
+{
+	return ((detailsMode >= DETAILS_MODE_P25) && (codeplugChannelDigitalMode(&tmpChannel) == detailsMode));
+}
+
+static uint32_t detailsTargetMax(void)
+{
+	switch (detailsMode)
+	{
+		case DETAILS_MODE_DMR:
+		case DETAILS_MODE_ALL:   return MAX_TG_OR_PC_VALUE;
+		case DETAILS_MODE_C4FM:  return DIGM_DGID_MAX;
+		case DETAILS_MODE_DSTAR: return DIGM_DST_NUM_MAX;
+		default:                 return DIGM_TG_MAX;
+	}
+}
+
+static bool detailsTargetCanType(void)
+{
+	return (DETAILS_IS_DMR || (detailsTargetIsOwn() && (detailsMode != DETAILS_MODE_M17)));
+}
+
+static void detailsTargetStep(int inc)
+{
+	if (detailsMode == DETAILS_MODE_M17)
+	{
+		tmpChannel.encrypt = (uint8_t) ((tmpChannel.encrypt + m17DstCount() + inc) % m17DstCount());
+	}
+	else if ((inc > 0) ? (tmpChannel.VFOoffsetFreq < detailsTargetMax()) : (tmpChannel.VFOoffsetFreq > 0))
+	{
+		tmpChannel.VFOoffsetFreq += inc;
+	}
+}
+
+// The digits typed become the target. False: not a number for this mode, or no room for a new contact
+static bool detailsTargetTake(void)
+{
+	uint32_t v = strtoul(targetDigits, NULL, 10);
+
+	targetDigits[0] = 0;
+	if (v > detailsTargetMax())
+	{
+		return false;
+	}
+	if (DETAILS_IS_DMR == false)
+	{
+		tmpChannel.VFOoffsetFreq = (uint16_t) v;
+		return true;
+	}
+	int contact = ((v == 0U) ? 0 : uiChannelModeContactForTalkgroup(v, tmpChannel.contact));
+
+	if ((v != 0U) && (contact < 1))
+	{
+		return false;
+	}
+	tmpChannel.contact = (uint16_t) contact;
+	return true;
+}
+
+// Typing on the TG row. True: the event was for it
+static bool detailsTargetEvent(uiEvent_t *ev)
+{
+	size_t n = strlen(targetDigits);
+	int key;
+
+	if ((menuDataGlobal.currentItemIndex != CH_DETAILS_CONTACT) || (detailsTargetCanType() == false) || ((ev->events & KEY_EVENT) == 0) ||
+			(menuDataGlobal.menuOptionsSetQuickkey != 0) || (menuDataGlobal.menuOptionsTimeout > 0) || BUTTONCHECK_DOWN(ev, BUTTON_SK2))
+	{
+		return false;
+	}
+	key = menuGetKeypadKeyValue(ev, true);
+	if ((key >= 0) && (key <= 9))
+	{
+		if (n < (sizeof(targetDigits) - 1U))
+		{
+			targetDigits[n] = (char) ('0' + key);
+			targetDigits[n + 1U] = 0;
+		}
+	}
+	else if (n == 0U)
+	{
+		return false;
+	}
+	else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+	{
+		if (detailsTargetTake() == false)
+		{
+			menuChannelDetailsExitCode |= MENU_STATUS_ERROR;
+		}
+	}
+	else if (KEYCHECK_SHORTUP(ev->keys, KEY_LEFT)
+#if defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
+			|| KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_DECREMENT)
+#endif
+	)
+	{
+		targetDigits[n - 1U] = 0;
+	}
+	else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
+	{
+		targetDigits[0] = 0;
+	}
+	else
+	{
+		return true; // nothing else until Green or Red
+	}
+	updateScreen(false, true);
+	return true;
+}
 
 menuStatus_t menuChannelDetails(uiEvent_t *ev, bool isFirstRun)
 {
@@ -128,15 +426,20 @@ menuStatus_t menuChannelDetails(uiEvent_t *ev, bool isFirstRun)
 	{
 		menuDataGlobal.menuOptionsSetQuickkey = 0;
 		menuDataGlobal.menuOptionsTimeout = 0;
-		menuDataGlobal.numItems = NUM_CH_DETAILS_ITEMS;
+		menuDataGlobal.numItems = NUM_CH_DETAILS_ITEMS; // detailsCount(), when the channel is there
 		uiDataGlobal.FreqEnter.index = 0;
 		nameInError = false;
 		shiftOffsetIndex = 0;
 		fiveToneEditActive = false;
+		targetDigits[0] = 0;
 
 		if (memcmp(tmpChannel.name, CHANNEL_UNSET, 5) == 0) // Check if the channel was already loaded (TX Screen was triggered within this menu)
 		{
 			memcpy(&tmpChannel, currentChannelData, CHANNEL_DATA_STRUCT_SIZE);
+			uint8_t savedMode = codeplugChannelDigitalMode(currentChannelData);
+			detailsMode = (savedMode != 0) ? savedMode : detailsModeRunning();
+			detailsModeAtEntry = detailsMode;
+			detailsAes = detailsAesAtEntry = dmrAesStoredSlot(currentChannelData, uiDataGlobal.currentSelectedChannelNumber);
 		}
 
 		freqEnterReset();
@@ -197,6 +500,71 @@ menuStatus_t menuChannelDetails(uiEvent_t *ev, bool isFirstRun)
 	return menuChannelDetailsExitCode;
 }
 
+static void detailsTargetText(const char **left, char *buf, size_t len)
+{
+	struct_codeplugContact_t c;
+	char name[17];
+
+	*left = "TG";
+	if (detailsMode == DETAILS_MODE_FM)
+	{
+		snprintf(buf, len, "%s", currentLanguage->n_a);
+	}
+	else if (targetDigits[0] != 0)
+	{
+		snprintf(buf, len, "%s_", targetDigits);
+	}
+	else if (DETAILS_IS_DMR)
+	{
+		if ((tmpChannel.contact == 0) || (codeplugContactGetDataForIndex(tmpChannel.contact, &c) == false))
+		{
+			snprintf(buf, len, "%s", currentLanguage->none);
+			return;
+		}
+		if (c.callType == CONTACT_CALLTYPE_PC)
+		{
+			*left = "PC";
+		}
+		codeplugUtilConvertBufToString(c.name, name, 16);
+		// A contact named after its number (one made here, "TG 286") does not say it twice
+		snprintf(buf, len, "%u", (unsigned) c.tgNumber);
+		if ((strncmp(name, "TG ", 3) != 0) || (strcmp((name + 3), buf) != 0))
+		{
+			size_t n = strlen(buf);
+
+			snprintf((buf + n), (len - n), " %s", name);
+		}
+	}
+	else if (detailsTargetIsOwn() == false)
+	{
+		snprintf(buf, len, "%s", LANG7("# tu\226u", "# key", "tecla #", "\352\353\340\342. #", "#-Taste", "touche #", "tecla #", "klaw. #", "tasto #")); // the mode was chosen just now, or a VFO: the # key's
+	}
+	else if (detailsMode == DETAILS_MODE_M17)
+	{
+		*left = LANG7("Hedef", "Dest", "Dest.", "\326\345\353\374", "Ziel", "Dest", "Dest", "Cel", "Dest");
+		snprintf(buf, len, "%s", m17DstText(tmpChannel.encrypt % m17DstCount()));
+	}
+	else if (detailsMode == DETAILS_MODE_DSTAR)
+	{
+		*left = "Refl.";
+		snprintf(buf, len, "%s%03u%c", dstarReflTypeText(tmpChannel.artsInterval & 3U), (unsigned) tmpChannel.VFOoffsetFreq,
+				(char) ('A' + (((tmpChannel.rxSignaling & 31U) < 26U) ? (tmpChannel.rxSignaling & 31U) : 0U)));
+	}
+	else
+	{
+		if (detailsMode == DETAILS_MODE_C4FM)
+		{
+			*left = "DG-ID";
+		}
+		if ((tmpChannel.VFOoffsetFreq == 0) && (detailsMode != DETAILS_MODE_C4FM))
+		{
+			snprintf(buf, len, "%s", currentLanguage->none);
+			return;
+		}
+		snprintf(buf, len, "%u", (unsigned) tmpChannel.VFOoffsetFreq);
+	}
+}
+
 static void updateCursor(bool moved)
 {
 	if (uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL)
@@ -217,12 +585,11 @@ static void updateCursor(bool moved)
 static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 {
 	int mNum = 0;
-	char buf[SCREEN_LINE_BUFFER_SIZE];
+	char buf[SCREEN_LINE_BUFFER_SIZE * 2]; // label and value
 	int tmpVal;
 	int val_before_dp;
 	int val_after_dp;
 	struct_codeplugRxGroup_t rxGroupBuf;
-	struct_codeplugContact_t contactBuf;
 	char tmpBuf[SCREEN_LINE_BUFFER_SIZE];
 	const char *leftSide = NULL;// initialise to please the compiler
 	const char *rightSideConst = NULL;// initialise to please the compiler
@@ -230,6 +597,9 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 	voicePrompt_t rightSideUnitsPrompt;
 	const char *rightSideUnitsStr;
 
+	codeplugUtilConvertBufToString(tmpChannel.name, tmpBuf, 16);
+	menuPageSetChanged((detailsMode != detailsModeAtEntry) || (detailsAes != detailsAesAtEntry) || (strcmp(tmpBuf, channelName) != 0) ||
+			(memcmp(&tmpChannel, currentChannelData, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE) != 0));
 	displayClearBuf();
 
 	bool settingOption = uiQuickKeysShowChoices(buf, SCREEN_LINE_BUFFER_SIZE, currentLanguage->channel_details);
@@ -248,7 +618,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 		{
 			if ((settingOption == false) || (i == 0))
 			{
-				mNum = menuGetMenuOffset(NUM_CH_DETAILS_ITEMS, i);
+				mNum = menuGetMenuOffset(detailsCount(), i);
 				if (mNum == MENU_OFFSET_BEFORE_FIRST_ENTRY)
 				{
 					continue;
@@ -272,12 +642,12 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 					break;
 					case CH_DETAILS_MODE:
 						leftSide = currentLanguage->mode;
-						strcpy(rightSideVar, (tmpChannel.chMode == RADIO_MODE_ANALOG) ? "FM" : "DMR");
+						strcpy(rightSideVar, DETAILS_MODE_NAMES[detailsMode]);
 						break;
 					break;
 					case CH_DETAILS_DMRID:
 						leftSide = currentLanguage->dmr_id;
-						if (tmpChannel.chMode == RADIO_MODE_ANALOG)
+						if ((DETAILS_IS_DMR == false) || codeplugChannelDigitalMode(&tmpChannel))
 						{
 							rightSideConst = currentLanguage->n_a;
 						}
@@ -338,27 +708,10 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						}
 						break;
 					case CH_DETAILS_CONTACT:
-						leftSide = currentLanguage->contact;
-						if (tmpChannel.chMode == RADIO_MODE_DIGITAL)
-						{
-							if (tmpChannel.contact == 0)
-							{
-								rightSideConst = currentLanguage->none;
-							}
-							else
-							{
-								codeplugContactGetDataForIndex(tmpChannel.contact, &contactBuf);
-								codeplugUtilConvertBufToString(contactBuf.name, tmpBuf, 16);
-								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", tmpBuf);
-							}
-						}
-						else
-						{
-							rightSideConst = currentLanguage->n_a;
-						}
+						detailsTargetText(&leftSide, rightSideVar, (SCREEN_LINE_BUFFER_SIZE - 6)); // with "DG-ID:" still one line
 						break;
 					case CH_DETAILS_RXCSS:
-						if ((tmpChannel.chMode == RADIO_MODE_ANALOG) && (tmpChannel.aprsConfigIndex == 0))
+						if ((tmpChannel.chMode == RADIO_MODE_ANALOG) && (codeplugAPRSChannelIsBeaconOnly(&tmpChannel) == false))
 						{
 							if (RxCSSType == CSS_TYPE_CTCSS)
 							{
@@ -379,7 +732,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						}
 						break;
 					case CH_DETAILS_TXCSS:
-						if ((tmpChannel.chMode == RADIO_MODE_ANALOG) && (tmpChannel.aprsConfigIndex == 0))
+						if ((tmpChannel.chMode == RADIO_MODE_ANALOG) && (codeplugAPRSChannelIsBeaconOnly(&tmpChannel) == false))
 						{
 							if  (TxCSSType == CSS_TYPE_CTCSS)
 							{
@@ -441,12 +794,12 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 					case CH_DETAILS_FIVE_TONE_REPLY:
 						if (tmpChannel.chMode == RADIO_MODE_ANALOG)
 						{
-							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, LANG5("5T Cevap:%s", "5T Reply:%s", "5T Resp.:%s", "5T \xCE\xF2\xE2\xE5\xF2:%s", "5T Antw.:%s"),
+							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, LANG7("5T Cevap:%s", "5T Reply:%s", "5T Resp.:%s", "5T \xCE\xF2\xE2\xE5\xF2:%s", "5T Antw.:%s", "5T R\xE9p.:%s", "5T Resp.:%s", "Odp. 5T:%s", "Risp. 5T:%s"),
 									(codeplugChannelGetFiveToneReply(&tmpChannel) ? currentLanguage->on : currentLanguage->off));
 						}
 						else
 						{
-							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, LANG5("5T Cevap:%s", "5T Reply:%s", "5T Resp.:%s", "5T \xCE\xF2\xE2\xE5\xF2:%s", "5T Antw.:%s"), currentLanguage->n_a);
+							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, LANG7("5T Cevap:%s", "5T Reply:%s", "5T Resp.:%s", "5T \xCE\xF2\xE2\xE5\xF2:%s", "5T Antw.:%s", "5T R\xE9p.:%s", "5T Resp.:%s", "Odp. 5T:%s", "Risp. 5T:%s"), currentLanguage->n_a);
 						}
 						break;
 					case CH_DETAILS_RXFREQ:
@@ -481,8 +834,8 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						rightSideUnitsPrompt = PROMPT_KILOHERTZ;
 						rightSideUnitsStr = "kHz";
 						leftSide = currentLanguage->stepFreq;
-						tmpVal = VFO_FREQ_STEP_TABLE[(tmpChannel.VFOflag5 >> 4)] / 100;
-						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%u.%02u", tmpVal, VFO_FREQ_STEP_TABLE[(tmpChannel.VFOflag5 >> 4)] - (tmpVal * 100));
+						tmpVal = VFO_FREQ_STEP_TABLE[((tmpChannel.VFOflag5 >> 4) & 0x07)] / 100;
+						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%u.%02u", tmpVal, VFO_FREQ_STEP_TABLE[((tmpChannel.VFOflag5 >> 4) & 0x07)] - (tmpVal * 100));
 						break;
 					case CH_DETAILS_TOT:// TOT
 						leftSide = currentLanguage->tot;
@@ -511,7 +864,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						rightSideConst = ((codeplugChannelGetFlag(&tmpChannel, CHANNEL_FLAG_ALL_SKIP) != 0) ? currentLanguage->yes : currentLanguage->no);
 						break;
 					case CH_DETAILS_VOX:
-						if (tmpChannel.chMode == RADIO_MODE_DIGITAL || tmpChannel.aprsConfigIndex == 0)
+						if (tmpChannel.chMode == RADIO_MODE_DIGITAL || (codeplugAPRSChannelIsBeaconOnly(&tmpChannel) == false))
 						{
 							rightSideConst = ((codeplugChannelGetFlag(&tmpChannel, CHANNEL_FLAG_VOX) != 0) ? currentLanguage->on : currentLanguage->off);
 						}
@@ -598,32 +951,27 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						break;
 					case CH_DETAILS_APRS_CONFIG:
 						leftSide = currentLanguage->APRS;
-						if (tmpChannel.chMode == RADIO_MODE_DIGITAL)
+						// A DMR channel can have one too: its beacons go out in FM, on
+						// the config's own frequency. One without a frequency sends none.
+						if (tmpChannel.aprsConfigIndex == 0)
 						{
-							rightSideConst = currentLanguage->n_a;
+							rightSideConst = currentLanguage->none;
 						}
 						else
 						{
-							if (tmpChannel.aprsConfigIndex == 0)
+							char nameBuf[9];
+							codeplugAPRS_Config_t aprsConfig;
+
+							if (codeplugAPRSGetDataForIndex(tmpChannel.aprsConfigIndex, &aprsConfig))
 							{
-								rightSideConst = currentLanguage->none;
+								codeplugUtilConvertBufToString((char *)&aprsConfig.name, nameBuf, sizeof(aprsConfig.name));
 							}
 							else
 							{
-								char nameBuf[9];
-								codeplugAPRS_Config_t aprsConfig;
-
-								if (codeplugAPRSGetDataForIndex(tmpChannel.aprsConfigIndex, &aprsConfig))
-								{
-									codeplugUtilConvertBufToString((char *)&aprsConfig.name, nameBuf, sizeof(aprsConfig.name));
-								}
-								else
-								{
-									snprintf(nameBuf, sizeof(nameBuf), "%s", "INVALID");
-								}
-
-								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", nameBuf);
+								snprintf(nameBuf, sizeof(nameBuf), "%s", "INVALID");
 							}
+
+							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", nameBuf);
 						}
 						break;
 					case CH_DETAILS_DMR_FORCE_DMO:
@@ -635,6 +983,30 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						else
 						{
 							rightSideConst = ((codeplugChannelGetFlag(&tmpChannel, CHANNEL_FLAG_FORCE_DMO) != 0) ? currentLanguage->yes : currentLanguage->no);
+						}
+						break;
+					case CH_DETAILS_AES:
+						leftSide = currentLanguage->dmrAes;
+						if (DETAILS_IS_DMR == false)
+						{
+							rightSideConst = currentLanguage->n_a;
+						}
+						else
+						{
+							uint8_t slot = detailsAes;
+
+							if (slot == 0u)
+							{
+								rightSideConst = currentLanguage->off;
+							}
+							else if (dmrAesSlots()[slot - 1u].id == 0u)
+							{
+								rightSideConst = "?"; // its key is gone: no transmission until there is one again
+							}
+							else
+							{
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s %u", LANG7("Anahtar", "Key", "Clave", "\312\353\376\367", "Schl.", "Cl\351", "Chave", "Klucz", "Chiave"), dmrAesSlots()[slot - 1u].id);
+							}
 						}
 						break;
 					case CH_DETAILS_TONE_PROBE:
@@ -659,7 +1031,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 
 							if (state == TONE_PROBE_WAITING)
 							{
-								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s %d/%d", LANG5("Mesgul", "Busy", "Ocupado", "Занят", "Belegt"), tried, count);
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s %d/%d", LANG7("Me\226gul", "Busy", "Ocupado", "Занят", "Belegt", "Occup\xE9", "Ocupado", "Zaj\206ty", "Occupato"), tried, count);
 							}
 							else if (state == TONE_PROBE_RUNNING)
 							{
@@ -667,20 +1039,20 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 							}
 							else if (state == TONE_PROBE_FOUND)
 							{
-								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s>", LANG5("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton"), toneText);
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s>", LANG7("Giri\226 ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton", "Ton entr\xE9""e", "Tom entr.", "Ton wej\215cia", "Tono ingr."), toneText);
 							}
 							else if (state == TONE_PROBE_NOT_FOUND)
 							{
-								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG5("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton"), currentLanguage->none);
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG7("Giri\226 ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton", "Ton entr\xE9""e", "Tom entr.", "Ton wej\215cia", "Tono ingr."), currentLanguage->none);
 							}
 							else
 							{
-								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG5("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton"), currentLanguage->off);
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG7("Giri\226 ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton", "Ton entr\xE9""e", "Tom entr.", "Ton wej\215cia", "Tono ingr."), currentLanguage->off);
 							}
 						}
 						else
 						{
-							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG5("Giris ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton"), currentLanguage->n_a);
+							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s:%s", LANG7("Giri\226 ton", "Input tone", "Tono ent.", "\xD2\xEE\xED \xE2\xF5.", "Eing.-Ton", "Ton entr\xE9""e", "Tom entr.", "Ton wej\215cia", "Tono ingr."), currentLanguage->n_a);
 						}
 						break;
 					case CH_DETAILS_DELETE:
@@ -691,7 +1063,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 
 				if (leftSide != NULL)
 				{
-					snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
+					snprintf(buf, sizeof(buf), "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
 				}
 				else
 				{
@@ -875,7 +1247,7 @@ static void handleEvent(uiEvent_t *ev)
 			updateScreen(false, false);
 			return;
 		}
-		else if ((QUICKKEY_TYPE(ev->function) == QUICKKEY_MENU) && (QUICKKEY_ENTRYID(ev->function) < NUM_CH_DETAILS_ITEMS))
+		else if ((QUICKKEY_TYPE(ev->function) == QUICKKEY_MENU) && (QUICKKEY_ENTRYID(ev->function) < detailsCount()))
 		{
 			menuDataGlobal.currentItemIndex = QUICKKEY_ENTRYID(ev->function);
 		}
@@ -909,7 +1281,8 @@ static void handleEvent(uiEvent_t *ev)
 		}
 	}
 
-	if ((menuDataGlobal.currentItemIndex == CH_DETAILS_RXFREQ) || (menuDataGlobal.currentItemIndex == CH_DETAILS_TXFREQ) || (menuDataGlobal.currentItemIndex == CH_DETAILS_DMRID))
+	if ((menuDataGlobal.currentItemIndex == CH_DETAILS_RXFREQ) || (menuDataGlobal.currentItemIndex == CH_DETAILS_TXFREQ) ||
+			((menuDataGlobal.currentItemIndex == CH_DETAILS_DMRID) && DETAILS_IS_DMR && !codeplugChannelDigitalMode(&tmpChannel)))
 	{
 		if (uiDataGlobal.FreqEnter.index != 0)
 		{
@@ -1017,6 +1390,11 @@ static void handleEvent(uiEvent_t *ev)
 		}
 	}
 
+	if (detailsTargetEvent(ev))
+	{
+		return;
+	}
+
 	// 5-Tone ANI direct keypad entry (ASELSAN-style): typed digits, cursor, save/cancel.
 	// Handled before the generic list key handling so these keys are captured here.
 	// Leading zeros are preserved because the 5 digits are edited/stored individually.
@@ -1046,13 +1424,12 @@ static void handleEvent(uiEvent_t *ev)
 			}
 			else
 			{
-				// 5th digit typed: auto-save; enable ANI (PTT-start) if it was Off
+				// 5th digit typed: the code is complete (kept with Green, as every row of this page); enable ANI (PTT-start) if it was Off
 				// A freshly entered code defaults to "send at PTT start" (start only) -
 				// the common case. The mode can still be changed afterwards with the
 				// left/right keys. Forcing it here also avoids inheriting a stale ANI
 				// mode from a previously-unused codeplug byte.
 				codeplugChannelSetFiveTone(&tmpChannel, fiveToneEditDigits, ANI_MODE_PTT_START);
-					fiveTonePersist();
 				fiveToneEditActive = false;
 			}
 			updateScreen(false, true);
@@ -1068,7 +1445,6 @@ static void handleEvent(uiEvent_t *ev)
 				// left/right keys. Forcing it here also avoids inheriting a stale ANI
 				// mode from a previously-unused codeplug byte.
 				codeplugChannelSetFiveTone(&tmpChannel, fiveToneEditDigits, ANI_MODE_PTT_START);
-					fiveTonePersist();
 				fiveToneEditActive = false;
 				updateScreen(false, true);
 				return;
@@ -1137,14 +1513,14 @@ static void handleEvent(uiEvent_t *ev)
 		if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
 		{
 			fiveToneEditActive = false; // leaving the item cancels any in-progress 5-Tone edit
-			menuSystemMenuIncrement(&menuDataGlobal.currentItemIndex, NUM_CH_DETAILS_ITEMS);
+			menuSystemMenuIncrement(&menuDataGlobal.currentItemIndex, detailsCount());
 			updateScreen(false, true);
 			menuChannelDetailsExitCode |= MENU_STATUS_LIST_TYPE;
 		}
 		else if (KEYCHECK_PRESS(ev->keys, KEY_UP))
 		{
 			fiveToneEditActive = false; // leaving the item cancels any in-progress 5-Tone edit
-			menuSystemMenuDecrement(&menuDataGlobal.currentItemIndex, NUM_CH_DETAILS_ITEMS);
+			menuSystemMenuDecrement(&menuDataGlobal.currentItemIndex, detailsCount());
 			updateScreen(false, true);
 			menuChannelDetailsExitCode |= MENU_STATUS_LIST_TYPE;
 		}
@@ -1160,9 +1536,21 @@ static void handleEvent(uiEvent_t *ev)
 			}
 			else
 			{
-				saveChanges(ev);
+				bool saving = ((menuPageIsChanged() || (BUTTONCHECK_DOWN(ev, BUTTON_SK2) != 0)) && (uiDataGlobal.currentSelectedChannelNumber > 0));
 
-				menuSystemPopAllAndDisplayRootMenu();
+				if (saveChanges(ev))
+				{
+					menuSystemPopAllAndDisplayRootMenu();
+					if (saving)
+					{
+						uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1000,
+								LANG7("Kaydedildi", "Saved", "Guardado", "\321\356\365\360\340\355\345\355\356", "Gespeichert", "Sauv\351", "Salvo", "Zapisano", "Salvato"), false);
+					}
+				}
+				else
+				{
+					menuChannelDetailsExitCode |= MENU_STATUS_ERROR;
+				}
 			}
 			return;
 		}
@@ -1219,10 +1607,7 @@ static void handleEvent(uiEvent_t *ev)
 					applyShiftOffset(true);
 					break;
 				case CH_DETAILS_MODE:
-					if (tmpChannel.chMode == RADIO_MODE_DIGITAL)
-					{
-						tmpChannel.chMode = RADIO_MODE_ANALOG;
-					}
+					detailsModeStep(1);
 					break;
 				case CH_DETAILS_DMR_CC:
 					if (tmpChannel.chMode == RADIO_MODE_DIGITAL)
@@ -1274,14 +1659,12 @@ static void handleEvent(uiEvent_t *ev)
 						aniTxMode_t m = codeplugChannelGetFiveTone(&tmpChannel, d);
 						m = (aniTxMode_t)((m + 1) % ANI_MODE_MAX);
 						codeplugChannelSetFiveTone(&tmpChannel, d, m);
-						fiveTonePersist();
 					}
 					break;
 				case CH_DETAILS_FIVE_TONE_REPLY:
 					if (tmpChannel.chMode == RADIO_MODE_ANALOG)
 					{
 						codeplugChannelSetFiveToneReply(&tmpChannel, true);
-						codeplugChannelSetFiveToneReply(currentChannelData, true); // active immediately
 					}
 					break;
 				case CH_DETAILS_BANDWIDTH:
@@ -1337,7 +1720,12 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 				case CH_DETAILS_CONTACT:
-					if (tmpChannel.chMode == RADIO_MODE_DIGITAL)
+					if (detailsTargetIsOwn())
+					{
+						detailsTargetStep(1);
+						break;
+					}
+					if (DETAILS_IS_DMR)
 					{
 						tmpVal = SAFE_MIN((tmpChannel.contact + 1), CODEPLUG_CONTACTS_MAX);
 
@@ -1349,12 +1737,6 @@ static void handleEvent(uiEvent_t *ev)
 								break;
 							}
 							tmpVal++;
-						}
-
-						// RxGroup OR Contact could be selected at once
-						if (tmpChannel.contact > 0)
-						{
-							tmpChannel.rxGroupList = 0;
 						}
 					}
 					break;
@@ -1399,12 +1781,9 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 				case CH_DETAILS_APRS_CONFIG:
-					if (tmpChannel.chMode == RADIO_MODE_ANALOG)
+					if (tmpChannel.aprsConfigIndex < codeplugAPRSConfigGetCount())
 					{
-						if (tmpChannel.aprsConfigIndex < codeplugAPRSConfigGetCount())
-						{
-							tmpChannel.aprsConfigIndex++;
-						}
+						tmpChannel.aprsConfigIndex++;
 					}
 					break;
 				case CH_DETAILS_DMR_FORCE_DMO:
@@ -1415,6 +1794,9 @@ static void handleEvent(uiEvent_t *ev)
 					break;
 				case CH_DETAILS_TONE_PROBE:
 					toneProbeRight();
+					break;
+				case CH_DETAILS_AES:
+					detailsAesStep(1);
 					break;
 			}
 
@@ -1464,11 +1846,7 @@ static void handleEvent(uiEvent_t *ev)
 					applyShiftOffset(false);
 					break;
 				case CH_DETAILS_MODE:
-					if (tmpChannel.chMode == RADIO_MODE_ANALOG)
-					{
-						tmpChannel.chMode = RADIO_MODE_DIGITAL;
-						codeplugChannelSetFlag(&tmpChannel, CHANNEL_FLAG_BW_25K, 0);// clear 25kHz bit
-					}
+					detailsModeStep(-1);
 					break;
 				case CH_DETAILS_DMR_CC:
 					if (tmpChannel.chMode == RADIO_MODE_DIGITAL)
@@ -1519,14 +1897,12 @@ static void handleEvent(uiEvent_t *ev)
 						aniTxMode_t m = codeplugChannelGetFiveTone(&tmpChannel, d);
 						m = (aniTxMode_t)((m + ANI_MODE_MAX - 1) % ANI_MODE_MAX);
 						codeplugChannelSetFiveTone(&tmpChannel, d, m);
-						fiveTonePersist();
 					}
 					break;
 				case CH_DETAILS_FIVE_TONE_REPLY:
 					if (tmpChannel.chMode == RADIO_MODE_ANALOG)
 					{
 						codeplugChannelSetFiveToneReply(&tmpChannel, false);
-						codeplugChannelSetFiveToneReply(currentChannelData, false); // active immediately
 					}
 					break;
 				case CH_DETAILS_BANDWIDTH:
@@ -1536,7 +1912,7 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 				case CH_DETAILS_FREQ_STEP:
-					tmpVal = (tmpChannel.VFOflag5 >> 4) - 1;
+					tmpVal = ((tmpChannel.VFOflag5 >> 4) & 0x07) - 1;
 					if (tmpVal < 0)
 					{
 						tmpVal = 0;
@@ -1591,7 +1967,12 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 				case CH_DETAILS_CONTACT:
-					if (tmpChannel.chMode == RADIO_MODE_DIGITAL)
+					if (detailsTargetIsOwn())
+					{
+						detailsTargetStep(-1);
+						break;
+					}
+					if (DETAILS_IS_DMR)
 					{
 						tmpVal = tmpChannel.contact;
 
@@ -1612,12 +1993,6 @@ static void handleEvent(uiEvent_t *ev)
 								}
 								tmpVal--;
 							}
-						}
-
-						// RxGroup OR Contact could be selected at once
-						if (tmpChannel.contact > 0)
-						{
-							tmpChannel.rxGroupList = 0;
 						}
 					}
 					break;
@@ -1661,12 +2036,9 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 				case CH_DETAILS_APRS_CONFIG:
-					if (tmpChannel.chMode == RADIO_MODE_ANALOG)
+					if (tmpChannel.aprsConfigIndex > 0)
 					{
-						if (tmpChannel.aprsConfigIndex > 0)
-						{
-							tmpChannel.aprsConfigIndex--;
-						}
+						tmpChannel.aprsConfigIndex--;
 					}
 					break;
 				case CH_DETAILS_DMR_FORCE_DMO:
@@ -1677,6 +2049,9 @@ static void handleEvent(uiEvent_t *ev)
 					break;
 				case CH_DETAILS_TONE_PROBE:
 					toneProbeStop();
+					break;
+				case CH_DETAILS_AES:
+					detailsAesStep(-1);
 					break;
 			}
 
@@ -1870,7 +2245,7 @@ static void toneProbeRight(void)
 		TxCSSType = codeplugGetCSSType(tone);
 		TxCSSIndex = cssGetToneIndex(tone, TxCSSType);
 		uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000,
-				LANG5("TX CSS, Yesil:kaydet", "TX CSS, Green:keep", "TX CSS, Verde:guardar", "TX CSS, \xC7\xE5\xEB:\xF1\xEE\xF5\xF0.", "TX CSS, Gr\xFCn:speich."), false);
+				LANG7("TX CSS Ye\x96il:kaydet", "TX CSS Green:keep", "TX CSS Verde:guarda", "TX CSS \xC7\xE5\xEB:\xF1\xEE\xF5\xF0.", "TX CSS Gr\xFCn:speich.", "TX CSS Vert:garder", "TX CSS Verde:manter", "TX CSS Ziel.:zostaw", "TX CSS Verde:tieni"), false);
 		return;
 	}
 
@@ -1881,21 +2256,117 @@ static void toneProbeRight(void)
 	}
 }
 
-static void saveChanges(uiEvent_t *ev)
+// What was changed on this page goes into the stored channel, and only that. The channel in memory may also hold what was
+// changed on the main screen for the moment (squelch, power): those are the same in both, and stay out of the codeplug.
+static void storeEdits(struct_codeplugChannel_t *stored, const struct_codeplugChannel_t *before)
+{
+	const struct_codeplugChannel_t *now = &tmpChannel;
+	char is[17];
+	char was[17];
+
+#define EDITED(field) if (now->field != before->field) { stored->field = now->field; }
+#define EDITED_BITS(field) stored->field = (uint8_t) ((stored->field & ~(now->field ^ before->field)) | (now->field & (now->field ^ before->field)))
+	codeplugUtilConvertBufToString((char *) now->name, is, 16); // compared as text: what fills it up may be zeros or 0xFF
+	codeplugUtilConvertBufToString(stored->name, was, 16);
+	if (strcmp(is, was) != 0)
+	{
+		memcpy(stored->name, now->name, sizeof(stored->name));
+	}
+	EDITED(rxFreq);
+	EDITED(txFreq);
+	EDITED(libreDMR_Power);
+	EDITED(tot);
+	EDITED(rxTone);
+	EDITED(txTone);
+	EDITED(rxGroupList);
+	EDITED(txColor);
+	EDITED(aprsConfigIndex);
+	EDITED(contact);
+	EDITED(VFOoffsetFreq);
+	EDITED(sql);
+	// The position, and the DMR ID (or a digital mode's own settings), go as a whole
+	if ((now->locationLat0 != before->locationLat0) || (now->locationLat1 != before->locationLat1) || (now->locationLat2 != before->locationLat2) ||
+			(now->locationLon0 != before->locationLon0) || (now->locationLon1 != before->locationLon1) || (now->locationLon2 != before->locationLon2))
+	{
+		stored->locationLat0 = now->locationLat0;
+		stored->locationLat1 = now->locationLat1;
+		stored->locationLat2 = now->locationLat2;
+		stored->locationLon0 = now->locationLon0;
+		stored->locationLon1 = now->locationLon1;
+		stored->locationLon2 = now->locationLon2;
+	}
+	if ((now->rxSignaling != before->rxSignaling) || (now->artsInterval != before->artsInterval) || (now->encrypt != before->encrypt))
+	{
+		stored->rxSignaling = now->rxSignaling;
+		stored->artsInterval = now->artsInterval;
+		stored->encrypt = now->encrypt;
+	}
+	EDITED(_UNUSED_1);
+	EDITED(_UNUSED_2);
+	EDITED(VFOflag5);
+	EDITED_BITS(LibreDMR_flag1);
+	EDITED_BITS(flag1);
+	EDITED_BITS(flag2);
+	EDITED_BITS(flag3);
+	EDITED_BITS(flag4);
+#undef EDITED
+#undef EDITED_BITS
+}
+
+static bool saveChanges(uiEvent_t *ev)
 {
 	if (uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL)
 	{
 		codeplugUtilConvertStringToBuf(channelName, (char *)&tmpChannel.name, 16);
 	}
-	memcpy(currentChannelData, &tmpChannel, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE); // Leave channel's NOT_IN_CODEPLUG_flag out of the copy
-
-	// uiDataGlobal.currentSelectedChannelNumber is -1 when in VFO mode
-	// But the VFO is stored in the nonVolatile settings, and not saved back to the codeplug
-	// Also don't store this back to the codeplug unless the Function key (Blue / SK2 ) is pressed at the same time.
-	if (!(ev->events & FUNCTION_EVENT) && ((uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL) && BUTTONCHECK_DOWN(ev, BUTTON_SK2)))
+	int channelNumber = uiDataGlobal.currentSelectedChannelNumber;
+	if (channelNumber <= 0)
 	{
-		codeplugChannelSaveDataForIndex(uiDataGlobal.currentSelectedChannelNumber, currentChannelData);
+		dmrAesChannelSet(&tmpChannel, (DETAILS_IS_DMR ? detailsAes : 0));
 	}
+	bool newContact = (tmpChannel.contact != currentChannelData->contact);
+	if (channelNumber > 0)
+	{
+		digModeChannelSetMode(&tmpChannel, detailsMode);
+		dmrAesChannelSet(&tmpChannel, (DETAILS_IS_DMR ? detailsAes : 0)); // a DMR channel's only: FM and the other modes use its place
+		if ((ev->events & FUNCTION_EVENT) == 0 && BUTTONCHECK_DOWN(ev, BUTTON_SK2))
+		{
+			if (!codeplugChannelSaveDataForIndex(channelNumber, &tmpChannel))
+			{
+				return false;
+			}
+		}
+		else if ((ev->events & FUNCTION_EVENT) == 0)
+		{
+			// Green too, since v2.1: before, only the mode, the TG and the 5-Tone code were kept, and the rest was gone with
+			// the next channel change (#37)
+			struct_codeplugChannel_t stored;
+			struct_codeplugChannel_t asItWas;
+
+			codeplugChannelGetDataForIndex(channelNumber, &stored);
+			memcpy(&asItWas, &stored, sizeof(asItWas));
+			if ((detailsMode != detailsModeAtEntry) || ((detailsMode >= DETAILS_MODE_P25) &&
+					((tmpChannel.VFOoffsetFreq != currentChannelData->VFOoffsetFreq) || (tmpChannel.encrypt != currentChannelData->encrypt))))
+			{
+				digModeChannelSetMode(&stored, detailsMode);
+			}
+			storeEdits(&stored, currentChannelData);
+			dmrAesChannelStore(&stored, &asItWas, detailsAes);
+			if ((memcmp(&asItWas, &stored, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE) != 0) && !codeplugChannelSaveDataForIndex(channelNumber, &stored))
+			{
+				return false;
+			}
+		}
+	}
+
+	p25ModeStop();
+	detailsModePending = detailsMode;
+	memcpy(currentChannelData, &tmpChannel, CODEPLUG_CHANNEL_DATA_STRUCT_SIZE); // Keep runtime-only fields.
+	if (newContact && (channelNumber > 0))
+	{
+		uiChannelModeTargetChanged();
+	}
+	uiAbVfoStore();
 
 	if ((uiDataGlobal.currentSelectedChannelNumber == CH_DETAILS_VFO_CHANNEL) || (currentChannelData->libreDMR_Power == 0))
 	{
@@ -1910,6 +2381,7 @@ static void saveChanges(uiEvent_t *ev)
 	settingsSaveIfNeeded(true);
 	aprsBeaconingInvalidateFixedPosition(); // Because of possible APRS config changes.
 	aprsBeaconingResetTimers(); // Maybe edited the APRS config
+	return true;
 }
 
 static void resetChannelData(void)

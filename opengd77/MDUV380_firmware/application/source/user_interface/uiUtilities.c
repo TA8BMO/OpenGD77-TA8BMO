@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -33,8 +34,11 @@
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
+#include "user_interface/uiPalette.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiAbMode.h"
 #include "hardware/SPI_Flash.h"
+#include "functions/allMode.h"
 #include "functions/trx.h"
 #include "functions/rxPowerSaving.h"
 #if defined(PLATFORM_MD9600) || defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
@@ -45,6 +49,9 @@
 #if defined(HAS_GPS)
 #if defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
 #include "interfaces/gps.h"
+#include "functions/p25RxTest.h"
+#include "functions/aprsAuto.h"
+#include "functions/dmrAes.h"
 #endif
 #endif
 
@@ -1029,6 +1036,8 @@ void dmrIDCacheInit(void)
 	uint8_t headerBuf[32];
 
 	dmrIDCacheClear();
+	DMRID_IdLength = 4U; // not what the database before it had
+	dmrIDDatabaseMemoryLocation2 = DMRID_MEMORY_LOCATION_2;
 	memset(&headerBuf, 0, sizeof(headerBuf));
 
 	SPI_Flash_read(DMRID_MEMORY_LOCATION_1, headerBuf, DMRID_HEADER_LENGTH);
@@ -1050,8 +1059,8 @@ void dmrIDCacheInit(void)
 	}
 
 	dmrIDsCache.contactLength = (uint8_t)headerBuf[3] - 0x4a;
-	// Check that data in DMR ID DB does not have a larger record size than the code has
-	if (dmrIDsCache.contactLength > sizeof(dmrIdDataStruct_t))
+	// Check that data in DMR ID DB does not have a larger record size than the code has (0: damaged, and divided by below)
+	if ((dmrIDsCache.contactLength == 0U) || (dmrIDsCache.contactLength > sizeof(dmrIdDataStruct_t)))
 	{
 		return;
 	}
@@ -1618,6 +1627,11 @@ void uiUtilityDisplayInformation(const char *str, displayInformation_t line, int
 				p += snprintf(p, bufLen, "%s %u",
 						(((PCorTG >> 24) == PC_CALL_FLAG) ? currentLanguage->pc : currentLanguage->tg),
 						(PCorTG & 0xFFFFFF));
+				if (digModeEngineIsOn())
+				{
+					digModeTargetText(buf, bufLen); // All Mode: the mode's own target
+					p = (buf + strlen(buf));
+				}
 			}
 
 #if (defined(CPU_MK22FN512VLL12) || defined(PLATFORM_MD9600))
@@ -1848,6 +1862,14 @@ uint16_t uiUtilityScreenColour(uint32_t onDark, uint32_t onLight)
 		rgb = (((luma < 128) != inverse) ? onDark : onLight);
 	}
 
+	if (uiPaletteOn(true) || uiPaletteOn(false)) // the user's own colours; then the theme's background may be one of them
+	{
+		// The same on both: of a screen that is dark on every theme
+		bool dark = ((onDark == onLight) || displayThemeIsOnDarkGlass());
+
+		rgb = (((onDark & UI_COLOUR_FINAL) != 0U) ? (onDark & 0x00FFFFFFU) : uiPaletteColour(onDark, (dark ? onDark : onLight), dark));
+	}
+
 	if (inverse)
 	{
 		rgb ^= 0x00FFFFFFU;
@@ -1867,6 +1889,142 @@ static void headerSetColour(bool newScreen, uint16_t bg, uint32_t onDark, uint32
 
 #define HEADER_TEXT_COLOURS  0xC8D2E6U, 0x203050U
 
+// GPS for the header: 0 off, 1 searching, 2 satellites seen, 3 fix.
+int uiUtilityGpsState(void)
+{
+#if defined(HAS_GPS)
+	if (nonVolatileSettings.gps < GPS_MODE_ON)
+	{
+		return 0;
+	}
+	if ((gpsData.Status & GPS_STATUS_HAS_FIX) == GPS_STATUS_HAS_FIX)
+	{
+		return 3;
+	}
+	return (((gpsData.SatsInViewGP + gpsData.SatsInViewBD) > 0) ? 2 : 1);
+#else
+	return 0;
+#endif
+}
+
+// True once each time the state (or that of automatic APRS) has changed, so that the screen redraws its header.
+bool uiUtilityGpsStateChanged(void)
+{
+	static int last = -1;
+	int now = (uiUtilityGpsState() | ((int) aprsAutoState() << 4) | ((int) uiUtilityRxLock() << 8));
+
+	if (now != last)
+	{
+		bool first = (last == -1);
+
+		last = now;
+		return (first == false);
+	}
+	return false;
+}
+
+// A small cross-hair, centred on cx/cy, 9x9: grey searching, amber with
+// satellites in view, green with a fix (filled centre). Nothing when off.
+void uiUtilityDrawGpsIcon(int16_t cx, int16_t cy)
+{
+	static const uint32_t dark[4] = { 0, 0x9AA6BDU, 0xFFC857U, 0x3BD16FU };
+	static const uint32_t light[4] = { 0, 0x5A6478U, 0x9A6A00U, 0x107A30U };
+	int state = uiUtilityGpsState();
+	uint16_t fg, bg;
+
+	if (state == 0)
+	{
+		return;
+	}
+	displayGetForegroundAndBackgroundColours(&fg, &bg);
+	displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(dark[state], light[state]), bg);
+	displayDrawCircle(cx, cy, 3, false);
+	displayFillRect((cx - 4), cy, 1, 1, false);
+	displayFillRect((cx + 4), cy, 1, 1, false);
+	displayFillRect(cx, (cy - 4), 1, 1, false);
+	displayFillRect(cx, (cy + 4), 1, 1, false);
+	if (state == 3)
+	{
+		displayFillCircle(cx, cy, 1, false);
+	}
+	else
+	{
+		displayFillRect(cx, cy, 1, 1, false);
+	}
+	displaySetForegroundAndBackgroundColours(fg, bg);
+}
+
+uiLock_t uiUtilityRxLock(void)
+{
+	if (trxTransmissionEnabled || (trxGetMode() != RADIO_MODE_DIGITAL))
+	{
+		return UI_LOCK_NONE;
+	}
+	if (digModeEngineIsOn())
+	{
+		return (digModeCallIsEncrypted() ? UI_LOCK_SILENT : UI_LOCK_NONE);
+	}
+	if (slotState == DMR_STATE_IDLE)
+	{
+		return UI_LOCK_NONE;
+	}
+	return (HRC6000RxIsEncrypted() ? UI_LOCK_SILENT : (dmrAesRxIsOpen() ? UI_LOCK_OPEN : UI_LOCK_NONE));
+}
+
+bool uiUtilityDrawLockIcon(int16_t x, int16_t y)
+{
+	static const uint8_t LOCK[8] = { 0x1C, 0x22, 0x22, 0x7F, 0x77, 0x77, 0x7F, 0x7F };
+	uiLock_t lock = uiUtilityRxLock();
+	uint16_t fg, bg;
+
+	if (lock == UI_LOCK_NONE)
+	{
+		return false;
+	}
+	displayGetForegroundAndBackgroundColours(&fg, &bg);
+	displaySetForegroundAndBackgroundColours(((lock == UI_LOCK_OPEN) ? uiUtilityScreenColour(0x3BD16FU, 0x107A30U) : uiUtilityScreenColour(0xFFC857U, 0x9A6A00U)), bg);
+	for (int r = 0; r < 8; r++)
+	{
+		for (int c = 0; c < 7; c++)
+		{
+			if ((LOCK[r] & (0x40 >> c)) != 0)
+			{
+				displayFillRect((x + c), (y + r), 1, 1, false);
+			}
+		}
+	}
+	displaySetForegroundAndBackgroundColours(fg, bg);
+	return true;
+}
+
+// Automatic APRS: a map pin, 7x7: blue on, amber due and waiting (or without a position), red sending. Nothing when off.
+void uiUtilityDrawAprsIcon(int16_t x, int16_t y)
+{
+	static const uint8_t PIN[7] = { 0x3E, 0x77, 0x63, 0x77, 0x3E, 0x1C, 0x08 };
+	static const uint32_t dark[4] = { 0, 0x4FD8FFU, 0xFFC857U, 0xFF4A3DU };
+	static const uint32_t light[4] = { 0, 0x0068A0U, 0x9A6A00U, 0xB01010U };
+	aprsAutoState_t state = aprsAutoState();
+	uint16_t fg, bg;
+
+	if (state == APRS_AUTO_IS_OFF)
+	{
+		return;
+	}
+	displayGetForegroundAndBackgroundColours(&fg, &bg);
+	displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(dark[state], light[state]), bg);
+	for (int r = 0; r < 7; r++)
+	{
+		for (int c = 0; c < 7; c++)
+		{
+			if (PIN[r] & (0x40 >> c))
+			{
+				displayFillRect((x + c), (y + r), 1, 1, false);
+			}
+		}
+	}
+	displaySetForegroundAndBackgroundColours(fg, bg);
+}
+
 void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 {
 	const int MODE_TEXT_X_OFFSET = 1;
@@ -1879,6 +2037,8 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 	const int POWER_X_CENTER = 63;
 	const int COLOR_CODE_X_CENTER = 92;
 #endif
+	int16_t digModeEndX = 0; // All Mode: where P25's, C4FM's, NXDN's, M17's or D-STAR's texts end, or FM's tone after APRS; else 0
+	int16_t aprsEndX = 0; // FM: where "APRS" ends, 0 when it is not shown
 	char buffer[SCREEN_LINE_BUFFER_SIZE];
 	static bool scanBlinkPhase = true;
 	static uint32_t blinkTime = 0;
@@ -1889,6 +2049,12 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 	int volts = -1, mvolts = -1;
 	int batteryPercentage = -1;
 	int16_t itemOffset = 0;
+
+	if (uiAbScreenActive())
+	{
+		uiAbDrawHeader();
+		return;
+	}
 
 	if (settingsIsOptionBitSet(BIT_BATTERY_VOLTAGE_IN_HEADER))
 	{
@@ -2028,6 +2194,7 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 #endif
 					displayPrintCore(MODE_TEXT_X_OFFSET + (modePixelLen + 6), DISPLAY_Y_POS_HEADER, buffer,
 							(aprsSuspended ? FONT_SIZE_1 : FONT_SIZE_1_BOLD), TEXT_ALIGN_LEFT, false);
+					aprsEndX = (MODE_TEXT_X_OFFSET + (modePixelLen + 6) + (4 * 6));
 				}
 			}
 
@@ -2053,6 +2220,12 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 
 				int16_t cssPixLen = (strlen(buffer) * 6);
 				int16_t cssXPos = ((FILTER_TEXT_X_CENTER + (itemOffset * 1)) - (cssPixLen >> 1));
+				if (aprsEndX != 0)
+				{
+					// "APRS" has the tone's usual place: the tone goes after it, and the power moves if it has to (GitHub issue #12)
+					cssXPos = (aprsEndX + 4);
+					digModeEndX = (cssXPos + cssPixLen);
+				}
 				if (cssTextInverted)
 				{
 					// Inverted rectangle width is fixed size, large enough to fit 3 characters
@@ -2077,7 +2250,8 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 
 				if ((isVFODualWatchScanning == false) && (isVFOSweepScanning == false))
 				{
-					if ((scanIsActive ? (scanBlinkPhase == false) : true) && (nonVolatileSettings.dmrDestinationFilter > DMR_DESTINATION_FILTER_NONE))
+					if ((scanIsActive ? (scanBlinkPhase == false) : true) && (nonVolatileSettings.dmrDestinationFilter > DMR_DESTINATION_FILTER_NONE) &&
+							(digModeEngineIsOn() == false)) // All Mode: DMR's filter, the other modes do not use it
 					{
 						displayFillRect(0, DISPLAY_Y_POS_HEADER - 1, 20, 9, false);
 					}
@@ -2087,16 +2261,18 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 				{
 					if (scanIsActive ? scanBlinkPhase == false : true)
 					{
-						bool isInverted = isVFODualWatchScanning ? false : ((scanIsActive ? scanBlinkPhase : false) ^ (nonVolatileSettings.dmrDestinationFilter > DMR_DESTINATION_FILTER_NONE));
+						bool isInverted = isVFODualWatchScanning ? false : ((scanIsActive ? scanBlinkPhase : false) ^ ((nonVolatileSettings.dmrDestinationFilter > DMR_DESTINATION_FILTER_NONE) && (digModeEngineIsOn() == false)));
+						const char *modeName = (isVFODualWatchScanning ? "[DW]" : (p25ModeIsOn() ? (c4fmModeIsOn() ? "YSF" : (nxdnModeIsOn() ? (nxdnModeIsFast() ? "NX96" : "NXDN") :
+								(m17ModeIsOn() ? "M17" : (dstarModeIsOn() ? "DSTAR" : "P25")))) : (allModeIsLooking() ? "ALL" : (dmrAesIsShown() ? "AES" : "DMR"))));
 
 						if (uiDataGlobal.talkaround)
 						{
 							isInverted = true;
-							displayFillRect(1, 1, (3 * 6), 8 + 1, false);
+							displayFillRect(1, 1, (strlen(modeName) * 6), 8 + 1, false);
 						}
 
 						headerSetColour(newScreen, headerBg, modeDark, modeLight);
-						displayPrintCore(MODE_TEXT_X_OFFSET, DISPLAY_Y_POS_HEADER, isVFODualWatchScanning ? "[DW]" : "DMR", ((nonVolatileSettings.hotspotType != HOTSPOT_TYPE_OFF) ? FONT_SIZE_1_BOLD : FONT_SIZE_1), TEXT_ALIGN_LEFT, isInverted);
+						displayPrintCore(MODE_TEXT_X_OFFSET, DISPLAY_Y_POS_HEADER, modeName, ((nonVolatileSettings.hotspotType != HOTSPOT_TYPE_OFF) ? FONT_SIZE_1_BOLD : FONT_SIZE_1), TEXT_ALIGN_LEFT, isInverted);
 						headerSetColour(newScreen, headerBg, HEADER_TEXT_COLOURS);
 					}
 
@@ -2104,7 +2280,35 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 					{
 						bool tsInverted = false;
 
-						if (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_FORCE_DMO) == 0)
+						if (allModeIsLooking())
+						{
+							buffer[0] = 0; // ALL, looking: no mode, no code
+						}
+						else if (c4fmModeIsOn())
+						{
+							// All Mode: C4FM has no timeslot; the DG-ID (the one heard last) instead
+							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "DG%02u", (unsigned) c4fmModeDgid());
+						}
+						else if (nxdnModeIsOn())
+						{
+							// All Mode: NXDN has no timeslot; its RAN (the one heard last, else the one sent) instead
+							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "RAN%u", (unsigned) nxdnModeRan());
+						}
+						else if (m17ModeIsOn())
+						{
+							// All Mode: M17 has no timeslot; its CAN (the call's being heard, else the one sent) instead
+							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "CAN%u", (unsigned) m17ModeCan());
+						}
+						else if (dstarModeIsOn())
+						{
+							strncpy(buffer, "DV", SCREEN_LINE_BUFFER_SIZE); // All Mode: D-STAR has neither a timeslot nor a code
+						}
+						else if (p25ModeIsOn())
+						{
+							// All Mode: the P25 mode has no timeslot; its NAC (the one heard last) instead
+							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "N%03X", (unsigned) p25ModeNac());
+						}
+						else if (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_FORCE_DMO) == 0)
 						{
 							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%s%d",
 									((contactTSActive && (monitorModeData.isEnabled == false)) ? "cS" : currentLanguage->ts),
@@ -2117,7 +2321,16 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 
 						int16_t tsPixLen = (strlen(buffer) * 6);
 						int16_t tsXPos = ((FILTER_TEXT_X_CENTER + (itemOffset * 1)) - (tsPixLen >> 1));
-						if (!(nonVolatileSettings.dmrCcTsFilter & DMR_TS_FILTER_PATTERN))
+
+						if (digModeEngineIsOn())
+						{
+							// All Mode: a name longer than DMR's three letters moves what follows it (the colour code's place is free)
+							int16_t nameEndX = (MODE_TEXT_X_OFFSET + ((dstarModeIsOn() ? 5 : (nxdnModeIsOn() ? 4 : 3)) * 6));
+
+							tsXPos = SAFE_MAX(tsXPos, (nameEndX + 3));
+							digModeEndX = (tsXPos + tsPixLen);
+						}
+						else if (!(nonVolatileSettings.dmrCcTsFilter & DMR_TS_FILTER_PATTERN))
 						{
 							displayFillRect((tsXPos - 1), DISPLAY_Y_POS_HEADER - 1, (tsPixLen + 1), 9, false);
 							tsInverted = true;
@@ -2140,14 +2353,21 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 	}
 	else
 	{
-		displayPrintCore(((POWER_X_CENTER + (itemOffset * 2)) - ((strlen(buffer) * 6) >> 1)), DISPLAY_Y_POS_HEADER, buffer,
+		int16_t powerXPos = ((POWER_X_CENTER + (itemOffset * 2)) - ((strlen(buffer) * 6) >> 1));
+
+		if ((digModeEndX != 0) && (powerXPos < (digModeEndX + 4)))
+		{
+			powerXPos = (digModeEndX + 4);
+		}
+		displayPrintCore(powerXPos, DISPLAY_Y_POS_HEADER, buffer,
 				((isPerChannelPower && (nonVolatileSettings.extendedInfosOnScreen & (INFO_ON_SCREEN_PWR & INFO_ON_SCREEN_BOTH))) ? FONT_SIZE_1_BOLD : FONT_SIZE_1), TEXT_ALIGN_LEFT, false);
 	}
 
 	headerSetColour(newScreen, headerBg, HEADER_TEXT_COLOURS);
 
 	// In hotspot mode the CC is show as part of the rest of the display and in Analog mode the CC is meaningless
-	if((isVFODualWatchScanning == false) && (isVFOSweepScanning == false) && (((settingsUsbMode == USB_MODE_HOTSPOT) || (trxGetMode() == RADIO_MODE_ANALOG)) == false))
+	if((isVFODualWatchScanning == false) && (isVFOSweepScanning == false) && (((settingsUsbMode == USB_MODE_HOTSPOT) || (trxGetMode() == RADIO_MODE_ANALOG)) == false) &&
+			(digModeEngineIsOn() == false)) // nor in the P25 mode, nor while ALL is looking
 	{
 		uint8_t ccode = trxGetDMRColourCode();
 		bool isNotFilteringCC = !(nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN);
@@ -2164,14 +2384,21 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 		displayPrintCore(ccXPos, DISPLAY_Y_POS_HEADER, buffer, FONT_SIZE_1, TEXT_ALIGN_LEFT, isNotFilteringCC);
 	}
 
+	bool lockShown = uiUtilityDrawLockIcon((DISPLAY_SIZE_X - 49), DISPLAY_Y_POS_HEADER); // in the place of GPS while an encrypted call is on
+
+	(void) lockShown;
 #if defined(HAS_GPS)
 #if defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
-	if (nonVolatileSettings.gps >= GPS_MODE_ON)
+	if ((nonVolatileSettings.gps >= GPS_MODE_ON) && (lockShown == false))
 	{
 		bool hasFix = ((gpsData.Status & GPS_STATUS_HAS_FIX) == GPS_STATUS_HAS_FIX);
 
-		// Green once there is a fix, on both screens.
-		if (hasFix)
+		// The new screens: the cross-hair. Classic: the word, green once there is a fix.
+		if (newScreen)
+		{
+			uiUtilityDrawGpsIcon((DISPLAY_SIZE_X - 45), (DISPLAY_Y_POS_HEADER + 3));
+		}
+		else if (hasFix)
 		{
 			uint16_t fg, bg;
 
@@ -2187,6 +2414,11 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning)
 	}
 #endif
 #endif
+
+	if ((isVFOSweepScanning == false) && uiUtilityNewScreen()) // the classic header has the word GPS there
+	{
+		uiUtilityDrawAprsIcon((DISPLAY_SIZE_X - 39), DISPLAY_Y_POS_HEADER);
+	}
 
 	// Display battery percentage/voltage
 	bool apoEnabled = (nonVolatileSettings.apo > 0);
@@ -2255,7 +2487,16 @@ static void drawHeaderBar(int *barWidth, int16_t barHeight)
 	displayThemeApply(THEME_ITEM_FG_RSSI_BAR, THEME_ITEM_BG_HEADER_TEXT);
 	if (*barWidth)
 	{
+		uint16_t fg, bg;
+
+		// The theme's green is a colour for a panel in normal video: in inverse video it came out magenta
+		displayGetForegroundAndBackgroundColours(&fg, &bg);
+		if (uiUtilityNewScreen() || settingsIsOptionBitSet(BIT_INVERSE_VIDEO))
+		{
+			displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(0x00C000U, 0x00C000U), bg);
+		}
 		displayFillRect(0, DISPLAY_Y_POS_BAR, *barWidth, barHeight, false);
+		displaySetForegroundAndBackgroundColours(fg, bg);
 	}
 
 	// Clear the end of the bar area, if needed
@@ -2315,7 +2556,9 @@ void uiUtilityDrawRSSIBarGraph(void)
 
 		if (barWidth > xPos)
 		{
-			displayThemeApply(THEME_ITEM_FG_RSSI_BAR_S9P, THEME_ITEM_BG_HEADER_TEXT);
+			uint16_t red = uiUtilityScreenColour(0xFF0000U, 0xFF0000U); // as drawHeaderBar()
+
+			displaySetForegroundAndBackgroundColours(red, red);
 			displayFillRect(xPos, DISPLAY_Y_POS_BAR, (barWidth - xPos), 4, false);
 			displayThemeResetToDefault();
 		}
@@ -2374,6 +2617,11 @@ void uiUtilityDrawDMRMicLevelBarGraph(void)
 
 void setOverrideTGorPC(uint32_t tgOrPc, bool privateCall)
 {
+	if (digModeSetTarget(tgOrPc, privateCall)) // All Mode: P25, C4FM, NXDN or M17 is on: its own target, DMR's stays
+	{
+		return;
+	}
+
 	uiDataGlobal.tgBeforePcMode = 0;
 
 	if (privateCall == true)
@@ -2534,6 +2782,11 @@ ANNOUNCE_STATIC void announceRadioMode(bool voicePromptWasPlaying)
 	{
 		voicePromptsAppendLanguageString(currentLanguage->mode);
 	}
+	if (digModeIsAll(currentChannelData))
+	{
+		voicePromptsAppendString("ALL");
+		return;
+	}
 	voicePromptsAppendPrompt(((radioMode == RADIO_MODE_DIGITAL) ? PROMPT_DMR : PROMPT_FM));
 
 	if ((radioMode == RADIO_MODE_ANALOG) && (currentChannelData->aprsConfigIndex != 0))
@@ -2596,6 +2849,15 @@ ANNOUNCE_STATIC void announceDistance(bool voicePromptWasPlaying)
 
 ANNOUNCE_STATIC void announceContactNameTgOrPc(bool voicePromptWasPlaying)
 {
+	if (p25ModeIsOn())
+	{
+		char target[SCREEN_LINE_BUFFER_SIZE];
+
+		digModeTargetText(target, sizeof(target)); // All Mode: the mode's own target
+		voicePromptsAppendString(target);
+		return;
+	}
+
 	if (nonVolatileSettings.overrideTG == 0)
 	{
 		if (!voicePromptWasPlaying)
@@ -3096,6 +3358,12 @@ void uiUtilityBuildTgOrPCDisplayName(char *nameBuf, int bufferLen)
 	uint32_t id = (trxTalkGroupOrPcId & 0x00FFFFFF);
 	int8_t manTS = tsGetManualOverrideFromCurrentChannel();
 
+	if (digModeEngineIsOn())
+	{
+		digModeTargetText(nameBuf, bufferLen); // All Mode: the mode's own target
+		return;
+	}
+
 	if ((trxTalkGroupOrPcId >> 24) == TG_CALL_FLAG)
 	{
 		contactIndex = codeplugContactIndexByTGorPC(id, CONTACT_CALLTYPE_TG, &contact, (manTS ? manTS : (trxGetDMRTimeSlot() + 1)));
@@ -3270,6 +3538,38 @@ bool repeatVoicePromptOnSK1(uiEvent_t *ev)
 	return false;
 }
 
+// The monitor ends: everything it opened or changed back to the channel's. Also before a transmission: the PTT is acted upon
+// before the screens see that SK2 is let go, and the radio sent DMR with colour code 0, or 25 kHz FM on a DMR channel
+void monitorModeRestore(void)
+{
+	monitorModeData.isEnabled = false;
+
+	// Blindly set mode and BW, as maybe only FM BW has changed (MonitorMode ends to FM 25kHz if no DMR is detected)
+	// Anyway, trxSetModeAndBandwidth() won't do anything if the current mode and BW are identical,
+	trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+
+	currentChannelData->sql = monitorModeData.savedSquelch;
+	nonVolatileSettings.dmrCcTsFilter = monitorModeData.savedDMRCcTsFilter;
+	nonVolatileSettings.dmrDestinationFilter = monitorModeData.savedDMRDestinationFilter;
+
+	switch (monitorModeData.savedRadioMode)
+	{
+		case RADIO_MODE_ANALOG:
+			trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
+			break;
+		case RADIO_MODE_DIGITAL:
+			trxSetDMRColourCode(monitorModeData.savedDMRCc);
+			trxSetDMRTimeSlot(monitorModeData.savedDMRTs, true);
+			HRC6000InitDigitalDmrRx();
+			disableAudioAmp(AUDIO_AMP_MODE_RF);
+			break;
+		default: // RADIO_MODE_NONE
+			break;
+	}
+
+	headerRowIsDirty = true;
+}
+
 bool handleMonitorMode(uiEvent_t *ev)
 {
 	// Time by which a DMR signal should have been decoded, including locking on to a DMR signal on a different CC
@@ -3283,32 +3583,7 @@ bool handleMonitorMode(uiEvent_t *ev)
 		if ((BUTTONCHECK_UNIQUE_DOWN(ev, BUTTON_SK2) && (ev->keys.key == 0)) == false)
 #endif
 		{
-			monitorModeData.isEnabled = false;
-
-			// Blindly set mode and BW, as maybe only FM BW has changed (MonitorMode ends to FM 25kHz if no DMR is detected)
-			// Anyway, trxSetModeAndBandwidth() won't do anything if the current mode and BW are identical,
-			trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
-
-			currentChannelData->sql = monitorModeData.savedSquelch;
-			nonVolatileSettings.dmrCcTsFilter = monitorModeData.savedDMRCcTsFilter;
-			nonVolatileSettings.dmrDestinationFilter = monitorModeData.savedDMRDestinationFilter;
-
-			switch (monitorModeData.savedRadioMode)
-			{
-				case RADIO_MODE_ANALOG:
-					trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
-					break;
-				case RADIO_MODE_DIGITAL:
-					trxSetDMRColourCode(monitorModeData.savedDMRCc);
-					trxSetDMRTimeSlot(monitorModeData.savedDMRTs, true);
-					HRC6000InitDigitalDmrRx();
-					disableAudioAmp(AUDIO_AMP_MODE_RF);
-					break;
-				default: // RADIO_MODE_NONE
-					break;
-			}
-
-			headerRowIsDirty = true;
+			monitorModeRestore();
 
 			if (uiVFOModeSweepScanning(true))
 			{
@@ -3331,6 +3606,7 @@ bool handleMonitorMode(uiEvent_t *ev)
 		if ((ev->keys.key == 0) && (ev->buttons == (BUTTON_SK2_EXTRA_LONG_DOWN | BUTTON_SK2))
 #endif
 				&& (trxGetMode() != RADIO_MODE_NONE)
+				&& (digModeEngineIsOn() == false) // P25 ... D-STAR and ALL have no squelch or filter to open, and it takes the chip from them
 				&& (((uiDataGlobal.Scan.toneActive == false) &&
 						((uiDataGlobal.Scan.active == false) || (uiDataGlobal.Scan.active && (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED))))
 						|| uiVFOModeSweepScanning(false))
@@ -3902,7 +4178,7 @@ void dtmfSequenceTick(bool popPreviousMenuOnEnding)
 
 			rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
 
-			if ((codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) == 0) && ((nonVolatileSettings.txFreqLimited == BAND_LIMITS_NONE) || trxCheckFrequencyInAmateurBand(currentChannelData->txFreq)))
+			if ((codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) == 0) && (trxMayTransmit(currentChannelData->txFreq)))
 			{
 
 				// Start TX DTMF, prepare for ANALOG
@@ -3958,6 +4234,7 @@ void dtmfSequenceTick(bool popPreviousMenuOnEnding)
 				{
 					trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
 					trxSetTxCSS(currentChannelData->txTone);
+					trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone); // the transmit tone disturbs the detector, as at the end of any other FM transmission
 				}
 				else
 				{
@@ -4491,7 +4768,13 @@ void daytimeThemeApply(DayTime_t daytime)
 	// Need to perform a full reset on the display to change back to non-inverted
 	displayInit(((daytime == NIGHT) ^ settingsIsOptionBitSet(BIT_INVERSE_VIDEO)));
 #endif
-	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1000, ((daytime == DAY) ? currentLanguage->daytime_theme_day : currentLanguage->daytime_theme_night), true);
+#if defined(HAS_COLOURS)
+	bool night = displayThemeIsNightOne();
+#else
+	bool night = (daytime == NIGHT);
+#endif
+
+	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1000, (night ? currentLanguage->daytime_theme_night : currentLanguage->daytime_theme_day), true);
 	menuSystemCallCurrentMenuTick(&e); // redraw the current screen.
 
 	displayLightTrigger(true);
@@ -4500,57 +4783,60 @@ void daytimeThemeApply(DayTime_t daytime)
 	if ((voicePromptsIsPlaying() == false) && (soundMelodyIsPlaying() == false))
 	{
 		voicePromptsInit();
-		voicePromptsAppendLanguageString(((daytime == DAY) ? currentLanguage->daytime_theme_day : currentLanguage->daytime_theme_night));
+		voicePromptsAppendLanguageString((night ? currentLanguage->daytime_theme_night : currentLanguage->daytime_theme_day));
 		voicePromptsPlay();
 	}
 }
 
-void daytimeThemeTick(void)
+// Day or night at the radio's position. The sunrise and sunset of a UTC day: west of Greenwich the sunset is on the next one
+// and east of it the sunrise on the one before, so the day before and the day after count as well (in America the night
+// started at 0:00 UTC, in the afternoon).
+static DayTime_t daytimeAt(time_t_custom now, DayTime_t current)
 {
 	struct tm gmt;
-	time_t_custom now = uiDataGlobal.dateTimeSecs;
 
 	if (gmtime_r_Custom(&now, &gmt))
 	{
 		double trise, tset; // offsets (+/-, in hours) from midnight UTC
-		bool afterSunrise = false;
-		bool afterSunset = false;
+		int always = sunriset((gmt.tm_year + 1900), (gmt.tm_mon + 1), gmt.tm_mday,
+				latLongFixed32ToDouble(nonVolatileSettings.locationLon), latLongFixed32ToDouble(nonVolatileSettings.locationLat), (-35.0 / 60.0), 1, &trise, &tset);
 
-		if (sunriset((gmt.tm_year + 1900), (gmt.tm_mon + 1), gmt.tm_mday,
-				latLongFixed32ToDouble(nonVolatileSettings.locationLon), latLongFixed32ToDouble(nonVolatileSettings.locationLat), (-35.0 / 60.0), 1, &trise, &tset) == 0)
+		if (always != 0) // the sun does not rise, or does not set, on that day
 		{
-			struct tm gmtOfMidnightToday = { .tm_year = gmt.tm_year, .tm_mon = gmt.tm_mon, .tm_mday = gmt.tm_mday, .tm_hour = 0, .tm_min = 0, .tm_sec = 0 };
-			time_t_custom timeMidnightToday = mktime_custom(&gmtOfMidnightToday);
-			time_t_custom timeRise = timeMidnightToday + (3600.0 * trise);
-			time_t_custom timeSet = timeMidnightToday + (3600.0 * tset);
+			return ((always > 0) ? DAY : NIGHT);
+		}
 
-			// We past the current computed sunset time, then add 24 hours
-			// to get the next day Sunrise and Sunset times (approx).
-			if (now > timeSet)
-			{
-				timeRise += 86400;
-				timeSet += 86400;
-			}
+		double hour = (gmt.tm_hour + (gmt.tm_min / 60.0) + (gmt.tm_sec / 3600.0));
 
-			if ((now >= timeRise) || (now < timeSet))
+		for (int day = -24; day <= 24; day += 24)
+		{
+			if ((hour >= (trise + day)) && (hour < (tset + day)))
 			{
-				afterSunrise = true;
-			}
-
-			if ((now >= timeSet) || (now < timeRise))
-			{
-				afterSunset = true;
-			}
-
-			if (afterSunrise && (afterSunset == false) && (uiDataGlobal.daytime == NIGHT) && (uiDataGlobal.daytimeOverridden == UNDEFINED))
-			{
-				daytimeThemeApply(DAY);
-			}
-			else if (afterSunset && (uiDataGlobal.daytime == DAY) && (uiDataGlobal.daytimeOverridden == UNDEFINED))
-			{
-				daytimeThemeApply(NIGHT);
+				return DAY;
 			}
 		}
+		return NIGHT;
+	}
+
+	return current;
+}
+
+void daytimeThemeTick(void)
+{
+	DayTime_t t = daytimeAt(uiDataGlobal.dateTimeSecs, uiDataGlobal.daytime);
+
+	if ((t != uiDataGlobal.daytime) && (uiDataGlobal.daytimeOverridden == UNDEFINED))
+	{
+		daytimeThemeApply(t);
+	}
+}
+
+// At power on, before anything is drawn: switched on at night the radio starts with the night theme
+void daytimeThemeBoot(void)
+{
+	if (settingsIsOptionBitSet(BIT_AUTO_NIGHT) && (nonVolatileSettings.locationLat != SETTINGS_UNITIALISED_LOCATION_LAT))
+	{
+		uiDataGlobal.daytime = daytimeAt(getRtcTime_custom(), DAY);
 	}
 }
 
@@ -4622,3 +4908,29 @@ int32_t cpuGetFlashSize(void)
 }
 #endif
 
+// Once per talk, not on every transmission of it: a call without a sound would look like a fault
+void uiUtilityTellEncryptedCall(void)
+{
+	static uint32_t lastMs = 0;
+	static bool told = false;
+	static uiLock_t shown = UI_LOCK_NONE;
+	uint32_t now = ticksGetMillis();
+	uiLock_t lock = uiUtilityRxLock();
+
+	if (lock != shown)
+	{
+		shown = lock;
+		headerRowIsDirty = true; // the padlock comes and goes with the call
+	}
+	if (lock == UI_LOCK_SILENT)
+	{
+		if (((told == false) || ((now - lastMs) > 30000U)) && (uiDataGlobal.Scan.active == false))
+		{
+			told = true;
+			uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2500,
+					LANG7("\225ifreli \347a\230r\223\nSes yok", "Encrypted call\nNo sound", "Llamada cifrada\nSin audio", "\330\350\364\360. \342\373\347\356\342\n\301\345\347 \347\342\363\352\340",
+							"Verschl\374sselt\nKein Ton", "Appel chiffr\351\nPas de son", "Chamada cifrada\nSem \341udio", "Po\210\204cz. szyfr.\nBez d\220wi\206ku", "Chiamata cifrata\nSenza audio"), true);
+		}
+		lastMs = now;
+	}
+}

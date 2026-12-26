@@ -1,3 +1,4 @@
 #!/usr/bin/env bash
+# An empty (0xFF filled) codec section, 297904 bytes. Only what every shell has
 
-printf '\xFF%.0s' {1..297904} > MDUV380_firmware/application/source/linkerdata/codec_bin_section_1.bin
+printf '%0297904d' 0 | LC_ALL=C tr 0 '\377' > MDUV380_firmware/application/source/linkerdata/codec_bin_section_1.bin

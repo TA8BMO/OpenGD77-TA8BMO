@@ -16,6 +16,10 @@
  * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden. This includes, without limitation,
  *    incorporation in a commercial product or incorporation into a product or project which allows commercial use.
  *
+ * 5. The conditions of LICENSE-TA8BMO.txt also apply (SPDX-License-Identifier: LicenseRef-TA8BMO-1.0). Among them: every firmware with
+ *    this code, or a part of it, shows "Based on TA8BMO All Mode - github.com/TA8BMO/OpenGD77-TA8BMO" on its Credits screen, and
+ *    the source code of changed versions is published under the same license.
+ *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
  * HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
@@ -68,6 +72,8 @@ typedef struct
 	char     channel[17];   // the channel's name, "" on the VFO
 } voiceRecorderInfo_t;
 
+bool voiceRecorderCpsMayBeOnUsb(void);
+
 // Main loop, every pass.
 void voiceRecorderTick(bool hasSignal);
 
@@ -90,6 +96,7 @@ int  voiceRecorderCount(void);
 bool voiceRecorderGet(int index, voiceRecorderInfo_t *info);
 bool voiceRecorderPlay(int index);
 void voiceRecorderStop(void);
+void voiceRecorderYieldArena(void); // main loop: a recording being made ends now, its buffers (the mode arena) freed
 int  voiceRecorderPlayingIndex(void);       // -1 when not playing
 uint32_t voiceRecorderPlayedFrames(void);
 bool voiceRecorderDelete(int index);

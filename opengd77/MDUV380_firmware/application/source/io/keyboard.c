@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2019-2020 Alex, DL4LEX
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
@@ -34,6 +35,7 @@
 #include "interfaces/gpio.h"
 #include "interfaces/adc.h"
 #include "io/buttons.h"
+#include "functions/link.h"
 
 // Keyboard Keys
 typedef struct
@@ -267,6 +269,13 @@ uint32_t keyboardRead(void)
 	uint32_t result = KEY_NONE;
 	GPIO_InitTypeDef GPIO_InitStruct = { 0 };
 
+#if defined(LINK_EDITION)
+	if (linkVirtualKey != KEY_NONE)
+	{
+		return linkVirtualKey; // a key held down from the USB link's page
+	}
+#endif
+
 	GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
 	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
 	GPIO_InitStruct.Pull = GPIO_PULLDOWN;
@@ -341,9 +350,17 @@ void rotaryEncoderISR(void)
 
 	if (pinB != rotaryData.lastB)
 	{
+		int8_t step = ((pinA == pinB) ? -1 : 1);
+		int net = (rotaryData.Direction + step);
+
 		rotaryData.lastB = pinB;
-		rotaryData.Direction = ((pinA == pinB) ? -1 : 1);
-		rotaryData.Count += rotaryData.Direction;
+		rotaryData.Count += step;
+		// What was turned since the main loop last looked: a contact's bounce there and back adds up to nothing, and one
+		// step read the wrong way does not turn a whole fast move around (GitHub #29)
+		if ((net >= -100) && (net <= 100))
+		{
+			rotaryData.Direction = (int8_t) net;
+		}
 	}
 }
 
@@ -361,12 +378,16 @@ void keyboardCheckKeyEvent(keyboardCode_t *keys, int *event)
 	keys->event = 0;
 	keys->key = KEY_NONE;
 
-	if (rotaryData.Direction != 0)
+	taskENTER_CRITICAL();
+	int8_t turned = rotaryData.Direction;
+	rotaryData.Direction = 0;
+	taskEXIT_CRITICAL();
+
+	if (turned != 0)
 	{
-		keys->key = (rotaryData.Direction == 1) ? KEY_ROTARY_INCREMENT : KEY_ROTARY_DECREMENT;
+		keys->key = (turned > 0) ? KEY_ROTARY_INCREMENT : KEY_ROTARY_DECREMENT;
 		keys->event = KEY_MOD_UP | KEY_MOD_PRESS; // Hack send both Up and Down events because the menus use KEY_MOD_PRESS but the VFO uses KEY_MOD_UP
 		*event = EVENT_KEY_CHANGE;
-		rotaryData.Direction = 0;
 		return;
 	}
 	else

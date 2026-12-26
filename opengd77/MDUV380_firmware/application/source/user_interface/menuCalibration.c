@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2022 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -207,7 +208,7 @@ menuStatus_t menuCalibration(uiEvent_t *ev, bool isFirstRun)
 static void updateScreen(bool isFirstRun)
 {
 	int mNum = 0;
-	char buf[SCREEN_LINE_BUFFER_SIZE];
+	char buf[SCREEN_LINE_BUFFER_SIZE * 2]; // label and value
 	const char *leftSide = NULL;// initialize to please the compiler
 	const char *rightSideConst = NULL;// initialize to please the compiler
 	char rightSideVar[SCREEN_LINE_BUFFER_SIZE];
@@ -325,7 +326,7 @@ static void updateScreen(bool isFirstRun)
 			}
 
 			const char *rightSide = (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : ""));
-			snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s%s%s", leftSide, rightSide[0] ? ":" : "", rightSide);
+			snprintf(buf, sizeof(buf), "%s%s%s", leftSide, rightSide[0] ? ":" : "", rightSide);
 
 			int voicetrig = menuDataGlobal.currentItemIndex;
 
@@ -392,10 +393,11 @@ static void updateScreen(bool isFirstRun)
 	displayRender();
 }
 
+static uint8_t promptSave;
+
 static void handleEvent(uiEvent_t *ev)
 {
 	bool isDirty = false;
-	static uint8_t promptSave;
 
 	//if PTT pressed (special case while in the calibration menu)
 	if (HAL_GPIO_ReadPin(PTT_GPIO_Port, PTT_Pin) == GPIO_PIN_RESET)
@@ -767,6 +769,12 @@ static void applySettings(bool sk2Down, bool sk1Down)
 
 static void exitCallback(void *data)
 {
+	if (calIsTransmitting) // left with the PTT down: the prompts and beeps stayed off, and were saved so
+	{
+		calIsTransmitting = false;
+		HRC6000SetMic(true);
+		nonVolatileSettings.audioPromptMode = promptSave;
+	}
 	trxSetFrequency(currentChannelData->rxFreq + 10, currentChannelData->txFreq + 10, DMR_MODE_AUTO);      //FORCE A SMALL FREQUENCY CHANGE TO TIDY UP
 	trxSetFrequency(currentChannelData->rxFreq, currentChannelData->txFreq, DMR_MODE_AUTO);
 	trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));

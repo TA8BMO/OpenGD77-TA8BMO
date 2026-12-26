@@ -2,6 +2,7 @@
  * Copyright (C) 2021-2024 Roger Clark, VK3KYY / G4KYF
  *                         Colin Durbridge, G4EML
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -57,6 +58,7 @@ extern char globalFailureMessage[];
 extern bool spiFlashInitHasFailed;
 #if ! defined(PLATFORM_MD9600) && ! defined(PLATFORM_MD2017)
 extern int8_t lastVolume;
+int8_t volumeInUse(void); // -31 .. 31, -99 off
 #endif
 #if ! defined(PLATFORM_MD9600)
 extern bool isSuspended;

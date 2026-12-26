@@ -1,1 +1,5 @@
 *.cmd text eol=crlf
+
+# Shell scripts must keep LF, also on Windows
+opengd77/prepare text eol=lf
+opengd77/MDUV380_firmware/tools/codec_cleaner text eol=lf

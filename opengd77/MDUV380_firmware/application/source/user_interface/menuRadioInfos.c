@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -28,6 +29,7 @@
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "user_interface/uiUtilities.h"
 #include "utils.h"
 #include "interfaces/pit.h"
@@ -36,8 +38,12 @@
 #include "interfaces/batteryAndPowerManagement.h"
 #include "semphr.h"
 #include "interfaces/gps.h"
+#include "task.h"
+#include "functions/memGuard.h"
+#include "functions/modeArena.h"
 #endif
 
+#include "user_interface/uiDaily.h"
 static SemaphoreHandle_t battSemaphore = NULL;
 
 #define VOLTAGE_BUFFER_LEN 128
@@ -181,7 +187,9 @@ static uint32_t inputDigitsLatToFixed_10_5(void)
 	return fixedVal;
 }
 
-menuStatus_t menuRadioInfos(uiEvent_t *ev, bool isFirstRun)
+// In the flash after the codec (.hiconst): the flash before it is full, and the
+// one-language builds other than Turkish need about 1KB more there.
+__attribute__((section(".hiconst.ui"))) menuStatus_t menuRadioInfos(uiEvent_t *ev, bool isFirstRun)
 {
 	if (isFirstRun)
 	{
@@ -359,6 +367,11 @@ static void updateScreen(uiEvent_t *ev, bool forceRedraw)
 							+ 7
 #endif
 							, buffer, FONT_SIZE_3);
+
+					// About how long it lasts (batteryTime.c)
+					uiDailyTimeLeftText(buffer, sizeof(buffer));
+					displayFillRect(0, ((DISPLAY_SIZE_Y / 2) - 4), (x - 2), FONT_SIZE_3_HEIGHT, true);
+					displayPrintAt(((x - ((int) strlen(buffer) * 8)) >> 1), ((DISPLAY_SIZE_Y / 2) - 4), buffer, FONT_SIZE_3);
 
 					uint32_t h = (uint32_t)(((averageBatteryVoltage - CUTOFF_VOLTAGE_UPPER_HYST) * battLevelHeight) / (BATTERY_MAX_VOLTAGE - CUTOFF_VOLTAGE_UPPER_HYST));
 					if (h > battLevelHeight)
@@ -627,21 +640,30 @@ static void updateScreen(uiEvent_t *ev, bool forceRedraw)
 		case RADIO_INFOS_BATTERY_GRAPH:
 		{
 #define  CHART_WIDTH 104
-			static int32_t hist[CHART_WIDTH];
-			static size_t histLen = 0;
+			// On the stack (it was static, 416 bytes of RAM for this one screen): the history is read again for each redraw
+			int32_t hist[CHART_WIDTH];
+			size_t histLen = 0;
 			bool newHistAvailable = false;
+			static bool redrawPending = false;
 
 			// Grab history values.
-			// There is a 10 ticks timeout, if it kicks in, history length will be 0, then
-			// redraw will be done on the next run
+			// There is a 10 ticks timeout, if it kicks in, nothing is drawn and the redraw is done on the next run
 			if (xSemaphoreTake(battSemaphore, (TickType_t)10) == pdTRUE)
 			{
-				if ((newHistAvailable = batteryVoltageHistory.modified) == true)
+				newHistAvailable = batteryVoltageHistory.modified;
+				if (newHistAvailable || forceRedraw || redrawPending)
 				{
 					histLen = circularBufferGetData(&batteryVoltageHistory, hist, (sizeof(hist) / sizeof(hist[0])));
 					batteryVoltageHistory.modified = false;
+					forceRedraw = (forceRedraw || redrawPending);
+					redrawPending = false;
 				}
 				xSemaphoreGive(battSemaphore);
+			}
+			else
+			{
+				redrawPending = (redrawPending || forceRedraw);
+				forceRedraw = false;
 			}
 
 			if (newHistAvailable || forceRedraw)
@@ -722,8 +744,13 @@ static void updateScreen(uiEvent_t *ev, bool forceRedraw)
 					}
 				}
 
+				if (uiUtilityNewScreen())
+				{
+					umInfoGraph(hist, (int) histLen, (graphStyle == GRAPH_FILL));
+				}
+
 				// Min/Max dot lines
-				for (uint8_t i = 0; i < CHART_WIDTH + 2; i++)
+				for (uint8_t i = 0; (uiUtilityNewScreen() == false) && (i < CHART_WIDTH + 2); i++)
 				{
 					displaySetPixel(chartX + i, ((chartY + chartHeight) - minVH), (i % 2) ? false : true);
 					displaySetPixel(chartX + i, ((chartY + chartHeight) - maxVH), (i % 2) ? false : true);
@@ -741,35 +768,6 @@ static void updateScreen(uiEvent_t *ev, bool forceRedraw)
 			{
 				updateVoicePrompts(false, false);
 			}
-		}
-		break;
-
-		case RADIO_INFOS_UP_TIME:
-		{
-			displayClearBuf();
-			menuDisplayTitle(currentLanguage->uptime);
-			uint32_t timeInSeconds = 0;//   (ev->time + uiDataGlobal.timeClockPITOffset) / 1000;
-
-			hours = timeInSeconds / (60 * 60);
-			minutes = (timeInSeconds % (60 * 60)) / 60;
-
-			snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%u %s", hours, currentLanguage->hours);
-			displayPrintCentered((DISPLAY_SIZE_Y / 2) - 8, buffer, FONT_SIZE_3);
-
-			snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%u %s", minutes, currentLanguage->minutes);
-			displayPrintCentered(((DISPLAY_SIZE_Y * 3) / 4) - 8, buffer, FONT_SIZE_3);
-
-			if (voicePromptsIsPlaying() == false)
-			{
-				updateVoicePrompts(false, false);
-			}
-
-			renderArrowOnly = false;
-
-			displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
-			// Up/Down blinking arrow
-			displayFillTriangle(63 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 1), 59 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), 67 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), blink);
-			displayFillTriangle(63 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 5), 59 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), 67 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), blink);
 		}
 		break;
 
@@ -816,6 +814,12 @@ static void updateScreen(uiEvent_t *ev, bool forceRedraw)
 			break;
 	}
 
+	if (uiUtilityNewScreen()) // over the classic page, which speaks as well
+	{
+		umInfoPage(displayMode, ((keypadInputDigitsLength > 0) ? buffer : NULL), pureBatteryLevel, blink);
+		renderArrowOnly = false;
+	}
+
 	blink = !blink;
 	displayThemeResetToDefault();
 
@@ -834,6 +838,10 @@ static void handleEvent(uiEvent_t *ev)
 		else if (QUICKKEY_TYPE(ev->function) == QUICKKEY_MENU)
 		{
 			displayMode = QUICKKEY_ENTRYID(ev->function);
+			if (displayMode >= NUM_RADIO_INFOS_MENU_ITEMS)
+			{
+				displayMode = RADIO_INFOS_BATTERY_LEVEL; // the uptime and RAM pages are gone
+			}
 
 			updateScreen(ev, true);
 			updateVoicePrompts(true, false);
@@ -1048,6 +1056,12 @@ static void handleEvent(uiEvent_t *ev)
 					displayMode++;
 					updateScreen(ev, true);
 					updateVoicePrompts(true, false);
+				}
+				else if (displayMode == (NUM_RADIO_INFOS_MENU_ITEMS - 1))
+				{
+					// Past the battery graph: the firmware information, which lives here now
+					menuSystemPushNewMenu(MENU_FIRMWARE_INFO);
+					return;
 				}
 				break;
 
@@ -1476,15 +1490,6 @@ static void updateVoicePrompts(bool spellIt, bool firstRun)
 				voicePromptsAppendLanguageString(currentLanguage->date);
 				snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%04u %02u %02u", (timeAndDate.tm_year + 1900),(timeAndDate.tm_mon + 1),timeAndDate.tm_mday);
 				voicePromptsAppendString(buffer);
-			break;
-			case RADIO_INFOS_UP_TIME:
-				voicePromptsAppendLanguageString(currentLanguage->uptime);
-				snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%u", hours);
-				voicePromptsAppendString(buffer);
-				voicePromptsAppendLanguageString(currentLanguage->hours);
-				snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%u", minutes);
-				voicePromptsAppendString(buffer);
-				voicePromptsAppendLanguageString(currentLanguage->minutes);
 			break;
 		}
 

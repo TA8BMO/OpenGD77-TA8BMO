@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  *
@@ -98,11 +99,17 @@ extern int16_t *nextKeyBeepMelody;
 extern struct_codeplugChannel_t settingsVFOChannel[2];
 extern struct_codeplugGeneralSettings_t settingsCodeplugGeneralSettings;
 
+// No Christmas picture and song at power on (uiSplashScreen.c). In a word the APRS settings always wrote whole, with zeros
+// here, so it is on for everybody (bit 2 of the options, tried first, was already set on a radio that had older settings)
+#define SETTINGS_NO_HOLIDAY_SCREEN (1U << 29) // of aprsBeaconingSettingsPart1[1]
+bool settingsHolidayScreen(void);
+void settingsSetHolidayScreen(bool on);
+
 typedef enum
 {
 	BIT_INVERSE_VIDEO               = (1 << 0),
 	BIT_PTT_LATCH                   = (1 << 1),
-	BIT_UNUSED_2			        = (1 << 2),
+	BIT_UNUSED_2			        = (1 << 2), // set on some radios by older firmware: do not use it for something new
 	BIT_BATTERY_VOLTAGE_IN_HEADER   = (1 << 3),
 	BIT_SETTINGS_UPDATED            = (1 << 4),
 	BIT_TX_RX_FREQ_LOCK             = (1 << 5),
@@ -113,8 +120,11 @@ typedef enum
 #endif
 	BIT_SATELLITE_MANUAL_AUTO       = (1 << 9),
 	BIT_UNUSED_1			       	= (1 << 10),
+#define BIT_MENU_LOOK_KEYPAD BIT_UNUSED_1 // the main menu as a live keypad (uiModernScreens.c). Never set before
 #if defined(PLATFORM_MD9600)
 	BIT_SPEAKER_CLICK_SUPPRESS      = (1 << 11),
+#else
+	BIT_CLOCK_LOOKED_AT             = (1 << 11), // settingsClockOnce() was here. Never set before
 #endif
 	BIT_DMR_CRC_IGNORED             = (1 << 12),
 	BIT_APO_WITH_RF                 = (1 << 13),
@@ -131,6 +141,9 @@ typedef enum
 #if defined(PLATFORM_MD2017)
 	BIT_TRACKBALL_ENABLED           = (1 << 22),
 	BIT_TRACKBALL_FAST_MOTION       = (1 << 23),
+#else
+	BIT_VOLUME_LOOKED_AT            = (1 << 22), // settingsVolumeOnce() was here. Never set before
+	BIT_DMR_SMS_NO_ANSWER           = (1 << 23), // a DMR text message is not acknowledged (dmrSms.c). Never set before
 #endif
 #if defined(PLATFORM_MDUV380) && !defined(PLATFORM_VARIANT_UV380_PLUS_10W)
 	BIT_FORCE_10W_RADIO             = (1 << 24),
@@ -140,6 +153,8 @@ typedef enum
 	BIT_LANGUAGE_RUSSIAN            = (1 << 27), // fourth built-in language; wins over the two above. Never set before either
 	BIT_LANGUAGE_GERMAN             = (1 << 28), // fifth built-in language; wins over the three above. Never set before either
 	BIT_CLASSIC_SCREEN              = (1 << 29), // the stock channel screen instead of the colour one. Never set before, so every radio gets the new screen
+	BIT_MENU_LOOK_SCALE             = (1 << 30), // the menus as a tuning scale instead of a dial (uiModern.c). Never set before
+	BIT_PIN_LOOK_BOXES              = (int) (1U << 31), // the password asked for in boxes instead of on a lock screen (uiModern.c). Never set before
 } bitfieldOptions_t;
 
 #if defined(PLATFORM_MD9600)

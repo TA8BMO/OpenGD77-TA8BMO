@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2021-2024 Roger Clark, VK3KYY / G4KYF
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -165,6 +166,7 @@ typedef struct
 	float		latitude;			// Lat, + North
 #endif
 	satellite_txRxFreqs	freqs[3];
+	float		rangeRate;			// km/s, away from here: positive. SATELLITE_PREDICTION_LEVEL_FULL only
 } satelliteResults_t;
 
 typedef struct __attribute__((__packed__))
@@ -196,6 +198,7 @@ typedef enum
 	SATELLITE_PREDICTION_LEVEL_TIME_AND_ELEVATION_ONLY, SATELLITE_PREDICTION_LEVEL_TIME_EL_AND_AZ, SATELLITE_PREDICTION_LEVEL_FULL
 } satellitePredictionLevel_t;
 
+uint32_t satelliteDayFn(int year, int month, int day);
 extern satelliteData_t satelliteDataNative[NUM_SATELLITES];
 extern satelliteData_t *currentActiveSatellite;
 extern satelliteFreq_t currentSatelliteFreqIndex;

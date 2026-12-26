@@ -82,11 +82,15 @@ SECTIONS
   } >FLASH
 
   /* The program code and other data into "FLASH" Rom type memory */
+  /* TA8BMO v2.1: the files in EXCLUDE_FILE (settings, information, channel and
+   * zone menus, and the satellite calculations) are not put here: their code and
+   * constants go to the flash after the codec, where there is room (.hiconst
+   * below picks up whatever is left out here). It is the same flash at the same
+   * speed. The list is in two places, .text and .rodata: keep them the same. */
   .text :
   {
     . = ALIGN(4);
-    *(.text)           /* .text sections (code) */
-    *(.text*)          /* .text* sections (code) */
+    EXCLUDE_FILE(*menuGPS.o *menuChannelDetails.o *menuChannelZone.o *menuSatelliteScreen.o */satellite.o *menuRSSIScreen.o *menuDigitalModes.o *menuDisplayOptions.o *menuRadioInfos.o *menuThemeOptions.o *menuGeneralOptions.o *menuSoundOptions.o *uiKeyShortcuts.o *aprsAuto.o *uiAprsAuto.o *uiHelp.o *sstv.o *sstvGallery.o *sstvSend.o *uiSstv.o *uiDaily.o *batteryTime.o *netReminder.o *uiDmrFinder.o *uiFoxHunt.o *allMode.o *rfModeHunt.o *uiSplashScreen.o) *(.text .text*)
     *(.glue_7)         /* glue arm to thumb code */
     *(.glue_7t)        /* glue thumb to arm code */
     *(.eh_frame)
@@ -102,8 +106,7 @@ SECTIONS
   .rodata :
   {
     . = ALIGN(4);
-    *(.rodata)         /* .rodata sections (constants, strings, etc.) */
-    *(.rodata*)        /* .rodata* sections (constants, strings, etc.) */
+    EXCLUDE_FILE(*menuGPS.o *menuChannelDetails.o *menuChannelZone.o *menuSatelliteScreen.o */satellite.o *menuRSSIScreen.o *menuDigitalModes.o *menuDisplayOptions.o *menuRadioInfos.o *menuThemeOptions.o *menuGeneralOptions.o *menuSoundOptions.o *uiKeyShortcuts.o *aprsAuto.o *uiAprsAuto.o *uiHelp.o *sstv.o *sstvGallery.o *sstvSend.o *uiSstv.o *uiDaily.o *batteryTime.o *netReminder.o *uiDmrFinder.o *uiFoxHunt.o *allMode.o *rfModeHunt.o *uiSplashScreen.o) *(.rodata .rodata*)
     . = ALIGN(4);
   } >FLASH
 
@@ -153,9 +156,13 @@ SECTIONS
   /* Used by the startup to initialize data */
   _sidata = LOADADDR(.data);
   
+	/* Where the codec has to be: also CODEC_LOCATION_1 in codec.h, and the limit
+	 * in tools/derle_tum_diller.sh. */
+	__codec_start = 0x807537C;
+
 	.codec_bin_section_1 : ALIGN(4)
 	{
-	   . = ABSOLUTE(0x807537C) ;
+	   . = ABSOLUTE(__codec_start) ;
 	   *(.codec_bin_section_1)
 	    KEEP(*(.codec_bin_section_1))
 	} > FLASH
@@ -164,7 +171,7 @@ SECTIONS
 	 * Code and ordinary constants have to fit between the start of flash and
 	 * the codec's fixed address above, and that space is nearly full; the flash
 	 * after the codec is not. Anything marked
-	 * __attribute__((section(".hiconst"))) - the user manual text, the photo -
+	 * __attribute__((section(".hiconst"))) - the user manual text, for one -
 	 * goes here instead. The codec region itself is untouched: the firmware
 	 * loader writes the real codec at its fixed address, and this follows it
 	 * exactly as the .data init image already did. */
@@ -172,8 +179,14 @@ SECTIONS
 	{
 	   *(.hiconst)
 	   *(.hiconst*)
+	   /* The files that .text and .rodata leave out with EXCLUDE_FILE. */
+	   *(.text .text* .rodata .rodata*)
 	   . = ALIGN(4);
 	} > FLASH
+
+	/* The code before the codec has to end before it: the build fails here, not on
+	 * the radio. (The end of the flash is checked by the FLASH region above.) */
+	ASSERT(__fini_array_end <= __codec_start, "TA8BMO: the code before the codec runs into it")
 
   /* Initialized data sections into "RAM" Ram type memory */
   .data :
@@ -195,8 +208,11 @@ SECTIONS
   * IMPORTANT NOTE!
   * If initialized variables will be placed in this section,
   * the startup code needs to be modified to copy the init-values.
+  *
+  * TA8BMO: NOLOAD. The start-up code never copied this section, so the image only carried 36 KB of zeros for it.
+  * The RAM here holds anything at power on, exactly as before: what needs a value is set by the code.
   */
-  .ccmram :
+  .ccmram (NOLOAD) :
   {
     . = ALIGN(4);
     _sccmram = .;       /* create a global symbol at ccmram start */
@@ -205,7 +221,7 @@ SECTIONS
 
     . = ALIGN(4);
     _eccmram = .;       /* create a global symbol at ccmram end */
-  } >CCMRAM AT> FLASH
+  } >CCMRAM
 
   /* CCM RAM that is neither loaded nor cleared, so it takes no flash: state the
    * code clears itself before first use (TA8BMO, the APRS decoders). */

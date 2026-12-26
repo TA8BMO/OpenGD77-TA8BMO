@@ -16,6 +16,10 @@
  * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden. This includes, without limitation,
  *    incorporation in a commercial product or incorporation into a product or project which allows commercial use.
  *
+ * 5. The conditions of LICENSE-TA8BMO.txt also apply (SPDX-License-Identifier: LicenseRef-TA8BMO-1.0). Among them: every firmware with
+ *    this code, or a part of it, shows "Based on TA8BMO All Mode - github.com/TA8BMO/OpenGD77-TA8BMO" on its Credits screen, and
+ *    the source code of changed versions is published under the same license.
+ *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
  * HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
@@ -106,6 +110,9 @@ void aprsDecodeClear(void);
 
 // Pre-fills the composer's addressee, so replying to a message is one key.
 void uiAPRSMessagePresetTo(const char *call);
+
+// The newest one in the log has just come: the window for it (uiTxScreen.c), if it is wanted.
+void uiAprsHeard(void);
 
 
 #endif /* _OPENGD77_APRS_DECODE_H_ */

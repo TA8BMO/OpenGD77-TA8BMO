@@ -16,6 +16,10 @@
  * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden. This includes, without limitation,
  *    incorporation in a commercial product or incorporation into a product or project which allows commercial use.
  *
+ * 5. The conditions of LICENSE-TA8BMO.txt also apply (SPDX-License-Identifier: LicenseRef-TA8BMO-1.0). Among them: every firmware with
+ *    this code, or a part of it, shows "Based on TA8BMO All Mode - github.com/TA8BMO/OpenGD77-TA8BMO" on its Credits screen, and
+ *    the source code of changed versions is published under the same license.
+ *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
  * HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
@@ -53,10 +57,12 @@
 // or the I2S link themselves.
 // ---------------------------------------------------------------------------
 #include <math.h>
+#include "user_interface/uiAbMode.h"
 #include "functions/fiveToneDecode.h"
 #include "functions/callLog.h"
 #include "functions/dtmfDecode.h"
 #include "functions/morseDecode.h"
+#include "functions/sstv.h"
 #include "functions/aprsDecode.h"
 #include "functions/trx.h"
 #include "functions/sound.h"
@@ -385,6 +391,16 @@ static void ftEndBlock(void)
 // there is never a fight over the hardware.
 static void ftAudioTap(uint32_t bufNum)
 {
+	// The SSTV screen is open: the others stand aside
+	if (sstvIsOpen())
+	{
+		for (int h = 0; h < 2; h++)
+		{
+			sstvAudio((const int16_t *) &i2s_Rx_Buffer[bufNum][h][0], WAV_BUFFER_SIZE, 2);
+		}
+		return;
+	}
+
 	// The receive recorder takes its copy first. While it records, the APRS
 	// decoder - by far the heaviest, and of no use on a voice channel - stands
 	// aside, leaving the encoder the time it needs. DTMF, five-tone and Morse go
@@ -452,7 +468,13 @@ static void ftStop(void)
 
 	if (ftHaveSavedE0)
 	{
-		SPI0WritePageRegByte(FT_C6000_PAGE, FT_C6000_CODEC_REG, ftSavedE0);
+		// The saved value belongs to FM receive. Once the radio is transmitting, or
+		// has gone over to DMR, the register has been set up afresh for that, with
+		// the microphone on: putting the old value back would cut it off.
+		if ((trxGetMode() == RADIO_MODE_ANALOG) && (trxTransmissionEnabled == false))
+		{
+			SPI0WritePageRegByte(FT_C6000_PAGE, FT_C6000_CODEC_REG, ftSavedE0);
+		}
 		ftHaveSavedE0 = false;
 	}
 
@@ -528,12 +550,12 @@ void fiveToneDecodeTick(bool hasSignal)
 	{
 		static uint32_t ftWatchedRxFreq = 0;
 
-		if (currentChannelData->rxFreq != ftWatchedRxFreq)
+		if (uiAbWatchedRxFreq() != ftWatchedRxFreq)
 		{
 			char dtmfCode[DTMF_DECODE_CODE_LEN + 1];
 			bool wasShowing = (ftHaveCode || dtmfDecodeGetLast(dtmfCode, NULL));
 
-			ftWatchedRxFreq = currentChannelData->rxFreq;
+			ftWatchedRxFreq = uiAbWatchedRxFreq();
 			fiveToneDecodeClearLast();
 			dtmfDecodeClearLast();
 
@@ -553,7 +575,7 @@ void fiveToneDecodeTick(bool hasSignal)
 	}
 
 	// Everything that needs the codec or the I2S link for itself takes priority.
-	bool allowed = (hasSignal &&
+	bool allowed = ((hasSignal || sstvIsOpen()) && // a picture goes on through a fade that shuts the squelch
 			(trxGetMode() == RADIO_MODE_ANALOG) &&
 			(trxTransmissionEnabled == false) &&
 			(trxIsTransmitting == false) &&

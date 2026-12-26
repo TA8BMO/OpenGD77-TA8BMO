@@ -1,100 +1,63 @@
-# OpenGD77
-Firmware for DMR transceivers using the STM32F405VGT MCU, AT1846S RF chip and HR-C6000 DMR chipset.  
-Including the Radioddiy TYT MD-380UV / Retevis RT-3S and Baofeng DM-1701 / Retevis RT-84
+# TA8BMO All Mode: firmware source, v2.1
 
-# Project status
+The source of the [TA8BMO All Mode](https://github.com/TA8BMO/OpenGD77-TA8BMO) firmware for the TYT MD-UV380 / MD-UV390
+(5W and 10W Plus), Retevis RT3S and Baofeng DM-1701 / Retevis RT84. It is based on
+[OpenGD77](https://www.opengd77.com); OpenGD77's own readme is [README-OpenGD77.md](README-OpenGD77.md).
 
-The firmware is relatively stable and provides DMR and FM audio transmission and reception, as well as a DMR hotspot mode.  
-However it does not support some core functionality that the official firmware supports, including sending and receiving of text / SMS messages
+**You only want to use the firmware? Do not build it.** Take the ready files with the
+[web loader](https://ta8bmo.github.io/OpenGD77-TA8BMO/yukleyici.html).
 
-The firmware source code does not contain a AMBE codec required for DMR operation.  
-This functionality is provided by the official firmware which is merged with the OpenGD77 by the OpenGD77CPS or firmware loader
+## What is in it, and what is not
 
+| | This source | Official release |
+|---|---|---|
+| FM, DMR, P25, YSF, NXDN, M17 | yes | yes |
+| ALL mode, A/B, APRS, SSTV, DMR SMS, spectrum, fox hunt, Link | yes | yes |
+| **D-STAR** | **no** | **yes** |
 
-# User guide
+D-STAR is only in the official releases. In a firmware built from this source its menu entries are there, but the mode
+does not start, and the mode cycle goes from M17 to ALL.
 
-See https://github.com/LibreDMR/OpenGD77_UserGuide
+The AMBE codec that DMR, YSF and NXDN voice need is not in the source either, as in OpenGD77: the firmware loader adds it
+from the manufacturer's firmware.
 
+## Building
 
-# Credits
-Originally conceived by Kai DG4KLU.  
-Further development by Roger VK3KYY, latterly assisted by Daniel F1RMB, Alex DL4LEX, Colin G4EML and others.
+You need the GNU Arm Embedded toolchain (`arm-none-eabi-gcc`; 14.3 from STM32CubeIDE is what the releases use) and GNU make
+in the PATH, and bash (on Windows: Git Bash).
 
-Current lead developer and source code gatekeeper is Roger VK3KYY
+```
+./prepare
+cd MDUV380_firmware/MDUV380_10W_PLUS_FW     # or MDUV380_FW (5W, RT3S), DM1701_FW (DM-1701, RT84)
+make all
+```
 
+`make` without `all` builds nothing. The result is `OpenMDUV380.bin` (`OpenDM1701.bin`). The menus are Turkish unless
+`application/include/user_interface/languageBuild.h` says otherwise, for example English:
 
-# Copyright
+```
+#define LANGUAGE_BUILD_ONLY 0
+```
 
- The firmware is copyright of the OpenGD77 developers. See individual source files for copyright information.
+(0 EN, 1 TR, 2 ES, 3 RU, 4 DE, 5 FR, 6 PT, 7 PL, 8 IT)
 
-## MCU SDK and API code:   
-   See license files in sub-folders
-	
-## FreeRTOS
-   Copyright (C) 2020 Amazon.com, Inc. or its affiliates.  
-   All Rights Reserved.
+A firmware you build yourself is your own responsibility: back up the radio first, and use a dummy load for the first
+transmission.
 
+## License: you may use it, but the credit stays
 
-# License
+- The parts written by TA8BMO: **[LICENSE-TA8BMO.txt](LICENSE-TA8BMO.txt)**
+- OpenGD77: [license.txt](license.txt)
+- RadioFoundry (MIT), mbelib (ISC), Codec2 (LGPL 2.1) and the others:
+  [THIRD_PARTY_LICENSES.txt](../flasher/THIRD_PARTY_LICENSES.txt) and the headers of the files
 
-Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
-are met:
+In short, for the TA8BMO parts:
 
-1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+1. **Credit:** the Credits screen, the README and the download page of your firmware show
+   `Based on TA8BMO All Mode - github.com/TA8BMO/OpenGD77-TA8BMO`. That holds for a single copied mode or screen too.
+2. **Share alike:** if you give out a binary, you also publish your changed source under the same license.
+3. **Your version has its own name**, not TA8BMO's, and says that it was changed.
+4. **No commercial use.** Because of this, which comes from OpenGD77's license, it is "source available" and not
+   "open source" in the strict sense.
 
-2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer
-   in the documentation and/or other materials provided with the distribution.
-
-3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived
-   from this software without specific prior written permission.
-
-4. Use of this source code or binary releases for commercial purposes is strictly forbidden. This includes, without limitation,
-   incorporation in a commercial product or incorporation into a product or project which allows commercial use.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
-ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
-USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-
-# Special thanks
-
-Thanks to those who have assisted the project including :
-
-BD4VOW
-CT1HSN
-CT4TX 
-DG3GSP
-DG4KLU
-DJ0HF
-DL4LEX
-EA3BIL
-EA3IGM
-EA5SW
-EB3AM
-EW1ADG
-F1CXG
-F1RMB
-G4ELM
-IK0NWG
-IU4LEG
-IZ2EIB
-JE4SMQ
-JG1UAA
-OH1E
-OK2HAD
-ON1HK
-ON7LDS
-OZ1MAX
-PU4RON
-SQ6SFO
-SQ7PTE
-TA5AYX
-VK3KYY
-VK4JWT
-VK7JS
-VK7ZCR
-VK7ZJA
-ZL1XE
+The license text is what counts, not this summary.

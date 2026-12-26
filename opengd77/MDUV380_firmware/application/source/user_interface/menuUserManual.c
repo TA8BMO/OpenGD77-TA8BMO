@@ -16,6 +16,10 @@
  * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden. This includes, without limitation,
  *    incorporation in a commercial product or incorporation into a product or project which allows commercial use.
  *
+ * 5. The conditions of LICENSE-TA8BMO.txt also apply (SPDX-License-Identifier: LicenseRef-TA8BMO-1.0). Among them: every firmware with
+ *    this code, or a part of it, shows "Based on TA8BMO All Mode - github.com/TA8BMO/OpenGD77-TA8BMO" on its Credits screen, and
+ *    the source code of changed versions is published under the same license.
+ *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
  * HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
@@ -49,25 +53,47 @@
 // ---------------------------------------------------------------------------
 #define UM_BODY_TOP    18  // first text row, clear of the title bar
 #define UM_LINE_PITCH  9   // the 6px font is 8 high, plus a pixel between rows
-#define UM_BODY_LINES  12  // rows 18..117; the last one's glyphs end at 125
+#define UM_BODY_LINES  SCR_SEL(12, 11)  // rows 18..117; the last one's glyphs end at 125 (DM-1701: one row less)
 #define UM_BAR_X       (DISPLAY_SIZE_X - 3)
 
 static bool umReading = false; // false: the topic list; true: one topic's text
 
 // The language set is chosen by asking each time rather than storing the choice:
 // RAM is full to within a few bytes, and remembering it pushed the build over.
-// Turkish, English or Spanish, following the radio's language - the same rule as
+// Following the radio's language (seven sets) - the same rule as
 // the firmware info message.
-#define UM_TOPICS  LANG5(umTopicsTR, umTopicsEN, umTopicsES, umTopicsRU, umTopicsDE)
-#define UM_COUNT   LANG5(UM_TOPIC_COUNT_TR, UM_TOPIC_COUNT_EN, UM_TOPIC_COUNT_ES, UM_TOPIC_COUNT_RU, UM_TOPIC_COUNT_DE)
+#define UM_TOPICS  LANG7(umTopicsTR, umTopicsEN, umTopicsES, umTopicsRU, umTopicsDE, umTopicsFR, umTopicsPT, umTopicsEN, umTopicsEN) // Polish, Italian: the English manual
+#define UM_COUNT   LANG7(UM_TOPIC_COUNT_TR, UM_TOPIC_COUNT_EN, UM_TOPIC_COUNT_ES, UM_TOPIC_COUNT_RU, UM_TOPIC_COUNT_DE, UM_TOPIC_COUNT_FR, UM_TOPIC_COUNT_PT, UM_TOPIC_COUNT_EN, UM_TOPIC_COUNT_EN)
 
-// Line n of the manual. The text is one packed block per language with a table
-// of where each line starts, kept in the flash after the codec (.hiconst) -
-// see userManualText.h.
-static const char *umLine(int n)
+// Line n of the manual, unpacked into out. The text is one block per language
+// with a table of where each line starts, in the flash after the codec
+// (.hiconst), packed by genUserManual.ps1: a byte with an entry in the pair table
+// stands for two others, and those may be such bytes again.
+static void umLine(int n, char out[UM_LINE_CHARS + 1])
 {
-	return LANG5((umTextTR + umOffsTR[n]), (umTextEN + umOffsEN[n]), (umTextES + umOffsES[n]), (umTextRU + umOffsRU[n]), (umTextDE + umOffsDE[n]));
+	const uint8_t *p = LANG7((umTextTR + umOffsTR[n]), (umTextEN + umOffsEN[n]), (umTextES + umOffsES[n]), (umTextRU + umOffsRU[n]), (umTextDE + umOffsDE[n]), (umTextFR + umOffsFR[n]), (umTextPT + umOffsPT[n]), (umTextEN + umOffsEN[n]), (umTextEN + umOffsEN[n]));
+	const uint8_t *pair = LANG7(umPairTR, umPairEN, umPairES, umPairRU, umPairDE, umPairFR, umPairPT, umPairEN, umPairEN);
+	uint8_t stack[UM_LINE_CHARS + 2]; // each byte on it is at least one character of the line
+	int sp = 0;
+	int len = 0;
+
+	while ((len < UM_LINE_CHARS) && ((sp > 0) || (*p != 0)))
+	{
+		uint8_t c = ((sp > 0) ? stack[--sp] : *p++);
+
+		if ((pair[c * 2] != 0) && (sp < UM_LINE_CHARS))
+		{
+			stack[sp++] = pair[(c * 2) + 1];
+			stack[sp++] = pair[c * 2];
+		}
+		else
+		{
+			out[len++] = (char) c;
+		}
+	}
+	out[len] = 0;
 }
+
 static int  umScroll  = 0;     // first line of the topic that is on screen
 
 static int umMaxScroll(int topic)
@@ -80,7 +106,7 @@ static int umMaxScroll(int topic)
 static void umDrawList(void)
 {
 	displayClearBuf();
-	menuDisplayTitle(LANG5("KULLANIM KILAVUZU", "USER MANUAL", "MANUAL", "\xD0\xD3\xCA\xCE\xC2\xCE\xC4\xD1\xD2\xC2\xCE", "HANDBUCH"));
+	menuDisplayTitle(LANG7("KULLANIM KILAVUZU", "USER MANUAL", "MANUAL", "\xD0\xD3\xCA\xCE\xC2\xCE\xC4\xD1\xD2\xC2\xCE", "HANDBUCH", "MANUEL", "MANUAL", "INSTRUKCJA", "MANUALE"));
 
 	for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
 	{
@@ -112,7 +138,10 @@ static void umDrawPage(void)
 
 	for (int i = 0; (i < UM_BODY_LINES) && ((umScroll + i) < count); i++)
 	{
-		displayPrintAt(2, (UM_BODY_TOP + (i * UM_LINE_PITCH)), (char *) umLine(UM_TOPICS[t].first + umScroll + i), FONT_SIZE_1);
+		char line[UM_LINE_CHARS + 1];
+
+		umLine((UM_TOPICS[t].first + umScroll + i), line);
+		displayPrintAt(2, (UM_BODY_TOP + (i * UM_LINE_PITCH)), line, FONT_SIZE_1);
 	}
 
 	// Scroll bar: a thin track with a thumb sized to the share of the topic that

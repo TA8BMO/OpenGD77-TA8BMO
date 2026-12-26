@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -28,8 +29,8 @@
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "user_interface/uiUtilities.h"
-#include "user_interface/photoTA8BMO.h" // colour photo shown at the end of the message
 #include <string.h>
 
 
@@ -209,6 +210,64 @@ static const char * const heartfeltDE[] =
 		"TA8BMO",
 };
 static const int heartfeltDELines = (sizeof(heartfeltDE) / sizeof(heartfeltDE[0]));
+static const char * const heartfeltFR[] =
+{
+		"Ce firmware est le fruit",
+		"de mois de passion, de",
+		"nuits blanches, et de ne",
+		"jamais abandonner.",
+		"",
+		"Nous avons fait ce que",
+		"tous disaient impossible",
+		"sans mat\xE9riel sur cette",
+		"radio: elle d\xE9""code seule",
+		"l'audio FM -- 5 tons,",
+		"Morse et APRS, sans",
+		"mat\xE9riel ajout\xE9, par le",
+		"seul logiciel.",
+		"",
+		"Une premi\xE8re mondiale.",
+		"Personne ne l'avait fait",
+		"sur cette radio.",
+		"",
+		"Un r\xEAve devenu r\xE9""alit\xE9,",
+		"ligne apr\xE8s ligne, par",
+		"pure pers\xE9v\xE9rance.",
+		"",
+		"Avec amour pour la",
+		"radio amateur,",
+		"TA8BMO",
+};
+static const int heartfeltFRLines = (sizeof(heartfeltFR) / sizeof(heartfeltFR[0]));
+static const char * const heartfeltPT[] =
+{
+		"Este firmware \xE9 fruto de",
+		"meses de paix\xE3o, noites",
+		"sem dormir e de nunca",
+		"desistir.",
+		"",
+		"Conseguimos o que todos",
+		"diziam ser imposs\xEDvel",
+		"sem hardware neste",
+		"r\xE1""dio: agora ele",
+		"decodifica sozinho o",
+		"\xE1udio FM -- 5 tons, Morse",
+		"e APRS, sem hardware",
+		"extra, s\xF3 com software.",
+		"",
+		"Uma estreia mundial.",
+		"Ningu\xE9m tinha feito isso",
+		"neste r\xE1""dio antes.",
+		"",
+		"Um sonho realizado, linha",
+		"por linha, por pura",
+		"persist\xEAncia.",
+		"",
+		"Com amor pelo",
+		"radioamadorismo,",
+		"TA8BMO",
+};
+static const int heartfeltPTLines = (sizeof(heartfeltPT) / sizeof(heartfeltPT[0]));
 
 // Top of the scrolling column, in pixels. Reset to the bottom of the screen when
 // the page is entered so the text always starts from the bottom.
@@ -402,6 +461,16 @@ static void displayBuildDetails(bool playVP)
 #endif
 
 	displayFillTriangle(63 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 1), 59 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), 67 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), blink);
+#if defined(STM32F405xx) && ! defined(PLATFORM_MD9600)
+	if (uiUtilityNewScreen())
+	{
+		char built[SCREEN_LINE_BUFFER_SIZE + 4];
+
+		snprintf(built, sizeof(built), "%02d.%02d.%d %02d:%02d", BUILD_DAY, BUILD_MONTH, BUILD_YEAR, BUILD_HOUR, BUILD_MIN);
+		versionBuf[11] = 0; // without the brackets
+		umFirmwareBuild(built, &versionBuf[2], (NumInterruptPriorityBits == 4), cpuGetSignature(), cpuGetRevision(), cpuGetPackage(), cpuGetFlashSize());
+	}
+#endif
 	displayRender();
 #endif
 }
@@ -435,47 +504,6 @@ static void drawTurkishFlag(int16_t cx, int16_t cy, int16_t r)
 	}
 }
 
-// Blits the colour photo into the screen buffer with its top-left row at topY,
-// centred horizontally. Only rows on screen are touched, so it can be scrolled in
-// and out. The photo is stored as ordinary RGB565; the display's own native
-// format is worked out at runtime (genuine and clone panels differ in byte order
-// and RGB/BGR), so each pixel is expanded back to RGB888 and handed to the
-// firmware's own converter - which keeps it correct on every radio.
-// Blits the greyscale photo into the screen buffer with its top-left row at topY,
-// centred horizontally. Only rows on screen are touched, so it can be scrolled in
-// and out. Each pixel is a single grey level fanned out to R=G=B, so it does not
-// matter how this particular panel wires its colour channels - grey is grey
-// whichever way round they are. Colour was tried first and came out wrong because
-// this panel's channel order could not be pinned down; greyscale sidesteps it.
-static void drawPhotoTA8BMO(int topY)
-{
-	uint16_t *sb = displayGetScreenBuffer();
-	int xStart = ((DISPLAY_SIZE_X - PHOTO_TA8BMO_W) / 2);
-	// "Colour: inverse" is done by the panel itself (inverse video), which turns
-	// the whole screen negative - the photo included. A photo should not follow
-	// the theme, so in that mode it is drawn as its own negative, and the panel's
-	// inversion brings it back to the right way round.
-	uint32_t flip = (settingsIsOptionBitSet(BIT_INVERSE_VIDEO) ? 255U : 0U);
-
-	for (int row = 0; row < PHOTO_TA8BMO_H; row++)
-	{
-		int y = (topY + row);
-
-		if ((y < 0) || (y >= DISPLAY_SIZE_Y))
-		{
-			continue;
-		}
-
-		for (int col = 0; col < PHOTO_TA8BMO_W; col++)
-		{
-			uint32_t v = (photoTA8BMO[(row * PHOTO_TA8BMO_W) + col] ^ flip);
-
-			sb[(y * DISPLAY_SIZE_X) + (xStart + col)] =
-					displayConvertRGB888ToNative((v << 16) | (v << 8) | v);
-		}
-	}
-}
-
 static void displayCredits(bool playVP, uint32_t pageNumber)
 {
 	if (playVP && (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD))
@@ -492,15 +520,13 @@ static void displayCredits(bool playVP, uint32_t pageNumber)
 
 	if (pageNumber == FIRMWARE_MSG_PAGE)
 	{
-		// Page 3: my little message, rolling up like film credits, with my photo
-		// at the very end. No title bar here, so the text gets the whole screen
-		// and reads as one piece.
-		const char * const *lines = LANG5(heartfeltTR, heartfeltEN, heartfeltES, heartfeltRU, heartfeltDE);
-		int nLines = LANG5(heartfeltTRLines, heartfeltENLines, heartfeltESLines, heartfeltRULines, heartfeltDELines);
+		// Page 3: my little message, rolling up like film credits. No title bar
+		// here, so the text gets the whole screen and reads as one piece. (The
+		// photo that followed it was taken out in v2.1: 16 KB of flash.)
+		const char * const *lines = LANG7(heartfeltTR, heartfeltEN, heartfeltES, heartfeltRU, heartfeltDE, heartfeltFR, heartfeltPT, heartfeltEN, heartfeltEN);
+		int nLines = LANG7(heartfeltTRLines, heartfeltENLines, heartfeltESLines, heartfeltRULines, heartfeltDELines, heartfeltFRLines, heartfeltPTLines, heartfeltENLines, heartfeltENLines);
 		const int lineH = 9;
-		const int photoGap = 12;                          // blank space between text and photo
-		int photoTop = (heartfeltScrollY + (nLines * lineH) + photoGap);
-		int totalH = ((nLines * lineH) + photoGap + PHOTO_TA8BMO_H); // whole column, for the loop
+		int totalH = (nLines * lineH); // whole column, for the loop
 
 		for (int i = 0; i < nLines; i++)
 		{
@@ -515,10 +541,7 @@ static void displayCredits(bool playVP, uint32_t pageNumber)
 			}
 		}
 
-		drawPhotoTA8BMO(photoTop);
-
-		// Advance the scroll, and loop once the whole column - text and photo -
-		// has climbed off the top.
+		// Advance the scroll, and loop once the whole column has climbed off the top.
 		heartfeltScrollY -= 1;
 		if ((heartfeltScrollY + totalH) < 0)
 		{
@@ -534,9 +557,13 @@ static void displayCredits(bool playVP, uint32_t pageNumber)
 	if (pageNumber == 1)
 	{
 		// Page 1: "Developed by TA8BMO - Special Edition" branding, nicely laid out.
-		displayPrintCentered(16, "Developed by", FONT_SIZE_2);
+		displayPrintCentered(16, LANG7("Geli\226tiren", "Developed by", "Desarrollado por", "\xD0\xE0\xE7\xF0\xE0\xE1\xEE\xF2\xF7\xE8\xEA", "Entwickelt von", "D\xE9velopp\xE9 par", "Desenvolvido por", "Autor", "Sviluppato da"), FONT_SIZE_2);
 		displayPrintCentered(30, "TA8BMO", FONT_SIZE_3);
+#if defined(LINK_EDITION)
+		displayPrintCentered(50, "All Mode " TA8BMO_RELEASE, FONT_SIZE_2);
+#else
 		displayPrintCentered(50, "Special Edition", FONT_SIZE_2);
+#endif
 		// Turkish flag emblem just below the text.
 		drawTurkishFlag((DISPLAY_SIZE_X / 2), 82, 15);
 	}
@@ -556,6 +583,15 @@ static void displayCredits(bool playVP, uint32_t pageNumber)
 	}
 
 	displayFillTriangle(63 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 5), 59 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), 67 + DISPLAY_H_OFFSET, (DISPLAY_SIZE_Y - 3), blink);
+
+	if (uiUtilityNewScreen())
+	{
+		umFirmwareCredits(pageNumber, openGD77Credits, (int) (sizeof(openGD77Credits) / sizeof(openGD77Credits[0])));
+		if (pageNumber == 1)
+		{
+			drawTurkishFlag((DISPLAY_SIZE_X / 2), 97, 15);
+		}
+	}
 
 	displayRender();
 }

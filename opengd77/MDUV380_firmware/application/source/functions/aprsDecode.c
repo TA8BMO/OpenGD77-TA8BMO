@@ -16,6 +16,10 @@
  * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden. This includes, without limitation,
  *    incorporation in a commercial product or incorporation into a product or project which allows commercial use.
  *
+ * 5. The conditions of LICENSE-TA8BMO.txt also apply (SPDX-License-Identifier: LicenseRef-TA8BMO-1.0). Among them: every firmware with
+ *    this code, or a part of it, shows "Based on TA8BMO All Mode - github.com/TA8BMO/OpenGD77-TA8BMO" on its Credits screen, and
+ *    the source code of changed versions is published under the same license.
+ *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
  * HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
@@ -63,6 +67,12 @@
 // ---------------------------------------------------------------------------
 #include <math.h>
 #include "functions/aprsDecode.h"
+#include "functions/aprsCall.h"
+#include "functions/modeArena.h"
+#include "functions/link.h"
+#include "functions/aprs.h"
+#include "functions/aprsDigi.h"
+#include "functions/aprsInbox.h"
 #include "functions/fiveToneDecode.h"
 #include "functions/ticks.h"
 #include "functions/sound.h"
@@ -70,6 +80,8 @@
 #include "user_interface/uiGlobals.h"
 #include "functions/codeplug.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiUtilities.h"
+#include "user_interface/menuSystem.h"
 
 #define AX25_FLAG          0x7E
 #define AX25_MIN_FRAME     18    // 2 addresses + control + PID + FCS
@@ -316,10 +328,26 @@ typedef struct
 } hdlcState_t;
 
 // One decoder per slicer and clock, index (slicer * AFSK_CLOCK_COUNT) + clock,
-// slicer (vote * AFSK_GAIN_COUNT) + gain. 32 of them, 9KB: in CCM that is never
-// loaded, so it costs no flash - every one is cleared before first use, below.
+// slicer (vote * AFSK_GAIN_COUNT) + gain. 32 of them, 9KB.
+//
+// They live in the mode arena (modeArena.h, RAM plan stage 3), which they share
+// with the P25 / YSF mode and the receive recorder - neither of which is ever
+// running while this decodes (P25 / YSF are on a DMR channel; while recording,
+// the decoder already stood aside). The decoder only ever borrows the arena:
+// aprsDecodeAudioBlock() takes it when it is free and clears every decoder when
+// it does, and the other two take it back whenever they need it.
 #define APRS_DECODER_COUNT (AFSK_SLICER_COUNT * AFSK_CLOCK_COUNT)
-__attribute__((section(".ccmnoload"))) static hdlcState_t hdlc[APRS_DECODER_COUNT];
+_Static_assert((sizeof(hdlcState_t) * APRS_DECODER_COUNT) <= MODE_ARENA_SIZE, "the APRS decoders no longer fit the mode arena");
+#define hdlc ((hdlcState_t *)(void *)modeArenaMem)
+
+static void aprsHdlcClearAll(void)
+{
+	for (int i = 0; i < APRS_DECODER_COUNT; i++)
+	{
+		memset(&hdlc[i], 0, sizeof(hdlc[i]));
+		hdlc[i].crc = 0xFFFF;
+	}
+}
 
 // Which combination recovered each frame. Without this there is no way to know
 // whether the gain axis or the clock axis is doing the work, and no basis for
@@ -871,6 +899,21 @@ void aprsDecodeAudioBlock(uint32_t bufNum)
 		return;
 	}
 
+	// The arena is the P25 / YSF mode's or the recorder's: nothing to decode
+	// into. Taken afresh, it holds their leftovers, so every decoder starts over.
+	{
+		bool fresh;
+
+		if (modeArenaAprsTake(&fresh) == false)
+		{
+			return;
+		}
+		if (fresh)
+		{
+			aprsHdlcClearAll();
+		}
+	}
+
 	// NOTE: there is deliberately no five-tone gate here, unlike the Morse
 	// decoder. Standing aside while the five-tone decoder hears something looks
 	// sensible until the frequencies are compared: APRS marks at 1200Hz and the
@@ -1048,12 +1091,16 @@ static void aprsCopyText(char *out, const uint8_t *in, int inLen, int outMax)
 // the radio name and the SSID from the APRS configuration, so both are compared:
 // a message to the bare callsign is accepted as well, since that is what a
 // station replying by hand will usually type.
-static void aprsExamineMessage(aprsEntry_t *entry)
+//
+// The addressee goes back to the caller: only the station named in full, SSID
+// included, may acknowledge a message.
+static void aprsExamineMessage(aprsEntry_t *entry, char addressee[APRS_CALL_LEN])
 {
 	char myCall[APRS_CALL_LEN + 1];
-	char addressee[12];
 	int n = 0;
 	int textAt;
+
+	addressee[0] = 0;
 
 	if ((entry->info[0] != ':') || (entry->info[10] != ':'))
 	{
@@ -1074,15 +1121,7 @@ static void aprsExamineMessage(aprsEntry_t *entry)
 	addressee[n] = 0;
 
 	codeplugGetRadioName(myCall);
-	myCall[6] = 0;
-	for (int i = 0; myCall[i] != 0; i++)
-	{
-		if (myCall[i] == ' ')
-		{
-			myCall[i] = 0;
-			break;
-		}
-	}
+	aprsCallCut(myCall);
 
 	{
 		int myLen = (int) strlen(myCall);
@@ -1114,7 +1153,8 @@ static void aprsExamineMessage(aprsEntry_t *entry)
 		{
 			int k = 0;
 
-			for (int j = (i + 1); (entry->info[j] != 0) && (k < (int)(sizeof(entry->msgId) - 1)); j++)
+			// A carriage return after it arrives here as a space, and is not part of it.
+			for (int j = (i + 1); (entry->info[j] > ' ') && (k < (int)(sizeof(entry->msgId) - 1)); j++)
 			{
 				entry->msgId[k++] = entry->info[j];
 			}
@@ -1123,6 +1163,97 @@ static void aprsExamineMessage(aprsEntry_t *entry)
 			break;
 		}
 	}
+}
+
+// An acknowledgement ("ack12") or a refusal ("rej12") rather than something to
+// read? Returns the identifier it quotes, or NULL. At most five letters and
+// digits follow, then nothing, so "acknowledged" is still an ordinary message.
+static const char *aprsAckIdentifier(const aprsEntry_t *entry)
+{
+	const char *text = (entry->info + entry->textAt);
+	int n = 3;
+
+	if ((entry->forMe == 0) || (entry->msgId[0] != 0) || ((strncmp(text, "ack", 3) != 0) && (strncmp(text, "rej", 3) != 0)))
+	{
+		return NULL;
+	}
+
+	while (((text[n] >= '0') && (text[n] <= '9')) || ((text[n] >= 'A') && (text[n] <= 'Z')) || ((text[n] >= 'a') && (text[n] <= 'z')))
+	{
+		n++;
+	}
+
+	if ((n == 3) || (n > 8))
+	{
+		return NULL;
+	}
+
+	// A '}' after it starts what newer software adds; that is not of interest.
+	for (int i = n; (text[i] != 0) && (text[i] != '}'); i++)
+	{
+		if (text[i] != ' ')
+		{
+			return NULL;
+		}
+	}
+
+	return (text + 3);
+}
+
+// A packet from the internet reaches the air wrapped in one of the iGate's own:
+// "}FROM>DEST,TCPIP,IGATE*:the packet". Answers from the WhatsApp and e-mail
+// gateways always come this way. Finds the real sender, the destination (as an
+// address field carries it, because a Mic-E position is partly in there) and
+// where the real information field starts. Returns that offset, or 0 if the
+// packet is not wrapped or makes no sense.
+static int aprsUnwrapThirdParty(const uint8_t *info, int infoLen, char from[APRS_CALL_LEN + 1], uint8_t dest[6])
+{
+	int fromLen = 0;
+	int i = 1;
+
+	if ((infoLen < 2) || (info[0] != '}'))
+	{
+		return 0;
+	}
+
+	while ((i < infoLen) && (info[i] != '>'))
+	{
+		if ((info[i] <= ' ') || (info[i] > '~') || (fromLen >= (APRS_CALL_LEN - 1)))
+		{
+			return 0;
+		}
+		i++;
+		fromLen++;
+	}
+
+	if ((fromLen == 0) || (i >= infoLen))
+	{
+		return 0;
+	}
+
+	i++; // past the '>'
+	for (int d = 0; d < 6; d++)
+	{
+		bool ended = ((i >= infoLen) || (info[i] == ',') || (info[i] == '-') || (info[i] == ':'));
+
+		dest[d] = (uint8_t) ((ended ? ' ' : info[i]) << 1);
+		i += (ended ? 0 : 1);
+	}
+
+	while ((i < infoLen) && (info[i] != ':'))
+	{
+		i++;
+	}
+
+	if ((i + 1) >= infoLen)
+	{
+		return 0;
+	}
+
+	memcpy(from, (info + 1), (size_t) fromLen);
+	from[fromLen] = 0;
+
+	return (i + 1);
 }
 
 // Mic-E, which most Kenwood and Yaesu handhelds send, splits the position: the
@@ -1229,10 +1360,17 @@ static void aprsPublish(const uint8_t *frame, int len)
 	int micELen;
 	int infoStart;
 	int infoLen;
+	const uint8_t *info;
+	const uint8_t *dest = frame; // the address field the destination is in
+	uint8_t innerDest[6];
+	char addressee[APRS_CALL_LEN];
+	const char *ackId;
+	bool thirdParty = false;
+	bool repeated = false; // the very same message is in the log already
 	aprsEntry_t entry;
 
 	// Addresses run until one has bit 0 of its SSID byte set.
-	while ((addrEnd < len) && (addrEnd < (7 * 10)))
+	while (((addrEnd + 7) <= len) && (addrEnd < (7 * 10)))
 	{
 		if (frame[addrEnd + 6] & 0x01)
 		{
@@ -1242,11 +1380,21 @@ static void aprsPublish(const uint8_t *frame, int len)
 		addrEnd += 7;
 	}
 
-	if ((addrEnd < 14) || ((addrEnd + 2) > len))
+	if ((addrEnd < 14) || !(frame[addrEnd - 1] & 1) || ((addrEnd + 2) >= len) ||
+			((frame[addrEnd] & 0xEF) != 0x03) || (frame[addrEnd + 1] != 0xF0))
 	{
 		return;
 	}
 
+#if defined(LINK_EDITION)
+	linkPacket(frame, (uint32_t) len);
+#endif
+
+	// A good FCS alone does not make an AX.25 frame an APRS UI packet.
+	if (aprsDigiIsOn() == false) // it would beep all day, and wait for its own beep
+	{
+		soundSetMelody(MELODY_ACK_BEEP);
+	}
 	// Source is the second address; destination is first.
 	aprsCallsign(frame + 7, from);
 
@@ -1257,7 +1405,20 @@ static void aprsPublish(const uint8_t *frame, int len)
 		infoLen = 0;
 	}
 
-	micELen = aprsMicEToPosition(frame, (frame + infoStart), infoLen, micE, sizeof(micE));
+	info = (frame + infoStart);
+	{
+		int innerAt = aprsUnwrapThirdParty(info, infoLen, from, innerDest);
+
+		if (innerAt > 0)
+		{
+			thirdParty = true;
+			info += innerAt;
+			infoLen -= innerAt;
+			dest = innerDest;
+		}
+	}
+
+	micELen = aprsMicEToPosition(dest, info, infoLen, micE, sizeof(micE));
 	if (infoLen > APRS_INFO_LEN)
 	{
 		infoLen = APRS_INFO_LEN;
@@ -1280,6 +1441,11 @@ static void aprsPublish(const uint8_t *frame, int len)
 		}
 	}
 
+	if (thirdParty && (entry.via[0] == 0))
+	{
+		aprsCallsign(frame + 7, entry.via); // the iGate that put it on the air
+	}
+
 	// aprsCopyText terminates the string itself; the decoded length is shorter
 	// than the input whenever a multi-byte sequence was folded down.
 	if (micELen > 0)
@@ -1288,10 +1454,24 @@ static void aprsPublish(const uint8_t *frame, int len)
 	}
 	else
 	{
-		aprsCopyText(entry.info, (frame + infoStart), infoLen, APRS_INFO_LEN);
+		aprsCopyText(entry.info, info, infoLen, APRS_INFO_LEN);
 	}
 
-	aprsExamineMessage(&entry);
+	aprsDigiHeard(frame, len, entry.info);
+	aprsExamineMessage(&entry, addressee);
+
+	// An acknowledgement is for the sender's bookkeeping, not for reading. One
+	// that matches nothing sent from here is only kept when it may be a person
+	// writing a word that starts the same way; a number is another copy of an
+	// acknowledgement that was dealt with already.
+	ackId = aprsAckIdentifier(&entry);
+	if (ackId != NULL)
+	{
+		if (aprsMessageAcknowledged(entry.from, ackId, (ackId[-3] == 'r')) || ((ackId[0] >= '0') && (ackId[0] <= '9')))
+		{
+			return;
+		}
+	}
 
 	// One entry per station, so a station beaconing every minute cannot push
 	// everyone else out: hearing it again replaces its older entry, and the new
@@ -1308,6 +1488,7 @@ static void aprsPublish(const uint8_t *frame, int len)
 		{
 			memmove(&aprsLog[i], &aprsLog[i + 1], ((size_t) ((aprsLogCount - 1) - i) * sizeof(aprsEntry_t)));
 			aprsLogCount--;
+			repeated = (repeated || ((entry.forMe != 0) && same));
 		}
 	}
 
@@ -1320,12 +1501,39 @@ static void aprsPublish(const uint8_t *frame, int len)
 
 	aprsLog[aprsLogCount] = entry;
 	aprsLogCount++;
+
+	if (entry.forMe != 0)
+	{
+		// Every copy is answered, as a repeated one means the answer was missed.
+		// Not from the digipeater's page: the answer would go out on the channel, not where it was asked.
+		if (aprsToolIsAway() == false)
+		{
+			aprsMessageReceived(entry.from, addressee, entry.msgId);
+		}
+
+		if (repeated == false)
+		{
+			char note[20];
+
+			aprsInboxAdd(entry.from, (entry.info + entry.textAt));
+
+			snprintf(note, sizeof(note), "%s %s", LANG7("Mesaj", "Msg", "Msj de", "\xD1\xEE\xEE\xE1\xF9.", "Nachr.", "Msg de", "Msg de", "Wiad.", "Msg"), entry.from);
+			displayLightTrigger(false);
+			uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, APRS_MESSAGE_NOTE_MS, note, true);
+			soundSetMelody(MELODY_PRIVATE_CALL);
+		}
+	}
+	else
+	{
+		uiAprsHeard();
+	}
 }
 
 void aprsDecodeTick(bool hasSignal)
 {
 	(void) hasSignal;
 
+	aprsInboxTick();
 	if (aprsPendingLen > 0)
 	{
 		int len = aprsPendingLen;
@@ -1333,7 +1541,6 @@ void aprsDecodeTick(bool hasSignal)
 		aprsPublish(aprsPending, len);
 		aprsPendingLen = 0;
 
-		soundSetMelody(MELODY_ACK_BEEP);
 		uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 	}
 }
@@ -1674,6 +1881,22 @@ static bool btRunOnePacket(void)
 
 void aprsDecodeRunBenchmark(void)
 {
+	// The decoders are in the mode arena; while the recorder or the P25 / YSF
+	// mode has it there is nothing to run the test in. (Neither can take it back
+	// during the run: both do that only from the main loop, which this holds.)
+	{
+		bool fresh;
+
+		if (modeArenaAprsTake(&fresh) == false)
+		{
+			return;
+		}
+		if (fresh)
+		{
+			aprsHdlcClearAll();
+		}
+	}
+
 	// The space tone at 0.55 of the mark, because that is what this radio
 	// delivers. The measured tilt is 2.7 in power over 52 packets, which is an
 	// amplitude ratio of 0.61 - near enough, and near enough to the 2.96 the
@@ -1744,6 +1967,9 @@ void aprsDecodeRunBenchmark(void)
 
 			for (int p = 0; p < BT_PACKETS; p++)
 			{
+#if defined(LINK_EDITION)
+				linkWatchdogFeed(); // the test holds the main loop
+#endif
 				if (btRunOnePacket())
 				{
 					ok++;
@@ -1865,10 +2091,11 @@ void aprsDecodeClear(void)
 		}
 	}
 
-	for (int i = 0; i < APRS_DECODER_COUNT; i++)
+	// Only if the decoder has the arena: otherwise it is someone else's, and the
+	// decoders are cleared anyway when the arena next comes back to them.
+	if (modeArenaOwner() == MODE_ARENA_APRS)
 	{
-		memset(&hdlc[i], 0, sizeof(hdlc[i]));
-		hdlc[i].crc = 0xFFFF;
+		aprsHdlcClearAll();
 	}
 }
 

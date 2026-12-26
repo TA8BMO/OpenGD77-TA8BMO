@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -135,7 +136,7 @@ static void updateScreen(bool isFirstRun)
 
 	for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
 	{
-		if (menuDataGlobal.numItems <= (i + 1))
+		if ((uiUtilityNewScreen() == false) && (menuDataGlobal.numItems <= (i + 1))) // the colour list left out the second of the two (menuZoneList.c)
 		{
 			break;
 		}
@@ -393,16 +394,16 @@ static void updateBrowerScreen(bool isFirstRun)
 		uint16_t fgColour, bgColour;
 
 		displayGetForegroundAndBackgroundColours(&fgColour, &bgColour);
-		displaySetForegroundAndBackgroundColours(userThemeData[mNum], themeItems[DAYTIME_CURRENT][THEME_ITEM_BG]);
+		displaySetForegroundAndBackgroundColours(userThemeData[mNum], themeItems[displayThemeCurrent()][THEME_ITEM_BG]);
 		displayFillRect(x, y, 14, 12, false);
 
 		// Outline the color rectangle when it's equal to background or menu focused colour
 		if (((i != 0) && (bgColour == userThemeData[mNum])) ||
-				((i == 0) && (userThemeData[mNum] == themeItems[DAYTIME_CURRENT][THEME_ITEM_BG_MENU_ITEM_SELECTED])))
+				((i == 0) && (userThemeData[mNum] == themeItems[displayThemeCurrent()][THEME_ITEM_BG_MENU_ITEM_SELECTED])))
 		{
 			uint32_t invertedColour = (0xFFFFFF - __builtin_bswap16(PLATFORM_COLOUR_FORMAT_TO_RGB888(userThemeData[mNum])));
 
-			displaySetForegroundAndBackgroundColours(displayConvertRGB888ToNative(invertedColour), themeItems[DAYTIME_CURRENT][THEME_ITEM_BG_MENU_ITEM_SELECTED]);
+			displaySetForegroundAndBackgroundColours(displayConvertRGB888ToNative(invertedColour), themeItems[displayThemeCurrent()][THEME_ITEM_BG_MENU_ITEM_SELECTED]);
 			displayDrawRect(x, y, 14, 12, true);
 		}
 
@@ -552,7 +553,7 @@ static uint32_t getColourInEditionRGB888(void)
 static void updatePickerScreen(bool isFirstRun)
 {
 	int mNum = 0;
-	char buf[SCREEN_LINE_BUFFER_SIZE];
+	char buf[SCREEN_LINE_BUFFER_SIZE * 2]; // label and value
 	const char *leftSide = NULL;// initialize to please the compiler
 	char rightSideVar[SCREEN_LINE_BUFFER_SIZE];
 
@@ -585,7 +586,7 @@ static void updatePickerScreen(bool isFirstRun)
 				break;
 		}
 
-		snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s:%s", leftSide, rightSideVar);
+		snprintf(buf, sizeof(buf), "%s:%s", leftSide, rightSideVar);
 
 		if (i == 0)
 		{
@@ -611,12 +612,14 @@ static void updatePickerScreen(bool isFirstRun)
 		// Display color sample.
 		uint32_t invertedColour = (0xFFFFFF - __builtin_bswap16(PLATFORM_COLOUR_FORMAT_TO_RGB888(userThemeData[THEME_ITEM_BG])));
 
-		displaySetForegroundAndBackgroundColours(displayConvertRGB888ToNative(getColourInEditionRGB888()), themeItems[DAYTIME_CURRENT][THEME_ITEM_BG]);
-		displayFillRect(20, 25, (DISPLAY_SIZE_X - 40), 48, false);
+		displaySetForegroundAndBackgroundColours(displayConvertRGB888ToNative(getColourInEditionRGB888()), themeItems[displayThemeCurrent()][THEME_ITEM_BG]);
+		int16_t sampleY = (uiUtilityNewScreen() ? 18 : 25); // the colour list's first row begins at 48
+		int16_t sampleH = (uiUtilityNewScreen() ? 28 : 48);
+		displayFillRect(20, sampleY, (DISPLAY_SIZE_X - 40), sampleH, false);
 
-		displaySetForegroundAndBackgroundColours(displayConvertRGB888ToNative(invertedColour), themeItems[DAYTIME_CURRENT][THEME_ITEM_BG]);
-		displayDrawRect(20, 25, (DISPLAY_SIZE_X - 40), 48, true);
-		displayDrawRect(21, 26, (DISPLAY_SIZE_X - 40) - 2, 46, true);
+		displaySetForegroundAndBackgroundColours(displayConvertRGB888ToNative(invertedColour), themeItems[displayThemeCurrent()][THEME_ITEM_BG]);
+		displayDrawRect(20, sampleY, (DISPLAY_SIZE_X - 40), sampleH, true);
+		displayDrawRect(21, (sampleY + 1), (DISPLAY_SIZE_X - 40) - 2, (sampleH - 2), true);
 
 		displayThemeResetToDefault();
 	}

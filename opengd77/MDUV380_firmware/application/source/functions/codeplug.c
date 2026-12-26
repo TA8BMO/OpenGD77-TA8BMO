@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  *
@@ -36,6 +37,7 @@
 #include "usb/usb_com.h"
 #include "user_interface/uiLocalisation.h"
 #include "user_interface/uiGlobals.h"
+#include "functions/p25RxTest.h"
 #include "interfaces/settingsStorage.h"
 
 
@@ -80,7 +82,7 @@ const int CODEPLUG_ADDR_APRS_CONFIGS = 0x1588;// Address of start of APRS config
 int codeplugChannelsPerZone = 16;
 
 const int VFO_FREQ_STEP_TABLE[8] = {250,500,625,1000,1250,2500,3000,5000};
-const int VFO_SWEEP_SCAN_RANGE_SAMPLE_STEP_TABLE[7] = {78,157,313,625, 1250,2500,5000};
+const int VFO_SWEEP_SCAN_RANGE_SAMPLE_STEP_TABLE[8] = {78,157,313,625, 1250,2500,5000,25000};// the last one is +/-5000 kHz (#36)
 
 
 const int CODEPLUG_MAX_VARIABLE_SQUELCH = 21U;
@@ -133,17 +135,17 @@ typedef struct
 	int dataLength;
 } codeplugCustomDataBlockHeader_t;
 
-__attribute__((section(".data.$RAM2"))) codeplugContactsCache_t codeplugContactsCache;
+__attribute__((section(".bss.$RAM2"))) codeplugContactsCache_t codeplugContactsCache;
 
-__attribute__((section(".data.$RAM2"))) uint8_t codeplugRXGroupCache[CODEPLUG_RX_GROUPLIST_MAX];
-__attribute__((section(".data.$RAM2"))) uint8_t codeplugAllChannelsCache[128];
-__attribute__((section(".data.$RAM2"))) uint8_t codeplugZonesInUseCache[CODEPLUG_EX_ZONE_INUSE_PACKED_DATA_SIZE];
-__attribute__((section(".data.$RAM2"))) uint16_t quickKeysCache[CODEPLUG_QUICKKEYS_SIZE];
+__attribute__((section(".bss.$RAM2"))) uint8_t codeplugRXGroupCache[CODEPLUG_RX_GROUPLIST_MAX];
+__attribute__((section(".bss.$RAM2"))) uint8_t codeplugAllChannelsCache[128];
+__attribute__((section(".bss.$RAM2"))) uint8_t codeplugZonesInUseCache[CODEPLUG_EX_ZONE_INUSE_PACKED_DATA_SIZE];
+__attribute__((section(".bss.$RAM2"))) uint16_t quickKeysCache[CODEPLUG_QUICKKEYS_SIZE];
 
-__attribute__((section(".data.$RAM2"))) uint8_t lastUsedChannelInZoneData[CODEPLUG_ALL_ZONES_MAX + 1]; // All zones (0..79) + AllChannel 0..1023 (hence one extra byte to store this value)
+__attribute__((section(".bss.$RAM2"))) uint8_t lastUsedChannelInZoneData[CODEPLUG_ALL_ZONES_MAX + 1]; // All zones (0..79) + AllChannel 0..1023 (hence one extra byte to store this value)
 static bool lastUsedChannelInZoneHasChanged = false;
 
-__attribute__((section(".data.$RAM2"))) codeplugAPRSConfigsCache_t codeplugAPRSCache;
+__attribute__((section(".bss.$RAM2"))) codeplugAPRSConfigsCache_t codeplugAPRSCache;
 static bool aprsCacheReady = false; // codeplugChannelGetDataForIndex() may check APRS indexes against it
 
 static bool codeplugContactGetReserve1ByteForIndex(int index, struct_codeplugContact_t *contact);
@@ -232,6 +234,13 @@ uint16_t codeplugCSSToInt(uint16_t tone)
 	if (type == CSS_TYPE_CTCSS)
 	{
 		return bcd2int(tone);
+	}
+
+	// There is no D345: the list had it in D346's place, and the transceiver chip was given no pattern for it. A channel
+	// that has it is meant for D346
+	if ((type & CSS_TYPE_DCS) && ((tone & 0x0FFFU) == 0x345U))
+	{
+		tone++;
 	}
 
 	return ((tone == 0x0) ? CODEPLUG_CSS_TONE_NONE : tone);
@@ -989,8 +998,49 @@ struct
 //
 // Returns 0, 1 or the value (e.g. CODEPLUG_CHANNEL_FLAG3_STE), right shifted
 //
+__attribute__((section(".hiconst.channelMode"), noinline))
+uint8_t codeplugChannelDigitalMode(const struct_codeplugChannel_t *channel)
+{
+	uint8_t mode = (channel->_UNUSED_2 >> 2) & 7u;
+	return ((channel->chMode == RADIO_MODE_DIGITAL) && ((channel->NOT_IN_CODEPLUG_flag & 1u) == 0) &&
+		((channel->_UNUSED_2 & 0xE0u) == 0xA0u) && ((channel->_UNUSED_1 & 0x80u) != 0) &&
+		(mode >= 2u) && (mode <= 6u)) ? mode : 0u;
+}
+
+__attribute__((section(".hiconst.channelMode"), noinline))
+void codeplugChannelClearDigitalMode(struct_codeplugChannel_t *channel)
+{
+	if ((channel->_UNUSED_1 & 0x80u) == 0 || (channel->_UNUSED_2 & 0xE0u) != 0xA0u)
+	{
+		return;
+	}
+	channel->flag4 = (channel->flag4 & ~CODEPLUG_CHANNEL_FLAG4_RX_ONLY) |
+		((channel->_UNUSED_1 & 0x40u) ? CODEPLUG_CHANNEL_FLAG4_RX_ONLY : 0);
+	channel->_UNUSED_2 &= 3u;
+	channel->_UNUSED_1 = 0;
+	channel->rxSignaling = channel->artsInterval = channel->encrypt = 0;
+	channel->VFOoffsetFreq = 0;
+}
+
+__attribute__((section(".hiconst.channelMode"), noinline))
+static uint8_t channelDigitalRxOnly(const struct_codeplugChannel_t *channel, uint8_t mode)
+{
+	// Older firmware sees the physical RX-only bit. With All Mode support,
+	// allow TX only after the saved decoder has taken control of this channel.
+	return ((channel->_UNUSED_1 & 0x40u) != 0) ||
+		((channel == currentChannelData) && (digModeKind() != (digModeKind_t)(mode - 1u)));
+}
+
 uint8_t codeplugChannelGetFlag(struct_codeplugChannel_t *channelBuf, ChannelFlag_t flag)
 {
+	if (flag == CHANNEL_FLAG_RX_ONLY)
+	{
+		uint8_t mode = codeplugChannelDigitalMode(channelBuf);
+		if (mode != 0)
+		{
+			return channelDigitalRxOnly(channelBuf, mode);
+		}
+	}
 	return ((*flagAccessor[flag].getter(channelBuf) & flagAccessor[flag].mask) >> flagAccessor[flag].shift);
 }
 
@@ -999,6 +1049,13 @@ uint8_t codeplugChannelGetFlag(struct_codeplugChannel_t *channelBuf, ChannelFlag
 //
 uint8_t codeplugChannelSetFlag(struct_codeplugChannel_t *channelBuf, ChannelFlag_t flag, uint8_t value)
 {
+	if ((flag == CHANNEL_FLAG_RX_ONLY) && (codeplugChannelDigitalMode(channelBuf) != 0))
+	{
+		channelBuf->_UNUSED_1 = (channelBuf->_UNUSED_1 & ~0x40u) | (value ? 0x40u : 0);
+		channelBuf->flag4 |= CODEPLUG_CHANNEL_FLAG4_RX_ONLY;
+		return value;
+	}
+
 	uint8_t *data = flagAccessor[flag].getter(channelBuf);
 
 	*data &= ~flagAccessor[flag].mask;
@@ -1625,7 +1682,7 @@ int codeplugContactGetFreeIndex(void)
 
 	if (i < CODEPLUG_CONTACTS_MAX)
 	{
-		return codeplugContactsCache.contactsLookupCache[i - 1].index + 1;
+		return lastIndex + 1; // includes an empty contacts table
 	}
 
 	return 0;
@@ -2011,6 +2068,7 @@ void codeplugGetVFO_ChannelData(struct_codeplugChannel_t *vfoBuf, Channel_t VFON
 	vfoBuf->rxTone = codeplugCSSToInt(vfoBuf->rxTone);
 	vfoBuf->NOT_IN_CODEPLUG_flag = ((VFONumber == CHANNEL_VFO_A) ? 0x01 : ((VFONumber == CHANNEL_VFO_B) ? 0x03 : 0x00));
 	vfoBuf->NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 = -1;
+	codeplugChannelClearDigitalMode(vfoBuf); // left by a P25 ... D-STAR channel copied to the VFO: only a channel can have it
 
 	if (vfoBuf->sql > 21U)
 	{
@@ -2046,9 +2104,41 @@ void codeplugConvertChannelInternalToCodeplug(struct_codeplugChannel_t *codeplug
 	codeplugChannel->rxTone = codeplugIntToCSS(internalChannel->rxTone);
 }
 
+// Whether the zone in this slot makes sense in a layout with that many channels per zone.
+__attribute__((section(".hiconst.channelMode"), noinline))
+static bool codeplugZoneSlotLooksValid(int slot, int channelsPerZone)
+{
+	struct_codeplugZone_t zone;
+	int size = (16 + ((int)sizeof(uint16_t) * channelsPerZone));
+
+	if (EEPROM_Read(CODEPLUG_ADDR_EX_ZONE_LIST + (slot * size), (uint8_t *)&zone, size) == false)
+	{
+		return false;
+	}
+
+	if (((uint8_t)zone.name[0] < 0x20) || ((uint8_t)zone.name[0] == 0xFF))
+	{
+		return false;
+	}
+
+	for (int i = 0; i < channelsPerZone; i++)
+	{
+		if (zone.channels[i] > CODEPLUG_CHANNELS_MAX)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+__attribute__((section(".hiconst.channelMode"), noinline))
 void codeplugInitChannelsPerZone(void)
 {
 	uint8_t buf[16];
+	uint8_t used[CODEPLUG_EX_ZONE_INUSE_PACKED_DATA_SIZE];
+	int valid16 = 0;
+	int valid80 = 0;
+
 	// 0x806F is the last byte of the name of the second Zone if 16 channels per zone
 	// And because the CPS terminates the zone name with 0xFF, this will be 0xFF if its a 16 channel per zone schema
 	// If the zone has 80 channels per zone this address will be the upper byte of the channel number and because the max channels is 1024
@@ -2056,9 +2146,34 @@ void codeplugInitChannelsPerZone(void)
 
 	// Note. I tried to read just 1 byte but it crashed. So I am now reading 16 bytes and checking the last one
 	EEPROM_Read(0x8060, (uint8_t *)buf, 16);
-	if ((buf[15] >= 0x00) && (buf[15] <= 0x04))
+	if (buf[15] <= 0x04)
 	{
 		codeplugChannelsPerZone = 80;// Must be the new 80 channel per zone format
+		return;
+	}
+
+	// TA8BMO: with the first zone not in use the byte says nothing: in the 80 channel format it is then whatever the
+	// deleted zone left there (0xFF from the Web CPS up to v2.0.1), and every zone was read from the wrong place.
+	// The zones that are in use tell which format it is, and with none at all it is the one the CPS uses (a table with
+	// every in-use bit set and no zone in it, see codeplugZonesInitCache(), is one with none).
+	if ((EEPROM_Read(CODEPLUG_ADDR_EX_ZONE_INUSE_PACKED_DATA, used, sizeof(used)) == false) ||
+			(((used[0] & 0x01) != 0) && codeplugZoneSlotLooksValid(0, 16)))
+	{
+		return;
+	}
+
+	for (int s = 1; s < (int)CODEPLUG_ZONES_MAX; s++)
+	{
+		if (((used[s / 8] >> (s % 8)) & 0x01) != 0)
+		{
+			valid16 += (codeplugZoneSlotLooksValid(s, 16) ? 1 : 0);
+			valid80 += (codeplugZoneSlotLooksValid(s, 80) ? 1 : 0);
+		}
+	}
+
+	if ((valid80 > valid16) || ((valid80 == 0) && (valid16 == 0)))
+	{
+		codeplugChannelsPerZone = 80;
 	}
 }
 
@@ -2120,6 +2235,22 @@ bool codeplugGetOpenGD77CustomData(codeplugCustomDataType_t dataType, uint8_t *d
 	if ((dataHeaderAddress = codeplugGetOpenGD77CustomDataStartAddressForType(dataType, &blockHeader)) > 0)
 	{
 		SPI_Flash_read(FLASH_ADDRESS_OFFSET + dataHeaderAddress + sizeof(codeplugCustomDataBlockHeader_t), dataBuf, blockHeader.dataLength);
+		return true;
+	}
+
+	return false;
+}
+
+// Reads a block only when it has exactly the expected length, so a damaged or foreign block
+// can never write past the caller's buffer.
+bool codeplugGetOpenGD77CustomDataExact(codeplugCustomDataType_t dataType, uint8_t *dataBuf, int len)
+{
+	codeplugCustomDataBlockHeader_t blockHeader;
+	uint32_t dataHeaderAddress;
+
+	if (((dataHeaderAddress = codeplugGetOpenGD77CustomDataStartAddressForType(dataType, &blockHeader)) > 0) && (blockHeader.dataLength == len))
+	{
+		SPI_Flash_read(FLASH_ADDRESS_OFFSET + dataHeaderAddress + sizeof(codeplugCustomDataBlockHeader_t), dataBuf, len);
 		return true;
 	}
 
@@ -2393,12 +2524,16 @@ int16_t codeplugGetLastUsedChannelInZone(int zoneNum)
 
 int16_t codeplugGetLastUsedChannelInCurrentZone(void)
 {
-	return (codeplugGetLastUsedChannelInZone(currentZone.NOT_IN_CODEPLUGDATA_indexNumber));
+	int16_t index = codeplugGetLastUsedChannelInZone(currentZone.NOT_IN_CODEPLUGDATA_indexNumber);
+
+	// A CPS may have made the zone shorter since: the place remembered is then
+	// past its end, where there is no channel. The first one, as in a new zone.
+	return (((currentZone.NOT_IN_CODEPLUGDATA_indexNumber >= 0) && (index >= currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone)) ? 0 : index);
 }
 
 int16_t codeplugGetLastUsedChannelNumberInCurrentZone(void)
 {
-	int16_t index = codeplugGetLastUsedChannelInZone(currentZone.NOT_IN_CODEPLUGDATA_indexNumber);
+	int16_t index = codeplugGetLastUsedChannelInCurrentZone();
 
 	return ((currentZone.NOT_IN_CODEPLUGDATA_indexNumber >= 0) ? currentZone.channels[index] : index);
 }
@@ -2462,6 +2597,26 @@ bool codeplugAPRSGetDataForIndex(int index, codeplugAPRS_Config_t *APRS_Buf)
 	{
 		index--;
 		EEPROM_Read(CODEPLUG_ADDR_APRS_CONFIGS + (index * sizeof(codeplugAPRS_Config_t)), (uint8_t *)APRS_Buf, sizeof(codeplugAPRS_Config_t));
+
+		// TA8BMO: a text can be filled up with 0xFF instead of zeros, depending on what wrote it. These two go into the
+		// packet as they are: "WIDE1" with a 0xFF behind it is a path no digipeater answers to.
+		for (int i = 0; i < (int) sizeof(APRS_Buf->comment); i++)
+		{
+			if ((uint8_t) APRS_Buf->comment[i] == 0xFFU)
+			{
+				APRS_Buf->comment[i] = 0;
+			}
+			if ((i < (int) sizeof(APRS_Buf->paths[0].name)))
+			{
+				for (int p = 0; p < 2; p++)
+				{
+					if ((uint8_t) APRS_Buf->paths[p].name[i] == 0xFFU)
+					{
+						APRS_Buf->paths[p].name[i] = 0;
+					}
+				}
+			}
+		}
 	}
 	else
 	{
@@ -2496,6 +2651,58 @@ bool codeplugAPRSSetDataForIndex(int index, codeplugAPRS_Config_t *config)
 
 	codeplugAPRSInitCache();
 	return true;
+}
+
+// The frequency beacons are sent on, 0 for the channel's own. Only the newer
+// format has one; in the older the same bytes were unused and may hold anything.
+uint32_t codeplugAPRSGetTxFrequency(const codeplugAPRS_Config_t *config)
+{
+	if ((config->magicVer != APRS_MAGIC_VERSION_2) || (config->txFrequency == 0xFFFFFFFFU))
+	{
+		return 0U;
+	}
+
+	return config->txFrequency;
+}
+
+// Setting a frequency takes a config of the older format to the newer one,
+// which is the only one that can hold it. Clearing it leaves the format alone,
+// so a config that never had one stays readable by every CPS version.
+void codeplugAPRSSetTxFrequency(codeplugAPRS_Config_t *config, uint32_t frequency)
+{
+	if (config->magicVer != APRS_MAGIC_VERSION_2)
+	{
+		if (frequency == 0U)
+		{
+			return;
+		}
+
+		config->flags = (uint8_t) (((config->flags & 0xF0U) << 1) | (config->flags & 0x0FU)); // the ambiguity moved up a bit
+		memset(config->reserved, 0, sizeof(config->reserved));
+		config->magicVer = APRS_MAGIC_VERSION_2;
+	}
+
+	config->txFrequency = frequency;
+}
+
+uint8_t codeplugAPRSGetAmbiguity(const codeplugAPRS_Config_t *config)
+{
+	return ((config->magicVer == APRS_MAGIC_VERSION_2) ? (config->flags >> 5) : (config->flags >> 4));
+}
+
+// A channel whose beacons go out on the channel itself is an APRS channel: its
+// tones and VOX are not used. One whose APRS config has a frequency of its own
+// is an ordinary channel that only leaves for the moment a beacon takes.
+bool codeplugAPRSChannelIsBeaconOnly(const struct_codeplugChannel_t *channel)
+{
+	codeplugAPRS_Config_t config;
+
+	if (channel->aprsConfigIndex == 0)
+	{
+		return false;
+	}
+
+	return ((codeplugAPRSGetDataForIndex(channel->aprsConfigIndex, &config) && (codeplugAPRSGetTxFrequency(&config) != 0U)) == false);
 }
 
 // Deletes APRS config index (1..count) from the radio (Radio Setup > APRS

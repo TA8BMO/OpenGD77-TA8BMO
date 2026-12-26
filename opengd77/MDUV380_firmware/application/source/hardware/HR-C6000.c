@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2020-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  *
@@ -43,6 +44,10 @@
 #include "interfaces/gps.h"
 #if defined(PLATFORM_MD9600) || defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
 #include "hardware/radioHardwareInterface.h"
+#include "functions/allModeTest.h"
+#include "functions/p25RxTest.h"
+#include "functions/dmrSms.h"
+#include "functions/dmrAes.h"
 #endif
 
 #define QSODATA_TIMER_TIMEOUT            2400
@@ -223,6 +228,11 @@ static struct
 	volatile int interruptTimeout;
 	volatile uint32_t receivedTgOrPcId;
 	volatile uint32_t receivedSrcId;
+	volatile bool rxEncrypted; // the call's LC has the privacy bit: see HRC6000RxIsEncrypted()
+	volatile uint8_t rxBurst; // which voice burst DMR_frame_buffer has, 1 .. 6, and when it came (dmrAes.c)
+	volatile uint32_t rxBurstMs;
+	bool aesArmPending;
+	bool aesKeyInfoSent; // burst F says the key's number: to be taken out again for a call in the clear
 	volatile int tickCount;
 	volatile int skipCount;
 	volatile bool skipOneTS;
@@ -310,6 +320,9 @@ volatile int dmrMonitorCapturedTS = -1;
 
 static bool hrc6000CallAcceptFilter(void);
 static void hrc6000SendPcOrTgLCHeader(void);
+static void hrc6000StartMicrophone(void);
+static void hrc6000SendPIHeader(void);
+static void hrc6000TransmitEncrypted(void);
 #ifdef CPU_MK22FN512VLL12
 static inline void hrc6000SysInterruptHandler(void);
 static inline void hrc6000TimeslotInterruptHandler(void);
@@ -447,7 +460,7 @@ void HRC6000FlushMusic(void)
 	SPI0WritePageRegByteArray(0x03, 0x00, spi_values, SIZE_OF_FILL_BUFFER);
 	SPI0WritePageRegByte(0x04, 0x06, 0x20);				//reset open music mode
 
-	HRC6000SetDmrRxGain(getVolumeControl());			//restore gain to the volume control setting
+	HRC6000SetDmrRxGain(volumeInUse());			//restore gain to the volume control setting
 }
 
 
@@ -466,8 +479,19 @@ static inline bool hrc6000CrcIsValid(void)
 	return hrc.rxCRCisValid;
 }
 
+// TA8BMO DMR finder (uiChannelMode.c): every call on the frequency is wanted, so a timeslot is kept only while it
+// carries a call. With the normal capture time (up to 10 seconds) the other timeslot's calls were missed after each one
+#define TS_FINDER_TIMEOUT                 720 // 2 superframes: a short fade does not end the call
+static volatile bool dmrFinderOn = false;
+static volatile int8_t dmrFinderTs = -1;                // only this timeslot, -1: both
+
 static int hrc6000GetTSTimeoutValue(void)
 {
+	if (dmrFinderOn)
+	{
+		return (hrc.hasAudioData ? TS_FINDER_TIMEOUT : TS_SYNC_SCAN_TIMEOUT);
+	}
+
 	if (uiDataGlobal.Scan.active)
 	{
 		if ((uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED) || (uiDataGlobal.Scan.state == SCAN_STATE_SCANNING))
@@ -503,6 +527,10 @@ static inline bool hrc6000CheckTimeSlotFilter(void)
 		}
 		else
 		{
+			if (dmrFinderOn && (dmrFinderTs >= 0) && (hrc.timeCode != dmrFinderTs))
+			{
+				return false;
+			}
 			if ((hrc.timeCode != -1) && (hrc.tsAgreed > TS_STABLE_THRESHOLD) && ((dmrMonitorCapturedTS == -1) || (dmrMonitorCapturedTS == hrc.timeCode)))
 			{
 				dmrMonitorCapturedTS = hrc.timeCode;
@@ -517,6 +545,11 @@ static inline bool hrc6000CheckTimeSlotFilter(void)
 
 bool HRC6000CheckTalkGroupFilter(void)
 {
+	if (dmrFinderOn)
+	{
+		return true; // private calls too, also when the radio's own option for them is off
+	}
+
 	if (((hrc.receivedTgOrPcId >> 24) == PC_CALL_FLAG) && (settingsUsbMode != USB_MODE_HOTSPOT))
 	{
 		// Handle private calls if they are allowed
@@ -674,6 +707,13 @@ static void hrc6000HandleLCData(void)
 	if (lcResult && hrc6000CrcIsValid() && hrc.ccHold && (hrc.tsAgreed > TS_STABLE_THRESHOLD))
 	{
 		bool lcSent = false;
+
+		// TA8BMO: the service options of a voice call (ETSI TS 102 361-2, 7.2.1), 0x40: its voice is encrypted
+		if ((LCBuf[0] == TG_CALL_FLAG) || (LCBuf[0] == PC_CALL_FLAG))
+		{
+			hrc.rxEncrypted = ((LCBuf[2] & 0x40U) != 0U);
+			dmrAesRxLc(hrc.rxEncrypted);
+		}
 
 		if ((((LCBuf[0] == TG_CALL_FLAG) || (LCBuf[0] == PC_CALL_FLAG))
 				|| ((LCBuf[0] >= DMR_EMBEDDED_DATA_TALKER_ALIAS_HEADER) && (LCBuf[0] <= DMR_EMBEDDED_DATA_GPS_INFO))) &&
@@ -926,6 +966,7 @@ static inline void hrc6000SysPostAccessInt(void)
 		memset((uint8_t *)hrc.previousLCBuf, 0x00, LC_DATA_LENGTH); // Ensure the LC data will be send to the UI.
 		lastHeardClearLastID();// Tell the LastHeard system that this is a new start
 
+		dmrAesRxCallStarts(); // nothing of an encrypted call that faded away before this one
 		hrc.skipCount = 2;// RC. seems to be something to do with late entry but I'm but sure what, or whether its still needed
 
 		if (settingsUsbMode == USB_MODE_HOTSPOT)
@@ -934,6 +975,27 @@ static inline void hrc6000SysPostAccessInt(void)
 			hrc.hotspotDMRRxFrameBufferAvailable = true;
 		}
 	}
+}
+
+// An encrypted call's header (data type 0), after its voice LC headers. Read only when the radio has a key
+static bool hrc6000HandlePIHeader(int syncClass, int dataType)
+{
+	uint8_t pi[LC_DATA_LENGTH];
+
+	return ((syncClass == SYNC_CLASS_DATA) && (dataType == 0) && dmrAesHasKeys() && (settingsUsbMode != USB_MODE_HOTSPOT) && hrc6000CrcIsValid() &&
+			hrc6000CheckColourCodeFilter() && ((currentRadioDevice->trxDMRModeRx == DMR_MODE_DMO) || ((hrc.tsAgreed > TS_STABLE_THRESHOLD) && hrc6000CheckTimeSlotFilter())) &&
+			(SPI0ReadPageRegByteArray(0x02, 0x00, pi, LC_DATA_LENGTH) == kStatus_Success) && dmrAesRxHeader(pi, ticksGetMillis()));
+}
+
+// Text messages (dmrSms.c): their headers, and the blocks after one that is for this radio. The check of the blocks is over all of
+// them together, so they are taken with the chip's flag set or not
+static bool hrc6000HandleSms(int syncClass, int dataType)
+{
+	uint8_t data[DMR_SMS_BURST_MAX];
+
+	return ((syncClass == SYNC_CLASS_DATA) && (hrc.transmissionEnabled == false) && (settingsUsbMode != USB_MODE_HOTSPOT) && dmrSmsRxWants((uint8_t) dataType) &&
+			hrc6000CheckColourCodeFilter() && (SPI0ReadPageRegByteArray(0x02, 0x00, data, dmrSmsRxLength((uint8_t) dataType)) == kStatus_Success) &&
+			dmrSmsRxBurst((uint8_t) dataType, data, hrc.rxCRCisValid));
 }
 
 static inline void hrc6000SysReceivedDataInt(void)
@@ -987,6 +1049,16 @@ static inline void hrc6000SysReceivedDataInt(void)
 		}
 	}
 
+	if (hrc6000HandleSms(rxSyncClass, rxDataType))
+	{
+		hrc.tickCount = 0;
+		if (hrc.timeCode != -1)
+		{
+			hrc.lastTimeCode = hrc.timeCode;
+		}
+		return; // a block of a text message to this radio. Its first bytes could be taken for a call's
+	}
+
 	if (((slotState == DMR_STATE_RX_1) || (slotState == DMR_STATE_RX_2)) &&
 			((rxPrivacyIndicator != 0) || (hrc6000CrcIsValid() == false) || (hrc6000CheckColourCodeFilter() == false)))
 	{
@@ -1013,6 +1085,11 @@ static inline void hrc6000SysReceivedDataInt(void)
 
 	if (hrc6000CrcIsValid() && (rxSyncClass == SYNC_CLASS_DATA) && (rxDataType == 2))        //Terminator with LC
 	{
+		if (hrc.transmissionEnabled == false)
+		{
+			dmrAesRxCallStarts();
+		}
+
 		if ((currentRadioDevice->trxDMRModeRx == DMR_MODE_DMO) && hrc6000CallAcceptFilter())
 		{
 			slotState = DMR_STATE_RX_END;
@@ -1064,6 +1141,8 @@ static inline void hrc6000SysReceivedDataInt(void)
 				hrc.hasAudioData = false;
 				hrc.qsoDataTimeout = 0;
 				hrc.skipCount = 0;
+				hrc.rxEncrypted = false;
+				dmrAesRxCallStarts();
 				lastHeardClearLastID();// Tell the LastHeard system that this is a new start
 
 				if (settingsUsbMode == USB_MODE_HOTSPOT)
@@ -1159,6 +1238,18 @@ static inline void hrc6000SysReceivedDataInt(void)
 				}
 
 				SPI1ReadPageRegByteArray(0x03, 0x00, DMR_frame_buffer + LC_DATA_LENGTH, AMBE_AUDIO_LENGTH);
+				hrc.rxBurst = sequenceNumber;
+				hrc.rxBurstMs = ticksGetMillis();
+				if ((sequenceNumber == 6) && dmrAesRxWantsKeyNumber())
+				{
+					uint8_t keyId, alg;
+
+					// The embedded signalling of burst F: which key, which algorithm
+					if ((SPI0ReadPageRegByte(0x04, 0x53, &keyId) == kStatus_Success) && (SPI0ReadPageRegByte(0x04, 0x54, &alg) == kStatus_Success))
+					{
+						dmrAesRxKeyNumber(keyId, (alg & 0x07));
+					}
+				}
 
 				if (settingsUsbMode == USB_MODE_HOTSPOT)
 				{
@@ -1219,7 +1310,10 @@ static inline void hrc6000SysReceivedDataInt(void)
 
 	if (hrc.transmissionEnabled == false) // ignore the LC data when we are transmitting
 	{
-		hrc6000HandleLCData();
+		if ((hrc6000HandlePIHeader(rxSyncClass, rxDataType)) == false)
+		{
+			hrc6000HandleLCData();
+		}
 	}
 
 	if (hrc.timeCode != -1)
@@ -1262,6 +1356,8 @@ static inline void hrc6000SysAbnormalExitInt(void)
 	}
 }
 
+static inline void hrc6000NoteDmrSeen(uint8_t cc); // TA8BMO A/B, see HRC6000DmrSeen()
+
 static inline void hrc6000SysPhysicalLayerInt(void)
 {
 }
@@ -1270,6 +1366,18 @@ static inline
 #endif
 void hrc6000SysInterruptHandler(void)
 {
+	if (allModeTestIsActive()) // All Mode 4FSK test transmission (allModeTest.c)
+	{
+		allModeTestSysISR();
+		return;
+	}
+
+	if (p25RxTestIsActive()) // All Mode P25 receive test (p25RxTest.c)
+	{
+		p25RxTestSysISR();
+		return;
+	}
+
 	uint8_t reg0x52;
 	bool reg82Result = (SPI0ReadPageRegByte(0x04, 0x82, &reg_0x82) == kStatus_Success); // Read Interrupt Flag Register1
 	bool reg52Result = (SPI0ReadPageRegByte(0x04, 0x52, &reg0x52) == kStatus_Success);  // Read Received CC and CACH
@@ -1277,6 +1385,10 @@ void hrc6000SysInterruptHandler(void)
 	if (reg52Result)
 	{
 		hrc.rxColorCode = (reg0x52 >> 4) & 0x0F;
+		if (hrc.transmissionEnabled == false)
+		{
+			hrc6000NoteDmrSeen(hrc.rxColorCode);
+		}
 	}
 
 	if (hrc.transmissionEnabled == false)
@@ -1299,7 +1411,7 @@ void hrc6000SysInterruptHandler(void)
 				{
 					if (hrc.lastRxColorCodeCount < CC_PROBE_MAX_COUNT)
 					{
-						if (hrc.lastRxColorCodeCount % 2) // Slow down calling trxSetDMRColourCode() otherwise the FW will crash
+						if ((hrc.lastRxColorCodeCount >= 1) && (trxGetDMRColourCode() != hrc.rxColorCode)) // retune only when a stable candidate differs
 						{
 							trxSetDMRColourCode(hrc.rxColorCode);
 							SPI0WritePageRegByte(0x04, 0x40, 0xC3);  // Enable DMR Tx, DMR Rx, Passive Timing, Normal mode
@@ -1452,6 +1564,23 @@ void hrc6000SysInterruptHandler(void)
 	SPI0WritePageRegByte(0x04, 0x83, reg_0x82);  // Clear all Interrupt flags set for this run
 }
 
+// The next burst of a text message, in the timeslot after this interrupt. False: that was all of it
+static bool hrc6000SendSmsBurst(void)
+{
+	uint8_t burst[LC_DATA_LENGTH];
+	int type = dmrSmsTxNext(burst);
+
+	if (type < 0)
+	{
+		SPI0WritePageRegByte(0x04, 0x41, 0x00);     // Do nothing on the next TS
+		return false;
+	}
+	SPI0WritePageRegByteArray(0x02, 0x00, burst, LC_DATA_LENGTH);
+	SPI0WritePageRegByte(0x04, 0x41, 0x80);         // Transmit during next Timeslot
+	SPI0WritePageRegByte(0x04, 0x50, (uint8_t) (type << 4)); // the data type, Data, LCSS=00. The chip adds the check of the control blocks and the header
+	return true;
+}
+
 static void hrc6000TransitionToTx(void)
 {
 	disableAudioAmp(AUDIO_AMP_MODE_RF);
@@ -1482,6 +1611,18 @@ void hrc6000TxBurstCallback(void)
 
 void hrc6000TimeslotInterruptHandler(void)
 {
+	if (allModeTestIsActive()) // All Mode 4FSK test transmission (allModeTest.c)
+	{
+		allModeTestTimeslotISR();
+		return;
+	}
+
+	if (p25RxTestIsActive()) // All Mode P25 receive test: no DMR slots meanwhile, the tick times the records
+	{
+		p25RxTestTimeslotISR();
+		return;
+	}
+
 	//this check needs to be immediately at the start of the ISR to try to keep the Tx Burst length as close as possible to 30ms.
 	if((trxIsTransmittingDMR) && ( ticksGetMillis() - trxDMRstartTime > 20 ))				// The MDUV380 doesn't have the hardware for the Rx Interrupt so we turn off the tx from here instead if it has been on for at least 20ms
 	{
@@ -1502,6 +1643,7 @@ void hrc6000TimeslotInterruptHandler(void)
 	if (hrc.skipOneTS)
 	{
 		hrc.skipOneTS = false;
+		dmrAesRxCallStarts();
 		hrc.timeCode = !hrc.timeCode;
 		hrc.lastTimeCode = !hrc.lastTimeCode;
 		hrc.tsLockedTS = !hrc.tsLockedTS;
@@ -1712,6 +1854,21 @@ void hrc6000TimeslotInterruptHandler(void)
 
 		case DMR_STATE_TX_START_1: // Start TX (second step)
 			LedWrite(LED_RED, 1); // for repeater wakeup
+			if (dmrSmsTxIsOn())
+			{
+				trxIsTransmitting = true;
+				(void) hrc6000SendSmsBurst();
+				slotState = DMR_STATE_TX_DATA_1;
+				break;
+			}
+			dmrAesTxStart();
+			if (hrc.aesKeyInfoSent && (dmrAesTxIsOn() == false))
+			{
+				uint8_t none[4] = { 0, 0, 0, 0 };
+
+				hrc.aesKeyInfoSent = false;
+				SPI0WritePageRegByteArray(0x02, 0x29, none, sizeof(none));
+			}
 			hrc6000SendPcOrTgLCHeader();
 			SPI0WritePageRegByte(0x04, 0x41, 0x80);    // Transmit during next Timeslot
 			SPI0WritePageRegByte(0x04, 0x50, 0x10);    // Set Data Type to 0001 (Voice LC Header), Data, LCSS=00
@@ -1734,12 +1891,9 @@ void hrc6000TimeslotInterruptHandler(void)
 			SPI0WritePageRegByte(0x04, 0x41, 0x00); 	// Do nothing on the next TS
 			slotState = DMR_STATE_TX_START_5;
 
-			if (settingsUsbMode != USB_MODE_HOTSPOT)
+			if ((settingsUsbMode != USB_MODE_HOTSPOT) && (dmrAesTxIsOn() == false))
 			{
-				hrc.ambeBufferCount = 0;
-				hrc.deferredUpdateBufferOutPtr = deferredUpdateBuffer;
-				hrc.deferredUpdateBufferInPtr = deferredUpdateBuffer;
-				soundReceiveData();
+				hrc6000StartMicrophone();
 			}
 			break;
 
@@ -1747,7 +1901,31 @@ void hrc6000TimeslotInterruptHandler(void)
 			SPI0WritePageRegByte(0x04, 0x41, 0x80);     // Transmit during next Timeslot
 			SPI0WritePageRegByte(0x04, 0x50, 0x10);     // Set Data Type to 0001 (Voice LC Header), Data, LCSS=00
 			hrc.TAPhase = 0;
+			slotState = (dmrAesTxIsOn() ? DMR_STATE_TX_START_6 : DMR_STATE_TX_1);
+			break;
+
+		case DMR_STATE_TX_START_6: // encrypted: one more header. The microphone starts as long before the voice as it does without it
+			SPI0WritePageRegByte(0x04, 0x41, 0x00); 	// Do nothing on the next TS
+			hrc6000StartMicrophone();
+			slotState = DMR_STATE_TX_START_7;
+			break;
+
+		case DMR_STATE_TX_START_7:
+			hrc6000SendPIHeader();
+			SPI0WritePageRegByte(0x04, 0x41, 0x80);     // Transmit during next Timeslot
+			SPI0WritePageRegByte(0x04, 0x50, 0x00);     // Set Data Type to 0000 (PI Header), Data, LCSS=00
 			slotState = DMR_STATE_TX_1;
+			break;
+
+		case DMR_STATE_TX_DATA_1: // a text message (inactive timeslot)
+			SPI0WritePageRegByte(0x04, 0x41, 0x00); 	// Do nothing on the next TS
+			slotState = DMR_STATE_TX_DATA_2;
+			break;
+
+		case DMR_STATE_TX_DATA_2: // a text message (active timeslot)
+			// The last burst is out: nothing more is sent until the PTT is let go. That is only looked at here, in the timeslot in
+			// use, or a repeater would be listened to in the other one afterwards
+			slotState = (((hrc6000SendSmsBurst() == false) && (hrc.transmissionEnabled == false)) ? DMR_STATE_TX_END_2 : DMR_STATE_TX_DATA_1);
 			break;
 
 		case DMR_STATE_TX_1: // Ongoing TX (inactive timeslot)
@@ -1763,7 +1941,11 @@ void hrc6000TimeslotInterruptHandler(void)
 			break;
 
 		case DMR_STATE_TX_2: // Ongoing TX (active timeslot)
-			if (hrc.transmissionEnabled)
+			if (dmrAesTxIsOn())
+			{
+				hrc6000TransmitEncrypted();
+			}
+			else if (hrc.transmissionEnabled)
 			{
 				if (settingsUsbMode == USB_MODE_HOTSPOT)
 				{
@@ -1826,7 +2008,7 @@ void hrc6000TimeslotInterruptHandler(void)
 			break;
 
 		case DMR_STATE_TX_END_1: // Stop TX (first step)
-			if (getCurrentTATxFlag() != TA_TX_OFF)
+			if ((getCurrentTATxFlag() != TA_TX_OFF) || dmrAesTxIsOn()) // or the PI header is still there: the PTT was let go before the voice
 			{
 				hrc6000SendPcOrTgLCHeader();
 			}
@@ -1837,6 +2019,7 @@ void hrc6000TimeslotInterruptHandler(void)
 			break;
 
 		case DMR_STATE_TX_END_2: // Stop TX (second step)
+			dmrAesTxStop();
 			// Need to hold on this TS after Tx ends otherwise if DMR Mon TS filtering is disabled the radio may switch timeslot
 			dmrMonitorCapturedTS = hrc.tsLockedTS = trxGetDMRTimeSlot();
 			hrc.dmrMonitorCapturedTimeout = nonVolatileSettings.dmrCaptureTimeout * 1000;
@@ -1988,6 +2171,11 @@ static inline void hrc6000RxInterruptHandler(void)
 
 void hrc6000TxInterruptHandler(void)
 {
+	if (allModeTestIsActive() || p25RxTestIsActive()) // All Mode tests: the PA is keyed by allModeTest.c only
+	{
+		return;
+	}
+
 	if(trxIsTransmittingDMR)
 	{
 		trxFastDMRTx(true);							//already transmitting so just use the fast Tx method.
@@ -2041,6 +2229,12 @@ void HRC6000InitInterrupts(void)
 	interruptsInitC6000Interface();
 }
 
+static bool ccPreset; // defined with HRC6000PresetColorCode() below
+
+// All Mode: the P25 mode (p25RxTest.c) sets its FM copy up again whenever the chip was set up for DMR again
+static volatile uint32_t hrc6000InitCount = 0;
+static volatile uint32_t hrc6000DmrPathCount = 0; // ... or the audio path was turned from FM to DMR (0x10): a voice prompt
+
 void HRC6000InitDigitalDmrRx(void)
 {
 	HRC6000SetDMR();						 // ensure any registers changed by FM use are restored to DMR settings
@@ -2059,8 +2253,18 @@ void HRC6000InitDigitalDmrRx(void)
 	hrc.qsoDataSeqCount = 0;
 	hrc.hasAudioData = false;
 	hrc.qsoDataTimeout = 0;
-	hrc.lastRxColorCode = 0xFF;
-	hrc.lastRxColorCodeCount = 0;
+	// A colour code A/B preset for this side stays held: clearing it here, on every receive timeout, sent the
+	// receiver back to looking for it after each retune (GitHub #33). hrc6000NoteDmrSeen() still drops it when
+	// the frames carry another one.
+	// One that was found is held for its five seconds, too (hrc6000ManageCCHoldState): cleared here it had to be found again
+	// at each over, and with the colour code filter off the beginning of every one was lost. A new frequency or channel
+	// clears it (HRC6000InitDigital, and the screens' loaders).
+	if (ccPreset == false)
+	{
+		hrc.lastRxColorCode = 0xFF;
+		hrc.lastRxColorCodeCount = 0;
+	}
+	hrc6000InitCount++; // the chip is in DMR now: last, so that nobody sets it up again before this is through
 }
 
 void HRC6000ResetTimeSlotDetection(void)
@@ -2096,8 +2300,19 @@ void HRC6000ResetTimeSlotDetection(void)
 	}
 }
 
+uint32_t HRC6000GetInitCount(void)
+{
+	return hrc6000InitCount;
+}
+
+uint32_t HRC6000GetDmrPathCount(void)
+{
+	return hrc6000DmrPathCount;
+}
+
 void HRC6000InitDigital(void)
 {
+	hrc6000InitCount++;
 	// Partial timeslot detection reset
 	disableAudioAmp(AUDIO_AMP_MODE_RF);
 	if ((voicePromptsIsPlaying() == false) && (soundMelodyIsPlaying() == false))
@@ -2122,6 +2337,10 @@ void HRC6000InitDigital(void)
 	hrc.keepMonitorCapturedTSAfterTxing = false;
 	hrc.skipOneTS = false;
 
+	if (ccPreset == false)
+	{
+		HRC6000ClearColorCodeSynchronisation();
+	}
 	HRC6000InitDigitalDmrRx();
 	hrc6000InitDigitalState();
 
@@ -2132,6 +2351,7 @@ void HRC6000InitDigital(void)
 
 void HRC6000TerminateDigital(void)
 {
+	hrc6000InitCount++;
 	disableAudioAmp(AUDIO_AMP_MODE_RF);
 	if ((voicePromptsIsPlaying() == false) && (soundMelodyIsPlaying() == false))
 	{
@@ -2160,8 +2380,8 @@ static void hrc6000SendPcOrTgLCHeader(void)
 	uint8_t spi_tx[LC_DATA_LENGTH];
 
 	spi_tx[0] = (trxTalkGroupOrPcId >> 24) & 0xFF;
-	spi_tx[1] = 0x00;
-	spi_tx[2] = 0x00;
+	spi_tx[1] = (dmrAesTxIsOn() ? 0x10 : 0x00); // the encryption's maker, and the privacy bit
+	spi_tx[2] = (dmrAesTxIsOn() ? 0x40 : 0x00);
 	spi_tx[3] = (trxTalkGroupOrPcId >> 16) & 0xFF;
 	spi_tx[4] = (trxTalkGroupOrPcId >> 8) & 0xFF;
 	spi_tx[5] = (trxTalkGroupOrPcId >> 0) & 0xFF;
@@ -2172,6 +2392,97 @@ static void hrc6000SendPcOrTgLCHeader(void)
 	spi_tx[10] = 0x00;
 	spi_tx[11] = 0x00;
 	SPI0WritePageRegByteArray(0x02, 0x00, spi_tx, LC_DATA_LENGTH);
+}
+
+static void hrc6000StartMicrophone(void)
+{
+	hrc.ambeBufferCount = 0;
+	hrc.deferredUpdateBufferOutPtr = deferredUpdateBuffer;
+	hrc.deferredUpdateBufferInPtr = deferredUpdateBuffer;
+	soundReceiveData();
+}
+
+// dmrAes.c: the PI header (the chip adds its CRC), and the key's number for burst F
+static void hrc6000SendPIHeader(void)
+{
+	uint8_t pi[DMRAES_PI_BYTES];
+	uint8_t rc[4];
+
+	dmrAesTxHeader((trxTalkGroupOrPcId & 0x00FFFFFF), pi, rc);
+	SPI0WritePageRegByteArray(0x02, 0x00, pi, DMRAES_PI_BYTES);
+	SPI0WritePageRegByteArray(0x02, 0x29, rc, sizeof(rc));
+	hrc.aesKeyInfoSent = true;
+}
+
+// A voice burst: what the task got ready, or silence. The LC is written anew, as the PI header had its place
+static void hrc6000TransmitEncrypted(void)
+{
+	if (hrc.txSequence == 0)
+	{
+		if (hrc.transmissionEnabled && (getCurrentTATxFlag() != TA_TX_OFF))
+		{
+			hrc6000TransmitTalkerAlias();
+		}
+		else
+		{
+			hrc6000SendPcOrTgLCHeader();
+		}
+	}
+	SPI1WritePageRegByteArray(0x03, 0x00, dmrAesTxTake(hrc.txSequence, SILENCE_AUDIO), AMBE_AUDIO_LENGTH);
+}
+
+// In the task, long before the interrupt wants it: encrypting takes about a millisecond
+static void hrc6000EncryptNext(void)
+{
+	int seq = hrc.txSequence;
+	bool voice = (hrc.transmissionEnabled && (hrc.ambeBufferCount >= NUM_AMBE_BLOCK_PER_DMR_FRAME));
+
+	if (((slotState == DMR_STATE_TX_1) || (slotState == DMR_STATE_TX_2)) && (voice || (hrc.transmissionEnabled == false)) && dmrAesTxWants(seq))
+	{
+		dmrAesTxPrepare(seq, (voice ? (const uint8_t *) hrc.deferredUpdateBufferOutPtr : SILENCE_AUDIO));
+
+		taskENTER_CRITICAL();
+		if ((hrc.txSequence == seq) && dmrAesTxWants(seq)) // else the interrupt was quicker: the voice stays for the next one
+		{
+			dmrAesTxCommit(seq);
+			if (voice)
+			{
+				hrc.deferredUpdateBufferOutPtr += AMBE_AUDIO_LENGTH;
+				if (hrc.deferredUpdateBufferOutPtr > DEFERRED_UPDATE_BUFFER_END)
+				{
+					hrc.deferredUpdateBufferOutPtr = deferredUpdateBuffer;
+				}
+				hrc.ambeBufferCount -= NUM_AMBE_BLOCK_PER_DMR_FRAME;
+			}
+		}
+		taskEXIT_CRITICAL();
+	}
+}
+
+// The PTT, as the state machine sees it. The channel's key goes with it: not before the transmission before has ended
+static void hrc6000FollowPtt(void)
+{
+	bool enabled = trxTransmissionEnabled;
+
+	if (enabled && (hrc.transmissionEnabled == false))
+	{
+		hrc.aesArmPending = true;
+	}
+	if (slotState >= DMR_STATE_TX_START_1)
+	{
+		// still sending
+	}
+	else if (enabled == false)
+	{
+		hrc.aesArmPending = false;
+		dmrAesTxStop(); // also after a transmission that did not end as it should: the key is the receiver's again
+	}
+	else if (hrc.aesArmPending)
+	{
+		hrc.aesArmPending = false;
+		dmrAesTxArm(((trxGetMode() == RADIO_MODE_DIGITAL) && (digModeEngineIsOn() == false) && (settingsUsbMode != USB_MODE_HOTSPOT)) ? currentChannelData : NULL);
+	}
+	hrc.transmissionEnabled = enabled;
 }
 
 static bool hrc6000CallAcceptFilter(void)
@@ -2322,6 +2633,8 @@ static void hrc6000Tick(void)
 			// And the transition from Rx to Tx is handled in the Timeslot ISR state machine
 		}
 	}
+
+	hrc6000EncryptNext();
 
 	// Timeout interrupt
 	// This code appears to check whether there has been a TS ISR in the last 200 RTOS ticks
@@ -2516,6 +2829,14 @@ static void hrc6000Tick(void)
 			taskENTER_CRITICAL();
 			if (hrc.hasEncodedAudio || hrc.insertSilenceFrame)
 			{
+				bool shut = hrc.rxEncrypted;
+
+				// Each burst once, heard or not: the ones not played tell what the next ones need
+				if (hrc.hasEncodedAudio && (hrc.insertSilenceFrame == false) && dmrAesHasKeys())
+				{
+					shut = (dmrAesRxVoice((uint8_t *)DMR_frame_buffer + LC_DATA_LENGTH, hrc.rxBurst, hrc.rxBurstMs) == false);
+				}
+
 				// voice prompts take priority over incoming DMR audio
 				if ((voicePromptsIsPlaying() == false) && (soundMelodyIsPlaying() == false))
 				{
@@ -2530,7 +2851,7 @@ static void hrc6000Tick(void)
 					}
 					else
 					{
-						codecDecode((uint8_t *)((hrc.hasAbnormalExit || hrc.insertSilenceFrame) ? SILENCE_AUDIO : (DMR_frame_buffer + LC_DATA_LENGTH)), 3);
+						codecDecode((uint8_t *)((hrc.hasAbnormalExit || hrc.insertSilenceFrame || shut) ? SILENCE_AUDIO : (DMR_frame_buffer + LC_DATA_LENGTH)), 3);
 					}
 				}
 
@@ -2623,10 +2944,14 @@ static void hrc6000TaskFunction(void *data)
 //		{
 
 			// Update our atomic transmission state
-			hrc.transmissionEnabled = trxTransmissionEnabled;
+			hrc6000FollowPtt();
 
 			// If DIGITAL mode is active, we must handle it ;-)
-			if (trxGetMode() == RADIO_MODE_DIGITAL)
+			if (digModeEngineIsOn())
+			{
+				p25ModeService(); // All Mode: the P25 mode's receiver (p25RxTest.c) in place of the DMR engine
+			}
+			else if (trxGetMode() == RADIO_MODE_DIGITAL)
 			{
 				hrc6000Tick();
 			}
@@ -2669,6 +2994,15 @@ void HRC6000ClearActiveDMRID(void)
 	memset((uint8_t *)DMR_frame_buffer, 0x00, LC_DATA_LENGTH);
 	hrc.receivedTgOrPcId 	= 0x00;
 	hrc.receivedSrcId 		= 0x00;
+	hrc.rxEncrypted 		= false;
+}
+
+// An encrypted voice call (#40). It is played as silence from its first LC on; this one tells it to the scan and the screen
+// only after a whole superframe, as the caller's ID: the chip may still hold the LC of the call before.
+bool HRC6000RxIsEncrypted(void)
+{
+	return (hrc.rxEncrypted && (settingsUsbMode != USB_MODE_HOTSPOT) && (slotState != DMR_STATE_IDLE) && (hrc.transmissionEnabled == false) &&
+			(hrc.qsoDataSeqCount >= QSODATA_THRESHOLD_COUNT) && (dmrAesRxMayOpen() == false));
 }
 
 void HRC6000ResyncTimeSlot(void)
@@ -2722,15 +3056,51 @@ void HRC6000ClearTimecodeSynchronisation(void)
 	hrc.timeCode = -1;
 }
 
+static bool ccPreset = false; // the colour code is held without having been found, see below
+
 void HRC6000ClearColorCodeSynchronisation(void)
 {
 	if (hrc.transmissionEnabled == false)
 	{
+		ccPreset = false;
 		hrc.ccHold = ((nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN) != 0);
 		hrc.lastRxColorCode = 0xFF;
 		hrc.lastRxColorCodeCount = 0;
 		hrc.ccHoldTimer = 0;
 	}
+}
+
+// TA8BMO A/B: start with the channel's own colour code held. With the colour code filter off it is otherwise looked
+// for after every retune, and a call caught in the middle stays silent until it is found (8 frames and more).
+// hrc6000NoteDmrSeen() goes back to looking for it when the frames carry another one.
+void HRC6000PresetColorCode(void)
+{
+	HRC6000ClearColorCodeSynchronisation();
+	if ((hrc.transmissionEnabled == false) && (hrc.ccHold == false))
+	{
+		hrc.lastRxColorCodeCount = CC_PROBE_LOCKED;
+		hrc.ccHold = true;
+		ccPreset = true;
+	}
+}
+
+// TA8BMO DMR finder: on while its screen is open
+void HRC6000SetFinder(bool on)
+{
+	dmrFinderOn = on;
+	if (on && (hrc.transmissionEnabled == false))
+	{
+		HRC6000PresetColorCode();
+		if (hrc.dmrMonitorCapturedTimeout > TS_FINDER_TIMEOUT)
+		{
+			hrc.dmrMonitorCapturedTimeout = TS_FINDER_TIMEOUT; // left by a call before the screen was opened
+		}
+	}
+}
+
+void HRC6000SetFinderTimeSlot(int ts)
+{
+	dmrFinderTs = (int8_t) ts;
 }
 
 void HRC6000SetTalkerAlias(const char *text)
@@ -2764,6 +3134,49 @@ bool HRC6000IRQHandlerIsRunning(void)
 bool HRC6000HasGotSync(void)
 {
 	return (hrc.timeCode != -1);
+}
+
+// TA8BMO A/B: DMR frames seen since the last retune. Every system interrupt
+// reads the received colour code (reg 0x52); a few in a row with the same one,
+// each within 200ms of the last, is a DMR station on the air - noise gives a
+// random code. Bookkeeping only: nothing here changes how a call is received.
+static volatile uint32_t dmrSeenTime = 0;
+static volatile uint8_t dmrSeenCC = 0xFF;
+static volatile uint8_t dmrSeenCount = 0;
+
+static inline void hrc6000NoteDmrSeen(uint8_t cc)
+{
+	uint32_t m = ticksGetMillis();
+
+	if ((cc == dmrSeenCC) && ((m - dmrSeenTime) < 200U))
+	{
+		if (dmrSeenCount < 255U)
+		{
+			dmrSeenCount++;
+		}
+	}
+	else
+	{
+		dmrSeenCount = 1;
+	}
+	dmrSeenCC = cc;
+	dmrSeenTime = m;
+
+	if (ccPreset && (dmrSeenCount >= 2U) && (slotState == DMR_STATE_IDLE) && (cc != trxGetDMRColourCode()))
+	{
+		HRC6000ClearColorCodeSynchronisation();
+	}
+}
+
+void HRC6000DmrSeenReset(void)
+{
+	dmrSeenCount = 0;
+	dmrSeenCC = 0xFF;
+}
+
+bool HRC6000DmrSeen(void)
+{
+	return ((dmrSeenCount >= 3U) && ((ticksGetMillis() - dmrSeenTime) < 300U));
 }
 
 void HRC6000SetMicGainFM(uint8_t gain)
@@ -2975,6 +3388,7 @@ void HRC6000SetFmAudio(bool isOn)
 	{
 		SPI0WritePageRegByte(0x04, 0x36, 0x00);					// Disable the FM audio FeedThrough
 		SPI0WritePageRegByte(0x04, 0x10, 0x6E);					//Set HRC6000 rx mode to DMR
+		hrc6000DmrPathCount++;
 	}
 }
 

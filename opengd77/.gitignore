@@ -7,6 +7,8 @@
 *.elf
 *.map
 *.list
+# ... except the list of files to link, which the makefiles need
+!objects.list
 MDUV380_firmware/MDUV380_*FW/*.bin
 
 # Made by ./prepare (an empty, 0xFF filled codec section). The real AMBE codec

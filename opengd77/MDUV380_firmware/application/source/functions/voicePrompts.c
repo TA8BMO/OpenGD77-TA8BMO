@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -138,6 +139,40 @@ static void getAmbeData(int offset, int length)
 	}
 }
 
+// Loads a prompt's sound for playing. A prompt the voice pack has no entry for (a
+// number past the end of the table: the strings this firmware added after the pack
+// was made) or an entry that makes no sense (zero, negative or too long) plays
+// nothing. Before this check such a number read past the end of tableOfContents,
+// and a negative length made the flash read run far past ambeData: the radio
+// restarted when the main menu said a group's name (GitHub issue #5).
+static void voicePromptsLoad(int promptNumber)
+{
+	int length = 0;
+
+	if ((promptNumber < 0) || ((promptNumber + 1) >= VOICE_PROMPTS_TOC_SIZE) ||
+			(tableOfContents[promptNumber] == 0) || (tableOfContents[promptNumber + 1] == 0))
+	{
+		promptNumber = PROMPT_SILENCE;
+	}
+
+	if (tableOfContents[promptNumber + 1] > tableOfContents[promptNumber])
+	{
+		length = (int)(tableOfContents[promptNumber + 1] - tableOfContents[promptNumber]);
+	}
+
+	if ((length <= 0) || (length > AMBE_DATA_BUFFER_SIZE))
+	{
+		length = 0;
+	}
+
+	currentPromptLength = length;
+
+	if (length > 0)
+	{
+		getAmbeData(tableOfContents[promptNumber], length);
+	}
+}
+
 static void voicePromptsTerminateOptionalTail(bool withTail)
 {
 	if (voicePromptIsActive)
@@ -181,13 +216,7 @@ void voicePromptsTick(void)
 
 				int promptNumber = voicePromptsCurrentSequence.Buffer[voicePromptsCurrentSequence.Pos];
 
-				if ((tableOfContents[promptNumber + 1] == 0) || (tableOfContents[promptNumber] == 0))
-				{
-					promptNumber = PROMPT_SILENCE;
-				}
-
-				currentPromptLength = tableOfContents[promptNumber + 1] - tableOfContents[promptNumber];
-				getAmbeData(tableOfContents[promptNumber], currentPromptLength);
+				voicePromptsLoad(promptNumber);
 			}
 			else
 			{
@@ -343,13 +372,28 @@ void voicePromptsAppendLanguageString(const char *languageStringAdd)
 		return;
 	}
 
-	voicePromptsAppendPrompt(NUM_VOICE_PROMPTS +
+	// A text that is not in the language table (this firmware's own ones are in the code) has no sound either
+	if ((languageStringAdd < currentLanguage->LANGUAGE_NAME) || (languageStringAdd >= (currentLanguage->LANGUAGE_NAME + sizeof(stringsTable_t))))
+	{
+		return;
+	}
+
+	int prompt = NUM_VOICE_PROMPTS +
 			((languageStringAdd - currentLanguage->LANGUAGE_NAME)
 #if ! defined(HAS_COLOURS)
 					- ((languageStringAdd >= currentLanguage->theme_chooser) ?
 							((currentLanguage->theme_colour_picker_blue - currentLanguage->theme_chooser) + LANGUAGE_TEXTS_LENGTH) : 0)
 #endif
-			) / LANGUAGE_TEXTS_LENGTH);
+			) / LANGUAGE_TEXTS_LENGTH;
+
+	// The voice packs have no sound for the strings this firmware added, aprsLog and
+	// all after it (the main menu's group names and others). The first of them fall on
+	// the table's free slots, where the pack has something else ("Logs", "User Manual"
+	// and "Radio Setup" were said wrong), the rest past its end: say nothing for them
+	if ((languageStringAdd < currentLanguage->aprsLog) && ((prompt + 1) < VOICE_PROMPTS_TOC_SIZE))
+	{
+		voicePromptsAppendPrompt(prompt);
+	}
 }
 
 void voicePromptsPlay(void)
@@ -381,13 +425,7 @@ void voicePromptsPlay(void)
 
 		voicePromptsCurrentSequence.Pos = 0;
 
-		if ((tableOfContents[promptNumber + 1] == 0) || (tableOfContents[promptNumber] == 0))
-		{
-			promptNumber = PROMPT_SILENCE;
-		}
-
-		currentPromptLength = tableOfContents[promptNumber + 1] - tableOfContents[promptNumber];
-		getAmbeData(tableOfContents[promptNumber], currentPromptLength);
+		voicePromptsLoad(promptNumber);
 
 		radioSetAudioPath(false);			// set the audio path to HR-C6000 -> audio amp (Actually this is always on, this call just disables the FM audio)
 		enableAudioAmp(AUDIO_AMP_MODE_PROMPT);

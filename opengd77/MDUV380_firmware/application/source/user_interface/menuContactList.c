@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -25,6 +26,9 @@
  * USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
  */
+#include "functions/p25RxTest.h"
+#include "functions/digModes.h"
+#include "user_interface/uiAbMode.h"
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
@@ -63,12 +67,24 @@ static menuStatus_t menuContactListSubMenuExitCode = MENU_STATUS_SUCCESS;
 static const char *calltypeVoices[3] = { NULL, NULL, NULL };
 
 // Apply contact + its TS on selection for TX (contact list of quick list).
+// On a channel a talk group stays in the channel, as one typed with # does, unless it was set to go with the channel change
 static void overrideWithSelectedContact(void)
 {
+	bool keep = ((contactListContactData.callType == CONTACT_CALLTYPE_TG) && (menuSystemGetRootMenuNumber() == UI_CHANNEL_MODE) &&
+			(uiAbSelectedIsVfo() == false) && (digModesTgTemporary() == false));
+
 	menuPrivateCallClear();
+	if (keep && (digModeTargetKind() == DIGMODE_NONE) && uiChannelModeSaveContact(uiDataGlobal.currentSelectedContactIndex))
+	{
+		return;
+	}
 	setOverrideTGorPC(contactListContactData.tgNumber, (contactListContactData.callType == CONTACT_CALLTYPE_PC));
+	if (keep && p25ModeIsOn())
+	{
+		(void) digModeChannelSave(); // P25 and NXDN: their own TG
+	}
 	// Contact has a TS override set
-	if ((contactListContactData.reserve1 & CODEPLUG_CONTACT_FLAG_NO_TS_OVERRIDE) == 0x00)
+	if (((contactListContactData.reserve1 & CODEPLUG_CONTACT_FLAG_NO_TS_OVERRIDE) == 0x00) && (digModeTargetKind() == DIGMODE_NONE))
 	{
 		int ts = ((contactListContactData.reserve1 & CODEPLUG_CONTACT_FLAG_TS_OVERRIDE_TIMESLOT_MASK) >> 1);
 		trxSetDMRTimeSlot(ts, true);

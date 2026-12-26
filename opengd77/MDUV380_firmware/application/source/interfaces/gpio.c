@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2020-2024 Roger Clark, VK3KYY / G4KYF
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions

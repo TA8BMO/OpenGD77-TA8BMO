@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -25,10 +26,25 @@
  * USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
  */
+#include "user_interface/uiAbMode.h"
+#include "user_interface/uiKeyShortcuts.h"
+#include "user_interface/uiAprsAuto.h"
+#include "user_interface/uiSstv.h"
+#include "user_interface/uiDaily.h"
+#include "user_interface/uiScanPriority.h"
+#include "user_interface/uiDmrAes.h"
+#include "user_interface/uiWiresx.h"
+#include "user_interface/uiAprsDigi.h"
+#include "user_interface/uiHelp.h"
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiLocalisation.h"
 #include "user_interface/uiUtilities.h"
+#include "user_interface/uiModern.h"
+#include "functions/digModes.h"
+
+// The main menu groups, defined with the main menu below
+extern const menuItemsList_t menuDataGroupChannel, menuDataGroupLogs, menuDataGroupTools, menuDataGroupAprs, menuDataGroupGps, menuDataGroupDisplay, menuDataGroupRadio, menuDataGroupSystem;
 
 menuDataGlobal_t menuDataGlobal =
 {
@@ -90,6 +106,7 @@ menuDataGlobal_t menuDataGlobal =
 #if !defined(PLATFORM_GD77S)
 				NULL,// APRS options
 #endif
+				NULL,// Digital modes
 				// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 				NULL,// MessageBox
 				NULL,// hotspot mode
@@ -126,83 +143,123 @@ menuDataGlobal_t menuDataGlobal =
 				NULL,// User manual
 				NULL,// New channel / zone, delete channel
 				NULL,// DMR finder
+				NULL,// A/B listening
+				[MENU_GROUP_CHANNEL] = &menuDataGroupChannel,
+				[MENU_GROUP_LOGS] = &menuDataGroupLogs,
+				[MENU_GROUP_TOOLS] = &menuDataGroupTools,
+				[MENU_GROUP_APRS] = &menuDataGroupAprs,
+				[MENU_GROUP_GPS] = &menuDataGroupGps,
+				[MENU_GROUP_DISPLAY] = &menuDataGroupDisplay,
+				[MENU_GROUP_RADIO] = &menuDataGroupRadio,
+				[MENU_GROUP_SYSTEM] = &menuDataGroupSystem,
 		}
 };
 
-static menuFunctionData_t menuFunctions[] =
+// The screens, indexed by MENU_SCREENS. In flash (const): what changes at run time is kept apart below
+static const menuFunctionPointer_t menuFunctions[] =
 {
-		{ menuDisplayMenuList,      NULL, NULL, 0 },// display Main menu using the menu display system
-		{ menuDisplayMenuList,      NULL, NULL, 0 },// display Contact menu using the menu display system
-		{ menuZoneList,             NULL, NULL, 0 },
-		{ menuRadioInfos,           NULL, NULL, 0 },
-		{ menuRSSIScreen,           NULL, NULL, 0 },
-		{ menuLastHeard,            NULL, NULL, 0 },
-		{ menuDisplayMenuList,      NULL, NULL, 0 },
-		{ menuGeneralOptions,       NULL, NULL, 0 },
-		{ menuRadioOptions,         NULL, NULL, 0 },
-		{ menuDisplayOptions,       NULL, NULL, 0 },
-		{ menuSoundOptions,         NULL, NULL, 0 },
+		menuDisplayMenuList,// display Main menu using the menu display system
+		menuDisplayMenuList,// display Contact menu using the menu display system
+		menuZoneList,
+		menuRadioInfos,
+		menuRSSIScreen,
+		menuLastHeard,
+		menuDisplayMenuList,
+		menuGeneralOptions,
+		menuRadioOptions,
+		menuDisplayOptions,
+		menuSoundOptions,
 #if defined(USING_EXTERNAL_DEBUGGER)
-		{ menuSoundOptions,         NULL, NULL, 0 },// hack to remove satellite screen from the build when external debugger is selected, otherwise there is not enough space in the ROM to build the firmware
+		menuSoundOptions,// hack to remove satellite screen from the build when external debugger is selected, otherwise there is not enough space in the ROM to build the firmware
 #else
-		{ menuSatelliteScreen,      NULL, NULL, 0 },
+		menuSatelliteScreen,
 #endif
 #if defined(HAS_GPS)
-		{ menuGPS,                  NULL, NULL, 0 },
+		menuGPS,
 #endif
-		{ menuContactList,          NULL, NULL, 0 },
-		{ menuContactList,          NULL, NULL, 0 },
-		{ menuContactList,          NULL, NULL, 0 },
-		{ menuContactListSubMenu,   NULL, NULL, 0 },
-		{ menuContactDetails,       NULL, NULL, 0 },
-		{ menuLanguage,             NULL, NULL, 0 },
-		{ menuCalibration,          NULL, NULL, 0 },
+		menuContactList,
+		menuContactList,
+		menuContactList,
+		menuContactListSubMenu,
+		menuContactDetails,
+		menuLanguage,
+		menuCalibration,
 #if defined(HAS_COLOURS)
-		{ menuThemeOptions,         NULL, NULL, 0 },
+		menuThemeOptions,
 #endif
-		{ uiChannelModeQuickMenu,   NULL, NULL, 0 },
-		{ uiVFOModeQuickMenu,       NULL, NULL, 0 },
-		{ menuChannelDetails,       NULL, NULL, 0 },
-		{ menuFirmwareInfoScreen,   NULL, NULL, 0 },
+		uiChannelModeQuickMenu,
+		uiVFOModeQuickMenu,
+		menuChannelDetails,
+		menuFirmwareInfoScreen,
 #if !defined(PLATFORM_GD77S)
-		{ menuAPRSOptions,          NULL, NULL, 0 },
+		menuAPRSOptions,
 #endif
+		menuDigitalModes,
 		// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
-		{ uiMessageBox,             NULL, NULL, 0 },
-		{ menuHotspotMode,          NULL, NULL, 0 },
-		{ uiCPS,                    NULL, NULL, 0 },
-		{ menuNumericalEntry,       NULL, NULL, 0 },
-		{ menuTxScreen,             NULL, NULL, 0 },
-		{ uiSplashScreen,           NULL, NULL, 0 },
-		{ uiPowerOff,               NULL, NULL, 0 },
-		{ uiVFOMode,                NULL, NULL, 0 },
-		{ uiChannelMode,            NULL, NULL, 0 },
-		{ menuLockScreen,           NULL, NULL, 0 },
-		{ menuPrivateCall,          NULL, NULL, 0 },
-		{ menuContactDetails,       NULL, NULL, 0 }, // Contact New
+		uiMessageBox,
+		menuHotspotMode,
+		uiCPS,
+		menuNumericalEntry,
+		menuTxScreen,
+		uiSplashScreen,
+		uiPowerOff,
+		uiVFOMode,
+		uiChannelMode,
+		menuLockScreen,
+		menuPrivateCall,
+		menuContactDetails, // Contact New
 #if defined(HAS_COLOURS)
-		{ menuThemeItemsBrowser,    NULL, NULL, 0 },
-		{ menuColourPicker,         NULL, NULL, 0 },
+		menuThemeItemsBrowser,
+		menuColourPicker,
 #endif
-		{ menuSelectiveCall5Tone,   NULL, NULL, 0 },
-		{ menuMorse,                NULL, NULL, 0 },
-		{ menuFoxHunt,              NULL, NULL, 0 },
-		{ menuGamesRemoved,         NULL, NULL, 0 }, // MENU_GAMES to UI_GAME_SCORES: the games were removed,
-		{ menuGamesRemoved,         NULL, NULL, 0 }, // the slots are kept so that no menu number moves
-		{ menuGamesRemoved,         NULL, NULL, 0 },
-		{ menuGamesRemoved,         NULL, NULL, 0 },
-		{ menuGamesRemoved,         NULL, NULL, 0 },
-		{ menuGamesRemoved,         NULL, NULL, 0 },
-		{ menuGamesRemoved,         NULL, NULL, 0 },
-		{ menuMorseLog,             NULL, NULL, 0 },
-		{ menuAPRSLog,              NULL, NULL, 0 },
-		{ menuAPRSSend,             NULL, NULL, 0 },
-		{ menuMorseTrain,           NULL, NULL, 0 },
-		{ menuAPRSWhatsApp,         NULL, NULL, 0 },
-		{ menuAPRSEmail,            NULL, NULL, 0 },
-		{ menuUserManual,           NULL, NULL, 0 },
-		{ menuChannelZone,          NULL, NULL, 0 },
-		{ menuDMRFinder,            NULL, NULL, 0 },
+		menuSelectiveCall5Tone,
+		menuMorse,
+		menuFoxHunt,
+		menuGamesRemoved, // MENU_GAMES to UI_GAME_SCORES: the games were removed,
+		menuGamesRemoved, // the slots are kept so that no menu number moves
+		menuGamesRemoved,
+		menuGamesRemoved,
+		menuGamesRemoved,
+		menuGamesRemoved,
+		menuGamesRemoved,
+		menuMorseLog,
+		menuAPRSLog,
+		menuAPRSSend,
+		menuMorseTrain,
+		menuAPRSWhatsApp,
+		menuAPRSEmail,
+		menuUserManual,
+		menuChannelZone,
+		menuDMRFinder,
+		menuP25Test,
+		menuCloseCall,
+		menuAbOptions,
+		menuKeyShortcuts,
+		menuAprsAuto,
+		menuHelp,
+		menuQuickPanel,
+		menuBattery,
+		menuNetReminder,
+		menuScanPriority,
+		menuDmrAes,
+		menuWiresx,
+		menuRepeaters,
+		menuAprsInbox,
+		menuAprsDigiSet,
+		menuAprsDigi,
+		menuSstv,
+		menuDmrSms,
+		menuDmrSmsWrite,
+		menuDmrSmsNew,
+		menuAPRSNew,
+		menuDisplayMenuList, // MENU_GROUP_CHANNEL
+		menuDisplayMenuList, // MENU_GROUP_LOGS
+		menuDisplayMenuList, // MENU_GROUP_TOOLS
+		menuDisplayMenuList, // MENU_GROUP_APRS
+		menuDisplayMenuList, // MENU_GROUP_GPS
+		menuDisplayMenuList, // MENU_GROUP_DISPLAY
+		menuDisplayMenuList, // MENU_GROUP_RADIO
+		menuDisplayMenuList, // MENU_GROUP_SYSTEM
 };
 
 // This table is indexed by the MENU_SCREENS enum, and nothing about a mismatch
@@ -211,6 +268,27 @@ static menuFunctionData_t menuFunctions[] =
 // adding to both, in the same place; this catches forgetting one of them.
 _Static_assert(((sizeof(menuFunctions) / sizeof(menuFunctions[0])) == NUM_MENU_ENTRIES),
 		"menuFunctions[] and the MENU_SCREENS enum are out of step");
+
+// The run-time part of the menu table (it was in the table, in RAM, 16 bytes a screen): the exit callback is the
+// screen's at one place on the stack (it is cleared each time a screen opens and set again by the screen), the
+// list position is kept per screen so a screen opens again where it was left
+static struct
+{
+	menuExitCallback_t exitCallback;
+	void *data;
+} menuExit[16];// as menuDataGlobal.controlData.stack[]
+static int16_t menuLastItemIndex[NUM_MENU_ENTRIES];
+
+_Static_assert((sizeof(menuExit) / sizeof(menuExit[0])) == (sizeof(menuDataGlobal.controlData.stack) / sizeof(menuDataGlobal.controlData.stack[0])),
+		"menuExit[] and the menu stack are out of step");
+
+// The stack can hold MENU_EMPTY (-1: the start-up failure screen); that has no entry
+static int16_t *menuLastItemIndexOf(int menuNumber)
+{
+	static int16_t none;
+
+	return (((menuNumber >= 0) && (menuNumber < NUM_MENU_ENTRIES)) ? &menuLastItemIndex[menuNumber] : &none);
+}
 
 static void menuSystemCheckForFirstEntryAudible(menuStatus_t status)
 {
@@ -239,6 +317,60 @@ static void menuSystemCheckForFirstEntryAudible(menuStatus_t status)
 	}
 }
 
+static bool pageChanged = false;
+
+void menuPageSetChanged(bool changed)
+{
+	pageChanged = changed;
+}
+
+bool menuPageIsChanged(void)
+{
+	switch (menuSystemGetCurrentMenuNumber())
+	{
+		case MENU_GENERAL:
+		case MENU_RADIO:
+		case MENU_DISPLAY:
+		case MENU_SOUND:
+		case MENU_DIGITAL_MODES:
+		{
+			settingsStruct_t now;
+
+			if (pageChanged || (originalNonVolatileSettings.magicNumber == 0xDEADBEEF))
+			{
+				return pageChanged;
+			}
+			// The GPS writes the position in there by itself
+			memcpy(&now, &nonVolatileSettings, sizeof(now));
+			now.locationLat = originalNonVolatileSettings.locationLat;
+			now.locationLon = originalNonVolatileSettings.locationLon;
+			return (memcmp(&originalNonVolatileSettings, &now, sizeof(now)) != 0);
+		}
+
+		case MENU_APRS:
+		case MENU_CHANNEL_DETAILS:
+		case UI_AB_OPTIONS:
+		case UI_KEY_SHORTCUTS:
+		case UI_APRS_AUTO:
+		case UI_BATTERY:
+		case UI_NET_REMINDER:
+		case UI_SCAN_PRIORITY:
+		case UI_DMR_AES:
+		case UI_APRS_DIGI_SET:
+			return pageChanged;
+
+		default:
+			return false;
+	}
+}
+
+void menuPageTellDropped(int menu)
+{
+	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000, ((menu == MENU_CHANNEL_DETAILS) ?
+			LANG7("Kaydedilmedi\nYe\226il tu\226 uygular", "Not saved\nGreen applies", "No guardado\nVerde aplica", "\315\345 \361\356\365\360\340\355\345\355\356\n\307\345\353\270\355\340\377 \357\360\350\354\345\355\377\345\362", "Verworfen\nGr\374n \374bernimmt", "Non enregistr\351\nVert applique", "N\343o salvo\nVerde aplica", "Nie zapisano\nZielony stosuje", "Non salvato\nVerde applica") :
+			LANG7("Kaydedilmedi\nYe\226il tu\226 kaydeder", "Not saved\nGreen saves", "No guardado\nVerde guarda", "\315\345 \361\356\365\360\340\355\345\355\356\n\307\345\353\270\355\340\377 \361\356\365\360\340\355\377\345\362", "Verworfen\nGr\374n speichert", "Non enregistr\351\nVert enregistre", "N\343o salvo\nVerde salva", "Nie zapisano\nZielony zapisuje", "Non salvato\nVerde salva")), true);
+}
+
 static void menuSystemPushMenuFirstRun(void)
 {
 	uiEvent_t ev = { .buttons = 0, .keys = NO_KEYCODE, .rotary = 0, .function = 0, .events = NO_EVENT, .hasEvent = false, .time = ticksGetMillis() };
@@ -253,10 +385,11 @@ static void menuSystemPushMenuFirstRun(void)
 	// two members won't get always initialized. Hence, we need to tag them as uninitialized,
 	// and check if they got initialized after entering a menu.
 	menuDataGlobal.numItems = INT32_MIN;
+	pageChanged = false;
 	menuDataGlobal.currentMenuList = NULL;
-	menuDataGlobal.currentItemIndex = menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].lastItemIndex;
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].exitCallback = NULL;
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].data = NULL;
+	menuDataGlobal.currentItemIndex = (*menuLastItemIndexOf(menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]));
+	menuExit[menuDataGlobal.controlData.stackPosition].exitCallback = NULL;
+	menuExit[menuDataGlobal.controlData.stackPosition].data = NULL;
 	displayLightTrigger(false);
 
 	// This only happens when on Cal Data or Flash init errors.
@@ -269,7 +402,7 @@ static void menuSystemPushMenuFirstRun(void)
 	}
 	else
 	{
-		status = menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].function(&ev, true);
+		status = menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]](&ev, true);
 	}
 
 	if (menuDataGlobal.numItems == INT32_MIN)
@@ -293,7 +426,7 @@ int menuSystemGetLastItemIndex(int stackPos)
 {
 	if ((stackPos >= 0) && (stackPos <= menuDataGlobal.controlData.stackPosition))
 	{
-		return menuFunctions[menuDataGlobal.controlData.stack[stackPos]].lastItemIndex;
+		return (*menuLastItemIndexOf(menuDataGlobal.controlData.stack[stackPos]));
 	}
 
 	return -1;
@@ -301,8 +434,8 @@ int menuSystemGetLastItemIndex(int stackPos)
 
 void menuSystemRegisterExitCallback(menuExitCallback_t f, void *data)
 {
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].exitCallback = f;
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].data = data;
+	menuExit[menuDataGlobal.controlData.stackPosition].exitCallback = f;
+	menuExit[menuDataGlobal.controlData.stackPosition].data = data;
 }
 
 void menuSystemPushNewMenu(int menuNumber)
@@ -310,7 +443,7 @@ void menuSystemPushNewMenu(int menuNumber)
 	if (menuDataGlobal.controlData.stackPosition < 15)
 	{
 		keyboardReset();
-		menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].lastItemIndex = menuDataGlobal.currentItemIndex;
+		(*menuLastItemIndexOf(menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition])) = menuDataGlobal.currentItemIndex;
 		menuDataGlobal.controlData.stackPosition++;
 		menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition] = menuNumber;
 #if defined(PLATFORM_MD9600)
@@ -325,11 +458,11 @@ void menuSystemPushNewMenu(int menuNumber)
 
 void menuSystemCallExitCallback(void)
 {
-	if (menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].exitCallback != NULL)
+	if (menuExit[menuDataGlobal.controlData.stackPosition].exitCallback != NULL)
 	{
-		menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].exitCallback(menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].data);
-		menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].exitCallback = NULL;
-		menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].data = NULL;
+		menuExit[menuDataGlobal.controlData.stackPosition].exitCallback(menuExit[menuDataGlobal.controlData.stackPosition].data);
+		menuExit[menuDataGlobal.controlData.stackPosition].exitCallback = NULL;
+		menuExit[menuDataGlobal.controlData.stackPosition].data = NULL;
 	}
 }
 
@@ -337,7 +470,7 @@ void menuSystemPopPreviousMenu(void)
 {
 	keyboardReset();
 
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].lastItemIndex = menuDataGlobal.currentItemIndex;
+	(*menuLastItemIndexOf(menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition])) = menuDataGlobal.currentItemIndex;
 
 	menuSystemCallExitCallback();
 
@@ -359,7 +492,7 @@ void menuSystemPopAllAndDisplayRootMenu(void)
 {
 	keyboardReset();
 
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].lastItemIndex = menuDataGlobal.currentItemIndex;
+	(*menuLastItemIndexOf(menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition])) = menuDataGlobal.currentItemIndex;
 
 	while (menuDataGlobal.controlData.stackPosition >= 1)
 	{
@@ -380,7 +513,7 @@ void menuSystemPopAllAndDisplaySpecificRootMenu(int newRootMenu, bool resetKeybo
 		keyboardReset();
 	}
 
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].lastItemIndex = menuDataGlobal.currentItemIndex;
+	(*menuLastItemIndexOf(menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition])) = menuDataGlobal.currentItemIndex;
 
 	while (menuDataGlobal.controlData.stackPosition >= 1)
 	{
@@ -600,6 +733,11 @@ void menuSystemCallCurrentMenuTick(uiEvent_t *ev)
 
 	menuSystemPreProcessEvent(ev);
 
+	// Red out of a settings page with something changed: said afterwards, over the menu it went back to
+	int page = menuSystemGetCurrentMenuNumber();
+	int depth = menuDataGlobal.controlData.stackPosition;
+	bool dropping = ((ev->events & KEY_EVENT) && KEYCHECK_SHORTUP(ev->keys, KEY_RED) && (menuDataGlobal.menuOptionsTimeout == 0) && menuPageIsChanged());
+
 	if (menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition] == MENU_EMPTY)
 	{
 		status = MENU_STATUS_SUCCESS;
@@ -609,7 +747,12 @@ void menuSystemCallCurrentMenuTick(uiEvent_t *ev)
 	}
 	else
 	{
-		status = menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].function(ev, false);
+		status = menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]](ev, false);
+	}
+
+	if (dropping && (menuDataGlobal.controlData.stackPosition < depth))
+	{
+		menuPageTellDropped(page);
 	}
 
 	menuSystemPostProcessEvent(ev);
@@ -674,7 +817,7 @@ void menuSystemInit(time_t_custom UTCdateTimeInSecs)
 		displayLightTrigger(false);
 	}
 
-	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]].function(&ev, true);// Init and display this screen
+	menuFunctions[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition]](&ev, true);// Init and display this screen
 }
 
 void menuSystemLanguageHasChanged(void)
@@ -686,24 +829,142 @@ void menuSystemLanguageHasChanged(void)
 	}
 }
 
+// The main menu: twelve groups, in the order of the keys of the live keypad
+// (1-9, *, 0, #). Each screen is in one group only; the full old Options list
+// is still there, under System. No menu number changed, so the QuickKeys saved
+// before still open the same screens.
 const menuItemNewData_t mainMenuItems[] =
 {
-	{   3, MENU_ZONE_LIST       },
+	{ 282, MENU_GROUP_CHANNEL   },// grpChannel
 	{   6, MENU_CONTACTS_MENU   },
-	{  12, MENU_CHANNEL_DETAILS },
-	{   4, MENU_RSSI_SCREEN     },
-	{   8, MENU_FIRMWARE_INFO   },
-	{   9, MENU_OPTIONS         },
-	{   7, MENU_LAST_HEARD      },
-	{ 150, MENU_RADIO_INFOS     },
+	{ 275, MENU_GROUP_LOGS      },// aprsLog ("Kayitlar")
+	{ 283, MENU_GROUP_TOOLS     },// grpTools
+	{ 284, MENU_GROUP_APRS      },// grpAprs
+	{ 285, MENU_GROUP_GPS       },// grpGps
 	{ 173, MENU_SATELLITE       },
-#if defined(HAS_GPS)
-	{ 195, MENU_GPS		        },
-#endif
-	{ 275, UI_APRS_LOG          },// stringsTable_t.aprsLog ("APRS Kayit")
-	{ 276, UI_USER_MANUAL       },// stringsTable_t.userManual ("Kilavuz")
-	{ 277, UI_CHANNEL_ZONE      },// stringsTable_t.channelZone ("Yeni Kanal/Zon")
+	{ 286, MENU_SOUND           },// grpSound
+	{ 287, MENU_GROUP_DISPLAY   },// grpDisplay
+	{ 288, MENU_GROUP_RADIO     },// grpRadio
+	{ 289, MENU_GROUP_SYSTEM    },// grpSystem
+	{ 297, UI_HELP              },// help (the user manual is in it)
 };
+
+static const menuItemNewData_t groupChannelItems[] =
+{
+	{   3, MENU_ZONE_LIST       },
+	{  12, MENU_CHANNEL_DETAILS },
+	{ 303, UI_REPEATERS         },// repeaters
+	{ 277, UI_CHANNEL_ZONE      },// channelZone: new zone/channel, edit zones, call sign, password
+};
+
+static const menuItemNewData_t groupLogsItems[] =
+{
+	{   7, MENU_LAST_HEARD      },
+	{ 290, UI_APRS_LOG          },// logBook: APRS, call, listening and Morse logs
+};
+
+static const menuItemNewData_t groupToolsItems[] =
+{
+	{   4, MENU_RSSI_SCREEN        },
+	{ 291, UI_SELECTIVE_CALL_5TONE },// FM only (menuDisplayMenuList.c checks it)
+	{ 292, UI_DMR_FINDER           },// DMR only
+	{ 306, UI_DMR_SMS              },// dmrSms
+	{ 293, UI_MORSE                },// FM only
+	{ 294, UI_FOX_HUNT             },// FM only
+	{ 298, UI_SSTV                 },// tunes the radio itself
+};
+
+static const menuItemNewData_t groupAprsItems[] =
+{
+	{ 290, UI_APRS_LOG          },// the stations, and from there (*) messages
+	{ 301, UI_APRS_INBOX        },// aprsInbox
+	{ 296, UI_APRS_AUTO         },// aprsAuto
+	{ 302, UI_APRS_DIGI         },// aprsDigi
+#if !defined(PLATFORM_GD77S)
+	{ 257, MENU_APRS            },
+#endif
+};
+
+static const menuItemNewData_t groupGpsItems[] =
+{
+#if defined(HAS_GPS)
+	{ 195, MENU_GPS             },
+#endif
+	{ 150, MENU_RADIO_INFOS     },// the clock and the date are set there
+	{ 299, UI_NET_REMINDER      },// netReminder
+};
+
+static const menuItemNewData_t groupDisplayItems[] =
+{
+	{  10, MENU_DISPLAY         },
+	{  13, MENU_LANGUAGE        },
+#if defined(HAS_COLOURS)
+	{ 218, MENU_THEME           },
+#endif
+};
+
+static const menuItemNewData_t groupRadioItems[] =
+{
+	{ 281, UI_AB_OPTIONS        },
+	{ 295, UI_KEY_SHORTCUTS     },// keyShortcuts
+	{   5, UI_BATTERY           },// battery
+	{ 300, UI_SCAN_PRIORITY     },// scanPriority
+	{ 191, MENU_RADIO           },
+	{ 190, MENU_GENERAL         },
+	{ 280, MENU_DIGITAL_MODES   },
+	{ 305, UI_WIRESX            },// wiresx
+	{ 304, UI_DMR_AES           },// dmrAes
+};
+
+static const menuItemNewData_t groupSystemItems[] =
+{
+	{ 150, MENU_RADIO_INFOS     },
+	{   8, MENU_FIRMWARE_INFO   },
+	{   9, MENU_OPTIONS         },// every settings page, as before
+	{ 206, MENU_CALIBRATION     },// last: it can spoil the transmitter
+};
+
+#define MENU_GROUP_LIST(name, list) const menuItemsList_t name = { .numItems = (sizeof(list) / sizeof(list[0])), .items = list }
+MENU_GROUP_LIST(menuDataGroupChannel, groupChannelItems);
+MENU_GROUP_LIST(menuDataGroupLogs, groupLogsItems);
+MENU_GROUP_LIST(menuDataGroupTools, groupToolsItems);
+MENU_GROUP_LIST(menuDataGroupAprs, groupAprsItems);
+MENU_GROUP_LIST(menuDataGroupGps, groupGpsItems);
+MENU_GROUP_LIST(menuDataGroupDisplay, groupDisplayItems);
+MENU_GROUP_LIST(menuDataGroupRadio, groupRadioItems);
+MENU_GROUP_LIST(menuDataGroupSystem, groupSystemItems);
+
+#define MENU_STRING_INDEX(field) ((__builtin_offsetof(stringsTable_t, field) - __builtin_offsetof(stringsTable_t, LANGUAGE_NAME)) / LANGUAGE_TEXTS_LENGTH)
+_Static_assert(MENU_STRING_INDEX(grpChannel) == 282, "stringsTable_t.grpChannel is not string 282 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(grpTools) == 283, "stringsTable_t.grpTools is not string 283 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(grpAprs) == 284, "stringsTable_t.grpAprs is not string 284 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(grpGps) == 285, "stringsTable_t.grpGps is not string 285 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(grpSound) == 286, "stringsTable_t.grpSound is not string 286 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(grpDisplay) == 287, "stringsTable_t.grpDisplay is not string 287 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(grpRadio) == 288, "stringsTable_t.grpRadio is not string 288 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(grpSystem) == 289, "stringsTable_t.grpSystem is not string 289 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(logBook) == 290, "stringsTable_t.logBook is not string 290 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(toolFiveTone) == 291, "stringsTable_t.toolFiveTone is not string 291 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(toolDmrFinder) == 292, "stringsTable_t.toolDmrFinder is not string 292 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(toolMorse) == 293, "stringsTable_t.toolMorse is not string 293 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(toolFoxHunt) == 294, "stringsTable_t.toolFoxHunt is not string 294 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(aprsLog) == 275, "stringsTable_t.aprsLog is not string 275");
+
+// The title of a group's list: its name in the main menu
+const char *menuSystemGroupTitle(int menu)
+{
+	for (size_t i = 0; i < (sizeof(mainMenuItems) / sizeof(mainMenuItems[0])); i++)
+	{
+		if (mainMenuItems[i].menuNum == menu)
+		{
+			return (currentLanguage->LANGUAGE_NAME + (mainMenuItems[i].stringOffset * LANGUAGE_TEXTS_LENGTH));
+		}
+	}
+	return NULL;
+}
+
+_Static_assert(((__builtin_offsetof(stringsTable_t, p25Test) - __builtin_offsetof(stringsTable_t, LANGUAGE_NAME)) / LANGUAGE_TEXTS_LENGTH) == 279,
+		"stringsTable_t.p25Test is not string 279 - the main menu would show the wrong label");
 
 // Main menu entries name their label by its position in the language table, not
 // by field, so a new string has to land exactly at the number its entry gives.
@@ -740,6 +1001,7 @@ static const menuItemNewData_t optionsMenuItems[] =
 {
 	{ 190, MENU_GENERAL         },
 	{ 191, MENU_RADIO           },
+	{ 280, MENU_DIGITAL_MODES   },// stringsTable_t.digitalModes ("Dijital Modlar")
 	{  10, MENU_DISPLAY         },
 	{  11, MENU_SOUND           },
 	{  13, MENU_LANGUAGE        },
@@ -750,7 +1012,30 @@ static const menuItemNewData_t optionsMenuItems[] =
 #if !defined(PLATFORM_GD77S)
 	{ 257, MENU_APRS            },
 #endif
+	{ 281, UI_AB_OPTIONS        },// stringsTable_t.abListen
+	{ 295, UI_KEY_SHORTCUTS     },// stringsTable_t.keyShortcuts
+	{   5, UI_BATTERY           },// battery
+	{ 299, UI_NET_REMINDER      },// netReminder
+	{ 300, UI_SCAN_PRIORITY     },// scanPriority
 };
+_Static_assert(((__builtin_offsetof(stringsTable_t, abListen) - __builtin_offsetof(stringsTable_t, LANGUAGE_NAME)) / LANGUAGE_TEXTS_LENGTH) == 281,
+		"stringsTable_t.abListen is not string 281 - the Options menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(help) == 297, "stringsTable_t.help is not string 297 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(battery) == 5, "stringsTable_t.battery is not string 5 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(dmrAes) == 304, "stringsTable_t.dmrAes is not string 304 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(wiresx) == 305, "stringsTable_t.wiresx is not string 305 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(dmrSms) == 306, "stringsTable_t.dmrSms is not string 306 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(repeaters) == 303, "stringsTable_t.repeaters is not string 303 - a menu would show the wrong label");
+_Static_assert((MENU_STRING_INDEX(aprsInbox) == 301) && (MENU_STRING_INDEX(aprsDigi) == 302), "stringsTable_t: aprsInbox and aprsDigi are not strings 301 and 302 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(scanPriority) == 300, "stringsTable_t.scanPriority is not string 300 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(netReminder) == 299, "stringsTable_t.netReminder is not string 299 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(toolSstv) == 298, "stringsTable_t.toolSstv is not string 298 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(aprsAuto) == 296, "stringsTable_t.aprsAuto is not string 296 - a menu would show the wrong label");
+_Static_assert(MENU_STRING_INDEX(keyShortcuts) == 295, "stringsTable_t.keyShortcuts is not string 295 - a menu would show the wrong label");
+
+_Static_assert(((__builtin_offsetof(stringsTable_t, digitalModes) - __builtin_offsetof(stringsTable_t, LANGUAGE_NAME)) / LANGUAGE_TEXTS_LENGTH) == 280,
+		"stringsTable_t.digitalModes is not string 280 - the Options menu would show the wrong label");
+_Static_assert(MENU_DIGITAL_MODES < 32, "MENU_DIGITAL_MODES does not fit a quickkey");
 
 const menuItemsList_t menuDataOptions =
 {
@@ -770,14 +1055,13 @@ void menuDisplayTitle(const char *title)
 
 	if (uiUtilityNewScreen())
 	{
-		uint16_t band = uiUtilityScreenColour(0x14233FU, 0xD8E4F4U);
+		int menu = menuSystemGetCurrentMenuNumber();
 
-		displaySetForegroundAndBackgroundColours(band, band);
-		displayFillRect(0, 0, DISPLAY_SIZE_X, 13, false);
-		displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(0x2E6BD0U, 0x0068A0U), band);
-		displayFillRect(0, 13, DISPLAY_SIZE_X, 1, false);
-		displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(0x7FD0FFU, 0x0B4A88U), band);
-		displayPrintCore(0, 3, title, FONT_SIZE_2, TEXT_ALIGN_CENTER, false);
+		if (umSettingsMenu(menu))
+		{
+			umClear();
+		}
+		umTitle(umMenuTitle(menu, title));
 
 		displayThemeApply(fgItem, bgItem);
 		return;
@@ -797,26 +1081,65 @@ void menuDisplayTitle(const char *title)
 	displayThemeApply(fgItem, bgItem);
 }
 
+static int nsListTop = 0;
+static int nsListSelRow = 0;
+static int nsListMenu = -1;   // the menu these were worked out for, see nsListRow()
+static int nsListCount = -1;
+
+// The settings pages, where the selected row is a card and five rows are shown
+// instead of seven.
+#define NS_CARD_ROWS        SCR_SEL(5, 4)
+// The bottom of a list says what Green and Red do: one row less. Always with something changed on a settings page
+#define NS_FOOT             ((menuDataGlobal.menuOptionsSetQuickkey == 0) && (digModesKeyLabels() || nsPageChanged()))
+#define NS_LIST_ROWS        (MENU_MAX_DISPLAYED_ENTRIES - (digModesKeyLabels() ? 1 : 0))
+#define NS_CARD_ROWS_NOW    (NS_CARD_ROWS - ((digModesKeyLabels() || menuPageIsChanged()) ? 1 : 0))
+#define NS_CARD_ROW_HEIGHT  SCR_SEL(18, 19)
+#define NS_CARD_EXTRA       23 // what the card is taller than a row
+
+static bool nsCardList(void)
+{
+	int menu = menuSystemGetCurrentMenuNumber();
+
+	return ((nsListMenu == menu) && umSettingsMenu(menu));
+}
+
+static bool nsPageChanged(void)
+{
+	return (nsCardList() && menuPageIsChanged());
+}
+
+static void nsListFoot(void)
+{
+	bool changed = nsPageChanged();
+
+	displaySetCyrillic(languageIsRussian()); // the language list draws its rows in their own letters
+	umFoot((changed ? LANG7("Kaydet", "Save", "Guardar", "\321\356\365\360\340\355\350\362\374", "Speichern", "Enregistrer", "Salvar", "Zapisz", "Salva") :
+					LANG7("Tamam", "OK", "OK", "OK", "OK", "OK", "OK", "OK", "OK")),
+			(changed ? LANG7("Vazge\347", "Discard", "Descartar", "\316\362\354\345\355\340", "Verwerfen", "Annuler", "Descartar", "Odrzu\202", "Annulla") :
+					LANG7("Geri", "Back", "Atr\341s", "\315\340\347\340\344", "Zur\374ck", "Retour", "Voltar", "Wstecz", "Indietro")));
+}
+
 // A thin scroll bar at the right edge, for lists longer than the screen. Only
 // lists that keep menuDataGlobal.numItems get one; it is 0 in the screens that
 // count their rows themselves (it is reset whenever a menu is entered).
 static void menuDisplayScrollBar(void)
 {
 	const int16_t top = 16;
-	const int16_t h = (DISPLAY_SIZE_Y - top);
+	const int rows = NS_LIST_ROWS;
+	const int16_t h = (DISPLAY_SIZE_Y - top - ((rows < MENU_MAX_DISPLAYED_ENTRIES) ? 14 : 0));
 	int n = menuDataGlobal.numItems;
 	int idx = menuDataGlobal.currentItemIndex;
 	int16_t th;
 	uint16_t bg;
 	uint16_t fg;
 
-	if (n <= MENU_MAX_DISPLAYED_ENTRIES)
+	if (n <= rows)
 	{
 		return;
 	}
 
 	idx = ((idx < 0) ? 0 : ((idx >= n) ? (n - 1) : idx));
-	th = (int16_t) ((h * MENU_MAX_DISPLAYED_ENTRIES) / n);
+	th = (int16_t) ((h * rows) / n);
 	th = ((th < 8) ? 8 : th);
 
 	displayThemeResetToDefault();
@@ -832,38 +1155,61 @@ static void menuDisplayScrollBar(void)
 // the right edge in its own colour; rows with a layout of their own - the APRS
 // list, the logs - keep it, only recoloured. optStart < 0 rows are told apart
 // by colour (the channels of a zone, for one), so they keep a colour of their own.
-static void menuDisplayEntryColour(int loopOffset, bool focused, const char *entryText, int32_t optStart)
+static void menuDisplayEntryColour(int loopOffset, int focusedItem, bool focused, const char *entryText, int32_t optStart)
 {
 	const int16_t y = menuEntryY(loopOffset);
 	const int16_t textX = DISPLAY_X_POS_MENU_TEXT_OFFSET;
-	char part[SCREEN_LINE_BUFFER_SIZE];
+	char part[SCREEN_LINE_BUFFER_SIZE * 2];
 	int len = (int) strlen(entryText);
 	// Not in the contact details: the TG/ID number is typed into its row with a
 	// cursor placed by character count from the start of the row (menuUpdateCursor),
 	// which a value moved to the right edge would leave behind.
 	bool split = ((optStart > 0) && (optStart < len) && (entryText[optStart - 1] == ':') &&
-			(menuSystemGetCurrentMenuNumber() != MENU_CONTACT_DETAILS));
-	uint16_t fg, bg, labelColour, valueColour;
-
-	displayThemeResetToDefault();
-	displayGetForegroundAndBackgroundColours(&fg, &bg);
+			(menuSystemGetCurrentMenuNumber() != MENU_CONTACT_DETAILS) && (menuSystemGetCurrentMenuNumber() != MENU_CONTACT_NEW));
+	uint32_t labelColour, valueColour;
 
 	if (focused)
 	{
-		// On a white screen the pale blue of the first version hardly showed; a
-		// solid blue bar with white text reads in both.
-		bg = uiUtilityScreenColour(0x1F4F8FU, 0x1F5FC0U);
-		displaySetForegroundAndBackgroundColours(bg, bg);
-		displayFillRoundRect(3, y, 151, MENU_ENTRY_HEIGHT, 3, false);
-		displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(0x4FD8FFU, 0x0B2A60U), bg);
-		displayFillRect(3, y, 3, MENU_ENTRY_HEIGHT, false);
-		labelColour = uiUtilityScreenColour(0xFFFFFFU, 0xFFFFFFU);
-		valueColour = uiUtilityScreenColour(0xFFD84AU, 0xFFE38AU);
+		// A list that draws its rows by itself (without menuGetMenuOffset()) got the count of the menu before it
+		int count = ((nsListMenu == menuSystemGetCurrentMenuNumber()) ? nsListCount : menuDataGlobal.numItems);
+
+		if (count > focusedItem)
+		{
+			umListCounter(focusedItem, count);
+		}
+	}
+
+	if (nsCardList())
+	{
+		// The settings pages: label and value on their own, the selected one a card.
+		const char *value = "";
+
+		snprintf(part, sizeof(part), "%s", entryText);
+		if ((optStart > 0) && (optStart <= len) && (entryText[optStart - 1] == ':'))
+		{
+			value = (entryText + optStart);
+			part[(optStart < (int) sizeof(part)) ? (optStart - 1) : ((int) sizeof(part) - 1)] = 0;
+		}
+		umSettingRow(y, focused, part, value);
+		if (focused && NS_FOOT)
+		{
+			nsListFoot();
+		}
+		displayThemeResetToDefault();
+		return;
+	}
+
+	if (focused)
+	{
+		umBox(3, y, 151, MENU_ENTRY_HEIGHT, UM_CYAN, umMix(UM_CYAN, UM_BG, 3));
+		umFill(3, (y + 2), 3, (MENU_ENTRY_HEIGHT - 4), UM_CYAN);
+		labelColour = UM_WHITE;
+		valueColour = UM_AMBER;
 	}
 	else
 	{
-		labelColour = ((optStart < 0) ? uiUtilityScreenColour(0x7FD0FFU, 0x0B5FA8U) : uiUtilityScreenColour(0xC8D2E6U, 0x203050U));
-		valueColour = uiUtilityScreenColour(0xFFB347U, 0xA05A00U);
+		labelColour = ((optStart < 0) ? 0x7FD0FFU : UM_SOFT);
+		valueColour = 0xFFB347U;
 	}
 
 	if (optStart > 0)
@@ -873,33 +1219,40 @@ static void menuDisplayEntryColour(int loopOffset, bool focused, const char *ent
 		int16_t valueX = (int16_t) (textX + (optStart * 8));
 
 		snprintf(part, (((labelLen + 1) < (int) sizeof(part)) ? (labelLen + 1) : (int) sizeof(part)), "%s", entryText);
-		displaySetForegroundAndBackgroundColours(labelColour, bg);
-		displayPrintCore(textX, y, part, FONT_SIZE_3, TEXT_ALIGN_LEFT, false);
 
-		if (split)
+		if (split && ((((labelLen + 1) + (int) strlen(value)) * 8) > (152 - textX))) // too long for the row: the value small, the label as it fits
 		{
-			int16_t rightX = (int16_t) (152 - ((int) strlen(value) * 8));
-
-			valueX = ((rightX > valueX) ? rightX : valueX); // at the right edge, unless it does not fit there
+			umTextFit(textX, y, ((152 - textX) - 4 - umTextWidth(value, FONT_SIZE_1_BOLD)), part, labelColour);
+			umRight(152, (y + 4), value, FONT_SIZE_1_BOLD, valueColour);
 		}
+		else
+		{
+			umText(textX, y, part, FONT_SIZE_3, labelColour);
 
-		displaySetForegroundAndBackgroundColours(valueColour, bg);
-		displayPrintCore(valueX, y, value, FONT_SIZE_3, TEXT_ALIGN_LEFT, false);
+			if (split)
+			{
+				valueX = (int16_t) (152 - ((int) strlen(value) * 8)); // at the right edge
+			}
+
+			umText(valueX, y, value, FONT_SIZE_3, valueColour);
+		}
 	}
 	else
 	{
-		displaySetForegroundAndBackgroundColours(labelColour, bg);
-		displayPrintCore(textX, y, entryText, FONT_SIZE_3, TEXT_ALIGN_LEFT, false);
+		umText(textX, y, entryText, FONT_SIZE_3, labelColour);
 	}
 
 	if (focused)
 	{
 		menuDisplayScrollBar();
+		if ((nsListMenu == menuSystemGetCurrentMenuNumber()) && NS_FOOT)
+		{
+			nsListFoot();
+		}
 	}
 	else
 	{
-		displaySetForegroundAndBackgroundColours(uiUtilityScreenColour(0x1A2236U, 0xE0E4EAU), bg);
-		displayFillRect(6, (y + MENU_ENTRY_HEIGHT - 1), 148, 1, false);
+		umFill(6, (y + MENU_ENTRY_HEIGHT - 1), 148, 1, UM_LINE);
 	}
 
 	displayThemeResetToDefault();
@@ -912,9 +1265,14 @@ void menuDisplayEntry(int loopOffset, int focusedItem, const char *entryText, in
 {
 	bool focused = (focusedItem == menuDataGlobal.currentItemIndex);
 
+	if (optStart > (int32_t) strlen(entryText)) // the label fills the row: no value in it, and nothing to read behind its end
+	{
+		optStart = 0;
+	}
+
 	if (uiUtilityNewScreen())
 	{
-		menuDisplayEntryColour(loopOffset, focused, entryText, optStart);
+		menuDisplayEntryColour(loopOffset, focusedItem, focused, entryText, optStart);
 		return;
 	}
 
@@ -932,9 +1290,9 @@ void menuDisplayEntry(int loopOffset, int focusedItem, const char *entryText, in
 
 	if ((focused == false) && ((optStart < 0) || (optStart > 0)))
 	{
-		char buffer[SCREEN_LINE_BUFFER_SIZE];
+		char buffer[SCREEN_LINE_BUFFER_SIZE * 2];
 
-		snprintf(buffer, (optStart > 0) ? (optStart + 1) : (strlen(entryText) + 1), "%s", entryText);
+		snprintf(buffer, (((optStart > 0) && ((size_t) optStart < sizeof(buffer))) ? ((size_t) optStart + 1u) : sizeof(buffer)), "%s", entryText);
 
 		if (optStart < 0)
 		{
@@ -965,11 +1323,6 @@ void menuDisplayEntry(int loopOffset, int focusedItem, const char *entryText, in
 // differently. The selected item sits on row nsListSelRow, and offset n on the
 // row n further on, wrapping round the screen, so every row gets exactly one
 // item and the rows hold nsListTop, nsListTop + 1, ... from the top down.
-static int nsListTop = 0;
-static int nsListSelRow = 0;
-static int nsListMenu = -1;   // the menu these were worked out for
-static int nsListCount = -1;
-
 static int nsListRow(int loopOffset)
 {
 	return ((((nsListSelRow + loopOffset) % MENU_MAX_DISPLAYED_ENTRIES) + MENU_MAX_DISPLAYED_ENTRIES) % MENU_MAX_DISPLAYED_ENTRIES);
@@ -981,6 +1334,13 @@ int16_t menuEntryY(int loopOffset)
 {
 	if (uiUtilityNewScreen() && (nsListMenu == menuSystemGetCurrentMenuNumber()))
 	{
+		if (nsCardList())
+		{
+			int row = nsListRow(loopOffset);
+
+			return (16 + (row * NS_CARD_ROW_HEIGHT) + ((row > nsListSelRow) ? NS_CARD_EXTRA : 0));
+		}
+
 		return (DISPLAY_Y_POS_MENU_ENTRY_HIGHLIGHT + ((nsListRow(loopOffset) + MENU_START_ITERATION_VALUE) * MENU_ENTRY_HEIGHT));
 	}
 
@@ -994,6 +1354,7 @@ int menuGetMenuOffset(int maxMenuItems, int loopOffset)
 	{
 		int sel = menuDataGlobal.currentItemIndex;
 		int menu = menuSystemGetCurrentMenuNumber();
+		int rows = (umSettingsMenu(menu) ? NS_CARD_ROWS_NOW : NS_LIST_ROWS);
 		int item;
 
 		if ((menu != nsListMenu) || (maxMenuItems != nsListCount))
@@ -1009,14 +1370,14 @@ int menuGetMenuOffset(int maxMenuItems, int loopOffset)
 		{
 			nsListTop = sel;
 		}
-		else if (sel >= (nsListTop + MENU_MAX_DISPLAYED_ENTRIES))
+		else if (sel >= (nsListTop + rows))
 		{
-			nsListTop = ((sel - MENU_MAX_DISPLAYED_ENTRIES) + 1);
+			nsListTop = ((sel - rows) + 1);
 		}
 
-		if (nsListTop > (maxMenuItems - MENU_MAX_DISPLAYED_ENTRIES))
+		if (nsListTop > (maxMenuItems - rows))
 		{
-			nsListTop = (((maxMenuItems - MENU_MAX_DISPLAYED_ENTRIES) > 0) ? (maxMenuItems - MENU_MAX_DISPLAYED_ENTRIES) : 0);
+			nsListTop = (((maxMenuItems - rows) > 0) ? (maxMenuItems - rows) : 0);
 		}
 
 		nsListSelRow = (sel - nsListTop);
@@ -1025,7 +1386,7 @@ int menuGetMenuOffset(int maxMenuItems, int loopOffset)
 		// A short list leaves rows empty at the bottom. "Before the first" makes
 		// the callers skip the row and go on, where "after the last" would stop
 		// the loop with rows still to draw.
-		return ((item < maxMenuItems) ? item : MENU_OFFSET_BEFORE_FIRST_ENTRY);
+		return (((item < maxMenuItems) && (nsListRow(loopOffset) < rows)) ? item : MENU_OFFSET_BEFORE_FIRST_ENTRY);
 	}
 
 	int offset = menuDataGlobal.currentItemIndex + loopOffset;
@@ -1149,6 +1510,24 @@ void menuUpdateCursor(int pos, bool moved, bool render)
 
 	if (moved || (m - lastBlink) > 500)
 	{
+		if (uiUtilityNewScreen())
+		{
+			// Under the text of the selected row, wherever in the list that is.
+			bool card = nsCardList();
+			int y = (menuEntryY(0) + (card ? 27 : 14));
+
+			umFill(((pos * 8) + (card ? 10 : DISPLAY_X_POS_MENU_TEXT_OFFSET)), y, 8, 1,
+					(blink ? UM_WHITE : umMix((card ? umMenuColour(menuSystemGetCurrentMenuNumber()) : UM_CYAN), UM_BG, 3)));
+			blink = !blink;
+			lastBlink = m;
+			displayThemeResetToDefault();
+			if (render)
+			{
+				displayRenderRows((y / 8), ((y / 8) + 1));
+			}
+			return;
+		}
+
 		displayDrawFastHLine(((pos * 8) + DISPLAY_X_POS_MENU_TEXT_OFFSET), MENU_CURSOR_Y, 8, blink);
 
 		blink = !blink;

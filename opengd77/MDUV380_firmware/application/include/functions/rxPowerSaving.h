@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2021-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -41,6 +42,7 @@ typedef enum
 } ecoPhase_t;
 
 void rxPowerSavingTick(uiEvent_t *ev, bool hasSignal);
+void rxPowerSavingWait(uint32_t startTime, bool hasSignal);
 void rxPowerSavingSetLevel(int newLevel);
 void rxPowerSavingSetState(ecoPhase_t newState);
 bool rxPowerSavingIsRxOn(void);

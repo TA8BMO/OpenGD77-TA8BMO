@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -268,6 +269,7 @@ typedef uint32_t time_t_custom;     /* date/time in unix secs past 1-Jan-70 */
 //
 #define SCAN_DMR_SIMPLEX_FAST_MIN_DWELL_TIME      (TIMESLOT_DURATION * 2)  //minimum time between steps when scanning DMR Simplex in fast mode. (needs extra time to capture TDMA Pulsing)
 
+#define SCAN_DSTAR_DWELL_TIME                600 // D-STAR's sync comes every 420 ms only
 #define SCAN_FREQ_CHANGE_SETTLING_INTERVAL     1 //Time after frequency is changed before RSSI sampling starts
 #define SCAN_SKIP_CHANNEL_INTERVAL             1 //This is actually just an implicit flag value to indicate the channel should be skipped
 
@@ -348,7 +350,8 @@ typedef enum
 {
 	TXSTOP_TIMEOUT,
 	TXSTOP_RX_ONLY,
-	TXSTOP_OUT_OF_BAND
+	TXSTOP_OUT_OF_BAND,
+	TXSTOP_NO_KEY       // the channel is an encrypted one, and its key is not in the radio (dmrAes.c)
 } txTerminationReason_t;
 
 typedef enum

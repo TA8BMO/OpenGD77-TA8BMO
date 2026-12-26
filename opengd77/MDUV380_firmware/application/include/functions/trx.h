@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Colin, G4EML
  *                         Daniel Caujolle-Bert, F1RMB
@@ -75,6 +76,11 @@ typedef struct
 } frequencyBand_t;
 
 
+// TA8BMO: 360 to 380 MHz is for listening only (GitHub issue #19). Neither the transmitter nor its calibration is made
+// for it: no setting allows transmitting there, and the PA stays off (radioSetTx, radioFastTx)
+#define UHF_RX_MIN_FREQ    36000000U
+#define UHF_TX_MIN_FREQ    38000000U
+
 enum RADIO_MODE { RADIO_MODE_NONE, RADIO_MODE_ANALOG, RADIO_MODE_DIGITAL };
 enum DMR_ADMIT_CRITERIA { ADMIT_CRITERIA_ALWAYS, ADMIT_CRITERIA_CHANNEL_FREE, ADMIT_CRITERIA_COLOR_CODE };
 enum DMR_MODE { DMR_MODE_AUTO, DMR_MODE_DMO, DMR_MODE_RMO, DMR_MODE_SFR };
@@ -119,6 +125,7 @@ extern volatile bool trxIsTransmittingDMR;
 extern volatile uint32_t trxDMRstartTime;
 
 bool trxCarrierDetected(RadioDevice_t deviceId);
+bool trxFrequencyIsBusy(void); // reads the receiver now; takes no notice of the channel's squelch
 bool trxCheckDigitalSquelch(RadioDevice_t deviceId);
 bool trxCheckAnalogSquelch(void);
 void trxResetSquelchesState(RadioDevice_t deviceId);
@@ -127,6 +134,7 @@ bool trxGetBandwidthIs25kHz(void);
 uint32_t trxGetFrequency(void);
 void trxSetModeAndBandwidth(int mode, bool bandwidthIs25kHz);
 void trxSetFrequency(uint32_t fRx, uint32_t fTx, int dmrMode);
+void trxSetRxFrequencyFast(uint32_t fRx); // receive-only retune for the near signal finder (see trx.c)
 void trxSetRX(void);
 void trxSetTX(void);
 void trxRxAndTxOff(bool critical);
@@ -147,6 +155,8 @@ void trxSetRxCSS(RadioDevice_t deviceId, uint16_t tone);
 bool trxCheckCSSFlag(uint16_t tone);
 void trxArmRxCSSDetector(uint16_t tone); // detector only: the squelch and audio are left as they are
 bool trxCheckFrequencyInAmateurBand(uint32_t frequency);
+bool trxFrequencyIsRxOnly(uint32_t frequency);
+bool trxMayTransmit(uint32_t frequency);
 uint32_t trxGetBandFromFrequency(uint32_t frequency);
 uint32_t trxGetNextOrPrevBandFromFrequency(uint32_t frequency, bool nextBand);
 void trxReadVoxAndMicStrength(void);

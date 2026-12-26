@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -28,6 +29,7 @@
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "user_interface/uiUtilities.h"
 #include "utils.h"
 
@@ -38,6 +40,55 @@ static void updateScreen(bool forceRedraw);
 static void displayMessage(void);
 static void displayButtons(void);
 
+// The password at switch-on
+enum { PIN_TRIES = 3, PIN_WAIT_SECS = 30, PIN_SHOW_MS = 800 };
+static int pinTries;         // wrong ones so far
+static bool pinWrong;        // the last one was wrong, until the next key
+static bool pinIsWaiting;    // too many of them: no keys until pinWaitStart + PIN_WAIT_SECS
+static uint32_t pinWaitStart;
+static uint32_t pinKeyTime;  // the digit typed last shows for a moment
+
+static bool pinWaiting(void)
+{
+	if (pinIsWaiting && ((ticksGetMillis() - pinWaitStart) >= (PIN_WAIT_SECS * 1000U)))
+	{
+		pinIsWaiting = false;
+		pinWrong = false;
+		pinTries = 0;
+	}
+
+	return pinIsWaiting;
+}
+
+static void drawPin(bool done)
+{
+	umPin_t pin;
+	char typed[FREQ_ENTER_DIGITS_MAX + 1];
+
+	memcpy(typed, uiDataGlobal.FreqEnter.digits, FREQ_ENTER_DIGITS_MAX);
+	typed[FREQ_ENTER_DIGITS_MAX] = 0;
+	memset(&pin, 0, sizeof(pin));
+	pin.digits = typed;
+	pin.places = uiDataGlobal.MessageBox.pinLength;
+	pin.length = (done ? pin.places : SAFE_MAX(0, uiDataGlobal.FreqEnter.index));
+	pin.triesLeft = (PIN_TRIES - pinTries);
+	pin.showLast = ((pin.length > 0) && ((ticksGetMillis() - pinKeyTime) < PIN_SHOW_MS));
+	if (done)
+	{
+		pin.state = UM_PIN_OK;
+	}
+	else if (pinWaiting())
+	{
+		pin.state = UM_PIN_WAIT;
+		pin.waitSecs = (int) (PIN_WAIT_SECS - ((ticksGetMillis() - pinWaitStart) / 1000U));
+	}
+	else
+	{
+		pin.state = (pinWrong ? UM_PIN_WRONG : UM_PIN_TYPING);
+	}
+	umPinScreen(&pin);
+}
+
 menuStatus_t uiMessageBox(uiEvent_t *ev, bool isFirstRun)
 {
 	static uint32_t curm = 0;
@@ -46,6 +97,10 @@ menuStatus_t uiMessageBox(uiEvent_t *ev, bool isFirstRun)
 	{
 		freqEnterReset();
 		uiDataGlobal.MessageBox.keyPressed = 0;
+		pinTries = 0;
+		pinWrong = false;
+		pinIsWaiting = false;
+		pinKeyTime = (ticksGetMillis() - PIN_SHOW_MS);
 
 		updateScreen(true);
 		menuMessageBoxExitCode = MENU_STATUS_SUCCESS;
@@ -99,6 +154,27 @@ static void handleEvent(uiEvent_t *ev)
 		return;
 	}
 
+	if ((uiDataGlobal.MessageBox.type == MESSAGEBOX_TYPE_PIN_CODE) && uiUtilityNewScreen())
+	{
+		if (pinWaiting())
+		{
+			return; // too many wrong ones
+		}
+
+		if (KEYCHECK_SHORTUP(ev->keys, KEY_RED)) // delete the last digit
+		{
+			if (uiDataGlobal.FreqEnter.index > 0)
+			{
+				uiDataGlobal.FreqEnter.index--;
+				uiDataGlobal.FreqEnter.digits[uiDataGlobal.FreqEnter.index] = '-';
+			}
+			pinWrong = false;
+			pinKeyTime = (ticksGetMillis() - PIN_SHOW_MS);
+			updateScreen(false);
+			return;
+		}
+	}
+
 	if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 	{
 		int greenHandled = (uiDataGlobal.MessageBox.buttons != MESSAGEBOX_BUTTONS_DISMISS);
@@ -125,6 +201,23 @@ static void handleEvent(uiEvent_t *ev)
 				if (res == false)
 				{
 					menuMessageBoxExitCode |= MENU_STATUS_ERROR;
+				}
+
+				if (uiUtilityNewScreen())
+				{
+					if (res == false)
+					{
+						pinWrong = true;
+						pinTries++;
+						if (pinTries >= PIN_TRIES)
+						{
+							pinIsWaiting = true;
+							pinWaitStart = ticksGetMillis();
+						}
+					}
+					drawPin(res);
+					displayThemeResetToDefault();
+					displayRender();
 				}
 			}
 		}
@@ -185,6 +278,8 @@ static void handleEvent(uiEvent_t *ev)
 
 					uiDataGlobal.FreqEnter.digits[uiDataGlobal.FreqEnter.index] = (char) keyval + '0';
 					uiDataGlobal.FreqEnter.index++;
+					pinWrong = false;
+					pinKeyTime = ticksGetMillis();
 					redraw = true;
 				}
 			}
@@ -224,11 +319,46 @@ static void updateScreen(bool forceRedraw)
 			}
 
 			displayButtons();
+
+			if (uiUtilityNewScreen())
+			{
+				const char *message = uiDataGlobal.MessageBox.message;
+				bool isCall = (strncmp(message, currentLanguage->private_call, strlen(currentLanguage->private_call)) == 0);
+
+				switch (uiDataGlobal.MessageBox.buttons)
+				{
+					case MESSAGEBOX_BUTTONS_YESNO:
+						umMessage((isCall ? UM_LILAC : UM_AMBER), (isCall ? "@" : "?"), message);
+						umFoot((isCall ? UM_T("Kabul et", "Accept", "Aceptar", "\xcf""\xf0""\xe8""\xed""\xff""\xf2""\xfc""", "Annehmen", "Accepter", "Aceitar", "Akceptuj", "Accetta") : UM_T("Evet", "Yes", "S\xed""", "\xc4""\xe0""", "Ja", "Oui", "Sim", "Tak", "S\354")), (isCall ? UM_T("Reddet", "Refuse", "Rechazar", "\xce""\xf2""\xea""\xe0""\xe7""\xe0""\xf2""\xfc""", "Ablehnen", "Refuser", "Recusar", "Odrzu\202", "Rifiuta") : UM_T("Hay\223r", "No", "No", "\xcd""\xe5""\xf2""", "Nein", "Non", "N\xe3""o", "Nie", "No")));
+						break;
+
+					case MESSAGEBOX_BUTTONS_DISMISS:
+						umMessage(UM_RED, "!", message);
+						umFoot(NULL, UM_T("Kapat", "Close", "Cerrar", "\xc7""\xe0""\xea""\xf0""\xfb""\xf2""\xfc""", "Schlie\xdf""en", "Fermer", "Fechar", "Zamknij", "Chiudi"));
+						break;
+
+					case MESSAGEBOX_BUTTONS_OK:
+						umMessage(UM_CYAN, "i", message);
+						umFoot(UM_T("Tamam", "OK", "OK", "OK", "OK", "OK", "OK", "OK", "OK"), NULL);
+						break;
+
+					default:
+						umMessage(UM_CYAN, "i", message);
+						break;
+				}
+			}
 		}
 		break;
 
 		case MESSAGEBOX_TYPE_PIN_CODE:
 		{
+			if (uiUtilityNewScreen())
+			{
+				uiDataGlobal.MessageBox.buttons = MESSAGEBOX_BUTTONS_OK;
+				drawPin(false);
+				break;
+			}
+
 			char pinStr[17] = { 0 };
 			int16_t xCursor = -1;
 			int16_t yCursor = -1;

@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -79,6 +80,7 @@ enum
 	GENERAL_OPTIONS_GPS,
 #endif
 	GENERAL_OPTIONS_FIVE_TONE_STANDARD, // last, so no existing item (or quick key) moves
+	GENERAL_OPTIONS_HOLIDAY_SCREEN,
 	NUM_GENERAL_OPTIONS_MENU_ITEMS
 };
 
@@ -128,7 +130,7 @@ menuStatus_t menuGeneralOptions(uiEvent_t *ev, bool isFirstRun)
 static void updateScreen(bool isFirstRun)
 {
 	int mNum = 0;
-	char buf[SCREEN_LINE_BUFFER_SIZE];
+	char buf[SCREEN_LINE_BUFFER_SIZE * 2]; // label and value
 	char buf2[SCREEN_LINE_BUFFER_SIZE];
 	const char *leftSide = NULL;// initialize to please the compiler
 	const char *rightSideConst = NULL;// initialize to please the compiler
@@ -272,11 +274,11 @@ static void updateScreen(bool isFirstRun)
 
 					if (nonVolatileSettings.apo == 0)
 					{
-						rightSideConst = currentLanguage->no;
+						rightSideConst = currentLanguage->off;
 					}
 					else
 					{
-						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%d", (nonVolatileSettings.apo * 30));
+						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%d %s", (nonVolatileSettings.apo * 30), LANG7("dk", "min", "min", "\354\350\355", "min", "min", "min", "min", "min"));
 						rightSideUnitsPrompt = PROMPT_MINUTES;
 					}
 					break;
@@ -324,12 +326,16 @@ static void updateScreen(bool isFirstRun)
 #endif
 				case GENERAL_OPTIONS_FIVE_TONE_STANDARD:
 					// Not in the language tables: read out with voicePromptsAppendString() below.
-					leftSide = LANG5("5-Ton", "5-Tone", "5 tonos", "5-\xF2\xEE\xED", "5-Ton");
+					leftSide = LANG7("5-Ton", "5-Tone", "5 tonos", "5-\xF2\xEE\xED", "5-Ton", "5 tons", "5 tons", "5-Ton", "5 Toni");
 					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", fiveToneStandardName(fiveToneStandardIndex()));
+					break;
+				case GENERAL_OPTIONS_HOLIDAY_SCREEN: // read out like the one above
+					leftSide = LANG7("\326zel g\374n", "Holidays", "Fiestas", "\317\360\340\347\344\355\350\352\350", "Feiertage", "F\352tes", "Festas", "\214wi\206ta", "Feste");
+					rightSideConst = (settingsHolidayScreen() ? currentLanguage->on : currentLanguage->off);
 					break;
 			}
 
-			snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
+			snprintf(buf, sizeof(buf), "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
 
 			if (i == 0)
 			{
@@ -342,7 +348,7 @@ static void updateScreen(bool isFirstRun)
 
 				if (!wasPlaying || (menuDataGlobal.newOptionSelected || (menuDataGlobal.menuOptionsTimeout > 0)))
 				{
-					if (mNum == GENERAL_OPTIONS_FIVE_TONE_STANDARD)
+					if ((mNum == GENERAL_OPTIONS_FIVE_TONE_STANDARD) || (mNum == GENERAL_OPTIONS_HOLIDAY_SCREEN))
 					{
 						voicePromptsAppendString(leftSide); // not a language table entry
 					}
@@ -634,6 +640,12 @@ static void handleEvent(uiEvent_t *ev)
 						fiveToneSetStandardIndex(fiveToneStandardIndex() + 1);
 					}
 					break;
+				case GENERAL_OPTIONS_HOLIDAY_SCREEN:
+					if (settingsHolidayScreen() == false)
+					{
+						settingsSetHolidayScreen(true);
+					}
+					break;
 			}
 		}
 		else if (KEYCHECK_PRESS(ev->keys, KEY_LEFT)
@@ -765,6 +777,12 @@ static void handleEvent(uiEvent_t *ev)
 					if (fiveToneStandardIndex() > 0)
 					{
 						fiveToneSetStandardIndex(fiveToneStandardIndex() - 1);
+					}
+					break;
+				case GENERAL_OPTIONS_HOLIDAY_SCREEN:
+					if (settingsHolidayScreen())
+					{
+						settingsSetHolidayScreen(false);
 					}
 					break;
 			}

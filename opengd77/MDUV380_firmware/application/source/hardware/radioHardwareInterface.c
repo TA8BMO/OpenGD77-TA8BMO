@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2021-2024 Roger Clark, VK3KYY / G4KYF
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -295,6 +296,12 @@ void radioSetIF(int band, bool wide)
 
 void radioSetTx(uint8_t band)
 {
+	if (trxFrequencyIsRxOnly(currentRadioDevice->currentTxFrequency))
+	{
+		trxIsTransmitting = true; // what follows the transmission puts everything back as after any other
+		return; // nothing is switched to transmit
+	}
+
 	//Turn off receiver voltages. (thats what the TYT firmware does, both receivers are on or off together)
 	HAL_GPIO_WritePin(R5_V_SW_GPIO_Port, R5_V_SW_Pin, GPIO_PIN_RESET);
 	HAL_GPIO_WritePin(R5_U_SW_GPIO_Port, R5_U_SW_Pin, GPIO_PIN_RESET);
@@ -345,7 +352,7 @@ void radioSetTx(uint8_t band)
 //just enable or disable the RF output . doesn't change back to receive
 void radioFastTx(bool tx)
 {
-	if (tx)
+	if (tx && (trxFrequencyIsRxOnly(currentRadioDevice->currentTxFrequency) == false))
 	{
 		radioWriteReg2byte(0x30, 0x60, 0xC6); // Digital Tx
 

@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -25,10 +26,12 @@
  * USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
  */
+#include "functions/p25RxTest.h"
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 
 
 #if defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MDUV380) || defined(PLATFORM_MD2017)
@@ -215,6 +218,11 @@ void menuLastHeardUpdateScreen(bool showTitleOrHeader, bool displayDetails, bool
 
 	displayThemeResetToDefault();
 
+	if (showTitleOrHeader && uiUtilityNewScreen()) // over the classic list, which speaks as well
+	{
+		umHeardList(((uiDataGlobal.lastHeardCount > 0) ? selectedItem : NULL), menuDataGlobal.currentItemIndex, uiDataGlobal.lastHeardCount, displayDetails);
+	}
+
 	displayRender();
 	uiDataGlobal.displayQSOState = QSO_DISPLAY_IDLE;
 }
@@ -308,7 +316,7 @@ void menuLastHeardHandleEvent(uiEvent_t *ev)
 
 			setOverrideTGorPC(tgOrPC, ((tgOrPC >> 24) == PC_CALL_FLAG));
 
-			if ((timeslot != -1) && (timeslot != trxGetDMRTimeSlot()))
+			if ((timeslot != -1) && (timeslot != trxGetDMRTimeSlot()) && (p25ModeIsOn() == false))
 			{
 				trxSetDMRTimeSlot(timeslot, true);
 				tsSetManualOverride(((menuSystemGetRootMenuNumber() == UI_CHANNEL_MODE) ? CHANNEL_CHANNEL : (CHANNEL_VFO_A + nonVolatileSettings.currentVFONumber)), (timeslot + 1));

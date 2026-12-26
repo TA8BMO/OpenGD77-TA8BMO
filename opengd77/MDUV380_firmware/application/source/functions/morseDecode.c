@@ -16,6 +16,10 @@
  * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden. This includes, without limitation,
  *    incorporation in a commercial product or incorporation into a product or project which allows commercial use.
  *
+ * 5. The conditions of LICENSE-TA8BMO.txt also apply (SPDX-License-Identifier: LicenseRef-TA8BMO-1.0). Among them: every firmware with
+ *    this code, or a part of it, shows "Based on TA8BMO All Mode - github.com/TA8BMO/OpenGD77-TA8BMO" on its Credits screen, and
+ *    the source code of changed versions is published under the same license.
+ *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
  * HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
@@ -50,6 +54,7 @@
 // is just Morse off the air, not something more code would cure.
 // ---------------------------------------------------------------------------
 #include <math.h>
+#include "user_interface/uiAbMode.h"
 #include "functions/morseDecode.h"
 #include "functions/fiveToneDecode.h"
 #include "functions/dtmfDecode.h"
@@ -75,8 +80,10 @@
 // Discard a decoded transmission unless it looks like Morse: speech opens and
 // closes the squelch in patterns that match nothing, so it would otherwise fill
 // the log with rubbish on every conversation.
-#define CW_MIN_CHARS       2
+#define CW_MIN_CHARS       4
 #define CW_MAX_UNKNOWN_PCT 25
+// Speech is short marks and long spaces: E, I and T, now and then a wrong letter between them. Real Morse has others
+#define CW_MIN_OTHERS      2
 
 // Timing limits, in blocks. Anything outside these is not Morse.
 #define CW_DOT_MIN_BLOCKS  4    // 32ms  - about 37WPM
@@ -129,6 +136,7 @@ typedef union
 // Main RAM is pretty much full on this build, so the log lives in CCMRAM.
 __attribute__((section(".ccmram"))) static cwStore_t cwStore;
 static bool cwStoreLoaded = false;
+static bool cwStoreDirty = false; // entries not in the flash yet: see morseDecodeSave()
 
 static float    cwCoeff[CW_BIN_COUNT];
 static float    cwS1[CW_BIN_COUNT];
@@ -202,6 +210,7 @@ static void cwStoreLoad(void)
 
 static void cwStoreSave(void)
 {
+	cwStoreDirty = false;
 	cwStore.d.magic = CW_STORE_MAGIC;
 	cwStore.d.version = CW_STORE_VERSION;
 	cwStore.d.checksum = 0;
@@ -475,6 +484,7 @@ static void cwCommit(void)
 	int slot = -1;
 	int unknown = 0;
 	int printable = 0;
+	int others = 0;
 
 	if ((cwLiveLen == 0) || (currentChannelData == NULL))
 	{
@@ -497,10 +507,11 @@ static void cwCommit(void)
 		else if (cwLive[i] != ' ')
 		{
 			printable++;
+			others += ((strchr("EIT", cwLive[i]) == NULL) ? 1 : 0);
 		}
 	}
 
-	if ((printable < CW_MIN_CHARS) ||
+	if ((printable < CW_MIN_CHARS) || (others < CW_MIN_OTHERS) ||
 			(((unknown * 100) / (unknown + printable)) > CW_MAX_UNKNOWN_PCT))
 	{
 		cwLiveLen = 0;
@@ -536,13 +547,22 @@ static void cwCommit(void)
 	cwStore.d.entry[slot].freq = currentChannelData->rxFreq;
 	cwStore.d.entry[slot].len = (uint8_t) cwLiveLen;
 	memcpy(cwStore.d.entry[slot].text, (const void *)cwLive, (size_t)(cwLiveLen + 1));
-
-	cwStoreSave();
+	cwStoreDirty = true;
 
 	cwLiveLen = 0;
 	cwLive[0] = 0;
 	cwHasActivity = false;
 	cwResetDetector();
+}
+
+// At power-off. The log is in the settings' 4 KB of the flash, and each write erases all of it: with one after every talk that
+// looked like Morse the flash wore, the radio stood still for a moment, and a battery taken out just then took the settings
+void morseDecodeSave(void)
+{
+	if (cwStoreLoaded && cwStoreDirty)
+	{
+		cwStoreSave();
+	}
 }
 
 void morseDecodeTick(bool hasSignal)
@@ -562,9 +582,9 @@ void morseDecodeTick(bool hasSignal)
 
 	if (currentChannelData != NULL)
 	{
-		if (currentChannelData->rxFreq != cwWatchedFreq)
+		if (uiAbWatchedRxFreq() != cwWatchedFreq)
 		{
-			cwWatchedFreq = currentChannelData->rxFreq;
+			cwWatchedFreq = uiAbWatchedRxFreq();
 
 			// Whatever was part-decoded belongs to where we just left.
 			cwLiveLen = 0;

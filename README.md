@@ -193,10 +193,15 @@ countries. Check what applies where you live.
 
 ## License
 
-The OpenGD77 license applies: see [license.txt](opengd77/license.txt).
-**Commercial use is not allowed.** If you pass on a binary, pass on the license
-texts with it. The `opengd77` folder in this repository holds the source of v1.2; the source
-of v2.0 and later is not in it.
+**The firmware source of v2.1 is in the [opengd77](opengd77) folder**, without the D-STAR mode: D-STAR is only in the
+official releases. The PC program and the Android app are in [apps](apps) (GPL-3.0).
+
+- My own parts of the firmware: [LICENSE-TA8BMO.txt](opengd77/LICENSE-TA8BMO.txt). You may use and change them, also a
+  single mode or screen, but **the credit stays**: `Based on TA8BMO All Mode - github.com/TA8BMO/OpenGD77-TA8BMO` on the
+  Credits screen, in the README and on the download page. Changed versions publish their source and carry their own name.
+- OpenGD77: [license.txt](opengd77/license.txt).
+
+**Commercial use is not allowed.** If you pass on a binary, pass on the license texts with it.
 
 The Windows program and the Android app are open source, under a licence of their own: [GPL-3.0 with author attribution](apps/NOTICE). Their code is in the [apps](apps) folder.
 

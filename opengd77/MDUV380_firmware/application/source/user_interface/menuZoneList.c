@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -75,7 +76,7 @@ static void updateScreen(bool isFirstRun)
 
 	for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
 	{
-		if (menuDataGlobal.numItems <= (i + 1))
+		if ((uiUtilityNewScreen() == false) && (menuDataGlobal.numItems <= (i + 1))) // the colour list left out the second of two zones
 		{
 			break;
 		}

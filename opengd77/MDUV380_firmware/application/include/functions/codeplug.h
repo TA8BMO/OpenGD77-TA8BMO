@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  *
@@ -39,7 +40,7 @@ extern const int CODEPLUG_MIN_VARIABLE_SQUELCH;
 extern const int CODEPLUG_MIN_PER_CHANNEL_POWER;
 
 extern const int VFO_FREQ_STEP_TABLE[8];
-extern const int VFO_SWEEP_SCAN_RANGE_SAMPLE_STEP_TABLE[7];
+extern const int VFO_SWEEP_SCAN_RANGE_SAMPLE_STEP_TABLE[8];
 
 #define CODEPLUG_ADDR_QUICKKEYS                                0x7524 // LSB,HSB
 #define CODEPLUG_QUICKKEYS_SIZE                                    10
@@ -225,6 +226,11 @@ typedef struct
 	int	NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10;// -1 = no distance available
 } struct_codeplugChannel_t;
 
+// TA8BMO per-channel All Mode extension. The on-disk digital mode and channel
+// record size stay unchanged. Mode numbers match Channel Details and Web CPS.
+uint8_t codeplugChannelDigitalMode(const struct_codeplugChannel_t *channel);
+void codeplugChannelClearDigitalMode(struct_codeplugChannel_t *channel);
+
 typedef enum
 {
 	TA_TX_OFF = 0,
@@ -343,6 +349,10 @@ typedef enum
 	CODEPLUG_CUSTOM_DATA_TYPE_SATELLITE_TLE,
 	CODEPLUG_CUSTOM_DATA_TYPE_THEME_DAY,
 	CODEPLUG_CUSTOM_DATA_TYPE_THEME_NIGHT,
+	// TA8BMO All Mode: how each VFO starts (last frequency, or a fixed one set in the Web CPS).
+	// A distinctive value, so it can never meet a type a future upstream CPS adds.
+	CODEPLUG_CUSTOM_DATA_TYPE_VFO_BOOT = 0x54410001,
+	CODEPLUG_CUSTOM_DATA_TYPE_PALETTE = 0x54410002, // the user's own colours (uiPalette.h)
 } codeplugCustomDataType_t;
 
 
@@ -352,7 +362,11 @@ typedef struct
 	uint8_t		SSID;
 } APRS_Paths_t;
 
-typedef struct
+// 64 bytes, as the CPS writes it. Newer CPS versions (format marker 0x4153) keep
+// a transmit frequency where the older format (0x4152) had unused bytes, and
+// hold the ambiguity one bit higher in the flags. Read those two through
+// codeplugAPRSGetTxFrequency() and codeplugAPRSGetAmbiguity(), not directly.
+typedef struct __attribute__((packed))
 {
 	char 			name[8];
 	uint8_t 		senderSSID;
@@ -362,7 +376,8 @@ typedef struct
 	uint8_t			iconTable;
 	uint8_t			iconIndex;
 	char 			comment[24];
-	uint8_t			reserved[6];
+	uint32_t		txFrequency; // 10 Hz units, 0 = the channel's own
+	uint8_t			reserved[2];
 	uint8_t			flags;
 	uint16_t		magicVer;
 } 	codeplugAPRS_Config_t;
@@ -458,6 +473,7 @@ int codeplugContactGetFreeIndex(void);
 bool codeplugContactGetRXGroup(int index);
 void codeplugInitChannelsPerZone(void);
 bool codeplugGetOpenGD77CustomData(codeplugCustomDataType_t dataType, uint8_t *dataBuf);
+bool codeplugGetOpenGD77CustomDataExact(codeplugCustomDataType_t dataType, uint8_t *dataBuf, int len);
 bool codeplugSetOpenGD77CustomData(codeplugCustomDataType_t dataType, uint8_t *dataBuf, int len);
 
 void codeplugAllChannelsInitCache(void);
@@ -496,6 +512,10 @@ bool codeplugSaveLastUsedChannelInZone(void);
 int codeplugAPRSConfigGetCount(void);
 bool codeplugAPRSGetDataForIndex(int index, codeplugAPRS_Config_t *APRS_Buf);
 bool codeplugAPRSSetDataForIndex(int index, codeplugAPRS_Config_t *config); // index up to count + 1
+uint32_t codeplugAPRSGetTxFrequency(const codeplugAPRS_Config_t *config); // 10 Hz units, 0 = beacons go out on the channel's own
+void codeplugAPRSSetTxFrequency(codeplugAPRS_Config_t *config, uint32_t frequency);
+uint8_t codeplugAPRSGetAmbiguity(const codeplugAPRS_Config_t *config);
+bool codeplugAPRSChannelIsBeaconOnly(const struct_codeplugChannel_t *channel); // an APRS channel, with no tones or VOX of its own
 bool codeplugAPRSDeleteIndex(int index); // 1..count; later configs move up, channels are renumbered to match
 bool codeplugSetRadioName(const char *name);
 int codeplugAPRSGetIndexOfName(char *configName);

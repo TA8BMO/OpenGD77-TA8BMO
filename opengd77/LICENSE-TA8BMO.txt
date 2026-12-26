@@ -1,0 +1,78 @@
+TA8BMO All Mode firmware - license of the parts written by TA8BMO
+=================================================================
+SPDX-License-Identifier: LicenseRef-TA8BMO-1.0
+
+Copyright (C) 2026 TA8BMO
+Project: https://github.com/TA8BMO/OpenGD77-TA8BMO
+
+WHAT IT COVERS
+
+  a) Every source file whose header says "Copyright (C) 2026 TA8BMO".
+  b) The changes and additions made by TA8BMO in files that others wrote
+     ("Modifications Copyright (C) 2026 TA8BMO" in the header).
+
+Files and parts of others (OpenGD77, RadioFoundry, mbelib, Codec2, KISS FFT,
+STMicroelectronics, ARM, FreeRTOS, SEGGER) keep their own authors and their own
+licenses. Nothing here limits the rights those licenses give.
+
+You may use, study, change and share the covered parts, in source and in binary
+form, only if ALL of these conditions are met:
+
+1. Source code keeps all copyright notices, this license and its disclaimer.
+
+2. Binaries come with the copyright notices, this license and its disclaimer, in
+   the documentation or in other materials given with them.
+
+3. The names of the copyright holders and contributors may not be used to endorse
+   or promote products derived from this software without written permission.
+
+4. Commercial use of the source code or of binaries is strictly forbidden. This
+   includes selling them, selling radios with them installed, and putting them in
+   a product or project that allows commercial use.
+
+5. CREDIT. Every firmware or program that contains covered code, changed or not,
+   whole or in part (a single digital mode, screen or function too), shows this
+   text where users easily see it - on its Credits or About screen - and in its
+   README, its download page and its release notes:
+
+       Based on TA8BMO All Mode
+       github.com/TA8BMO/OpenGD77-TA8BMO
+
+   It may be translated, and added to other credits. It may not be removed,
+   hidden, or shown less clearly than the credit of the one who made the changes.
+
+6. CHANGES ARE MARKED. Changed files say that they were changed, by whom and when.
+   The original author and the origin of the code are not misrepresented.
+
+7. SHARE ALIKE. Whoever gives a binary with covered code to others also publishes,
+   at the same time and at no charge, the complete source code of the covered parts
+   with all changes made to them, under this license.
+
+8. NAME. This license gives no right to use the callsign and name "TA8BMO", or the
+   name "TA8BMO All Mode", as the name of a changed version, or to suggest that
+   TA8BMO made, checked or approved it. The credit of condition 5 is always allowed.
+
+9. END OF THE LICENSE. Whoever breaks a condition loses the rights given here at
+   once. They come back if the breach is fully corrected within 14 days of a notice.
+
+Permission for anything else (another license, commercial use, no credit) can only
+be given by TA8BMO in writing: open an issue on the project's page.
+
+D-STAR IS NOT INCLUDED
+
+The D-STAR mode of the official releases is not part of this source and is not
+licensed here. It may not be extracted from the official binaries for use in other
+firmware, except where the law allows it regardless of this text.
+
+DISCLAIMER
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY
+EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT
+SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+DAMAGE.

@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019 Kai Ludwig, DG4KLU
  *           (C) 2020-2024 Roger Clark, VK3KYY / G4KYF
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -71,5 +72,8 @@ void codecEncodeBlock(uint8_t *outdata_ptr);
 // in the I2S buffers' own sample format - encoded to one 9-byte frame. Leaves the
 // sound buffers, which DMR transmit owns, alone.
 void codecEncodeBlockFromPCM(uint8_t *outdata_ptr, const uint8_t *pcm);
+// All Mode: the decoder on 49 AMBE+2 bits the caller already has (as initFrame() gives them; a C4FM DN voice
+// frame), 160 samples at 8 kHz into pcm rather than into the sound buffers
+void codecDecodeAmbe49ToPcm(uint16_t *bits49, int16_t *pcm);
 
 #endif /* _OPENGD77_CODEC_H_ */

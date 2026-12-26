@@ -16,6 +16,10 @@
  * 4. Use of this source code or binary releases for commercial purposes is strictly forbidden. This includes, without limitation,
  *    incorporation in a commercial product or incorporation into a product or project which allows commercial use.
  *
+ * 5. The conditions of LICENSE-TA8BMO.txt also apply (SPDX-License-Identifier: LicenseRef-TA8BMO-1.0). Among them: every firmware with
+ *    this code, or a part of it, shows "Based on TA8BMO All Mode - github.com/TA8BMO/OpenGD77-TA8BMO" on its Credits screen, and
+ *    the source code of changed versions is published under the same license.
+ *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
  * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
  * HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
@@ -54,12 +58,23 @@ enum
 // What it is doing: the tone being tried (or found), and how far through.
 int toneProbeStatus(uint16_t *tone, int *tried, int *count);
 
+// Stops the finder and the input tone test, if either is running.
+void toneFinderStop(void);
+
 // Main loop, every pass.
 void toneFinderTick(void);
+
+bool toneFinderIsBusy(void); // a search or the input tone test is under way
 
 // What to show, for the line under the channel name: progress while searching,
 // then the tone found (or that there was none). False when there is nothing.
 // ageMs is how long ago that changed; active is true while still searching.
 bool toneFinderGetText(char *buf, size_t len, uint32_t *ageMs, bool *active);
+
+// The candidates the finder walks through (50 CTCSS, 83 DCS, 83 DCS inverted),
+// in codeplug form, and how one is shown: also used by the near signal finder.
+int tfCandidateCount(void);
+uint16_t tfCandidate(int i);
+void tfFormatTone(char *out, size_t len, uint16_t tone);
 
 #endif /* _OPENGD77_TONE_FINDER_H_ */

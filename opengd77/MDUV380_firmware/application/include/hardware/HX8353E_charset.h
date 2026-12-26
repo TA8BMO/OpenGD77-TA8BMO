@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -632,7 +633,7 @@ const uint8_t font_6x8_bold[] = {
 #if defined(PLATFORM_GD77) || defined(PLATFORM_DM1801) || defined(PLATFORM_DM1801A) || defined(PLATFORM_RD5R)
 __attribute__((section(".upper_text")))
 #endif
-const uint8_t font_8x8[] = {
+const uint8_t font_8x8[] __attribute__((section(".hiconst"))) = {
    0x00, 0x00, // Ignored.
    33        , // first char ASCII code.
    255       , // last char ASCII code.
@@ -869,7 +870,7 @@ const uint8_t font_8x8[] = {
 #if defined(PLATFORM_GD77) || defined(PLATFORM_DM1801) || defined(PLATFORM_DM1801A) || defined(PLATFORM_RD5R)
 __attribute__((section(".upper_text")))
 #endif
-const uint8_t font_8x16[] = {
+const uint8_t font_8x16[] __attribute__((section(".hiconst"))) = {
    0x00, 0x00, // Ignored.
    33        , // first char ASCII code.
    255       , // last char ASCII code.

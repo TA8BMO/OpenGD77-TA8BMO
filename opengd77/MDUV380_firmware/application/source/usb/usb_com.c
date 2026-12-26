@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  *
@@ -227,10 +228,11 @@ static void cpsHandleReadCommand(void)
 			}
 			else
 			{
-				memcpy((uint8_t *)&usbComSendBuf[3], (uint8_t *)displayGetPrimaryScreenBuffer() + address - (DISPLAY_Y_OFFSET * DISPLAY_SIZE_X * 2), length);
+				displayCopyNativeBytes((uint8_t *)&usbComSendBuf[3], (address - (DISPLAY_Y_OFFSET * DISPLAY_SIZE_X * 2)), length);
 			}
 #else
-			memcpy((uint8_t *)&usbComSendBuf[3], (uint8_t *)displayGetPrimaryScreenBuffer() + address, length);
+			// TA8BMO: the screen buffer holds palette indices; the CPS gets the 16 bit colours it always got
+			displayCopyNativeBytes((uint8_t *)&usbComSendBuf[3], address, length);
 #endif
 			result = true;
 			break;
@@ -294,6 +296,11 @@ static void cpsHandleReadCommand(void)
 				radioInfo.features = (settingsIsOptionBitSet(BIT_INVERSE_VIDEO) ? 1 : 0);
 				radioInfo.features |= (((dmrIDDatabaseMemoryLocation2 == VOICE_PROMPTS_FLASH_HEADER_ADDRESS) ? 1 : 0) << 1);
 				radioInfo.features |= ((voicePromptDataIsLoaded ? 1 : 0) << 2);
+				radioInfo.features |= 0x8000u; // TA8BMO: per-channel All Mode entries in the codeplug.
+#if defined(PLATFORM_VARIANT_UV380_PLUS_10W)
+				radioInfo.features |= 0x2000u; // TA8BMO: the 10 W model: its radio type is the 5 W one's (Web CPS, the power levels' names)
+#endif
+				radioInfo.features |= 0x4000u; // TA8BMO: the settings records of v2.1 at 0x6100 (Web CPS, codeplug.js NEW_SETTINGS)
 
 				length = sizeof(radioInfo);
 				memcpy((uint8_t *)&usbComSendBuf[3], &radioInfo, length);
@@ -341,7 +348,7 @@ static void cpsHandleWriteCommand(void)
 					ok = true;
 					break;
 				}
-				else if ((sector * 4096) == 0x30000) // start address of DMRIDs DB
+				else if ((sector * 4096) == DMRID_MEMORY_LOCATION_1) // start address of DMRIDs DB (it is not at 0x30000 on these radios)
 				{
 					flashingDMRIDs = true;
 				}
@@ -643,6 +650,27 @@ static void cpsStopGPSNMEA(void)
 }
 #endif
 
+// The cable was pulled out in the middle of it, or the computer is gone (uiCPS.c): what the commands 5 and 7 do. The radio
+// stayed on the CPS screen, deaf and without keys
+void cpsAbandoned(void)
+{
+	if (flashingDMRIDs)
+	{
+		dmrIDCacheInit();
+		flashingDMRIDs = false;
+	}
+	isCompressingAMBE = false;
+	rxPowerSavingSetLevel(nonVolatileSettings.ecoLevel);
+#if defined(HAS_GPS)
+	if (previousGPSState >= GPS_MODE_ON_NMEA)
+	{
+		nonVolatileSettings.gps = previousGPSState;
+		previousGPSState = GPS_NOT_DETECTED;
+	}
+#endif
+	uiCPSUpdate(CPS2UI_COMMAND_END, 0, 0, FONT_SIZE_1, TEXT_ALIGN_LEFT, 0, NULL);
+}
+
 static void cpsHandleCommand(void)
 {
 	int command = com_requestbuffer[1];
@@ -658,8 +686,11 @@ static void cpsHandleCommand(void)
 				menuSystemPopAllAndDisplayRootMenu();
 			}
 
-			// Show CPS screen
-			menuSystemPushNewMenu(UI_CPS);
+			// Show CPS screen. Once: a second one stayed behind when the first was closed
+			if (menuSystemGetCurrentMenuNumber() != UI_CPS)
+			{
+				menuSystemPushNewMenu(UI_CPS);
+			}
 			break;
 		case 1:
 			// Clear CPS screen
@@ -681,7 +712,9 @@ static void cpsHandleCommand(void)
 			// Close
 			if (flashingDMRIDs)
 			{
+				TASK_UNLOCK_WRITE();
 				dmrIDCacheInit();
+				TASK_LOCK_WRITE();
 				flashingDMRIDs = false;
 			}
 			isCompressingAMBE = false;

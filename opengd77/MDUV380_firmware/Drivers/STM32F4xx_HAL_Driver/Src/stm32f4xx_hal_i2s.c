@@ -1594,6 +1594,7 @@ HAL_StatusTypeDef HAL_I2S_DMAStop(I2S_HandleTypeDef *hi2s)
           /* Set the I2S State ready */
           hi2s->State = HAL_I2S_STATE_READY;
           errorcode   = HAL_ERROR;
+          break; /* TA8BMO: slave with its clock gone: the flag never comes, and this is called from the DMA interrupt */
         }
       }
 
@@ -1608,6 +1609,7 @@ HAL_StatusTypeDef HAL_I2S_DMAStop(I2S_HandleTypeDef *hi2s)
           /* Set the I2S State ready */
           hi2s->State = HAL_I2S_STATE_READY;
           errorcode   = HAL_ERROR;
+          break; /* TA8BMO: slave with its clock gone: the flag never comes, and this is called from the DMA interrupt */
         }
       }
 

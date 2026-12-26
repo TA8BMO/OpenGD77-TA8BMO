@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019 Kai Ludwig, DG4KLU
  *           (C) 2020-2024 Roger Clark, VK3KYY / G4KYF
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -735,7 +736,7 @@ uint8_t ambebuffer_encode_ecc[CODEC_ECC_CONFIG_DATA_LENGTH];
 
 static const uint32_t CREATOR_DATA_ARRAY[12] = { 0x063A, 0x031D, 0x07B4, 0x03DA, 0x01ED, 0x06CC, 0x0366, 0x01B3, 0x06E3, 0x054B, 0x049F, 0x0475};
 
-static const uint32_t MASTER_MATRIX[2048] = {
+static const uint32_t MASTER_MATRIX[2048] __attribute__((section(".hiconst"))) = {
 	0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0048,
 	0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0824,0x0000,0x0000,0x0000,0x0301,0x0000,0x0400,0x0090,0x0002,
 	0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0000,0x0048,0x0000,0x0000,0x0000,0x0048,0x0000,0x0048,0x0048,0x0048,
@@ -869,8 +870,10 @@ static const uint32_t MASTER_MATRIX[2048] = {
 static const uint32_t arr1[36] = {
 23, 34, 22, 33, 21, 32, 20, 31, 19, 30, 18, 29, 17, 28, 16, 27, 15, 26, 14, 25, 13, 24, 12, 58, 11, 57, 10, 56, 9, 55, 8, 54, 7, 53, 6, 52,
 };
+// (TA8BMO) 46 was 45, twice: the second code word's first bit was never filled in (whatever was on the stack), and took one
+// of the three errors its code can put right
 static const uint32_t arr2[36] = {
-5, 51, 4, 50, 3, 49, 2, 48, 1, 85, 0, 84, 45, 83, 45, 82, 44, 81, 43, 80, 42, 79, 41, 78, 40, 77, 39, 76, 38, 75, 37, 74, 36, 73, 35, 72,
+5, 51, 4, 50, 3, 49, 2, 48, 1, 85, 0, 84, 46, 83, 45, 82, 44, 81, 43, 80, 42, 79, 41, 78, 40, 77, 39, 76, 38, 75, 37, 74, 36, 73, 35, 72,
 };
 
 

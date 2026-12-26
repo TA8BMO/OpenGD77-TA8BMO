@@ -1,0 +1,478 @@
+# Polish and Italian for the All Mode texts: English <TAB> Polish <TAB> Italian, UTF-8.
+# tools/lang_pl_it.py writes them into the sources. Keep each about as long as the other languages: the screen is 160 pixels.
+# Polish: menu names partly from M0SQQ's Polish table (github.com/GregDoma/Retevis-RT3S pull 9); the rest by TA8BMO.
+# Native speakers: corrections welcome (GitHub issues).
+Hold SK1 at start	SK1 przy starcie	Tieni SK1 all'avvio
+No ack	Brak potw.	Nessun ack
+Delivered	Dostarczono	Consegnato
+Msg	Wiad.	Msg
+Ch. name	Nazwa kan.	Nome can.
+Echo	Echo	Eco
+Info	Info	Info
+Unlink	Rozłącz	Scollega
+Link %s%03u%c	Łącz %s%03u%c	Colleg %s%03u%c
+TG %u encrypted	TG %u szyfrowana	TG %u cifrato
+Trunk: scanning	Trunk: skanuje	Trunk: scansione
+Trunk: all TGs	Trunk: wsz. TG	Trunk: tutti i TG
+Pick TG (#)	Wybierz TG (#)	Scegli TG (#)
+All	Wszystko	Tutti
+No TG in mode	Brak TG w trybie	Nessun TG in modo
+# for DG-ID	# dla DG-ID	# per DG-ID
+# for TG	# dla TG	# per TG
+No callsign	Brak znaku	Nessun nominativo
+Bad destination	Zły cel	Destinaz. errata
+RX only	Tylko RX	Solo RX
+Out of band	Poza pasmem	Fuori banda
+Trunk: RX only	Trunk: tylko RX	Trunk: solo RX
+No repeater call	Brak znaku przem.	Nessun nom. ripet.
+No TG selected	Nie wybrano TG	Nessun TG scelto
+No DMR ID	Brak DMR ID	Nessun DMR ID
+No NXDN ID	Brak NXDN ID	Nessun NXDN ID
+Default	Domyślne	Predefinito
+Car	Samochód	Auto
+e-Bike	e-Rower	e-Bike
+Bike	Rower	Bici
+Walking	Pieszo	A piedi
+Sailing	Żegluga	Vela
+Silent RX	Cichy RX	RX muto
+5T Reply:%s	Odp. 5T:%s	Risp. 5T:%s
+Busy	Zajęty	Occupato
+Input tone	Ton wejścia	Tono ingr.
+TX CSS Green:keep	TX CSS Ziel.:zostaw	TX CSS Verde:tieni
+NXDN Freq	NXDN Częst.	NXDN Freq
+NXDN Scan	NXDN Skan	NXDN Scan
+M17 Dest	M17 Cel	M17 Dest
+DST Module	DST Moduł	DST Modulo
+DST Rptr	DST Przem.	DST Ripet.
+None	Brak	Nessuno
+ARMED	GOTOWY	ARMATO
+Off	Wył.	Off
+Selected	Wybrane	Scelti
+All TGs	Wsz. TG	Tutti i TG
+D-STAR Dest	D-STAR Cel	D-STAR Dest
+Pick with arrows	Wybierz strzałkami	Scegli con frecce
+0 = All	0 = Wszystko	0 = Tutti
+Green: select	Ziel.: wybierz	Verde: scegli
+Green: save	Zielony: zapisz	Verde: salva
+FM only	Tylko FM	Solo FM
+DMR only	Tylko DMR	Solo DMR
+Screen	Ekran	Schermo
+Classic	Klasyczny	Classico
+Colour	Kolorowy	Colori
+Menu	Menu	Menu
+Keypad	Klawisze	Tastiera
+Scale	Skala	Scala
+Dial	Pokrętło	Manopola
+Password	Hasło	Password
+Boxes	Pola	Caselle
+Lock	Blokada	Blocco
+Developed by	Autor	Sviluppato da
+5-Tone	5-Ton	5 Toni
+NO	NIE	NO
+sats	sat.	sat.
+weak	słaby	debole
+good	dobry	buono
+COURSE	KURS	ROTTA
+SPEED	PRĘDKOŚĆ	VELOCITÀ
+Accuracy	Dokładność	Precisione
+Power	Moc	Potenza
+Signal %u Noise %u	Sygnał %u Szum %u	Segnale %u Rumore %u
+Peak	Szczyt	Picco
+Avg	Śr.	Media
+#=reset	#=reset	#=azzera
+%dW: signal weak	%dW: słaby sygnał	%dW: segnale debole
+%dW ~%dkm (open %d)	%dW ~%dkm (otw. %d)	%dW ~%dkm (aperto %d)
+PEAK!	SZCZYT!	PICCO!
+RISING	ROŚNIE	SALE
+FALLING	SPADA	SCENDE
+STEADY	STAŁY	STABILE
+>Freq %s_ kHz	>Częst %s_ kHz	>Freq %s_ kHz
+>Freq %u kHz	>Częst %u kHz	>Freq %u kHz
+>Power %s_ W	>Moc %s_ W	>Potenza %s_ W
+>Power %d W	>Moc %d W	>Potenza %d W
+>Sound %s	>Dźwięk %s	>Suono %s
+On	Wł.	On
+UP/DN=Select 0-9=Type	GÓRA/DÓŁ=Wybór 0-9=Wpis	SU/GIÙ=Scegli 0-9=Scrivi
+GREEN=OK #=Peak R=Exit	ZIEL=OK #=Szczyt C=Wyj	VERDE=OK #=Picco R=Esci
+USER MANUAL	INSTRUKCJA	MANUALE
+Last:	Ost.:	Ultimo:
+Not in this mode	Nie w tym trybie	Non in questo modo
+Other TG	Inna TG	Altro TG
+DMR silent	DMR cisza	DMR muto
+Wrong tone	Zły ton	Tono errato
+No audio	Brak audio	Nessun audio
+Paused	Pauza	In pausa
+Scanning	Skanowanie	Scansione
+Not during a scan	Nie podczas skanu	Non in scansione
+Freq.	Częst.	Freq.
+Channel:	Kanał:	Canale:
+Heard	Słyszany	Sentito
+Green: OK	Zielony: OK	Verde: OK
+Set TX	Ustaw TX	Imposta TX
+Down: delete	Dół: usuń	Giù: cancella
+Shift	Przes.	Shift
+Simplex	Simpleks	Simplex
+No tone	Brak tonu	No tono
+Tone	Ton	Tono
+Not heard	Nie słysz.	Non sentito
+Left	Zost.	Restano
+Step	Krok	Passo
+SCAN	SKAN	SCAN
+B side	Strona B	Lato B
+Wait	Czekaj	Attesa
+Big+small	Duży+mały	Grande+picc.
+Two equal	Dwa równe	Due uguali
+Channel	Kanał	Canale
+Last heard	Ost. słysz.	Ult. sentiti
+s	s	s
+A/B Listening	Nasłuch A/B	Ascolto A/B
+DMR FINDER	WYSZUK. DMR	CERCA DMR
+Listening...	Nasłuch...	Ascolto...
+Heard TGs appear here	Tu pojawią się TG	Qui appaiono i TG
+Waiting for	Czekam na	In attesa di
+Waiting for Pi-Star	Czekam na Pi-Star	In attesa di Pi-Star
+Accept	Akceptuj	Accetta
+Yes	Tak	Sì
+Refuse	Odrzuć	Rifiuta
+No	Nie	No
+Close	Zamknij	Chiudi
+OK	OK	OK
+Too many tries	Za dużo prób	Troppi tentativi
+Then try again	Potem spróbuj znowu	Poi riprova
+Correct	Poprawne	Corretta
+Enter password	Wpisz hasło	Inserisci password
+Wrong password	Złe hasło	Password errata
+%d tries left	Zostało prób: %d	%d tentativi rimasti
+Starting	Start	Avvio
+Wait %s	Czekaj %s	Attendi %s
+Wrong. %d tries left	Źle. Zostało prób: %d	Errata. %d tentativi
+Too many wrong tries	Za dużo złych prób	Troppi errori
+Open	Otwórz	Apri
+Delete	Usuń	Cancella
+No satellite data	Brak danych sat.	Nessun dato sat.
+Load the satellites	Wgraj satelity	Carica i satelliti
+with the PC program	programem na PC	con il programma PC
+No pass	Brak przelotu	Nessun passaggio
+None over here soon	Brak w najbliższym czasie	Nessuno a breve
+Predicting	Obliczanie	Calcolo
+%d / %d satellites	%d / %d satelitów	%d / %d satelliti
+%d passes%s	Przeloty: %d%s	%d passaggi%s
+NOW	TERAZ	ORA
+%d min left	Zostało %d min	%d min rimasti
+in %d h %d m	za %d h %d m	tra %d h %d m
+in %d min	za %d min	tra %d min
+passing now	przelatuje teraz	passa ora
+Azimuth	Azymut	Azimut
+Elevation	Elewacja	Elevazione
+in %s	za %s	tra %s
+over	koniec	finito
+Starts	Start	Inizio
+Highest	Najwyżej	Massimo
+Lasts	Trwa	Durata
+N	N	N
+S	S	S
+E	E	E
+W	W	O
+1 Voice	1 Głos	1 Voce
+Receive	Odbiór	Ricezione
+No frequency	Brak częst.	Nessuna frequenza
+Transmit	Nadawanie	Trasmissione
+none	brak	nessuna
+Transmitting	Nadaję	In trasmissione
+Aim at the satellite	Celuj w satelitę	Punta il satellite
+pass %u/%u	przelot %u/%u	passaggio %u/%u
+highest	najwyżej	massimo
+%u m %u s	%u m %u s	%u m %u s
+starts	start	inizio
+ends	koniec	fine
+January	Styczeń	Gennaio
+February	Luty	Febbraio
+March	Marzec	Marzo
+April	Kwiecień	Aprile
+May	Maj	Maggio
+June	Czerwiec	Giugno
+July	Lipiec	Luglio
+August	Sierpień	Agosto
+September	Wrzesień	Settembre
+October	Październik	Ottobre
+November	Listopad	Novembre
+December	Grudzień	Dicembre
+Sunday	Niedziela	Domenica
+Monday	Poniedziałek	Lunedì
+Tuesday	Wtorek	Martedì
+Wednesday	Środa	Mercoledì
+Thursday	Czwartek	Giovedì
+Friday	Piątek	Venerdì
+Saturday	Sobota	Sabato
+Right now	Teraz	Adesso
+Charge it	Naładuj	Da caricare
+Low	Niski	Basso
+Good	Dobry	Buono
+Battery History	Historia baterii	Storico batteria
+Too hot	Za gorąco	Troppo calda
+Normal	Normalny	Normale
+Save	Zapisz	Salva
+Type it, or use the GPS	Wpisz lub użyj GPS	Scrivi o usa il GPS
+Latitude	Szerokość	Latitudine
+Longitude	Długość	Longitudine
+Locator	Lokator	Locatore
+%uh	%uh	%uh
+%um	%um	%um
+Firmware	Firmware	Firmware
+Built	Zbudowano	Compilato
+Version	Wersja	Versione
+CPU	CPU	CPU
+Rev/pkg	Rew/obud	Rev/pkg
+Flash	Flash	Flash
+LOCKED	ZABLOKOWANY	BLOCCATO
+Keys	Klawisze	Tasti
+PTT	PTT	PTT
+To unlock: SK2 + *	Odblokuj: SK2 + *	Sblocca: SK2 + *
+Unlocked	Odblokowany	Sbloccato
+Power off...	Wyłączanie...	Spegnimento...
+Select	Wybierz	Scegli
+Selective Call	Wywołanie selekt.	Chiamata selettiva
+5 Tone	5 Ton	5 Toni
+Sending...	Wysyłanie...	Invio...
+%d more digits	Jeszcze %d cyfr	Ancora %d cifre
+Ready	Gotowe	Pronto
+Send	Wyślij	Invia
+Send Morse	Wyślij Morse	Invia Morse
+key it by hand	nadawaj ręcznie	manipola a mano
+Up	Góra	Su
+and Down: speed	i Dół: prędkość	e Giù: velocità
+New Password	Nowe hasło	Nuova password
+Type a new one	Wpisz nowe	Scrivine una nuova
+Type it again	Wpisz ponownie	Riscrivila
+1-6 digits	1-6 cyfr	1-6 cifre
+Empty: no password	Puste: bez hasła	Vuota: nessuna
+The same again	Jeszcze raz	Di nuovo la stessa
+Next	Dalej	Avanti
+Go on	Dalej	Continua
+YES	TAK	SÌ
+Contact	Kontakt	Contatto
+Logs	Dzienniki	Registri
+Tools	Narzędzia	Strumenti
+Sat	Sat	Sat
+Sound	Dźwięk	Suono
+Display	Ekran	Display
+Radio	Radio	Radio
+System	System	Sistema
+Manual	Instrukcja	Manuale
+Stations	Stacje	Stazioni
+Search	Szukaj	Cerca
+Passes	Przeloty	Passaggi
+Muted	Wyciszony	Muto
+Pwr	Moc	Pot.
+Help	Pomoc	Aiuto
+Transmission ended	Nadawanie zakończone	Trasmissione finita
+Cannot transmit	Nie można nadawać	TX impossibile
+GREEN = Send	ZIELONY = Wyślij	VERDE = Invia
+RED = Delete / Exit	CZERWONY = Usuń / Wyjdź	ROSSO = Canc. / Esci
+Speed: %u WPM	Tempo: %u WPM	Vel.: %u WPM
+PTT = key Morse	PTT = klucz Morse	PTT = tasto Morse
+Up/Down = Speed	Góra/Dół = Prędkość	Su/Giù = Velocità
+RED = Delete / Hold = Exit	CZERW=Usuń / Trzym=Wyjdź	ROSSO=Canc. / Tieni=Esci
+MORSE LOG	DZIENNIK MORSE	REGISTRO MORSE
+DELETE ALL	USUŃ WSZYST.	CANC. TUTTE
+ENTRIES?	WPISY?	LE VOCI?
+# Yes	# Tak	# Sì
+Red No	Czerw. Nie	Rosso No
+Now:	Teraz:	Ora:
+No entries	Brak wpisów	Nessuna voce
+* Send Morse	* Wyślij Morse	* Invia Morse
+Red Exit	Czerw. Wyjdź	Rosso Esci
+Entry %d / %d	Wpis %d / %d	Voce %d / %d
+Up/Down entries	Góra/Dół wpisy	Su/Giù voci
+# Delete all  * Send	# Usuń wszystko * Wyślij	# Canc. tutto * Invia
+Flag	Flaga	Bandiera
+House	Dom	Casa
+Truck	Ciężarówka	Camion
+Pickup	Pikap	Pickup
+Van	Furgonetka	Furgone
+Motorcycle	Motocykl	Moto
+Bicycle	Rower	Bicicletta
+Person	Osoba	Persona
+Weather	Pogoda	Meteo
+Repeater	Przemiennik	Ripetitore
+Boat	Łódź	Barca
+Ship	Statek	Nave
+Aircraft	Samolot	Aereo
+Balloon	Balon	Pallone
+Ambulance	Karetka	Ambulanza
+Fire brigade	Straż pożarna	Pompieri
+Police	Policja	Polizia
+Phone	Telefon	Telefono
+Thr.	Próg	Sogl.
+SK2 again	Znów SK2	Ancora SK2
+SEND MESSAGE	WYŚLIJ WIADOMOŚĆ	INVIA MESSAGGIO
+To: %s	Do: %s	A: %s
+Message:	Wiadomość:	Messaggio:
+Position: %s	Pozycja: %s	Posizione: %s
+ADD	DODAJ	AGG.
+no	nie	no
+Position: none (GPS)	Pozycja: brak (GPS)	Posizione: no (GPS)
+%d/%d chars   %d sent	%d/%d znaków  %d wysł.	%d/%d car.   %d inviati
+Up/Down field  SK2 pos.	Góra/Dół pole SK2 poz.	Su/Giù campo  SK2 pos.
+Green send  Red delete	Ziel. wyślij Czerw. usuń	Verde invia  Rosso canc.
+Number: %s	Numer: %s	Numero: %s
+Foreign no: 1 twice = +	Zagr. nr: 1 dwa razy = +	N. estero: 1 due volte = +
+Up/Down: field	Góra/Dół: pole	Su/Giù: campo
+E-MAIL	E-MAIL	E-MAIL
+E-mail:	E-mail:	E-mail:
+MORSE PRACTICE	ĆWICZENIE MORSE	ESERCIZIO MORSE
+Follow	Powtórz	Segui
+Free	Swobodnie	Libero
+LIMITS	LIMITY	LIMITI
+ENTRY	WPIS	INSER.
+Green:OK  Red:cancel	Ziel.:OK Czerw.:anuluj	Verde:OK  Rosso:annulla
+STEP	KROK	PASSO
+DMR Monitor	Monitor DMR	Monitor DMR
+Near signal find	Bliski sygnał	Cerca segnale vicino
+Finding tone	Szukam tonu	Cerco il tono
+Tone...	Ton...	Tono...
+Listening	Nasłuch	Ascolto
+No signal	Brak sygnału	Nessun segnale
+Fast	Szybko	Veloce
+Span	Zakres	Ampiezza
+*:skip  Green:go there	*:pomiń Ziel.:idź tam	*:salta  Verde:vai lì
+SK2+knob span  #:speed	SK2+pokr. zakres #:szybk.	SK2+manop. ampiezza #:vel.
+Fast sweep	Szybkie skanowanie	Scansione veloce
+Normal sweep	Normalny skan	Scansione normale
+NEAR SIGNAL	BLISKI SYGNAŁ	SEGNALE VICINO
+Band	Pasmo	Banda
+Thr	Próg	Sogl
+Fine tuning	Dostrajanie	Sintonia fine
+DMR?	DMR?	DMR?
+FM  no tone	FM bez tonu	FM senza tono
+FM tone	Ton FM	Tono FM
+peak	szczyt	picco
+Last	Ostatni	Ultimo
+Green:VFO  *:Skip	Ziel.:VFO *:Pomiń	Verde:VFO  *:Salta
+1Band 2Step 3Time ^vThr	1Pasmo 2Krok 3Czas ^vPróg	1Banda 2Passo 3T ^vSogl
+No input tone	Brak tonu wej.	No tono ingr.
+Rptr busy	Przem. zajęty	Ripet. occup.
+Input	Wej.	Ingr.
+Tone %s	Ton %s	Tono %s
+Tone: no signal	Ton: brak sygnału	Tono: nessun segn.
+Delete Channel	Usuń kanał	Cancella canale
+RADIO SETUP	USTAWIENIA RADIA	CONFIG. RADIO
+NEW CHANNEL	NOWY KANAŁ	NUOVO CANALE
+Name:	Nazwa:	Nome:
+RX Tone:	Ton RX:	Tono RX:
+TX Tone:	Ton TX:	Tono TX:
+BW:	Pasmo:	BW:
+Zone:	Strefa:	Zona:
+   * SAVE *	  * ZAPISZ *	  * SALVA *
+ZONE NAME	NAZWA STREFY	NOME ZONA
+NEW ZONE	NOWA STREFA	NUOVA ZONA
+Zone name:	Nazwa strefy:	Nome zona:
+Zones: %d	Strefy: %d	Zone: %d
+Green: create	Zielony: utwórz	Verde: crea
+Red: delete / back	Czerw.: usuń/wstecz	Rosso: canc./indietro
+NEW PASSWORD	NOWE HASŁO	NUOVA PASSWORD
+New password	Nowe hasło	Nuova password
+0-6 digits. Leave it empty	0-6 cyfr. Puste pole	0-6 cifre. Vuota per
+to remove the password.	usuwa hasło.	togliere la password.
+PASSWORD	HASŁO	PASSWORD
+Green: OK  Red: delete	Ziel.: OK  Czerw.: usuń	Verde: OK  Rosso: canc.
+DELETE CHANNEL	USUŃ KANAŁ	CANCELLA CANALE
+Delete this	Usunąć	Cancellare
+channel?	ten kanał?	questo canale?
+5T CONTACTS	KONTAKTY 5T	CONTATTI 5T
++ New Contact	+ Nowy kontakt	+ Nuovo contatto
+EDIT CONTACT	EDYTUJ KONTAKT	MODIFICA CONTATTO
+NEW CONTACT	NOWY KONTAKT	NUOVO CONTATTO
+Code:	Kod:	Codice:
+   * DELETE *	  * USUŃ *	  * CANCELLA *
+ZONES	STREFY	ZONE
+No channels	Brak kanałów	Nessun canale
+APRS SETTINGS	USTAWIENIA APRS	IMPOSTAZ. APRS
++ New APRS Setting	+ Nowe ust. APRS	+ Nuova impost. APRS
+APRS SETTING	USTAWIENIE APRS	IMPOSTAZ. APRS
+NEW APRS SETTING	NOWE UST. APRS	NUOVA IMPOST. APRS
+Path 1:	Trasa 1:	Perc. 1:
+Path 2:	Trasa 2:	Perc. 2:
+Icon:	Ikona:	Icona:
+Comment:	Koment.:	Comm.:
+Pos:	Poz:	Pos:
+DELETE CONTACT	USUŃ KONTAKT	CANCELLA CONTATTO
+contact?	ten kontakt?	questo contatto?
+DELETE ZONE	USUŃ STREFĘ	CANCELLA ZONA
+zone?	tę strefę?	questa zona?
+Its channels are kept	Kanały zostaną	I canali restano
+DELETE APRS	USUŃ APRS	CANCELLA APRS
+setting?	to ustawienie?	impostaz.?
+Channels using it: no APRS	Kanały z nim: bez APRS	Canali con essa: no APRS
+Zones, channels	Strefy, kanały	Zone, canali
+DMR, DTMF, 5-Tone	DMR, DTMF, 5-Ton	DMR, DTMF, 5 toni
+Heard, APRS, Morse	Słyszane, APRS, Morse	Sentiti, APRS, Morse
+Signal, 5T, Morse	Sygnał, 5T, Morse	Segnale, 5T, Morse
+Stations, settings	Stacje, ustawienia	Stazioni, impostaz.
+Position, clock	Pozycja, zegar	Posizione, orologio
+Pass times	Czasy przelotów	Orari passaggi
+Beeps, mic, VOX	Sygnały, mikr., VOX	Bip, micro, VOX
+Brightness, language	Jasność, język	Luminosità, lingua
+A/B, power, scan	A/B, moc, skan	A/B, potenza, scan
+Info, version, all	Info, wersja, wszystko	Info, versione, tutto
+How to use it	Jak używać	Come si usa
+Channel groups	Grupy kanałów	Gruppi di canali
+Tone, power, name	Ton, moc, nazwa	Tono, potenza, nome
+Add, edit, delete	Dodaj, edytuj, usuń	Aggiungi, modif., canc.
+Who was talking	Kto nadawał	Chi ha parlato
+APRS, calls, Morse	APRS, wywołania, Morse	APRS, chiamate, Morse
+Signal strength	Siła sygnału	Livello segnale
+Stations, messages	Stacje, wiadomości	Stazioni, messaggi
+Sending positions	Wysyłanie pozycji	Invio posizione
+Position, compass	Pozycja, kompas	Posizione, bussola
+Clock, date, battery	Zegar, data, bateria	Ora, data, batteria
+Brightness, clock	Jasność, zegar	Luminosità, orologio
+Change the colours	Zmień kolory	Cambia i colori
+Two channels	Dwa kanały	Due canali
+Power, squelch, scan	Moc, blokada, skan	Potenza, SQL, scan
+Keys, battery, GPS	Klawisze, bateria, GPS	Tasti, batteria, GPS
+P25 YSF NXDN M17	P25 YSF NXDN M17	P25 YSF NXDN M17
+Battery, heat, time	Bateria, temp., czas	Batteria, temp., ora
+Version and date	Wersja i data	Versione e data
+Every settings page	Wszystkie ustawienia	Tutte le impostaz.
+Use with care	Ostrożnie	Usare con cautela
+DMR contacts	Kontakty DMR	Contatti DMR
+Calls by DTMF	Wywołania DTMF	Chiamate DTMF
+New DMR contact	Nowy kontakt DMR	Nuovo contatto DMR
+Selective call	Wywołanie selekt.	Chiamata selettiva
+Power, squelch	Moc, blokada	Potenza, SQL
+now	teraz	ora
+%u min	%u min	%u min
+%u h	%u h	%u h
+%u d	%u d	%u g
+APRS  %d stations	APRS  %d stacji	APRS  %d stazioni
+%d/%d via %s	%d/%d przez %s	%d/%d via %s
+%d/%d Direct	%d/%d Bezpośr.	%d/%d Diretto
+>> FOR YOU	>> DO CIEBIE	>> PER TE
+No position	Brak pozycji	Nessuna pos.
+The sender had no GPS fix	Nadawca nie miał GPS	Il mittente senza GPS
+Message -> %s	Wiad. -> %s	Messaggio -> %s
+Status	Status	Stato
+Your position is unknown	Twoja pozycja nieznana	Posizione sconosciuta
+*:msg  #:clear  Red:back	*:wiad #:czyść Czerw:wst.	*:msg #:canc. Rosso:ind.
+No packets	Brak pakietów	Nessun pacch.
+Signal %%%d	Sygnał %%%d	Segnale %%%d
+*:message    Red:back	*:wiad.  Czerw.:wstecz	*:msg    Rosso:indietro
+LOGS	DZIENNIKI	REGISTRI
+Call Log	Wywołania	Chiamate
+No calls	Brak wywołań	Nessuna chiam.
+Call	Wywołanie	Chiamata
+Up/Down: newer/older	Góra/Dół: nowsze/starsze	Su/Giù: recenti/vecchie
+Red: back	Czerw.: wstecz	Rosso: indietro
+Playing %u/%u s	Gra %u/%u s	Riproduz. %u/%u s
+RECORDING...	NAGRYWANIE...	REGISTRAZIONE...
+RX RECORDER	REJESTRATOR RX	REGISTRATORE RX
+Delete every	Usunąć wsz.	Cancella tutte
+recording?	nagrania?	le regist.?
+Green: yes  Red: no	Ziel.: tak  Czerw.: nie	Verde: sì  Rosso: no
+RX RECORDER (%d)	REJESTRATOR RX (%d)	REGISTRAT. RX (%d)
+Record	Nagraj	Registra
+Unsuitable flash	Nieodpowiedni flash	Flash non adatta
+DMR ID DB too big	Baza DMR ID za duża	DB DMR ID pieno
+Starting...	Uruchamianie...	Avvio...
+No recordings	Brak nagrań	Nessuna regist.

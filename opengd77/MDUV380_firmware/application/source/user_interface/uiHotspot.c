@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  * Using information from the MMDVM_HS source code by Andy CA6JAU
  *
@@ -33,6 +34,7 @@
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "hardware/HR-C6000.h"
 #include "functions/settings.h"
 #include "functions/sound.h"
@@ -139,8 +141,16 @@ menuStatus_t menuHotspotMode(uiEvent_t *ev, bool isFirstRun)
 
 		displayClearBuf();
 		displayPrintCentered(0, "Hotspot", FONT_SIZE_3);
-		displayPrintCentered(32, "Waiting for", FONT_SIZE_3);
+		displayPrintCentered(32, LANG7("Bekleniyor", "Waiting for", "Esperando", "\xCE\xE6\xE8\xE4\xE0\xED\xE8\xE5", "Warte auf", "Attente de", "Aguardando", "Czekam na", "In attesa di"), FONT_SIZE_3);
 		displayPrintCentered(48, "Pi-Star", FONT_SIZE_3);
+		if (uiUtilityNewScreen())
+		{
+			umHead("Hotspot", "DMR");
+			umDot(80, 48, 22, umMix(UM_CYAN, UM_BG, 4));
+			umIcon(UM_ICON_RADIO, 65, 33, 2, UM_CYAN);
+			umCentre(80, 80, UM_T("Pi-Star bekleniyor", "Waiting for Pi-Star", "Esperando Pi-Star", "\xce""\xe6""\xe8""\xe4""\xe0""\xed""\xe8""\xe5"" Pi-Star", "Warte auf Pi-Star", "Attente de Pi-Star", "Aguardando Pi-Star", "Czekam na Pi-Star", "In attesa di Pi-Star"), FONT_SIZE_1, UM_WHITE);
+			displayThemeResetToDefault();
+		}
 		displayRender();
 
 		hotspotInit();
@@ -210,6 +220,7 @@ void menuHotspotRestoreSettings(void)
 	if (previousGPSState >= GPS_MODE_ON)
 	{
 		nonVolatileSettings.gps = previousGPSState;
+		previousGPSState = GPS_NOT_DETECTED; // once: this runs at power-off too, and turned a GPS switched off since on again
 		gpsOn();
 #if defined(LOG_GPS_DATA)
 		gpsLoggingStart();

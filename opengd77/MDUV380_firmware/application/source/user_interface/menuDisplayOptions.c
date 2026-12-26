@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -38,6 +39,9 @@
 #include "user_interface/uiUtilities.h"
 
 
+#include "functions/batteryTime.h"
+#include "functions/digModes.h"
+
 static void updateScreen(bool isFirstRun);
 static void handleEvent(uiEvent_t *ev);
 static void updateBacklightMode(uint8_t mode);
@@ -48,6 +52,34 @@ static void applySettings(void);
 static void exitCallback(void *data);
 
 static menuStatus_t menuDisplayOptionsExitCode = MENU_STATUS_SUCCESS;
+#if defined(PLATFORM_VARIANT_DM1701)
+static uint8_t pictureUpEdit; // seen at once, kept by Green
+#endif
+static bool labelsAtEntry;    // the same: the page itself shows them
+
+static void ownItemsChanged(void)
+{
+	bool changed = (digModesKeyLabels() != labelsAtEntry);
+
+#if defined(PLATFORM_VARIANT_DM1701)
+	changed = (changed || (pictureUpEdit != batteryTimeGet()->screenUp));
+#endif
+	menuPageSetChanged(changed);
+}
+
+#if defined(PLATFORM_VARIANT_DM1701)
+static void pictureUpChange(int by)
+{
+	int up = ((int) pictureUpEdit + by);
+
+	if ((up >= 0) && (up <= (int) SCREEN_UP_MAX))
+	{
+		pictureUpEdit = (uint8_t) up;
+		displaySetPictureUp(pictureUpEdit);
+		ownItemsChanged();
+	}
+}
+#endif
 
 static const int BACKLIGHT_MAX_TIMEOUT = 30;
 #if defined(PLATFORM_RD5R)
@@ -96,7 +128,13 @@ enum
 	DISPLAY_TIMEZONE_VALUE,
 	DISPLAY_TIME_UTC_OR_LOCAL,
 	DISPLAY_SHOW_DISTANCE,
-	DISPLAY_CLASSIC_SCREEN, // last, so no existing item (or quick key) moves
+	DISPLAY_CLASSIC_SCREEN, // from here on at the end, so no existing item (or quick key) moves
+	DISPLAY_MENU_LOOK,
+	DISPLAY_PASSWORD_LOOK,
+	DISPLAY_KEY_LABELS,
+#if defined(PLATFORM_VARIANT_DM1701)
+	DISPLAY_PICTURE_UP,
+#endif
 	NUM_DISPLAY_MENU_ITEMS
 };
 
@@ -108,6 +146,10 @@ menuStatus_t menuDisplayOptions(uiEvent_t *ev, bool isFirstRun)
 		menuDataGlobal.menuOptionsTimeout = 0;
 		menuDataGlobal.newOptionSelected = true;
 		menuDataGlobal.numItems = NUM_DISPLAY_MENU_ITEMS;
+		labelsAtEntry = digModesKeyLabels();
+#if defined(PLATFORM_VARIANT_DM1701)
+		pictureUpEdit = batteryTimeGet()->screenUp;
+#endif
 
 		if (originalNonVolatileSettings.magicNumber == 0xDEADBEEF)
 		{
@@ -142,7 +184,7 @@ menuStatus_t menuDisplayOptions(uiEvent_t *ev, bool isFirstRun)
 static void updateScreen(bool isFirstRun)
 {
 	int mNum = 0;
-	char buf[SCREEN_LINE_BUFFER_SIZE];
+	char buf[SCREEN_LINE_BUFFER_SIZE * 2]; // label and value
 	const char *leftSide = NULL;// initialize to please the compiler
 	const char *rightSideConst = NULL;// initialize to please the compiler
 	char rightSideVar[SCREEN_LINE_BUFFER_SIZE];
@@ -213,7 +255,7 @@ static void updateScreen(bool isFirstRun)
 					{
 						if (nonVolatileSettings.backLightTimeout == 0)
 						{
-							rightSideConst = currentLanguage->no;
+							rightSideConst = currentLanguage->off;
 						}
 						else
 						{
@@ -237,6 +279,10 @@ static void updateScreen(bool isFirstRun)
 				case DISPLAY_AUTO_NIGHT:
 					leftSide = currentLanguage->auto_night;
 					rightSideConst = settingsIsOptionBitSet(BIT_AUTO_NIGHT) ? currentLanguage->on : currentLanguage->off;
+					if (settingsIsOptionBitSet(BIT_AUTO_NIGHT) && (nonVolatileSettings.locationLat == SETTINGS_UNITIALISED_LOCATION_LAT))
+					{
+						rightSideConst = LANG7("Konum yok", "No position", "Sin posic.", "\315\345\362 \357\356\347.", "Ohne Pos.", "Sans pos.", "Sem pos.", "Brak poz.", "Senza pos."); // it goes by the sun: without a position it does nothing
+					}
 					break;
 #endif
 				case DISPLAY_MENU_CONTACT_DISPLAY_ORDER:
@@ -306,15 +352,40 @@ static void updateScreen(bool isFirstRun)
 				case DISPLAY_CLASSIC_SCREEN:
 					// Not in the language tables: the value goes in rightSideVar, and the
 					// label is read out with voicePromptsAppendString() below, as text.
-					leftSide = LANG5("Ekran", "Screen", "Pantalla", "\xDD\xEA\xF0\xE0\xED", "Anzeige");
+					leftSide = LANG7("Ekran", "Screen", "Pantalla", "\xDD\xEA\xF0\xE0\xED", "Anzeige", "\xC9""cran", "Tela", "Ekran", "Schermo");
 					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", (settingsIsOptionBitSet(BIT_CLASSIC_SCREEN) ?
-							LANG5("Klasik", "Classic", "Cl\xE1sico", "\xCE\xE1\xFB\xF7\xED\xFB\xE9", "Klassisch") :
-							LANG5("Renkli", "Colour", "Color", "\xD6\xE2\xE5\xF2\xED\xEE\xE9", "Farbig")));
+							LANG7("Klasik", "Classic", "Cl\xE1sico", "\xCE\xE1\xFB\xF7\xED\xFB\xE9", "Klassisch", "Classique", "Cl\xE1ssico", "Klasyczny", "Classico") :
+							LANG7("Renkli", "Colour", "Color", "\xD6\xE2\xE5\xF2\xED\xEE\xE9", "Farbig", "Couleur", "Cor", "Kolorowy", "Colori")));
 					break;
+
+				case DISPLAY_MENU_LOOK: // the texts are handled like those of the entry above
+					leftSide = LANG7("Men\374", "Menu", "Men\372", "\xCC\xE5\xED\xFE", "Men\374", "Menu", "Menu", "Menu", "Menu");
+					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", settingsIsOptionBitSet(BIT_MENU_LOOK_KEYPAD) ? LANG7("Tu\x96lar", "Keypad", "Teclado", "\xCA\xEB\xE0\xE2\xE8\xF8\xE8", "Tasten", "Clavier", "Teclado", "Klawisze", "Tastiera") : (settingsIsOptionBitSet(BIT_MENU_LOOK_SCALE) ?
+							LANG7("Skala", "Scale", "Escala", "\xD8\xEA\xE0\xEB\xE0", "Skala", "Jauge", "Escala", "Skala", "Scala") :
+							LANG7("Kadran", "Dial", "Dial", "\xC4\xE8\xF1\xEA", "Drehrad", "Cadran", "Dial", "Pokr\206t\210o", "Manopola")));
+					break;
+
+				case DISPLAY_PASSWORD_LOOK:
+					leftSide = LANG7("Parola", "Password", "Clave", "\xCF\xE0\xF0\xEE\xEB\xFC", "Passwort", "Code PIN", "Senha", "Has\210o", "Password");
+					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", (settingsIsOptionBitSet(BIT_PIN_LOOK_BOXES) ?
+							LANG7("Kutular", "Boxes", "Cajas", "\xCA\xEB\xE5\xF2\xEA\xE8", "Felder", "Cases", "Caixas", "Pola", "Caselle") :
+							LANG7("Kilit", "Lock", "Bloqueo", "\xC7\xE0\xEC\xEE\xEA", "Schloss", "Verrou", "Cadeado", "Blokada", "Blocco")));
+					break;
+
+				case DISPLAY_KEY_LABELS: // what Green and Red do, at the bottom of the colour lists
+					leftSide = LANG7("Tu\226 yaz\223lar\223", "Key labels", "Teclas", "\317\356\344\357\350\361\350", "Tastentexte", "Touches", "R\363tulos", "Opisy klaw.", "Testo tasti");
+					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", (digModesKeyLabels() ? currentLanguage->on : currentLanguage->off));
+					break;
+#if defined(PLATFORM_VARIANT_DM1701)
+				case DISPLAY_PICTURE_UP:
+					leftSide = LANG7("Resmi kayd\223r", "Picture up", "Subir imagen", "\321\344\342\350\343 \342\342\345\360\365", "Bild hoch", "Image haut", "Subir imagem", "Obraz w g\363r\206", "Immagine su");
+					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%u", pictureUpEdit);
+					break;
+#endif
 			}
 
 			// workaround for non standard format of line for colour display
-			snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
+			snprintf(buf, sizeof(buf), "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
 
 			if (i == 0)
 			{
@@ -327,7 +398,7 @@ static void updateScreen(bool isFirstRun)
 
 				if (!wasPlaying || (menuDataGlobal.newOptionSelected || (menuDataGlobal.menuOptionsTimeout > 0)))
 				{
-					if (mNum == DISPLAY_CLASSIC_SCREEN)
+					if (mNum >= DISPLAY_CLASSIC_SCREEN)
 					{
 						voicePromptsAppendString(leftSide); // not a language table entry
 					}
@@ -577,6 +648,7 @@ static void handleEvent(uiEvent_t *ev)
 					if (settingsIsOptionBitSet(BIT_AUTO_NIGHT) == false)
 					{
 						settingsSetOptionBit(BIT_AUTO_NIGHT, true);
+						displayThemeResetToDefault(); // the dark screen: day and night change places (displayThemeCurrent())
 					}
 					break;
 
@@ -677,6 +749,29 @@ static void handleEvent(uiEvent_t *ev)
 						settingsSetOptionBit(BIT_CLASSIC_SCREEN, true);
 					}
 					break;
+				case DISPLAY_MENU_LOOK: // Dial > Scale > Keypad
+					if (settingsIsOptionBitSet(BIT_MENU_LOOK_SCALE))
+					{
+						settingsSetOptionBit(BIT_MENU_LOOK_SCALE, false);
+						settingsSetOptionBit(BIT_MENU_LOOK_KEYPAD, true);
+					}
+					else if (settingsIsOptionBitSet(BIT_MENU_LOOK_KEYPAD) == false)
+					{
+						settingsSetOptionBit(BIT_MENU_LOOK_SCALE, true);
+					}
+					break;
+				case DISPLAY_PASSWORD_LOOK:
+					settingsSetOptionBit(BIT_PIN_LOOK_BOXES, true);
+					break;
+				case DISPLAY_KEY_LABELS:
+					digModesSetKeyLabels(true);
+					ownItemsChanged();
+					break;
+#if defined(PLATFORM_VARIANT_DM1701)
+				case DISPLAY_PICTURE_UP:
+					pictureUpChange(1);
+					break;
+#endif
 			}
 		}
 		else if (KEYCHECK_PRESS(ev->keys, KEY_LEFT)
@@ -759,6 +854,7 @@ static void handleEvent(uiEvent_t *ev)
 					if (settingsIsOptionBitSet(BIT_AUTO_NIGHT))
 					{
 						settingsSetOptionBit(BIT_AUTO_NIGHT, false);
+						displayThemeResetToDefault();
 					}
 					break;
 
@@ -859,6 +955,29 @@ static void handleEvent(uiEvent_t *ev)
 						settingsSetOptionBit(BIT_CLASSIC_SCREEN, false);
 					}
 					break;
+				case DISPLAY_MENU_LOOK:
+					if (settingsIsOptionBitSet(BIT_MENU_LOOK_KEYPAD))
+					{
+						settingsSetOptionBit(BIT_MENU_LOOK_KEYPAD, false);
+						settingsSetOptionBit(BIT_MENU_LOOK_SCALE, true);
+					}
+					else
+					{
+						settingsSetOptionBit(BIT_MENU_LOOK_SCALE, false);
+					}
+					break;
+				case DISPLAY_PASSWORD_LOOK:
+					settingsSetOptionBit(BIT_PIN_LOOK_BOXES, false);
+					break;
+				case DISPLAY_KEY_LABELS:
+					digModesSetKeyLabels(false);
+					ownItemsChanged();
+					break;
+#if defined(PLATFORM_VARIANT_DM1701)
+				case DISPLAY_PICTURE_UP:
+					pictureUpChange(-1);
+					break;
+#endif
 			}
 		}
 		else if ((ev->keys.event & KEY_MOD_PRESS) && (menuDataGlobal.menuOptionsTimeout > 0))
@@ -945,6 +1064,17 @@ static void buildTimeZoneBufferText(char *buffer)
 
 static void applySettings(void)
 {
+	labelsAtEntry = digModesKeyLabels();
+	(void) digModesSave(); // written only when it changed
+
+#if defined(PLATFORM_VARIANT_DM1701)
+	batteryTimeSettings_t s = *batteryTimeGet();
+
+	s.screenUp = pictureUpEdit;
+	(void) batteryTimeSet(&s);
+	(void) batteryTimeSave();
+#endif
+
 	// Reset last heard list, otherwise entries won't get updated, accordingly to the new setting value
 	if (nonVolatileSettings.contactDisplayPriority != originalNonVolatileSettings.contactDisplayPriority)
 	{
@@ -962,6 +1092,10 @@ static void applySettings(void)
 		settingsSetOptionBit(BIT_AUTO_NIGHT_OVERRIDE, true);
 		settingsSetOptionBit(BIT_AUTO_NIGHT_DAYTIME, (uiDataGlobal.daytimeOverridden == NIGHT));
 	}
+	else if (settingsIsOptionBitSet(BIT_AUTO_NIGHT) == false)
+	{
+		uiDataGlobal.daytime = DAY; // switched off in the night: back to the usual theme now, not at the next power on
+	}
 
 #if ! defined(PLATFORM_GD77S)
 	daytimeThemeApply(DAYTIME_CURRENT);
@@ -974,6 +1108,11 @@ static void applySettings(void)
 
 static void exitCallback(void *data)
 {
+	digModesSetKeyLabels(labelsAtEntry); // not kept: back as they were
+#if defined(PLATFORM_VARIANT_DM1701)
+	displaySetPictureUp(batteryTimeGet()->screenUp); // not kept: back where it was
+#endif
+
 	if (originalNonVolatileSettings.magicNumber != 0xDEADBEEF)
 	{
 		bool displayIsLit = displayIsBacklightLit();
@@ -1031,6 +1170,7 @@ static void exitCallback(void *data)
 		if (settingsIsOptionBitSet(BIT_AUTO_NIGHT) != settingsIsOptionBitSetFromSettings(&originalNonVolatileSettings, BIT_AUTO_NIGHT))
 		{
 			settingsSetOptionBit(BIT_AUTO_NIGHT, settingsIsOptionBitSetFromSettings(&originalNonVolatileSettings, BIT_AUTO_NIGHT));
+			displayThemeResetToDefault();
 		}
 
 		if (settingsIsOptionBitSet(DISPLAY_SHOW_DISTANCE) != settingsIsOptionBitSetFromSettings(&originalNonVolatileSettings, DISPLAY_SHOW_DISTANCE))
@@ -1043,6 +1183,8 @@ static void exitCallback(void *data)
 			settingsSetOptionBit(BIT_CLASSIC_SCREEN, settingsIsOptionBitSetFromSettings(&originalNonVolatileSettings, BIT_CLASSIC_SCREEN));
 		}
 
+		// And the ones that need nothing done: the time zone, the volume display, the menu's look...
+		memcpy(&nonVolatileSettings, &originalNonVolatileSettings, sizeof(settingsStruct_t));
 		settingsSaveIfNeeded(true);
 		resetOriginalSettingsData();
 	}

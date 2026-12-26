@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019 Kai Ludwig, DG4KLU
  *           (C) 2020-2024 Roger Clark, VK3KYY / G4KYF
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -92,6 +93,37 @@ void codecDecode(uint8_t *indata_ptr, int numbBlocks)
 
 		soundStoreBuffer();
     }
+}
+
+// All Mode (C4FM receive): the two decoder calls of codecDecode() above on 49 bits the caller has, each half's 80
+// samples into pcm. The registers go in as asm operands, as in codecEncodeBlockFromPCM() below
+void codecDecodeAmbe49ToPcm(uint16_t *bits49, int16_t *pcm)
+{
+	for (int half = 0; half < 2; half++)
+	{
+		register int r0 asm ("r0") = (int)(pcm + (half * (WAV_BUFFER_SIZE / 2)));
+		register int r1 asm ("r1") = (int)ambebuffer_decode;
+		register int r2 asm ("r2") = (int)bits49;
+		register int r3 asm ("r3") = half;
+
+		asm volatile (
+			"PUSH {R4-R11}\n"
+			"SUB SP, SP, #0x10\n"
+			"STR R1, [SP, #0x08]\n"
+			"STR R3, [SP, #0x04]\n"
+			"LDR R1, =0\n"
+			"STR R1, [SP, #0x00]\n"
+			"LDR R3, =0\n"
+			"LDR R1, =80\n"
+			"LDR R12, =" QU(AMBE_DECODE) "\n"
+			"BLX R12\n"
+			"ADD SP, SP, #0x10\n"
+			"POP {R4-R11}"
+			: "+r" (r0), "+r" (r1), "+r" (r2), "+r" (r3)
+			:
+			: "r12", "lr", "cc", "memory", "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"
+		);
+	}
 }
 
 // The same three codec calls as codecEncodeBlock() below, on audio the caller

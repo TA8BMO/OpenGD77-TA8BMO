@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  *
@@ -33,6 +34,7 @@
 #include <stdbool.h>
 
 #define BACKLIGHT_MIN_USABLE_VALUE 1
+#define BACKLIGHT_MIN_KNOB_VALUE   5 // with SK1 and the volume knob: still readable
 
 #define DIPLAYLCD_TYPE_RGB         (1 << 7)
 #define DISPLAYLCD_GET_TYPE(x)     (x & ~DIPLAYLCD_TYPE_RGB)

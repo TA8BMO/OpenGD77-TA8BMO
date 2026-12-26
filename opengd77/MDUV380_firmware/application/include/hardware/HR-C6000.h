@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2020-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  *
@@ -57,6 +58,8 @@ extern volatile ticksTimer_t readDMRRSSITimer;
 
 enum DMR_SLOT_STATE { DMR_STATE_IDLE, DMR_STATE_RX_1, DMR_STATE_RX_2, DMR_STATE_RX_END,
 					  DMR_STATE_TX_START_1, DMR_STATE_TX_START_2, DMR_STATE_TX_START_3, DMR_STATE_TX_START_4, DMR_STATE_TX_START_5,
+					  DMR_STATE_TX_START_6, DMR_STATE_TX_START_7, // an encrypted call only: its PI header
+					  DMR_STATE_TX_DATA_1, DMR_STATE_TX_DATA_2, // a text message (dmrSms.c)
 					  DMR_STATE_TX_1, DMR_STATE_TX_2, DMR_STATE_TX_END_1, DMR_STATE_TX_END_2, DMR_STATE_TX_END_3_RMO, DMR_STATE_TX_END_3_DMO,
 					  DMR_STATE_REPEATER_WAKE_1, DMR_STATE_REPEATER_WAKE_2, DMR_STATE_REPEATER_WAKE_3,
 					  DMR_STATE_REPEATER_WAKE_FAIL_1, DMR_STATE_REPEATER_WAKE_FAIL_2 };
@@ -92,6 +95,8 @@ void HRC6000InitInterrupts(void);
 void HRC6000InitDigitalDmrRx(void);
 void HRC6000ResetTimeSlotDetection(void);
 void HRC6000InitDigital(void);
+uint32_t HRC6000GetInitCount(void); // counts HRC6000InitDigital(), HRC6000InitDigitalDmrRx() and HRC6000TerminateDigital() (the P25 mode watches it)
+uint32_t HRC6000GetDmrPathCount(void); // counts HRC6000SetFmAudio(false), the same
 void HRC6000TerminateDigital(void);
 void HRC6000InitTask(void);
 void HRC6000ResyncTimeSlot(void);
@@ -99,16 +104,22 @@ uint32_t HRC6000GetReceivedTgOrPcId(void);
 uint32_t HRC6000GetReceivedSrcId(void);
 void HRC6000ClearTimecodeSynchronisation(void);
 void HRC6000ClearColorCodeSynchronisation(void);
+void HRC6000PresetColorCode(void); // TA8BMO A/B: the same, but the channel's own colour code is taken as found
 void HRC6000SetTalkerAlias(const char *text);
 void HRC6000SetTalkerAliasLocation(uint32_t Lat, uint32_t Lon);
 bool HRC6000IRQHandlerIsRunning(void);
 bool HRC6000HasGotSync(void);
+void HRC6000DmrSeenReset(void); // TA8BMO A/B: forget the DMR frames seen before a retune
+void HRC6000SetFinder(bool on);
+void HRC6000SetFinderTimeSlot(int ts); // -1: both  // TA8BMO DMR finder: no waiting on a timeslot or a colour code that is quiet
+bool HRC6000DmrSeen(void);      // DMR frames (the same colour code) are coming in now
 bool HRC6000CCIsHeld(void);
 void HRC6000SetDmrRxGain(int8_t gain);
 void HRC6000SetDmrAGCGain(int8_t gain);
 void HRC6000ClearIsWakingState(void);
 int HRC6000GetIsWakingState(void);
 void HRC6000ClearActiveDMRID(void);
+bool HRC6000RxIsEncrypted(void);
 bool HRC6000CheckTalkGroupFilter(void);
 void HRC6000SetMicGainDMR(uint8_t gain);
 void HRC6000FlushMusic(void);

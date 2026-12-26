@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2020-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -26,12 +27,14 @@
  *
  */
 
+#include "functions/dmrSms.h"
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include "interfaces/adc.h"
 #include "io/buttons.h"
 #include "main.h"
+#include "functions/link.h"
 
 static uint32_t prevButtonState;
 static uint32_t mbuttons;
@@ -193,7 +196,15 @@ uint32_t buttonsRead(void)
 		result |= BUTTON_PTT;
 	}
 
-	return result;
+#if defined(LINK_EDITION)
+	result |= linkVirtualButtons; // SK1/SK2/Orange held from the USB link's page
+	if (linkPttIsDown())
+	{
+		result |= BUTTON_PTT;
+	}
+#endif
+
+	return dmrSmsButtons(result); // a text message is sent as by the PTT
 }
 
 static void checkMButtons(uint32_t *buttons, MBUTTON_t mbutton, uint32_t buttonID, uint32_t buttonShortUp, uint32_t buttonLong, uint32_t buttonExtraLong)

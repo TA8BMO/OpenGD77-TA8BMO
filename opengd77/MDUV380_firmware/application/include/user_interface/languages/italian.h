@@ -1,6 +1,7 @@
 /* -*- coding: windows-1252-unix; -*- */
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -247,7 +248,7 @@ const stringsTable_t italianLanguage =
 .dmr_crc				= "CRC DMR",
 .eco					= "ECO Ch",
 .safe_power_on				= "Sicura su ON", // MaxLen: 16 (with ':' + .on or .off)
-.auto_power_off				= "Auto Pwr-Off", // MaxLen: 16 (with ':' + 30/60/90/120/180 or .no)
+.auto_power_off				= "Spegnim. auto", // MaxLen: 16 (with ':' + 30/60/90/120/180 or .no)
 .apo_with_rf				= "Reset APO RF", // MaxLen: 16 (with ':' + .yes or .no or .n_a)
 .brightness_night				= "Luce notte", // MaxLen: 16 (with : + 0..100 + %)
 .freq_set_VHF			= "Freq. VHF",
@@ -305,7 +306,7 @@ const stringsTable_t italianLanguage =
 .distance_sort				= "Ordina dist.", // MaxLen 16 (with ':' + .on or .off)
 .show_distance				= "Mostra dist.", // MaxLen 16 (with ':' + .on or .off)
 .aprs_options				= "Opzioni APRS", // MaxLen 16
-.aprs_smart				= "Furbo", // MaxLen 16 (with ':' + .mode)
+.aprs_smart				= "Smart", // MaxLen 16 (with ':' + .mode)
 .aprs_channel				= "Canale", // MaxLen 16 (with ':' + .location)
 .aprs_decay				= "Degrado", // MaxLen 16 (with ':' + .on or .off)
 .aprs_compress				= "Compressione", // MaxLen 16 (with ':' + .on or .off)
@@ -318,9 +319,42 @@ const stringsTable_t italianLanguage =
 .aprs_turn_angle			= "G. Angolo", // MaxLen 16 (with ':' + 5..90 + '°')
 .aprs_turn_slope			= "G. Pendio", // MaxLen 16 (with ':' + 1..255 + '°/v')
 .aprs_turn_time				= "G. Tempo", // MaxLen 16 (with ':' + 5..180 + 's')
-.auto_lock				= "Auto lock", // MaxLen 16 (with ':' + .off or 0.5..15 (.5 step) + 'min')
+.auto_lock				= "Blocco auto", // MaxLen 16 (with ':' + .off or 0.5..15 (.5 step) + 'min')
 .trackball				= "Trackball", // MaxLen 16 (with ':' + .on or .off)
 .dmr_force_dmo				= "Forza DMO", // MaxLen 16 (with ':' + .n_a or .on or .off)
+.games = "Giochi", // MaxLen 16 (All Mode)
+.aprsLog = "Registri", // MaxLen 16 (All Mode)
+.userManual = "Manuale", // MaxLen 16 (All Mode)
+.channelZone = "Config. radio", // MaxLen 16 (All Mode)
+.fiveToneContacts = "Contatti 5T", // MaxLen 16 (All Mode)
+.p25Test = "Test P25", // MaxLen 16 (All Mode)
+.digitalModes = "Modi digitali", // MaxLen 16 (All Mode)
+.abListen = "Ascolto A/B", // MaxLen 16 (All Mode)
+.grpChannel = "Canali/Zone", // MaxLen 16 (All Mode)
+.grpTools = "Strumenti", // MaxLen 16 (All Mode)
+.grpAprs = "APRS", // MaxLen 16 (All Mode)
+.grpGps = "GPS e orologio", // MaxLen 16 (All Mode)
+.grpSound = "Suono", // MaxLen 16 (All Mode)
+.grpDisplay = "Display", // MaxLen 16 (All Mode)
+.grpRadio = "Radio", // MaxLen 16 (All Mode)
+.grpSystem = "Sistema", // MaxLen 16 (All Mode)
+.logBook = "APRS/Chiam/Morse", // MaxLen 16 (All Mode)
+.toolFiveTone = "Chiamata 5 toni", // MaxLen 16 (All Mode)
+.toolDmrFinder = "Cerca DMR", // MaxLen 16 (All Mode)
+.toolMorse = "Morse", // MaxLen 16 (All Mode)
+.toolFoxHunt = "Caccia volpe", // MaxLen 16 (All Mode)
+.keyShortcuts = "Scorciatoie", // menu, string 295
+.aprsAuto = "APRS automatico", // menu, string 296
+.help = "Aiuto", // main menu, string 297
+.toolSstv = "SSTV", // menu, string 298
+.netReminder = "Promemoria net", // menu, string 299
+.scanPriority = "Scan priorit\340", // menu, string 300
+.aprsInbox = "Messaggi", // menu, string 301
+.aprsDigi = "Digipeater", // menu, string 302
+.repeaters = "Ripet. vicini", // menu, string 303
+.dmrAes = "DMR AES", // menu, string 304
+.wiresx = "Wires-X", // menu, string 305
+.dmrSms = "DMR SMS", // menu, string 306
 };
 /********************************************************************
  *

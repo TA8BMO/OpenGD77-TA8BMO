@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -25,6 +26,7 @@
  * USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
  */
+#include "user_interface/uiAbMode.h"
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiLocalisation.h"
@@ -58,7 +60,7 @@ static __attribute__((section(".data.$RAM2"))) uint8_t screenNotificationBufData
 #define NOTIFICATION_SAVE_Y       ((YBOX - 2) - NOTIFICATION_SAVE_MARGIN)
 #define NOTIFICATION_SAVE_ROWS    ((INNERBOX_H + 2) + (2 * NOTIFICATION_SAVE_MARGIN))
 _Static_assert((NOTIFICATION_SAVE_Y >= 0) && ((NOTIFICATION_SAVE_Y + NOTIFICATION_SAVE_ROWS) <= DISPLAY_SIZE_Y), "notification band must lie within the screen");
-static  __attribute__((section(".ccmram"))) uint16_t screenNotificationBufData[DISPLAY_SIZE_X * NOTIFICATION_SAVE_ROWS];
+static  __attribute__((section(".ccmram"))) displayPixel_t screenNotificationBufData[DISPLAY_SIZE_X * NOTIFICATION_SAVE_ROWS];
 #endif
 
 typedef struct
@@ -67,7 +69,7 @@ typedef struct
 	ticksTimer_t           hideTimer;
 	uiNotificationType_t   type;
 	uiNotificationID_t     id;
-	char                   message[16]; // 15 char + NULL
+	char                   message[40]; // 19 letters fit inside the box; the new screens' has a second line, after a \n
 } uiNotificationData_t;
 
 static uiNotificationData_t notificationData =
@@ -135,6 +137,21 @@ void uiNotificationRefresh(void)
 {
 	if (notificationData.visible)
 	{
+		// The new screens' box (as on the A/B screen) also over the menus and the
+		// other screens, for the volume and plain messages: the squelch and power
+		// boxes of the A/B screen name its A or B side, so they stay A/B only
+		if (uiAbPopupActive() ||
+				(uiUtilityNewScreen() && (trxTransmissionEnabled == false) &&
+						((notificationData.type == NOTIFICATION_TYPE_MESSAGE)
+#if defined(HAS_SOFT_VOLUME)
+								|| (notificationData.type == NOTIFICATION_TYPE_VOLUME)
+#endif
+						)))
+		{
+			uiAbDrawPopup(notificationData.type, notificationData.message, screenNotificationBufData);
+			return;
+		}
+
 #if defined(PLATFORM_MD9600) || defined(PLATFORM_GD77) || defined(PLATFORM_GD77S) || defined(PLATFORM_DM1801) || defined(PLATFORM_DM1801A) || defined(PLATFORM_RD5R)
 		// copy the primary screen content
 		memcpy(screenNotificationBufData, displayGetPrimaryScreenBuffer(), sizeof(screenNotificationBufData));
@@ -142,6 +159,8 @@ void uiNotificationRefresh(void)
 #else
 		// save the band the notification is about to draw over
 		memcpy(screenNotificationBufData, (displayGetPrimaryScreenBuffer() + (NOTIFICATION_SAVE_Y * DISPLAY_SIZE_X)), sizeof(screenNotificationBufData));
+		// the saved band goes back on the screen afterwards: its colours have to stay in the palette until then
+		displayKeepPixels(screenNotificationBufData, (sizeof(screenNotificationBufData) / sizeof(screenNotificationBufData[0])));
 #endif
 
 		// Draw whatever
@@ -165,7 +184,7 @@ void uiNotificationRefresh(void)
 					slope = 1.0 * (totalBarLength) / 62.0;
 					bargraph = slope * volValue;
 
-					strncpy(buffer, currentLanguage->volume, 9);
+					strncpy(buffer, LANG7("Ses", "Volume", "Volumen", "\303\360\356\354\352.", "Lautst.", "Volume", "Volume", "G\210o\215n.", "Volume"), 9); // 8 letters at most
 				}
 				else
 #endif
@@ -173,7 +192,7 @@ void uiNotificationRefresh(void)
 					slope = 1.0 * (totalBarLength) / (CODEPLUG_MAX_VARIABLE_SQUELCH - CODEPLUG_MIN_VARIABLE_SQUELCH);
 					bargraph = slope * (currentChannelData->sql - CODEPLUG_MIN_VARIABLE_SQUELCH);
 
-					strncpy(buffer, currentLanguage->squelch, 9);
+					strncpy(buffer, LANG7("Susturma", "Squelch", "Silenc.", "\330\363\354\356\344\340\342", "Rauschsp", "Silenc.", "Silenc.", "Squelch", "Squelch"), 9);
 				}
 				buffer[8] = 0;
 
@@ -252,7 +271,21 @@ void uiNotificationRefresh(void)
 				displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG_NOTIFICATION);
 				displayDrawRoundRectWithDropShadow(1, YBOX, (DISPLAY_SIZE_X - 4), INNERBOX_H, 3, true);
 				displayThemeApply(THEME_ITEM_FG_NOTIFICATION, THEME_ITEM_BG_NOTIFICATION);
-				displayPrintCentered(YTEXT, notificationData.message, FONT_SIZE_3);
+				{
+					char line[24];
+					const char *second = strchr(notificationData.message, '\n');
+
+					snprintf(line, sizeof(line), "%.*s", (int) strcspn(notificationData.message, "\n"), notificationData.message);
+					if (second != NULL)
+					{
+						displayPrintCentered((YTEXT - 1), line, FONT_SIZE_1);
+						displayPrintCentered((YTEXT + 9), (second + 1), FONT_SIZE_1);
+					}
+					else
+					{
+						displayPrintCentered(YTEXT, line, FONT_SIZE_3);
+					}
+				}
 				break;
 
 			default:
@@ -265,6 +298,7 @@ void uiNotificationRefresh(void)
 		displayRestorePrimaryScreenBuffer();
 #else
 		memcpy((displayGetPrimaryScreenBuffer() + (NOTIFICATION_SAVE_Y * DISPLAY_SIZE_X)), screenNotificationBufData, sizeof(screenNotificationBufData));
+		displayKeepPixels(NULL, 0);
 #endif
 	}
 }

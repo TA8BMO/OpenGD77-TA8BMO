@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -29,11 +30,16 @@
 #include "functions/trx.h"
 #include "user_interface/menuSystem.h"
 #include "functions/rxPowerSaving.h"
+#include "functions/aprs.h"
+#include "usb/usb_com.h"
 #if defined(PLATFORM_MD9600) || defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
 #include "hardware/radioHardwareInterface.h"
 #endif
 
 static void handleTick(void);
+
+#define CPS_HOST_GONE_LOOKS   6 // half a second each: a computer that answers slowly is still there, one that went is not
+static uint8_t hostGoneLooks;
 
 typedef enum
 {
@@ -61,6 +67,7 @@ menuStatus_t uiCPS(uiEvent_t *ev, bool isFirstRun)
 		radioBandWidth = trxGetBandwidthIs25kHz();
 		trxSetModeAndBandwidth(RADIO_MODE_NONE, radioBandWidth);
 		ticksTimerStart(&nextUpdateTimer, PIT_COUNTS_PER_UPDATE);
+		hostGoneLooks = 0;
 	}
 	else
 	{
@@ -68,6 +75,14 @@ menuStatus_t uiCPS(uiEvent_t *ev, bool isFirstRun)
 		{
 			ticksTimerStart(&nextUpdateTimer, PIT_COUNTS_PER_UPDATE);
 			handleTick();
+
+			// Not a time without commands: erasing takes long, and the official CPS waits for its user. Only the cable
+			hostGoneLooks = (usbHostIsThere() ? 0U : (hostGoneLooks + 1U));
+			if (hostGoneLooks >= CPS_HOST_GONE_LOOKS)
+			{
+				hostGoneLooks = 0;
+				cpsAbandoned();
+			}
 		}
 	}
 

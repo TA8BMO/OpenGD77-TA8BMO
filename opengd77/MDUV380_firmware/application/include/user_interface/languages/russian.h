@@ -1,6 +1,7 @@
 /* -*- coding: windows-1252-unix; -*- */
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -176,7 +177,7 @@ const stringsTable_t russianLanguage =
 .rx_beep				= "RX \xE1\xE8\xEF", // MaxLen 16 (with ':' + .carrier/.talker/.both/.none)
 .beep					= "\xC1\xE8\xEF", // Maxlen 16 (with : + audio_prompt)
 .voice_prompt_level_1			= "\xC3\xEE\xEB\xEE\xF1", // Maxlen 16 (with : + audio_prompt, satellite "mode")
-.transmitTalkerAliasTS1			= "TA Tx TS1", // Maxlen 16 (with : + .on or .off)
+.transmitTalkerAliasTS1			= "\xcf""\xe5""\xf0""\xe5""\xe4""\xe0""\xf7""\xe0"" TA TS1", // Maxlen 16 (with : + .on or .off)
 .squelch_VHF				= "\xD8\xF3\xEC\xEE\xE4\xE0\xE2 VHF",// Maxlen 16 (with : + XX%)
 .squelch_220				= "\xD8\xF3\xEC\xEE\xE4\xE0\xE2 220",// Maxlen 16 (with : + XX%)
 .squelch_UHF				= "\xD8\xF3\xEC\xEE\xE4\xE0\xE2 UHF", // Maxlen 16 (with : + XX%)
@@ -200,7 +201,7 @@ const stringsTable_t russianLanguage =
 .pwr					= "\xCC\xEE\xF9\xED",
 .user_power				= "\xD1\xE2\xEE\xFF \xEC\xEE\xF9\xED.",
 .temperature				= "\xD2\xE5\xEC\xEF\xE5\xF0\xE0\xF2\xF3\xF0\xE0", // MaxLen: 16 (with ':' + .celcius or .fahrenheit)
-.celcius				= "�C",
+.celcius				= "\xB0""C",
 .seconds				= "\xF1\xE5\xEA\xF3\xED\xE4",
 .radio_info				= "\xCE \xF0\xE0\xE4\xE8\xEE",
 .temperature_calibration		= "\xCA\xE0\xEB\xE8\xE1\xF0. \xF2\xE5\xEC\xEF",
@@ -265,7 +266,7 @@ const stringsTable_t russianLanguage =
 .pwr_set                = "\xCD\xE0\xF1\xF2\xF0\xEE\xE8\xF2\xFC",
 .factory_reset          = "\xD1\xE1\xF0\xEE\xF1 \xED\xE0\xF1\xF2\xF0\xEE\xE5\xEA",
 .rx_tune				= "\xCD\xE0\xF1\xF2\xF0\xEE\xE9\xEA\xE0 RX",
-.transmitTalkerAliasTS2	= "TA Tx TS2", // Maxlen 16 (with : + .ta_text, 'APRS' , .both or .off)
+.transmitTalkerAliasTS2	= "\xcf""\xe5""\xf0""\xe5""\xe4""\xe0""\xf7""\xe0"" TA TS2", // Maxlen 16 (with : + .ta_text, 'APRS' , .both or .off)
 .ta_text				= "\xD2\xE5\xEA\xF1\xF2",
 .daytime_theme_day			= "\xC4\xED\xE5\xE2\xED\xE0\xFF \xF2\xE5\xEC\xE0", // MaxLen: 16
 .daytime_theme_night			= "\xCD\xEE\xF7\xED\xE0\xFF \xF2\xE5\xEC\xE0", // MaxLen: 16
@@ -331,6 +332,34 @@ const stringsTable_t russianLanguage =
 .userManual				= "\xD0\xF3\xEA\xEE\xE2\xEE\xE4\xF1\xF2\xE2\xEE", // MaxLen 16
 .channelZone			= "\xCD\xE0\xF1\xF2\xF0\xEE\xE9\xEA\xE0 \xF0\xE0\xF6\xE8\xE8", // MaxLen 16
 .fiveToneContacts		= "\xCA\xEE\xED\xF2\xE0\xEA\xF2\xFB 5T", // MaxLen 16
+.p25Test				= "\xd2""\xe5""\xf1""\xf2"" P25", // MaxLen 16
+.digitalModes			= "\xd6""\xe8""\xf4""\xf0""\xee""\xe2""\xfb""\xe5"" \xf0""\xe5""\xe6""\xe8""\xec""\xfb""", // MaxLen 16
+.abListen				= "\xCF\xF0\xE8\xB8\xEC A/B", // MaxLen 16
+.grpChannel = "\xCA\xE0\xED\xE0\xEB\xFB/\xE7\xEE\xED\xFB",
+.grpTools = "\xC8\xED\xF1\xF2\xF0\xF3\xEC\xE5\xED\xF2\xFB",
+.grpAprs = "APRS",
+.grpGps = "GPS \xE8 \xE2\xF0\xE5\xEC\xFF",
+.grpSound = "\xC7\xE2\xF3\xEA",
+.grpDisplay = "\xDD\xEA\xF0\xE0\xED",
+.grpRadio = "\xD0\xE0\xE4\xE8\xEE",
+.grpSystem = "\xD1\xE8\xF1\xF2\xE5\xEC\xE0",
+.logBook = "APRS/\xE2\xFB\xE7\xEE\xE2\xFB",
+.toolFiveTone = "\xC2\xFB\xE7\xEE\xE2 5 \xF2\xEE\xED\xEE\xE2",
+.toolDmrFinder = "\xCF\xEE\xE8\xF1\xEA DMR",
+.toolMorse = "\xCC\xEE\xF0\xE7\xE5",
+.toolFoxHunt = "\xCE\xF5\xEE\xF2\xE0 \xED\xE0 \xEB\xE8\xF1",
+.keyShortcuts = "\303\356\360\377\367\350\345 \352\353\340\342\350\370\350", // menu, string 295
+.aprsAuto = "\300\342\362\356 APRS", // menu, string 296
+.help = "\317\356\354\356\371\374", // main menu, string 297
+.toolSstv = "SSTV", // menu, string 298
+.netReminder = "\315\340\357\356\354\350\355\340\355\350\345", // menu, string 299
+.scanPriority = "\317\360\350\356\360\350\362\345\362", // menu, string 300
+.aprsInbox = "\321\356\356\341\371\345\355\350\377", // menu, string 301
+.aprsDigi = "\304\350\343\350\357\350\362\345\360", // menu, string 302
+.repeaters = "\320\345\357\350\362\345\360\373 \360\377\344\356\354", // menu, string 303
+.dmrAes = "DMR AES", // menu, string 304
+.wiresx = "Wires-X", // menu, string 305
+.dmrSms = "DMR SMS", // menu, string 306
 };
 /********************************************************************
  *

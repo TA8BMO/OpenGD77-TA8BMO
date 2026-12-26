@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2021-2024 Roger Clark, VK3KYY / G4KYF
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -415,6 +416,7 @@ void satelliteCalculateForDateTimeSecs(const satelliteData_t *satelliteData, tim
 	// Resolve Sat-Obs velocity vector along unit range vector. (VOz = 0)
 	float rangeRate = (tmpVx - observerData.VOx) * tmpRx + (tmpVy - observerData.VOy) * tmpRy + tmpVELz * tmpRz; // Range rate, km/sec
 	float dopplerFactor = rangeRate / 299792.0;
+	currentSatelliteData->rangeRate = rangeRate;
 
 
 	currentSatelliteData->freqs[SATELLITE_VOICE_FREQ].rxFreq = satelliteData->freqs[SATELLITE_VOICE_FREQ].rxFreq - satelliteGetDoppler(dopplerFactor, satelliteData->freqs[SATELLITE_VOICE_FREQ].rxFreq);

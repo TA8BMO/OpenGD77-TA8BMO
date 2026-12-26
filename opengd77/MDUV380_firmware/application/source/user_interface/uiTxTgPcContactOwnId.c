@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -25,11 +26,15 @@
  * USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
  */
+#include "functions/p25RxTest.h"
+#include "functions/digModes.h"
 #include "user_interface/uiGlobals.h"
+#include "user_interface/uiAbMode.h"
 #include "hardware/HR-C6000.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "functions/voicePrompts.h"
 
 #define NUM_DTMF_DIGITS  16
@@ -56,6 +61,18 @@ static menuStatus_t menuNumericalExitStatus = MENU_STATUS_SUCCESS;
 // public interface
 menuStatus_t menuNumericalEntry(uiEvent_t *ev, bool isFirstRun)
 {
+	// All Mode: P25, C4FM, NXDN and M17 have a target of their own, entered on a screen of their own
+	static bool digital = false;
+
+	if (isFirstRun)
+	{
+		digital = (digModeTargetKind() != DIGMODE_NONE); // ALL still looking: the mode its PTT uses
+	}
+	if (digital)
+	{
+		return menuDigitalTarget(ev, isFirstRun);
+	}
+
 	if (isFirstRun)
 	{
 		inAnalog = (trxGetMode() == RADIO_MODE_ANALOG);
@@ -129,9 +146,16 @@ static void updateCursor(void)
 		{
 			sLen *= 8;
 
-			displayThemeApply(THEME_ITEM_FG_TEXT_INPUT, THEME_ITEM_BG);
-			displayPrintCore((((DISPLAY_SIZE_X - sLen) >> 1) + sLen), (DISPLAY_SIZE_Y / 2), "_", FONT_SIZE_3, 0, blink);
-			displayThemeResetToDefault();
+			if (uiUtilityNewScreen())
+			{
+				umNumberEntry(menuName[menuDataGlobal.currentItemIndex], digits, NULL, blink);
+			}
+			else
+			{
+				displayThemeApply(THEME_ITEM_FG_TEXT_INPUT, THEME_ITEM_BG);
+				displayPrintCore((((DISPLAY_SIZE_X - sLen) >> 1) + sLen), (DISPLAY_SIZE_Y / 2), "_", FONT_SIZE_3, 0, blink);
+				displayThemeResetToDefault();
+			}
 
 			blink = !blink;
 			lastBlink = m;
@@ -211,6 +235,10 @@ static void updateScreen(bool inputModeHasChanged)
 	}
 
 	displayThemeResetToDefault();
+	if (uiUtilityNewScreen())
+	{
+		umNumberEntry(menuName[menuDataGlobal.currentItemIndex], digits, ((pcIdx == 0) ? NULL : buf), (pcIdx == 0));
+	}
 	displayRender();
 }
 
@@ -328,6 +356,68 @@ static void announceContactName(void)
 	}
 }
 
+// What was typed, or the contact chosen, is what the PTT calls from now on. True: a TG that could not be kept in the channel
+static bool takeTarget(uint32_t tmpID)
+{
+	bool ofChannel = ((menuDataGlobal.currentItemIndex == ENTRY_TG) &&
+			(menuSystemGetRootMenuNumber() == UI_CHANNEL_MODE) && (uiAbSelectedIsVfo() == false) && (digModesTgTemporary() == false));
+
+	// Kept in the channel where that is possible. Where it is not (the channel is stored as FM or another
+	// mode and is on DMR for now, the contact list is full, TG 0), it is the TG for now, as before v2.0.5
+	bool picked = ((menuDataGlobal.currentItemIndex == ENTRY_SELECT_CONTACT) && (pcIdx != 0) &&
+			(menuSystemGetRootMenuNumber() == UI_CHANNEL_MODE) && (uiAbSelectedIsVfo() == false) && (digModesTgTemporary() == false) &&
+			uiChannelModeSaveContact(pcIdx));
+
+	if (picked)
+	{
+		; // in the channel, with its timeslot
+	}
+	else if (ofChannel && uiChannelModeSaveTalkgroup(tmpID))
+	{
+		ofChannel = false;
+	}
+	else if ((menuDataGlobal.currentItemIndex == ENTRY_PC) || ((pcIdx != 0) && (contact.callType == CONTACT_CALLTYPE_PC)))
+	{
+		setOverrideTGorPC(tmpID, true);
+	}
+	else
+	{
+		setOverrideTGorPC(tmpID, false);
+	}
+
+	// Apply TS override, if any
+	if ((menuDataGlobal.currentItemIndex == ENTRY_SELECT_CONTACT) && (picked == false))
+	{
+		tsSetFromContactOverride(((menuSystemGetRootMenuNumber() == UI_CHANNEL_MODE) ? CHANNEL_CHANNEL : (CHANNEL_VFO_A + nonVolatileSettings.currentVFONumber)), &contact);
+	}
+
+	return (ofChannel && (tmpID != 0));
+}
+
+// The PTT with this page open calls what is on it, as after Green (before, the call went to the old target, a group
+// perhaps with a private number on the screen). False: nothing there to call
+bool menuNumericalEntryPtt(void)
+{
+	uint32_t id = (uint32_t) atoi(digits);
+
+	if (inAnalog || (digModeTargetKind() != DIGMODE_NONE) || (menuDataGlobal.currentItemIndex == ENTRY_USER_DMR_ID))
+	{
+		return true;
+	}
+	if ((digits[0] == 0) || (id == 0))
+	{
+		return (menuDataGlobal.currentItemIndex != ENTRY_PC); // "private call" on the screen, and a group called
+	}
+	if (id > MAX_TG_OR_PC_VALUE)
+	{
+		return false;
+	}
+	(void) takeTarget(id);
+	uiDataGlobal.VoicePrompts.inhibitInitial = true;
+	menuSystemPopAllAndDisplayRootMenu();
+	return true;
+}
+
 static void handleEvent(uiEvent_t *ev)
 {
 	size_t sLen;
@@ -419,24 +509,12 @@ static void handleEvent(uiEvent_t *ev)
 
 			if (tmpID <= MAX_TG_OR_PC_VALUE)
 			{
+				bool forNow = false; // a TG that could not be kept in the channel
 				bool userIDEntered = (menuDataGlobal.currentItemIndex == ENTRY_USER_DMR_ID);
 
 				if (userIDEntered == false)
 				{
-					if ((menuDataGlobal.currentItemIndex == ENTRY_PC) || ((pcIdx != 0) && (contact.callType == CONTACT_CALLTYPE_PC)))
-					{
-						setOverrideTGorPC(tmpID, true);
-					}
-					else
-					{
-						setOverrideTGorPC(tmpID, false);
-					}
-
-					// Apply TS override, if any
-					if (menuDataGlobal.currentItemIndex == ENTRY_SELECT_CONTACT)
-					{
-						tsSetFromContactOverride(((menuSystemGetRootMenuNumber() == UI_CHANNEL_MODE) ? CHANNEL_CHANNEL : (CHANNEL_VFO_A + nonVolatileSettings.currentVFONumber)), &contact);
-					}
+					forNow = takeTarget(tmpID);
 				}
 				else
 				{
@@ -475,6 +553,11 @@ static void handleEvent(uiEvent_t *ev)
 
 				uiDataGlobal.VoicePrompts.inhibitInitial = true;
 				menuSystemPopAllAndDisplayRootMenu();
+
+				if (forNow)
+				{
+					uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1500, LANG7("TG ge\347ici se\347ildi", "TG set for now", "TG temporal", "TG \342\360\345\354\345\355\355\356", "TG vor\374bergehend", "TG temporaire", "TG tempor\341rio", "TG tymczasowo", "TG temporaneo"), true);
+				}
 
 				if (userIDEntered == false)
 				{

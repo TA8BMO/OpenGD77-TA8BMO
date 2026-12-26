@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -27,8 +28,10 @@
 #include <time.h>
 #include "user_interface/uiGlobals.h"
 #include "utils.h"
+#include <ctype.h>
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiModern.h"
 #include "user_interface/uiUtilities.h"
 #include "interfaces/clockManager.h"
 #include "interfaces/pit.h"
@@ -52,6 +55,7 @@
 #else
 #define NUM_PASSES_TO_DISPLAY_ON_LIST_SCREEN 3
 #endif
+#define NUM_PASSES_ON_NEW_LIST_SCREEN 5 // a card and four rows
 
 
 static const uint32_t ALARM_OFFSET_SECS = 60;
@@ -100,7 +104,9 @@ static bool hasRecalculated;
 static bool hasSelectedSatellite = false;
 satelliteFreq_t currentSatelliteFreqIndex = SATELLITE_VOICE_FREQ;
 
-menuStatus_t menuSatelliteScreen(uiEvent_t *ev, bool isFirstRun)
+// In the flash after the codec (.hiconst): the flash before it is full, and the
+// one-language builds other than Turkish need about 1KB more there.
+__attribute__((section(".hiconst.ui"))) menuStatus_t menuSatelliteScreen(uiEvent_t *ev, bool isFirstRun)
 {
 	if (isFirstRun)
 	{
@@ -279,6 +285,10 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 
 			menuDisplayTitle(currentLanguage->satellite);
 			displayPrintCentered((DISPLAY_SIZE_Y / 2) - 6, currentLanguage->list_empty, FONT_SIZE_2);
+			if (uiUtilityNewScreen())
+			{
+				umSatNoData();
+			}
 
 			voicePromptsInit();
 			voicePromptsAppendLanguageString(currentLanguage->satellite);
@@ -293,6 +303,7 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 	else
 	{
 		char buffer[SCREEN_LINE_BUFFER_SIZE];
+		const bool newScreen = uiUtilityNewScreen(); // the new drawings are put over the classic ones, which speak as well
 
 		// prevent all annoucements when returning from the Tx screen
 		if (menuSystemGetPreviouslyPushedMenuNumber(false) == UI_TX_SCREEN)
@@ -300,7 +311,11 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 			announceVP = false;
 		}
 
-		if (firstRun)
+		if (firstRun && newScreen)
+		{
+			hasRecalculated = true; // all of it, without a blank screen first
+		}
+		else if (firstRun)
 		{
 			displayClearBuf();
 
@@ -336,7 +351,15 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 					, ((DISPLAY_SIZE_X - 2) * numTotalSatellitesPredicted) / numSatellitesLoaded, 12, false);
 			menuSatelliteScreenNextUpdateTime = 0;// Don't do time based update
 
-			displayRenderRows(2, 6);
+			if (newScreen)
+			{
+				umSatPredicting(numTotalSatellitesPredicted, numSatellitesLoaded);
+				displayRender();
+			}
+			else
+			{
+				displayRenderRows(2, 6);
+			}
 
 			if (firstRun)
 			{
@@ -369,7 +392,10 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 					displayClearBuf();
 				}
 
-				uiUtilityRenderHeader(false, false);
+				if (newScreen == false)
+				{
+					uiUtilityRenderHeader(false, false);
+				}
 
 				if (hasRecalculated || announceVP)
 				{
@@ -404,7 +430,16 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 						}
 					}
 
+					if (newScreen)
+					{
+						umSatWork(currentActiveSatellite, &currentSatelliteResults, currentSatelliteFreqIndex);
+					}
 					displayRender();// render the whole screen;
+				}
+				else if (newScreen)
+				{
+					umSatWorkMeter();
+					displayRender();
 				}
 				else
 				{
@@ -584,7 +619,7 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 							}
 						}
 
-						for(uint32_t t = startTime; t < displayedPredictionPass->satelliteLOS; t += 30)
+						for(uint32_t t = startTime; (newScreen == false) && (t < displayedPredictionPass->satelliteLOS); t += 30)
 						{
 							satelliteCalculateForDateTimeSecs(currentActiveSatellite, t, &results, SATELLITE_PREDICTION_LEVEL_TIME_EL_AND_AZ);
 							az = deg2rad(results.azimuthAsInteger);
@@ -623,10 +658,21 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 
 					rssi = (rssi * DISPLAY_SIZE_Y) / (SMETER_S9 - SMETER_S0);
 
-					displayThemeApply(THEME_ITEM_FG_RSSI_BAR, THEME_ITEM_BG);
-					displayFillRect(DISPLAY_SIZE_X - S_METER_BAR_WIDTH, 0                     , S_METER_BAR_WIDTH, DISPLAY_SIZE_Y - rssi  , true);
-					displayFillRect(DISPLAY_SIZE_X - S_METER_BAR_WIDTH, DISPLAY_SIZE_Y - rssi , S_METER_BAR_WIDTH, rssi                   , false);
-					displayThemeResetToDefault();
+					if (newScreen)
+					{
+						if (hasRecalculated || announceVP)
+						{
+							umSatPolar(currentActiveSatellite, &currentSatelliteResults);
+						}
+						umSatPolarMeter();
+					}
+					else
+					{
+						displayThemeApply(THEME_ITEM_FG_RSSI_BAR, THEME_ITEM_BG);
+						displayFillRect(DISPLAY_SIZE_X - S_METER_BAR_WIDTH, 0                     , S_METER_BAR_WIDTH, DISPLAY_SIZE_Y - rssi  , true);
+						displayFillRect(DISPLAY_SIZE_X - S_METER_BAR_WIDTH, DISPLAY_SIZE_Y - rssi , S_METER_BAR_WIDTH, rssi                   , false);
+						displayThemeResetToDefault();
+					}
 
 					menuSatelliteScreenNextUpdateTime = (ev->time + 250U);
 				}
@@ -638,6 +684,10 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 					displayPrintCentered(4, currentActiveSatellite->name, FONT_SIZE_3);
 					snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s: %s", currentLanguage->pass, currentLanguage->none);
 					displayPrintCentered((DISPLAY_SIZE_Y / 2) + 4, buf, FONT_SIZE_3);
+					if (newScreen)
+					{
+						umSatNoPass(currentActiveSatellite);
+					}
 
 					if (announceVP)
 					{
@@ -735,6 +785,18 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 					voicePromptsPlay();
 				}
 
+				if (newScreen)
+				{
+					if (displayedPredictionPass->valid == PREDICTION_RESULT_OK)
+					{
+						umSatPass(currentActiveSatellite);
+					}
+					else
+					{
+						umSatNoPass(currentActiveSatellite);
+					}
+				}
+
 				menuSatelliteScreenNextUpdateTime = 0;// Don't do time based update
 				displayRender();
 			}
@@ -763,7 +825,12 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 						totalPredictions += satelliteDataNative[i].predictions.numPasses;
 					}
 
-					while((predictionsListNumSatellitePassesDisplayed < NUM_PASSES_TO_DISPLAY_ON_LIST_SCREEN) && (numSatellitesFound < totalPredictions))
+					if (newScreen)
+					{
+						umSatListStart(totalPredictions);
+					}
+
+					while((predictionsListNumSatellitePassesDisplayed < (newScreen ? NUM_PASSES_ON_NEW_LIST_SCREEN : NUM_PASSES_TO_DISPLAY_ON_LIST_SCREEN)) && (numSatellitesFound < totalPredictions))
 					{
 						foundPassNumber = -1;
 						passTime = 0xFFFFFFFF;// highest possible number
@@ -797,13 +864,23 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 								struct tm passDateTime;
 								gmtime_r_Custom(&AOS, &passDateTime);
 
-								displayPrintCentered(6 + (20 * predictionsListNumSatellitePassesDisplayed), foundSat->name, FONT_SIZE_2);
+								if (newScreen == false)
+								{
+									displayPrintCentered(6 + (20 * predictionsListNumSatellitePassesDisplayed), foundSat->name, FONT_SIZE_2);
+								}
 
 								snprintf(passTimeBuffer, SCREEN_LINE_BUFFER_SIZE, "%02u:%02u:%02u%s", passDateTime.tm_hour, passDateTime.tm_min, passDateTime.tm_sec, ((nonVolatileSettings.timezone & 0x80) ? "" : "UTC"));
 								snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%s %02d%c", passTimeBuffer, satelliteGetMaximumElevation(foundSat, foundPassNumber), 176);
-								displayPrintCentered(6 + (20 * predictionsListNumSatellitePassesDisplayed) + 8, buffer, FONT_SIZE_2);
+								if (newScreen)
+								{
+									umSatListRow(predictionsListNumSatellitePassesDisplayed, foundSat, foundPassNumber, ((foundPassNumber == 0) && foundSat->predictions.isVisible));
+								}
+								else
+								{
+									displayPrintCentered(6 + (20 * predictionsListNumSatellitePassesDisplayed) + 8, buffer, FONT_SIZE_2);
+								}
 
-								if ((foundPassNumber == 0) && foundSat->predictions.isVisible)
+								if ((newScreen == false) && (foundPassNumber == 0) && foundSat->predictions.isVisible)
 								{
 									uint32_t yPos = 6 + (20 * predictionsListNumSatellitePassesDisplayed);
 									displayThemeApply(THEME_ITEM_FG_SATELLITE_COLOUR, THEME_ITEM_BG);
@@ -813,9 +890,13 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 
 								if (predictionsListNumSatellitePassesDisplayed == 0)
 								{
-									displayDrawRect(2 + DISPLAY_X_POS_MENU_OFFSET, 4, (DISPLAY_SIZE_X - (DISPLAY_X_POS_MENU_OFFSET * 2) - 4), 20, true);
+									if (newScreen == false)
+									{
+										displayDrawRect(2 + DISPLAY_X_POS_MENU_OFFSET, 4, (DISPLAY_SIZE_X - (DISPLAY_X_POS_MENU_OFFSET * 2) - 4), 20, true);
+									}
 
-									if (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD)
+									// (the minutes to go on the new screen: a redraw by itself must not cut the voice)
+									if ((nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD) && (announceVP || (newScreen == false)))
 									{
 										voicePromptsInit();
 										voicePromptsAppendString(foundSat->name);
@@ -840,7 +921,18 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 							numSatellitesFound++;
 						}
 					}
-					menuSatelliteScreenNextUpdateTime = 0;// Don't do time based update
+					if (newScreen)
+					{
+						if (predictionsListNumSatellitePassesDisplayed == 0)
+						{
+							umSatNoPass(NULL);
+						}
+						menuSatelliteScreenNextUpdateTime = (ev->time + 10000U); // the minutes to go
+					}
+					else
+					{
+						menuSatelliteScreenNextUpdateTime = 0;// Don't do time based update
+					}
 					displayRender();
 				}
 				break;
@@ -1425,6 +1517,70 @@ void menuSatelliteScreenClearPredictions(bool reloadKeps)
 	uiDataGlobal.SatelliteAndAlarmData.alarmType = ALARM_TYPE_NONE;
 }
 
+// The names as far as the first blank or bracket, at most the eight letters the codeplug has: "ISS" is "ISS (ZARYA)", too
+static bool isSameSatellite(const char *a, const char *b)
+{
+	for (int i = 0; i < 8; i++)
+	{
+		char x = (((a[i] == ' ') || (a[i] == '(')) ? 0 : (char) toupper((unsigned char) a[i]));
+		char y = (((b[i] == ' ') || (b[i] == '(')) ? 0 : (char) toupper((unsigned char) b[i]));
+
+		if (x != y)
+		{
+			return false;
+		}
+		if (x == 0)
+		{
+			return (i > 0);
+		}
+	}
+	return true;
+}
+
+int menuSatelliteFind(const char *name)
+{
+	struct tm built;
+
+	memset(&built, 0, sizeof(built));
+	built.tm_mday = BUILD_DAY;
+	built.tm_mon = (BUILD_MONTH - 1);
+	built.tm_year = (BUILD_YEAR - 1900);
+	if ((nonVolatileSettings.locationLat == SETTINGS_UNITIALISED_LOCATION_LAT) ||
+			(uiDataGlobal.dateTimeSecs < (mktime_custom(&built) - (48 * 3600))))    // as the satellite screen has it
+	{
+		return -2;
+	}
+	if (hasSatelliteKeps == false)
+	{
+		loadKeps();
+	}
+	if (hasSatelliteKeps)
+	{
+		satelliteSetObserverLocation(latLongFixed32ToDouble(nonVolatileSettings.locationLat), latLongFixed32ToDouble(nonVolatileSettings.locationLon), 0);
+		for (int i = 0; i < (int) numSatellitesLoaded; i++)
+		{
+			if (isSameSatellite(satelliteDataNative[i].name, name) || (isSameSatellite("ISS", name) && isSameSatellite(satelliteDataNative[i].name, "ZARYA")))
+			{
+				return i;
+			}
+		}
+	}
+	return -1;
+}
+
+void menuSatelliteShift(int satellite, uint32_t freq, int32_t *shift, int *elevation, int *orbitDays)
+{
+	satelliteResults_t r;
+	struct tm t;
+	time_t_custom now = uiDataGlobal.dateTimeSecs;
+
+	satelliteCalculateForDateTimeSecs(&satelliteDataNative[satellite], now, &r, SATELLITE_PREDICTION_LEVEL_FULL);
+	*shift = (int32_t) (((float) freq * -r.rangeRate) / 299792.0f);
+	*elevation = r.elevationAsInteger;
+	gmtime_r_Custom(&now, &t);
+	*orbitDays = ((int) satelliteDayFn((t.tm_year + 1900), (t.tm_mon + 1), t.tm_mday) - (int) satelliteDataNative[satellite].keps.DE);
+}
+
 static int menuSatelliteFindNextSatellite(void)
 {
 	uint32_t AOS;
@@ -1473,7 +1629,7 @@ static void selectSatellite(uint32_t selectedSatellite)
 
 bool menuSatelliteIsDisplayingHeader(void)
 {
-	return (displayMode == SATELLITE_SCREEN_SELECTED_SATELLITE);
+	return ((displayMode == SATELLITE_SCREEN_SELECTED_SATELLITE) && (uiUtilityNewScreen() == false));
 }
 
 void menuSatelliteTxScreen(uint32_t txTimeSecs)
@@ -1495,6 +1651,11 @@ void menuSatelliteTxScreen(uint32_t txTimeSecs)
 	int val_after_dp = currentChannelData->txFreq - val_before_dp * 100000;
 	snprintf(buffer, SCREEN_LINE_BUFFER_SIZE,  "%d.%05d MHz", val_before_dp, val_after_dp);
 	displayPrintCentered(DISPLAY_Y_POS_TX_FREQ, buffer, FONT_SIZE_3);
+
+	if (uiUtilityNewScreen())
+	{
+		umSatTx(currentActiveSatellite, &currentSatelliteResults, currentChannelData->txFreq, txTimeSecs);
+	}
 
 	displayRender();
 }

@@ -1,6 +1,7 @@
 /* -*- coding: windows-1252-unix; -*- */
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -77,7 +78,7 @@ const stringsTable_t portuguesLanguage =
 .error					= "ERRO",
 .rx_only				= "Apenas Rx",
 .out_of_band			= "FORA DA BANDA",
-.timeout				= "TEMPO ESGOTADO",
+.timeout				= "TIMEOUT",
 .tg_entry				= "Entrada TG",
 .pc_entry				= "Entrada PC",
 .user_dmr_id			= "DMRID Utilizador",
@@ -200,7 +201,7 @@ const stringsTable_t portuguesLanguage =
 .radio_info				= "Radio infos",
 .temperature_calibration		= "Temp Cal",
 .pin_code				= "Pin Code",
-.please_confirm				= "Please confirm", // MaxLen: 15
+.please_confirm				= "Confirme", // MaxLen: 15
 .vfo_freq_bind_mode			= "Freq. Bind",
 .overwrite_qm				= "Overwrite ?", //Maxlen: 14 chars
 .eco_level				= "Eco Level",

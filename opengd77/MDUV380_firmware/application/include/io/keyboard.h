@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2019-2020 Alex, DL4LEX
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
@@ -138,7 +139,7 @@ typedef struct
 {
 	GPIO_PinState lastB;
 	int32_t       Count;
-	int8_t        Direction;
+	int8_t        Direction;   // the steps since they were last taken: + clockwise, - the other way
 } rotaryData_t;
 extern volatile rotaryData_t rotaryData;
 

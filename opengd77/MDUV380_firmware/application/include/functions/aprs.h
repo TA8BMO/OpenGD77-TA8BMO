@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2023-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -129,6 +130,14 @@ typedef struct
 	uint8_t                      turnTime; // in seconds (5..**60**..180) /// 8 bits
 } aprsSmartBeaconingSettings_t;
 
+typedef enum
+{
+	APRS_POPUP_OFF,
+	APRS_POPUP_5S,
+	APRS_POPUP_10S,
+	APRS_POPUP_KEY, // until a key is pressed
+} aprsPopup_t;
+
 typedef struct
 {
 	aprsBeaconingStates_t        state; // bitfield /// 8 bits
@@ -138,6 +147,8 @@ typedef struct
 	uint8_t                      messageInterval; // 3 .. 30 /// 5 bits
 #endif
 	aprsSmartBeaconingSettings_t smart;
+	bool silentRx;
+	uint8_t popup; // the window of a station just heard: aprsPopup_t /// 2 bits
 } aprsBeaconingSettings_t;
 
 
@@ -151,6 +162,9 @@ void FTM1_IRQHandler(void);
 void aprsBeaconingUpdateConfigurationFromSystemSettings(void);
 void aprsBeaconingUpdateSystemSettingsFromConfiguration(void);
 
+bool aprsBeaconingManualReady(void);   // SK1+2 sends this channel's own beacon: manual mode, with a configuration
+bool aprsBeaconingIsPeriodic(void);    // this channel beacons by itself: SK1+1 stops and starts that
+
 void aprsBeaconingGetSettings(aprsBeaconingSettings_t *dest);
 void aprsBeaconingSetSettings(aprsBeaconingSettings_t *src);
 
@@ -158,9 +172,29 @@ void aprsBeaconingInit(void);
 void aprsBeaconingStart(void);
 void aprsBeaconingStop(void);
 void aprsBeaconingResetTimers(void);
+bool usbHostIsThere(void);             // a computer at the other end of the cable, not just power. Takes up to 6 ms
 // Sends an arbitrary APRS information field - a message or its acknowledgement.
 // Keys the radio; aprsBeaconingTxStateTick() unkeys when the frame has gone.
 bool aprsSendInfoField(const char *info);
+// The current channel is on an APRS frequency.
+bool aprsChannelIsPackets(void);
+bool aprsChannelIsPacketsOnly(void); // for silent receive: never a speech channel (GitHub #33)
+bool aprsSilentRxEnabled(void);
+aprsPopup_t aprsPopupSetting(void);
+
+// Messages between stations. One sent from here is sent again until the other
+// station acknowledges it, and one received is acknowledged by itself when the
+// channel has an APRS config - without one the radio has no SSID to answer with.
+#define APRS_MESSAGE_NOTE_MS              10000U // how long "message from ..." stays on the screen
+// Looks after a message that has just been sent: the information field with its
+// "{identifier" at the end.
+void aprsMessageTrack(const char *info);
+// A message for this station was heard; id is "" when the sender wants no answer.
+void aprsMessageReceived(const char *from, const char *addressee, const char *id);
+// An acknowledgement or a refusal was heard. False when nothing sent matches it.
+bool aprsMessageAcknowledged(const char *from, const char *id, bool refused);
+// Something is still to be sent or answered, so the receiver has to stay on.
+bool aprsMessageIsWaiting(void);
 void aprsBeaconingPrepareSatelliteConfig(void);
 void aprsBeaconingInvalidateFixedPosition(void);
 bool aprsBeaconingIsSuspended(void);
@@ -176,5 +210,14 @@ bool aprsBeaconingSendBeacon(bool fromSatScreen);
 #define aprsBeaconingResetTimers() do {} while(0)
 
 #endif // PLATFORM_GD77S
+
+// FM on a frequency of a tool's own (the SSTV screen), and back to the channel
+void aprsToolTune(uint32_t freq);
+void aprsToolShift(uint32_t freq);                 // a little to the side, for a satellite's Doppler: nothing else is set again
+bool aprsToolIsAway(void);                          // one has the radio, on a frequency of its own
+void aprsToolBack(void);
+bool aprsToolBusy(uint32_t rxFreq, uint32_t txFreq, bool wide); // a tool's own transmission (SSTV): is it free?
+void aprsToolTransmit(uint16_t tone, uint8_t power);
+void aprsToolReceive(void);
 
 #endif // _OPENGD77_APRS_H_

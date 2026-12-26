@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -175,16 +176,22 @@ extern uint16_t themeItems[NIGHT + 1][THEME_ITEM_MAX]; // Theme storage
 #define DISPLAY_SIZE_Y                          128
 #endif
 #define DISPLAY_SIZE_X                          160
+// A row (or a height) for each screen: the 128 row one, and the DM-1701's 120 rows.
+#if defined(PLATFORM_VARIANT_DM1701)
+#define SCR_SEL(y128, y120)                     (y120)
+#else
+#define SCR_SEL(y128, y120)                     (y128)
+#endif
 #define DISPLAY_NUMBER_OF_ROWS  (DISPLAY_SIZE_Y / 8)
 
 #if defined(HAS_COLOURS)
 // Platform format could be RGB565 or BGR565
 #define RGB888_TO_PLATFORM_COLOUR_FORMAT(x) ((displayLCD_Type & DIPLAYLCD_TYPE_RGB) \
-		? ((uint16_t) (((x & 0xf80000) >> 8) + ((x & 0xfc00) >> 5) + ((x & 0xf8) >> 3))) \
-		: ((uint16_t) (((x & 0xf80000) >> 19) + ((x & 0xfc00) >> 5) + ((x & 0xf8) << 8))))
+		? ((uint16_t) ((((x) & 0xf80000) >> 8) + (((x) & 0xfc00) >> 5) + (((x) & 0xf8) >> 3))) \
+		: ((uint16_t) ((((x) & 0xf80000) >> 19) + (((x) & 0xfc00) >> 5) + (((x) & 0xf8) << 8))))
 #define PLATFORM_COLOUR_FORMAT_TO_RGB888(x) ((displayLCD_Type & DIPLAYLCD_TYPE_RGB) \
-		? ((uint32_t) (((x & 0xf800) << 8) + ((x & 0x7e0) << 5) + ((x & 0x1f) << 3))) \
-		: ((uint32_t) (((x & 0x1f) << 19) + ((x & 0x7e0) << 5) + ((x & 0xf800) >> 8))))
+		? ((uint32_t) ((((x) & 0xf800) << 8) + (((x) & 0x7e0) << 5) + (((x) & 0x1f) << 3))) \
+		: ((uint32_t) ((((x) & 0x1f) << 19) + (((x) & 0x7e0) << 5) + (((x) & 0xf800) >> 8))))
 #define PLATFORM_COLOUR_FORMAT_SWAP_BYTES(n) (((n & 0xFF) << 8) | ((n & 0xFF00) >> 8))
 #endif // HAS_COLOURS
 
@@ -201,6 +208,9 @@ void displayClearRows(int16_t startRow, int16_t endRow, bool isInverted);
 void displayRenderWithoutNotification(void);
 void displayRender(void);
 void displayRenderRows(int16_t startRow, int16_t endRow);
+#if defined(PLATFORM_VARIANT_DM1701)
+void displaySetPictureUp(uint8_t rows); // 0 .. DISPLAY_Y_OFFSET: not every DM-1701 shows the same part of its 128 rows (#37)
+#endif
 void displayPrintCentered(uint16_t y, const char *text, ucFont_t fontSize);
 void displayPrintAt(uint16_t x, uint16_t y, const  char *text, ucFont_t fontSize);
 int displayPrintCore(int16_t x, int16_t y, const char *szMsg, ucFont_t fontSize, ucTextAlign_t alignment, bool isInverted);
@@ -246,10 +256,20 @@ void displaySetDisplayPowerMode(bool wake);
 
 void displayDrawChoice(ucChoice_t choice, bool clearRegion);
 
-uint16_t *displayGetScreenBuffer(void);
+// TA8BMO: the screen buffer holds a palette index per pixel (1 byte), not the 16 bit colour (2 bytes): 20 KB instead
+// of 40 KB. The palette (256 native colours) fills as colours are used, and the colours go to the panel as before:
+// what is on the glass is the same, pixel for pixel. Unused entries are found again (the screen and any buffer given
+// to displayKeepPixels() are looked through) when the palette is full
+typedef uint8_t displayPixel_t;
+
+displayPixel_t *displayGetScreenBuffer(void);
 void displayRestorePrimaryScreenBuffer(void);
-uint16_t *displayGetPrimaryScreenBuffer(void);
-void displayOverrideScreenBuffer(uint16_t *buffer);
+displayPixel_t *displayGetPrimaryScreenBuffer(void);
+void displayOverrideScreenBuffer(displayPixel_t *buffer);
+uint16_t displayPixelToNative(displayPixel_t pixel);                  // and back
+displayPixel_t displayPixelFromNative(uint16_t nativeColour);         // a native colour as a pixel of the buffer
+void displayCopyNativeBytes(uint8_t *dest, uint32_t byteOffset, uint32_t length); // the screen as the 16 bit buffer's bytes
+void displayKeepPixels(const displayPixel_t *pixels, uint32_t count);  // a saved copy whose colours must stay
 
 void displayConvertGD77ImageData(uint8_t *dataBuf);
 
@@ -268,6 +288,9 @@ void themeInitToDefaultValues(DayTime_t daytime, bool invert);
 void themeInit(bool SPIFlashAvailable);
 void displayThemeApply(themeItem_t fgItem, themeItem_t bgItem);
 void displayThemeResetToDefault(void);
+DayTime_t displayThemeCurrent(void);
+bool displayThemeIsOnDarkGlass(void);
+bool displayThemeIsNightOne(void);
 bool displayThemeIsForegroundColourEqualTo(themeItem_t fgItem);
 void displayThemeGetForegroundAndBackgroundItems(themeItem_t *fgItem, themeItem_t *bgItem);
 bool displayThemeSaveToFlash(DayTime_t daytime);

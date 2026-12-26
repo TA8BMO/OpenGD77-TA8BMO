@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  *
@@ -28,6 +29,13 @@
  */
 
 #include "interfaces/settingsStorage.h"
+#include "functions/digModes.h"
+#include "functions/aprsAuto.h"
+#include "functions/batteryTime.h"
+#include "functions/netReminder.h"
+#include "functions/scanPriority.h"
+#include "functions/aprsDigi.h"
+#include "functions/dmrAes.h"
 #include "functions/settings.h"
 #include "functions/sound.h"
 #include "functions/trx.h"
@@ -102,12 +110,93 @@ bool settingsSaveSettings(bool includeVFOs)
 
 	bool ret = settingsStorageWrite((uint8_t *)&nonVolatileSettings, sizeof(settingsStruct_t));
 
+	(void) digModesSave(); // All Mode: the digital modes' own record (digModes.c); written only when it changed
+	(void) aprsAutoSave(); // automatic APRS, the same
+	(void) batteryTimeSave();
+	(void) netReminderSave();
+	(void) scanPrioritySave();
+	(void) aprsDigiSave();
+	(void) dmrAesSave();
+
 	if (ret)
 	{
 		settingsDirty = false;
 	}
 
 	return ret;
+}
+
+// VFO start-up choice, written by the Web CPS as a custom data block (20 bytes):
+//   byte 0 version (1), byte 1 flags (bit 0 = VFO A fixed, bit 1 = VFO B fixed), bytes 2-3 zero,
+//   then A RX, A TX, B RX, B TX as little-endian uint32 in 10 Hz units.
+// Without the block, or for a VFO not marked fixed, the VFO starts where it was left at power-off.
+// A fixed frequency outside the radio's bands is ignored.
+static void settingsApplyVFOBootFrequencies(void)
+{
+	uint8_t rec[20];
+
+	if (!codeplugGetOpenGD77CustomDataExact(CODEPLUG_CUSTOM_DATA_TYPE_VFO_BOOT, rec, sizeof(rec)) || (rec[0] != 1U))
+	{
+		return;
+	}
+
+	for (int v = 0; v < 2; v++)
+	{
+		if ((rec[1] & (1U << v)) == 0U)
+		{
+			continue;
+		}
+
+		const uint8_t *p = &rec[4 + (v * 8)];
+		uint32_t rx = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+		uint32_t tx = (uint32_t)p[4] | ((uint32_t)p[5] << 8) | ((uint32_t)p[6] << 16) | ((uint32_t)p[7] << 24);
+
+		if ((trxGetBandFromFrequency(rx) != FREQUENCY_OUT_OF_BAND) && (trxGetBandFromFrequency(tx) != FREQUENCY_OUT_OF_BAND))
+		{
+			settingsVFOChannel[(v == 0) ? CHANNEL_VFO_A : CHANNEL_VFO_B].rxFreq = rx;
+			settingsVFOChannel[(v == 0) ? CHANNEL_VFO_A : CHANNEL_VFO_B].txFreq = tx;
+		}
+	}
+}
+
+// The clock of the main screens showed UTC+3 to whoever had not chosen the local time, also to those who had chosen UTC
+// (GitHub #45). It shows UTC now, as the setting says; the Turkish build takes UTC+3 over as the setting itself, once, on
+// a radio that showed it that way, so that nobody's clock goes back three hours.
+static void settingsClockOnce(void)
+{
+	if (languageIsTurkish() && (settingsIsOptionBitSet(BIT_CLOCK_LOOKED_AT) == false))
+	{
+		settingsSetOptionBit(BIT_CLOCK_LOOKED_AT, true);
+		if ((nonVolatileSettings.timezone & 0x80) == 0)
+		{
+			settingsSet(nonVolatileSettings.timezone, (uint8_t) ((SETTINGS_TIMEZONE_UTC + (3 * 4)) | 0x80));
+		}
+	}
+}
+
+#if !defined(PLATFORM_MD2017)
+// The volume is shown while the knob is turned, unless that is switched off (Display Options). It was off to begin with: on a
+// radio that already had its settings it is switched on once
+static void settingsVolumeOnce(void)
+{
+	if (settingsIsOptionBitSet(BIT_VOLUME_LOOKED_AT) == false)
+	{
+		settingsSetOptionBit(BIT_VOLUME_LOOKED_AT, true);
+		settingsSetOptionBit(BIT_VISUAL_VOLUME, true);
+	}
+}
+#endif
+
+// SK1 and the volume knob could take the brightness to 0 %, a black screen also after switching on again (GitHub #42)
+static void settingsScreenVisible(void)
+{
+	for (int i = DAY; i <= NIGHT; i++)
+	{
+		if (nonVolatileSettings.displayBacklightPercentage[i] < BACKLIGHT_MIN_USABLE_VALUE)
+		{
+			settingsSet(nonVolatileSettings.displayBacklightPercentage[i], (int8_t) BACKLIGHT_MIN_KNOB_VALUE);
+		}
+	}
 }
 
 bool settingsLoadSettings(bool reset)
@@ -124,6 +213,17 @@ bool settingsLoadSettings(bool reset)
 		return true;
 	}
 
+	digModesLoad(); // All Mode: the digital modes' talk groups and codes
+	aprsAutoLoad(); // automatic APRS
+	batteryTimeLoad();
+	netReminderLoad();
+	scanPriorityLoad();
+	aprsDigiLoad();
+	dmrAesLoad();
+#if defined(PLATFORM_VARIANT_DM1701)
+	displaySetPictureUp(batteryTimeGet()->screenUp);
+#endif
+
 	// Force Hotspot mode to off for existing RD-5R users.
 #if defined(PLATFORM_RD5R)
 	nonVolatileSettings.hotspotType = HOTSPOT_TYPE_OFF;
@@ -137,10 +237,7 @@ bool settingsLoadSettings(bool reset)
 	settingsVFOSanityCheck(&settingsVFOChannel[CHANNEL_VFO_B], CHANNEL_VFO_B);
 #endif
 
-	// My own habit: VFO A always wakes up on 145.500 simplex, whatever was left
-	// in it at power-off. That is where I listen, so that is where it starts.
-	settingsVFOChannel[CHANNEL_VFO_A].rxFreq = 14550000;
-	settingsVFOChannel[CHANNEL_VFO_A].txFreq = 14550000;
+	settingsApplyVFOBootFrequencies();
 
 	/* 2020.10.27  vk3kyy. This should not be necessary as the rest of the firmware e.g. on the VFO screen and in the contact lookup handles when Rx Group and / or Contact is set to none
 	settingsInitVFOChannel(0);// clean up any problems with VFO data
@@ -151,7 +248,7 @@ bool settingsLoadSettings(bool reset)
 	struct_codeplugDeviceInfo_t tmpDeviceInfoBuffer;// Temporary buffer to load the data including the CPS user band limits
 	if (codeplugGetDeviceInfo(&tmpDeviceInfoBuffer))
 	{
-		// Validate CPS band limit data
+		// Validate CPS band limit data. They are transmit limits: the listening-only part from 360 MHz does not count
 		if (	(tmpDeviceInfoBuffer.minVHFFreq < tmpDeviceInfoBuffer.maxVHFFreq) &&
 				(tmpDeviceInfoBuffer.minUHFFreq > tmpDeviceInfoBuffer.maxVHFFreq) &&
 				(tmpDeviceInfoBuffer.minUHFFreq < tmpDeviceInfoBuffer.maxUHFFreq) &&
@@ -162,10 +259,10 @@ bool settingsLoadSettings(bool reset)
 				((tmpDeviceInfoBuffer.maxVHFFreq * 100000) <= RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BAND_VHF].maxFreq) &&
 
 
-				((tmpDeviceInfoBuffer.minUHFFreq * 100000) >= RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BAND_UHF].minFreq) &&
+				((tmpDeviceInfoBuffer.minUHFFreq * 100000) >= UHF_TX_MIN_FREQ) &&
 				((tmpDeviceInfoBuffer.minUHFFreq * 100000) <= RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BAND_UHF].maxFreq) &&
 
-				((tmpDeviceInfoBuffer.maxUHFFreq * 100000) >= RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BAND_UHF].minFreq) &&
+				((tmpDeviceInfoBuffer.maxUHFFreq * 100000) >= UHF_TX_MIN_FREQ) &&
 				((tmpDeviceInfoBuffer.maxUHFFreq * 100000) <= RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BAND_UHF].maxFreq)
 			)
 		{
@@ -184,7 +281,11 @@ bool settingsLoadSettings(bool reset)
 	}
 	//codeplugGetGeneralSettings(&settingsCodeplugGeneralSettings);
 
+#if defined(LANGUAGE_BUILD_SINGLE)
+	if (false) // one language: the option bits stay as they are
+#else
 	if (settingsIsOptionBitSet(BIT_SECONDARY_LANGUAGE) && (languagesGetCount() < 2))
+#endif
 	{
 		settingsSetOptionBit(BIT_SECONDARY_LANGUAGE, false);
 		settingsSetOptionBit(BIT_LANGUAGE_SPANISH, false);
@@ -198,6 +299,11 @@ bool settingsLoadSettings(bool reset)
 	}
 
 	languageApply(languageGetSavedIndex()); // also switches the display to Cyrillic for Russian
+	settingsClockOnce();
+#if !defined(PLATFORM_MD2017)
+	settingsVolumeOnce();
+#endif
+	settingsScreenVisible();
 
 	soundBeepVolumeDivider = nonVolatileSettings.beepVolumeDivider;
 
@@ -317,7 +423,7 @@ bool settingsRestoreDefaultSettings(void)
 	#if defined(PLATFORM_MD9600)
 	        BIT_BATTERY_VOLTAGE_IN_HEADER |
 	#else
-			BIT_SETTINGS_UPDATED;// we need to keep track if the user has been notified about settings update.
+			BIT_INVERSE_VIDEO | BIT_SETTINGS_UPDATED;// we need to keep track if the user has been notified about settings update.
 	#endif
   #else
 	        BIT_SETTINGS_UPDATED; // we need to keep track if the user has been notified about settings update.
@@ -389,7 +495,7 @@ bool settingsRestoreDefaultSettings(void)
 	nonVolatileSettings.DMR_RxAGC = 0;// disabled
 	nonVolatileSettings.apo = 0;
 
-	nonVolatileSettings.vfoSweepSettings = ((((sizeof(VFO_SWEEP_SCAN_RANGE_SAMPLE_STEP_TABLE) / sizeof(VFO_SWEEP_SCAN_RANGE_SAMPLE_STEP_TABLE[0])) - 1) << 12) | (VFO_SWEEP_RSSI_NOISE_FLOOR_DEFAULT << 7) | VFO_SWEEP_GAIN_DEFAULT);
+	nonVolatileSettings.vfoSweepSettings = ((6 << 12) /* +/-1000 kHz */ | (VFO_SWEEP_RSSI_NOISE_FLOOR_DEFAULT << 7) | VFO_SWEEP_GAIN_DEFAULT);
 
 	nonVolatileSettings.keypadTimerLong = 5U;
 	nonVolatileSettings.keypadTimerRepeat = 3U;
@@ -411,12 +517,21 @@ bool settingsRestoreDefaultSettings(void)
 #endif
 
 #if !defined(PLATFORM_GD77S)
+	nonVolatileSettings.aprsBeaconingSettingsPart1[1] = 0U; // its SETTINGS_NO_HOLIDAY_SCREEN is kept by the next line
 	aprsBeaconingUpdateSystemSettingsFromConfiguration();
 #endif
 
 	currentChannelData = &settingsVFOChannel[nonVolatileSettings.currentVFONumber];// Set the current channel data to point to the VFO data since the default screen will be the VFO
 
 	//readDone: // Used when upgrading
+
+	digModesDefaults();
+	aprsAutoDefaults();
+	batteryTimeDefaults();
+	netReminderDefaults();
+	scanPriorityDefaults();
+	aprsDigiDefaults();
+	dmrAesDefaults();
 
 	settingsDirty = true;
 
@@ -580,6 +695,18 @@ bool settingsIsOptionBitSetFromSettings(settingsStruct_t *sets, bitfieldOptions_
 	return ((sets->bitfieldOptions & bit) == (bit));
 }
 
+bool settingsHolidayScreen(void)
+{
+	return ((nonVolatileSettings.aprsBeaconingSettingsPart1[1] & SETTINGS_NO_HOLIDAY_SCREEN) == 0U);
+}
+
+void settingsSetHolidayScreen(bool on)
+{
+	uint32_t v = (nonVolatileSettings.aprsBeaconingSettingsPart1[1] & ~SETTINGS_NO_HOLIDAY_SCREEN);
+
+	settingsSet(nonVolatileSettings.aprsBeaconingSettingsPart1[1], (v | (on ? 0U : SETTINGS_NO_HOLIDAY_SCREEN)));
+}
+
 bool settingsIsOptionBitSet(bitfieldOptions_t bit)
 {
 	return (settingsIsOptionBitSetFromSettings(&nonVolatileSettings, bit));
@@ -635,6 +762,11 @@ static void settingsVFOSanityCheck(struct_codeplugChannel_t *vfo, Channel_t vfoN
 		vfo->VFOflag5 &= 0x0F; // set freq step to 2.5kHz
 
 		codeplugSetVFO_ChannelData(vfo, vfoNumber);
+	}
+
+	if ((vfo->VFOflag5 >> 4) > 7) // no such step
+	{
+		vfo->VFOflag5 &= 0x0F;
 	}
 }
 #endif

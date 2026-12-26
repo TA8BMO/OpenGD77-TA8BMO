@@ -253,7 +253,9 @@ void HAL_PCD_ResumeCallback(PCD_HandleTypeDef *hpcd)
 #endif /* USE_HAL_PCD_REGISTER_CALLBACKS */
 {
   /* USER CODE BEGIN 3 */
-
+  // The suspend callback stopped the PHY clock. Left stopped after a wake-up that noise on the open lines of a cable
+  // pulled out can make, the next suspend was never seen and the radio thought the cable was in for good.
+  __HAL_PCD_UNGATE_PHYCLOCK(hpcd);
   /* USER CODE END 3 */
   USBD_LL_Resume((USBD_HandleTypeDef*)hpcd->pData);
 }

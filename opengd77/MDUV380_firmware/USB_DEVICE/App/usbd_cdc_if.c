@@ -28,6 +28,7 @@
 #if defined(HAS_GPS)
 #include "user_interface/uiGlobals.h"
 #include "interfaces/gps.h"
+#include "functions/link.h"
 #endif
 /* USER CODE END INCLUDE */
 
@@ -282,6 +283,16 @@ static int8_t CDC_Receive_FS(uint8_t* Buf, uint32_t *Len)
 {
   /* USER CODE BEGIN 6 */
 	int32_t recvSize = *Len;
+
+#if defined(LINK_EDITION)
+	// The USB link (link.c) takes everything once the computer has said HELLO.
+	if ((recvSize > 0) && linkUsbReceive(Buf, (uint32_t) recvSize))
+	{
+		USBD_CDC_SetRxBuffer(&hUsbDeviceFS, UserRxBufferFS);
+		USBD_CDC_ReceivePacket(&hUsbDeviceFS);
+		return (USBD_OK);
+	}
+#endif
 
 	if (recvSize > 0)
 	{

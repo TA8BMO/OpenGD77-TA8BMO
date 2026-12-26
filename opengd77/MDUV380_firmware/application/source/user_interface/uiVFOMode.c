@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -33,10 +34,16 @@
 #include "functions/trx.h"
 #include "functions/rxPowerSaving.h"
 #include "functions/toneFinder.h"
+#include "functions/p25RxTest.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/uiAbMode.h"
+#include "user_interface/uiKeyShortcuts.h"
+#include "functions/aprsAuto.h"
+#include "user_interface/uiModern.h"
 #include "utils.h"
+#include "functions/link.h"
 
 typedef enum
 {
@@ -84,6 +91,8 @@ static void vfoSweepDrawSample(int offset);
 static void clearNuisance(void);
 
 static vfoSelectedFrequencyInput_t selectedFreq = VFO_SELECTED_FREQUENCY_INPUT_RX;
+static uint32_t vfoTg; // nonVolatileSettings.overrideTG as the VFO screen was left with it: the channel screen uses the same place
+static bool vfoTgKept = false;
 
 static const int SCAN_TONE_INTERVAL = 200;//time between each tone for lowest tone. (higher tones take less time.)
 static uint8_t scanToneIndex = 0;
@@ -99,6 +108,33 @@ static menuStatus_t menuQuickVFOExitStatus = MENU_STATUS_SUCCESS;
 static bool quickmenuNewChannelHandled = false; // Quickmenu new channel confirmation window
 
 static const int VFO_SWEEP_STEP_TIME  = 25;// 25ms
+// Fast sweep (TA8BMO): 12ms a sample, the graph sent to the screen every 4th
+// sample. Kept in bit 15 of vfoSweepSettings, which nothing else used.
+#define VFO_SWEEP_FAST_BIT          0x8000
+#define VFO_SWEEP_FAST_STEP_TIME    12
+#define VFO_SWEEP_FAST_RENDER_EVERY 4
+UM_CODE __attribute__((noinline)) static bool vfoSweepIsFast(void)
+{
+	return ((nonVolatileSettings.vfoSweepSettings & VFO_SWEEP_FAST_BIT) != 0);
+}
+UM_CODE __attribute__((noinline)) static int vfoSweepStepTime(void)
+{
+	return (vfoSweepIsFast() ? VFO_SWEEP_FAST_STEP_TIME : VFO_SWEEP_STEP_TIME);
+}
+
+// The band scope on the colour screens (TA8BMO): a 70 pixel graph under the
+// header, the frequency scale, a card for the strongest signal (or the one
+// being listened to) and the keys at the bottom.
+#define SWEEP_NS_TOP     14
+#define SWEEP_NS_H       SCR_SEL(70, 62)
+#define SWEEP_NS_LOW_Y   SCR_SEL(84, 76) // what is under the graph
+static uint8_t vfoSweepPeaks[VFO_SWEEP_NUM_SAMPLES]; // peak hold, decays by one each pass
+static int sweepListenX = -1;         // the column being listened to
+static uint32_t sweepListenStartTime = 0;
+static void sweepNsLower(void);
+static void sweepNsColumn(int x);
+static void sweepListenJumpHere(void);
+static void sweepToggleSpeed(void);
 
 #if defined(PLATFORM_RD5R)
 #define VFO_SWEEP_GRAPH_START_Y     8
@@ -140,7 +176,43 @@ static uint8_t  sweepListenToneIdx = 0;    // CTCSS candidate index under test
 static bool     sweepListenToneDone = false; // a full CTCSS pass finished with no match
 static ticksTimer_t sweepListenToneTimer;
 static ticksTimer_t sweepListenInfoTimer;
-const int VFO_SWEEP_SCAN_FREQ_STEP_TABLE[7] 		= {125,250,500,1000,2500,5000,10000};
+const int VFO_SWEEP_SCAN_FREQ_STEP_TABLE[8] 		= {125,250,500,1000,2500,5000,10000,50000};
+
+// +/-5000 kHz (#36): a column is 62.5 kHz wide, and a narrow signal between two columns would never be seen. Each column is
+// measured at five places 12.5 kHz apart, as close as at +/-1000 kHz, and shows the strongest one.
+#define SWEEP_WIDE_INDEX   7
+#define SWEEP_WIDE_SUBS    5
+#define SWEEP_WIDE_SUB_HZ10 1250
+static uint8_t vfoSweepBestSub[VFO_SWEEP_NUM_SAMPLES]; // where in its column the strongest one was
+static uint8_t sweepSub = 0;
+static uint8_t sweepSubMax = 0;
+static bool sweepTuned = true;                         // false: past the end of the band, nothing is measured there
+
+static bool sweepIsWide(void)
+{
+	return (uiDataGlobal.Scan.sweepStepSizeIndex == SWEEP_WIDE_INDEX);
+}
+
+static uint32_t sweepFreqAt(int column, int sub)
+{
+	int offset = ((VFO_SWEEP_SCAN_RANGE_SAMPLE_STEP_TABLE[uiDataGlobal.Scan.sweepStepSizeIndex] * (column - (VFO_SWEEP_NUM_SAMPLES / 2))) / VFO_SWEEP_PIXELS_PER_STEP);
+
+	if (sweepIsWide())
+	{
+		offset += ((sub - (SWEEP_WIDE_SUBS / 2)) * SWEEP_WIDE_SUB_HZ10);
+	}
+	return (uint32_t) ((int) currentChannelData->rxFreq + offset);
+}
+
+static void sweepTune(void)
+{
+	uiDataGlobal.Scan.scanSweepCurrentFreq = sweepFreqAt(uiDataGlobal.Scan.sweepSampleIndex, sweepSub);
+	sweepTuned = (trxGetBandFromFrequency(uiDataGlobal.Scan.scanSweepCurrentFreq) != FREQUENCY_OUT_OF_BAND);
+	if (sweepTuned)
+	{
+		trxSetFrequency(uiDataGlobal.Scan.scanSweepCurrentFreq, currentChannelData->txFreq, (((currentChannelData->chMode == RADIO_MODE_DIGITAL) && codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_FORCE_DMO)) ? DMR_MODE_DMO : DMR_MODE_AUTO));
+	}
+}
 static uint8_t previousVFONumber = 0xFF; // Keep track of the currently loaded channel data
 
 
@@ -171,10 +243,19 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 					vfoSweepDrawSample(i);
 				}
 
+				if (uiUtilityNewScreen())
+				{
+					umFill((uiDataGlobal.Scan.sweepSampleIndex % VFO_SWEEP_NUM_SAMPLES), SWEEP_NS_TOP, 1, SWEEP_NS_H, UM_CYAN);
+					displayThemeResetToDefault();
+					displayRender();
+				}
+				else
+				{
 				displayDrawFastVLine((uiDataGlobal.Scan.sweepSampleIndex) % VFO_SWEEP_NUM_SAMPLES, VFO_SWEEP_GRAPH_START_Y, VFO_SWEEP_GRAPH_HEIGHT_Y, true);// draw solid line in the next location
 				displayDrawFastVLine((uiDataGlobal.Scan.sweepSampleIndex + uiDataGlobal.Scan.sweepSampleIndexIncrement) % VFO_SWEEP_NUM_SAMPLES, VFO_SWEEP_GRAPH_START_Y, VFO_SWEEP_GRAPH_HEIGHT_Y, true);// draw solid line in the next location
 
 				displayRenderRows(1, ((8 + VFO_SWEEP_GRAPH_HEIGHT_Y) / 8) + 1);
+				}
 			}
 
 			return MENU_STATUS_SUCCESS;
@@ -190,6 +271,12 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 
 		uiDataGlobal.isDisplayingQSOData = false;
 		uiDataGlobal.reverseRepeaterVFO = false;
+		uiAbBeforeVfoScreenStart();
+		if ((nonVolatileSettings.initialMenuNumber == UI_CHANNEL_MODE) && vfoTgKept && (uiAbSelectedIsVfo() == false))
+		{
+			settingsSet(nonVolatileSettings.overrideTG, vfoTg); // as it was left (# 286, then the channel screen: it was gone)
+		}
+		vfoTgKept = false;
 		settingsSet(nonVolatileSettings.initialMenuNumber, (uint8_t) UI_VFO_MODE);
 		uiDataGlobal.displayQSOStatePrev = QSO_DISPLAY_IDLE;
 		currentChannelData = &settingsVFOChannel[nonVolatileSettings.currentVFONumber];
@@ -208,6 +295,8 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 		}
 #endif
 
+		digModeStopUnless(digModeVfoMode(currentChannelData)); // the other VFO's mode does not come along
+		digModeChannelPrepare(NULL, 0); // Leaving a programmed channel restores the global All Mode settings.
 		radioSetTRxDevice(RADIO_DEVICE_PRIMARY);
 		trxSetFrequency(currentChannelData->rxFreq, currentChannelData->txFreq, (((currentChannelData->chMode == RADIO_MODE_DIGITAL) && codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_FORCE_DMO)) ? DMR_MODE_DMO : DMR_MODE_AUTO));
 
@@ -250,6 +339,7 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 		int nextMenu = menuSystemGetPreviouslyPushedMenuNumber(false); // used to determine if this screen has just been loaded after Tx ended (in loadChannelData()))
 
 		uiVFOModeLoadChannelData((((nextMenu == UI_TX_SCREEN) || (nextMenu == UI_LOCK_SCREEN) || (nextMenu == UI_PRIVATE_CALL)) ? false : true));
+		menuChannelDetailsApplyMode();
 
 		if ((uiDataGlobal.displayQSOState == QSO_DISPLAY_CALLER_DATA) && (trxGetMode() == RADIO_MODE_ANALOG))
 		{
@@ -257,12 +347,13 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 		}
 
 		freqEnterReset();
+		uiAbAfterScreenStart();
 		uiVFOModeUpdateScreen(0);
 		settingsSetVFODirty();
 
 		if ((uiDataGlobal.VoicePrompts.inhibitInitial == false) &&
 				((uiDataGlobal.Scan.active == false) ||
-						(uiDataGlobal.Scan.active && ((uiDataGlobal.Scan.state = SCAN_STATE_SHORT_PAUSED) || (uiDataGlobal.Scan.state = SCAN_STATE_PAUSED)))))
+						(uiDataGlobal.Scan.active && ((uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED) || (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED)))))
 		{
 			announceItem(PROMPT_SEQUENCE_CHANNEL_NAME_AND_CONTACT_OR_VFO_FREQ_AND_MODE,
 					((nextMenu == UI_TX_SCREEN) || (nextMenu == UI_PRIVATE_CALL)) ? PROMPT_THRESHOLD_NEVER_PLAY_IMMEDIATELY : PROMPT_THRESHOLD_2);
@@ -271,7 +362,7 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 		if (screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_SCAN)
 		{
 			// Refresh on every step if scan boundaries is equal to one frequency step.
-			uiDataGlobal.Scan.refreshOnEveryStep = ((nonVolatileSettings.vfoScanHigh[nonVolatileSettings.currentVFONumber] - nonVolatileSettings.vfoScanLow[nonVolatileSettings.currentVFONumber]) <= VFO_FREQ_STEP_TABLE[(currentChannelData->VFOflag5 >> 4)]);
+			uiDataGlobal.Scan.refreshOnEveryStep = ((nonVolatileSettings.vfoScanHigh[nonVolatileSettings.currentVFONumber] - nonVolatileSettings.vfoScanLow[nonVolatileSettings.currentVFONumber]) <= VFO_FREQ_STEP_TABLE[((currentChannelData->VFOflag5 >> 4) & 0x07)]);
 		}
 
 		// Need to do this last, as other things in the screen init, need to know whether the main screen has just changed
@@ -288,6 +379,11 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 
 		if (ev->events == NO_EVENT)
 		{
+			if (menuChannelDetailsRestoreVfoMode())
+			{
+				uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // Redraw will happen just below
+			}
+
 			// We are entering digits, so update the screen as we have a cursor to blink
 			if ((uiDataGlobal.FreqEnter.index > 0) && ((ev->time - curm) > 300))
 			{
@@ -307,8 +403,16 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 					displayRender();
 				}
 			}
+			else if (uiAbScreenActive())
+			{
+				uiAbLiveUpdate(ev->time);
+			}
 			else
 			{
+				if (uiUtilityGpsStateChanged() && (uiVFOModeSweepScanning(true) == false))
+				{
+					uiUtilityRedrawHeaderOnly(uiVFOModeDualWatchIsScanning(), false);
+				}
 				if ((ev->time - m) > RSSI_UPDATE_COUNTER_RELOAD)
 				{
 					if (rxPowerSavingIsRxOn())
@@ -422,7 +526,7 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 		}
 
 #if defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
-		if (uiDataGlobal.Scan.active)
+		if (uiDataGlobal.Scan.active && (aprsAutoIsTransmitting() == false)) // the scan stands still while a packet goes out
 		{
 			if (screenOperationMode[nonVolatileSettings.currentVFONumber] != VFO_SCREEN_OPERATION_SWEEP)
 			{
@@ -537,7 +641,7 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 		char high[8];
 		int idx = uiDataGlobal.FreqEnter.index;
 
-		uiChannelModeNsPrint(0, (NS_NAME_Y + 4), LANG5("SINIR G\x94R\x94\x95", "LIMITS", "L\xCDMITES", "\xC3\xD0\xC0\xCD\xC8\xD6\xDB", "GRENZEN"),
+		uiChannelModeNsPrint(0, (NS_NAME_Y + 4), LANG7("SINIR G\x94R\x94\x95", "LIMITS", "L\xCDMITES", "\xC3\xD0\xC0\xCD\xC8\xD6\xDB", "GRENZEN", "LIMITES", "LIMITES", "LIMITY", "LIMITI"),
 				FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xFFC857U, 0x8A5A00U);
 		uiChannelModeNsFrequency(currentChannelData->rxFreq, 0x4FD8FFU, 0x0068A0U);
 
@@ -558,7 +662,7 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 	}
 	else if (entering)
 	{
-		snprintf(buf, sizeof(buf), "%s %s", (txFocus ? "TX" : "RX"), LANG5("G\x94R\x94\x95", "ENTRY", "ENTRADA", "\xC2\xC2\xCE\xC4", "EINGABE"));
+		snprintf(buf, sizeof(buf), "%s %s", (txFocus ? "TX" : "RX"), LANG7("G\x94R\x94\x95", "ENTRY", "ENTRADA", "\xC2\xC2\xCE\xC4", "EINGABE", "SAISIE", "ENTRADA", "WPIS", "INSER."));
 		uiChannelModeNsPrint(0, (NS_NAME_Y + 4), buf, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xFFC857U, 0x8A5A00U);
 
 		snprintf(buf, sizeof(buf), "%c%c%c.%c%c%c%c%c",
@@ -580,17 +684,17 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 	{
 
 		// The keys, as uiVFOMode's handleEvent() has them: Down takes the last digit back.
-		uiChannelModeNsPrint(0, ((scanMode ? uiChannelModeNsInfoY() : NS_INFO_Y) + (scanMode ? 14 : 6)), LANG5("Ye\x96il:tamam K\x93rm\x93z\x93:iptal", "Green:OK  Red:cancel", "Verde:OK  Rojo:cancelar",
-				"\xC7\xE5\xEB:OK  \xCA\xF0\xE0\xF1:\xEE\xF2\xEC\xE5\xED\xE0", "Gr\xFCn:OK  Rot:Abbruch"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
-		uiChannelModeNsPrint(0, ((scanMode ? uiChannelModeNsInfoY() : NS_INFO_Y) + (scanMode ? 24 : 16)), LANG5("A\x96""a\x98\x93: sil", "Down: delete", "Abajo: borrar",
-				"\xC2\xED\xE8\xE7: \xF3\xE4\xE0\xEB\xE8\xF2\xFC", "Ab: l\xF6schen"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
+		uiChannelModeNsPrint(0, ((scanMode ? uiChannelModeNsInfoY() : NS_INFO_Y) + (scanMode ? 14 : 6)), LANG7("Ye\x96il:tamam K\x93rm\x93z\x93:iptal", "Green:OK  Red:cancel", "Verde:OK  Rojo:cancelar",
+				"\xC7\xE5\xEB:OK  \xCA\xF0\xE0\xF1:\xEE\xF2\xEC\xE5\xED\xE0", "Gr\xFCn:OK  Rot:Abbruch", "Vert:OK  Rouge:annuler", "Verde:OK Verm.:cancelar", "Ziel.:OK Czerw.:anuluj", "Verde:OK  Rosso:annulla"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
+		uiChannelModeNsPrint(0, ((scanMode ? uiChannelModeNsInfoY() : NS_INFO_Y) + (scanMode ? 24 : 16)), LANG7("A\x96""a\x98\x93: sil", "Down: delete", "Abajo: borrar",
+				"\xC2\xED\xE8\xE7: \xF3\xE4\xE0\xEB\xE8\xF2\xFC", "Ab: l\xF6schen", "Bas: effacer", "Baixo: apagar", "D\363\210: usu\213", "Gi\371: cancella"), FONT_SIZE_1, TEXT_ALIGN_CENTER, 0x9AA6BDU, 0x404858U);
 
 		uiChannelModeNsFooter();
 		displayThemeResetToDefault();
 		return;
 	}
 
-	vfoStepText(step, sizeof(step), VFO_FREQ_STEP_TABLE[(currentChannelData->VFOflag5 >> 4)]);
+	vfoStepText(step, sizeof(step), VFO_FREQ_STEP_TABLE[((currentChannelData->VFOflag5 >> 4) & 0x07)]);
 
 	if (scanMode && (trxTransmissionEnabled == false))
 	{
@@ -598,7 +702,7 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 		char low[8];
 		char high[8];
 
-		snprintf(buf, sizeof(buf), "%s %s", LANG5("TARAMA", "SCAN", "ESCANEO", "\xD1\xCA\xC0\xCD", "SCAN"), step);
+		snprintf(buf, sizeof(buf), "%s %s", LANG7("TARAMA", "SCAN", "ESCANEO", "\xD1\xCA\xC0\xCD", "SCAN", "SCAN", "BUSCA", "SKAN", "SCAN"), step);
 		if (uiDataGlobal.Scan.active)
 		{
 			uiChannelModeNsPrint(0, (NS_NAME_Y + 4), buf, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0xFFC857U, 0x8A5A00U);
@@ -617,7 +721,7 @@ static void drawNewVFOScreen(int txTimeSecs, bool blink)
 		return;
 	}
 
-	snprintf(buf, sizeof(buf), "%s %s", LANG5("ADIM", "STEP", "PASO", "\xD8\xC0\xC3", "RASTER"), step);
+	snprintf(buf, sizeof(buf), "%s %s", LANG7("ADIM", "STEP", "PASO", "\xD8\xC0\xC3", "RASTER", "PAS", "PASSO", "KROK", "PASSO"), step);
 	uiChannelModeNsPrint(0, (NS_NAME_Y + 4), buf, FONT_SIZE_1, TEXT_ALIGN_RIGHT, 0x9AA6BDU, 0x404858U);
 
 	if (trxTransmissionEnabled)
@@ -699,6 +803,21 @@ void uiVFOModeUpdateScreen(int txTimeSecs)
 	displayClearBuf();
 	uiUtilityRenderHeader(uiVFOModeDualWatchIsScanning(), uiVFOModeSweepScanning(true));
 
+	// The band scope on the colour screens: the whole screen is its own
+	if (uiUtilityNewScreen() && (screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_SWEEP) &&
+			(trxTransmissionEnabled == false) && (uiDataGlobal.displayQSOState == QSO_DISPLAY_DEFAULT_SCREEN) && (uiDataGlobal.FreqEnter.index == 0))
+	{
+		for (int i = 0; i < VFO_SWEEP_NUM_SAMPLES; i++)
+		{
+			sweepNsColumn(i);
+		}
+		sweepNsLower();
+		displayThemeResetToDefault();
+		displayRender();
+		uiDataGlobal.displayQSOState = QSO_DISPLAY_IDLE;
+		return;
+	}
+
 	switch(uiDataGlobal.displayQSOState)
 	{
 		case QSO_DISPLAY_DEFAULT_SCREEN:
@@ -714,6 +833,13 @@ void uiVFOModeUpdateScreen(int txTimeSecs)
 				uiDataGlobal.displayQSOStatePrev = QSO_DISPLAY_DEFAULT_SCREEN;
 				uiDataGlobal.isDisplayingQSOData = false;
 				uiDataGlobal.receivedPcId = 0x00;
+
+				if (uiAbScreenActive())
+				{
+					uiAbDraw(txTimeSecs);
+					displayRender();
+					break;
+				}
 
 				if (uiChannelModeNewScreenActive())
 				{
@@ -740,10 +866,18 @@ void uiVFOModeUpdateScreen(int txTimeSecs)
 							snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%s %u",
 									(((PCorTG >> 24) == PC_CALL_FLAG) ? currentLanguage->pc : currentLanguage->tg),
 									(PCorTG & 0xFFFFFF));
+							if (digModeEngineIsOn())
+							{
+								digModeTargetText(buffer, SCREEN_LINE_BUFFER_SIZE); // All Mode: the mode's own target
+							}
 						}
 						else
 						{
-							if (nonVolatileSettings.overrideTG != 0)
+							if (digModeEngineIsOn())
+							{
+								digModeTargetText(buffer, SCREEN_LINE_BUFFER_SIZE);
+							}
+							else if (nonVolatileSettings.overrideTG != 0)
 							{
 								uiUtilityBuildTgOrPCDisplayName(buffer, SCREEN_LINE_BUFFER_SIZE);
 								uiUtilityDisplayInformation(NULL, DISPLAY_INFO_CONTACT_OVERRIDE_FRAME, (trxTransmissionEnabled ? DISPLAY_Y_POS_CONTACT_TX_FRAME : -1));
@@ -927,6 +1061,13 @@ void uiVFOModeUpdateScreen(int txTimeSecs)
 			uiDataGlobal.isDisplayingQSOData = true; // kept: SK2 then takes the caller's talkgroup
 			uiDataGlobal.displayChannelSettings = false;
 
+			if (uiAbScreenActive())
+			{
+				uiAbDraw(0);
+				displayRender();
+				break;
+			}
+
 			// The colour screen stays up while a DMR call comes in; the caller is
 			// on its "Last:" line, as the Last Heard list has them.
 			if (uiChannelModeNewScreenActive())
@@ -947,6 +1088,29 @@ void uiVFOModeUpdateScreen(int txTimeSecs)
 	}
 
 	uiDataGlobal.displayQSOState = QSO_DISPLAY_IDLE;
+}
+
+void uiVFOModeKeepTg(bool keep)
+{
+	vfoTg = nonVolatileSettings.overrideTG;
+	vfoTgKept = keep;
+}
+
+bool uiVFOModeIsRangeScan(void)
+{
+	return (screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_SCAN);
+}
+
+void uiVFOModeSideSelected(void)
+{
+	selectedFreq = VFO_SELECTED_FREQUENCY_INPUT_RX;
+	previousVFONumber = nonVolatileSettings.currentVFONumber;
+	freqEnterReset();
+}
+
+void uiVFOModeStepText(char *buf, size_t len)
+{
+	vfoStepText(buf, len, VFO_FREQ_STEP_TABLE[((settingsVFOChannel[nonVolatileSettings.currentVFONumber].VFOflag5 >> 4) & 0x07)]);
 }
 
 bool uiVFOModeIsTXFocused(void)
@@ -1041,11 +1205,12 @@ static void updateFrequency(int frequency, bool announceImmediately)
 
 void uiVFOModeLoadChannelData(bool forceAPRSReset)
 {
+	uiAbBeforeLoad();
 	trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
 
 	if (currentChannelData->chMode == RADIO_MODE_ANALOG)
 	{
-		if (currentChannelData->aprsConfigIndex != 0)
+		if (codeplugAPRSChannelIsBeaconOnly(currentChannelData))
 		{
 			currentChannelData->rxTone = CODEPLUG_CSS_TONE_NONE;
 			currentChannelData->txTone = CODEPLUG_CSS_TONE_NONE;
@@ -1174,6 +1339,72 @@ static void toggleAnalogBandwidth(void)
 	trxSetModeAndBandwidth(RADIO_MODE_ANALOG, (bw25k != 0));
 }
 
+static void leaveForChannelScreen(void)
+{
+	if ((trxGetMode() == RADIO_MODE_DIGITAL) && (getAudioAmpStatus() & AUDIO_AMP_MODE_RF))
+	{
+		HRC6000ClearActiveDMRID();
+	}
+	menuVFOExitStatus |= MENU_STATUS_FORCE_FIRST;// Audible signal that the Channel screen has been selected
+	menuSystemSetCurrentMenu(UI_CHANNEL_MODE);
+	aprsBeaconingResetTimers();
+}
+
+// The other A/B side, or without the A/B screen the other VFO: what a short Red did before the key shortcuts
+static void vfoOtherSide(void)
+{
+#if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S) || defined(PLATFORM_DM1801A) || defined(PLATFORM_MD9600) || defined(PLATFORM_MDUV380) || defined(PLATFORM_MD380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
+	if (uiAbKeysActive())
+	{
+		uiAbToggle();
+		uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+		return;
+	}
+	// No A/B screen: the VFO screen starts again on the other one, in its own mode
+	settingsSet(nonVolatileSettings.currentVFONumber, (1 - nonVolatileSettings.currentVFONumber));
+	currentChannelData = &settingsVFOChannel[nonVolatileSettings.currentVFONumber];
+	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+	menuVFOExitStatus = ((nonVolatileSettings.currentVFONumber == 1) ? MENU_STATUS_FORCE_FIRST : MENU_STATUS_SUCCESS);
+	menuSystemPopAllAndDisplayRootMenu(); // Force to set all TX/RX settings.
+#endif
+}
+
+// A key shortcut (uiKeyShortcuts.c) on the VFO screen. False: the key is on "Standard", it does what it did before.
+static bool vfoShortcut(int action)
+{
+	switch (action)
+	{
+		case KEYS_ACT_AB_SWAP:
+			vfoOtherSide();
+			return true;
+
+		case KEYS_ACT_VFO_CHANNEL:
+			uiAbGoSelected();
+			leaveForChannelScreen();
+			return true;
+
+		case KEYS_ACT_SCAN:
+			if (uiDataGlobal.Scan.active || uiDataGlobal.Scan.toneActive)
+			{
+				uiVFOModeStopScanning();
+			}
+			else
+			{
+				scanInit();
+				setCurrentFreqToScanLimits();
+				uiDataGlobal.Scan.active = true;
+			}
+			return true;
+
+		case KEYS_ACT_QUICK_MENU:
+			menuSystemPushNewMenu(UI_VFO_QUICK_MENU);
+			return true;
+
+		default:
+			return keyShortcutsRun(action, false);
+	}
+}
+
 static void handleEvent(uiEvent_t *ev)
 {
 	// Sweep "stop & listen": while paused on a found signal, STAR skips that
@@ -1185,6 +1416,27 @@ static void handleEvent(uiEvent_t *ev)
 		uiDataGlobal.Scan.nuisanceDeleteIndex = (uiDataGlobal.Scan.nuisanceDeleteIndex + 1) % MAX_ZONE_SCAN_NUISANCE_CHANNELS;
 		sweepListenStop();
 		keyboardReset();
+		return;
+	}
+
+	// Green while listening: go to that frequency, as if it had been typed in, and
+	// leave the band scope
+	if (sweepListenActive && (ev->events & KEY_EVENT) && (ev->keys.key == KEY_GREEN) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0))
+	{
+		if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+		{
+			sweepListenJumpHere();
+		}
+		return;
+	}
+
+	// # in the band scope: normal or fast sweep
+	if (uiVFOModeSweepScanning(true) && (ev->events & KEY_EVENT) && (ev->keys.key == KEY_HASH) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0))
+	{
+		if (KEYCHECK_SHORTUP(ev->keys, KEY_HASH))
+		{
+			sweepToggleSpeed();
+		}
 		return;
 	}
 
@@ -1289,6 +1541,7 @@ static void handleEvent(uiEvent_t *ev)
 
 	if (ev->events & BUTTON_EVENT)
 	{
+		int keysSlot = keyShortcutsButtonSlot(ev); // first: it follows every button change
 
 #if ! defined(PLATFORM_RD5R)
 		// Stop the scan if any button is pressed.
@@ -1304,15 +1557,29 @@ static void handleEvent(uiEvent_t *ev)
 			return;
 		}
 
-		if (repeatVoicePromptOnSK1(ev))
+		// A short SK1 given a shortcut is no longer the voice prompt's repeat
+		if (((keysSlot != KEYS_SLOT_SK1_SHORT) || (digModesKeyAction(KEYS_SLOT_SK1_SHORT) == KEYS_ACT_STANDARD)) && repeatVoicePromptOnSK1(ev))
 		{
 			return;
 		}
 
 		uint32_t tg = (LinkHead->talkGroupOrPcId & 0xFFFFFF);
 
+		// All Mode: the same in P25 and NXDN, into the mode's own talk group
+		// Not of the other A/B side's call: there SK2 goes over to it
+		if (uiDataGlobal.isDisplayingQSOData && uiAbIsOnSelected() && BUTTONCHECK_SHORTUP(ev, BUTTON_SK2) && digModeCallIsOther(LinkHead->talkGroupOrPcId))
+		{
+			lastHeardClearLastID();
+			(void) digModeSetTarget(LinkHead->talkGroupOrPcId, false);
+			uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+			uiVFOModeUpdateScreen(0);
+			uiDataGlobal.displayQSOState = QSO_DISPLAY_CALLER_DATA_UPDATE;
+			soundSetMelody(MELODY_ACK_BEEP);
+			return;
+		}
+
 		// If Blue button is pressed during reception it sets the Tx TG to the incoming TG
-		if (uiDataGlobal.isDisplayingQSOData && BUTTONCHECK_SHORTUP(ev, BUTTON_SK2) && (trxGetMode() == RADIO_MODE_DIGITAL) &&
+		if ((p25ModeIsOn() == false) && uiDataGlobal.isDisplayingQSOData && uiAbIsOnSelected() && BUTTONCHECK_SHORTUP(ev, BUTTON_SK2) && (trxGetMode() == RADIO_MODE_DIGITAL) &&
 				((trxTalkGroupOrPcId != tg) ||
 						((dmrMonitorCapturedTS != -1) && (dmrMonitorCapturedTS != trxGetDMRTimeSlot())) ||
 						(trxGetDMRColourCode() != currentChannelData->txColor)))
@@ -1414,6 +1681,10 @@ static void handleEvent(uiEvent_t *ev)
 			}
 
 			uiVFOModeUpdateScreen(0);
+			if (keysSlot >= 0)
+			{
+				(void) vfoShortcut(digModesKeyAction(keysSlot)); // a short SK1: its shortcut, once the details are gone
+			}
 			return;
 		}
 
@@ -1438,6 +1709,12 @@ static void handleEvent(uiEvent_t *ev)
 			return;
 		}
 #endif
+
+		// SK1 (short or long) or SK2 on its own: the key shortcuts
+		if ((keysSlot >= 0) && vfoShortcut(digModesKeyAction(keysSlot)))
+		{
+			return;
+		}
 	}
 
 	if (ev->events & KEY_EVENT)
@@ -1529,7 +1806,14 @@ static void handleEvent(uiEvent_t *ev)
 				{
 					if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
 					{
-						if (trxGetMode() == RADIO_MODE_ANALOG)
+						if (digModeIsAll(currentChannelData)) // the last one; it can be on FM right now
+						{
+							menuChannelDetailsVfoSetAll(false);
+							currentChannelData->chMode = RADIO_MODE_ANALOG;
+							trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+							trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
+						}
+						else if (trxGetMode() == RADIO_MODE_ANALOG)
 						{
 							currentChannelData->chMode = RADIO_MODE_DIGITAL;
 							checkAndFixIndexInRxGroup();
@@ -1540,36 +1824,67 @@ static void handleEvent(uiEvent_t *ev)
 						}
 						else
 						{
-							currentChannelData->chMode = RADIO_MODE_ANALOG;
-							trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+							// All Mode: FM -> DMR -> P25 -> C4FM -> NXDN -> M17 -> D-STAR -> ALL -> FM. P25, C4FM, NXDN and M17 keep
+							// this screen (p25RxTest.c): DMR's set-up with their receiver in the DMR engine's place
+							bool nextOn = false;
+
+							if (p25ModeIsOn() == false)
+							{
+								nextOn = p25ModeStart();
+							}
+							else if ((c4fmModeIsOn() == false) && (nxdnModeIsOn() == false) && (m17ModeIsOn() == false) && (dstarModeIsOn() == false))
+							{
+								p25ModeStop();
+								nextOn = c4fmModeStart();
+							}
+							else if (c4fmModeIsOn())
+							{
+								p25ModeStop();
+								nextOn = nxdnModeStart();
+							}
+							else if (nxdnModeIsOn())
+							{
+								p25ModeStop();
+								nextOn = m17ModeStart();
+							}
+							else if (m17ModeIsOn())
+							{
+								p25ModeStop();
+								menuChannelDetailsVfoSetAll(true); // no D-STAR in this source: ALL is next
+								nextOn = true;
+							}
+							else
+							{
+								menuChannelDetailsVfoSetAll(true); // allMode.c starts it
+								nextOn = true;
+							}
+
+							if (nextOn)
+							{
+								lastHeardClearLastID();
+							}
+							else
+							{
+								p25ModeStop();
+								currentChannelData->chMode = RADIO_MODE_ANALOG;
+								trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+							}
 						}
 
+						menuChannelDetailsRememberMode();
 						announceItem(PROMPT_SEQUENCE_MODE, PROMPT_THRESHOLD_1);
 						uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 					}
 					else
 					{
-						if (trxGetMode() == RADIO_MODE_DIGITAL)
+						if (digModeEngineIsOn())
 						{
-							// Toggle TimeSlot
-							trxSetDMRTimeSlot(1 - trxGetDMRTimeSlot(), true);
-							tsSetManualOverride(((Channel_t)nonVolatileSettings.currentVFONumber), (trxGetDMRTimeSlot() + 1));
-
-							if ((nonVolatileSettings.overrideTG == 0) && (currentContactData.reserve1 & CODEPLUG_CONTACT_FLAG_NO_TS_OVERRIDE) == 0x00)
-							{
-								tsSetContactHasBeenOverriden(((Channel_t)nonVolatileSettings.currentVFONumber), true);
-							}
-
-							disableAudioAmp(AUDIO_AMP_MODE_RF);
-							lastHeardClearLastID();
-							uiDataGlobal.displayQSOState = uiDataGlobal.displayQSOStatePrev;
-							uiVFOModeUpdateScreen(0);
-
-							if (trxGetDMRTimeSlot() == 0)
-							{
-								menuVFOExitStatus |= MENU_STATUS_FORCE_FIRST;
-							}
-							announceItem(PROMPT_SEQUENCE_TS,PROMPT_THRESHOLD_3);
+							// P25 ... D-STAR and ALL: no timeslots (uiChannelMode.c)
+						}
+						else if (trxGetMode() == RADIO_MODE_DIGITAL)
+						{
+							// STAR on DMR writes a text message, as it does the Morse text on analog. The timeslot: hold it
+							menuSystemPushNewMenu(UI_DMR_SMS_WRITE);
 						}
 						else
 						{
@@ -1590,9 +1905,35 @@ static void handleEvent(uiEvent_t *ev)
 					}
 				}
 			}
-			else if ((uiVFOModeSweepScanning(true) == false) && KEYCHECK_LONGDOWN(ev->keys, KEY_STAR))
+			else if ((uiVFOModeSweepScanning(true) == false) && KEYCHECK_LONGDOWN(ev->keys, KEY_STAR) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_STAR) == false))
 			{
-				if (trxGetMode() == RADIO_MODE_DIGITAL)
+				if (digModeEngineIsOn())
+				{
+					// P25 ... D-STAR and ALL: no timeslots
+				}
+				else if ((trxGetMode() == RADIO_MODE_DIGITAL) && (tsIsManualOverridden(((Channel_t)nonVolatileSettings.currentVFONumber)) == false))
+				{
+					// The other timeslot. Held once more: the one of the channel and its talk group again
+					trxSetDMRTimeSlot(1 - trxGetDMRTimeSlot(), true);
+					tsSetManualOverride(((Channel_t)nonVolatileSettings.currentVFONumber), (trxGetDMRTimeSlot() + 1));
+
+					if ((nonVolatileSettings.overrideTG == 0) && (currentContactData.reserve1 & CODEPLUG_CONTACT_FLAG_NO_TS_OVERRIDE) == 0x00)
+					{
+						tsSetContactHasBeenOverriden(((Channel_t)nonVolatileSettings.currentVFONumber), true);
+					}
+
+					disableAudioAmp(AUDIO_AMP_MODE_RF);
+					lastHeardClearLastID();
+					uiDataGlobal.displayQSOState = uiDataGlobal.displayQSOStatePrev;
+					uiVFOModeUpdateScreen(0);
+
+					if (trxGetDMRTimeSlot() == 0)
+					{
+						menuVFOExitStatus |= MENU_STATUS_FORCE_FIRST;
+					}
+					announceItem(PROMPT_SEQUENCE_TS,PROMPT_THRESHOLD_3);
+				}
+				else if (trxGetMode() == RADIO_MODE_DIGITAL)
 				{
 					tsSetManualOverride(((Channel_t)nonVolatileSettings.currentVFONumber), TS_NO_OVERRIDE);
 					tsSetContactHasBeenOverriden(((Channel_t)nonVolatileSettings.currentVFONumber), false);
@@ -1634,7 +1975,7 @@ static void handleEvent(uiEvent_t *ev)
 			{
 				vfoSweepRssiNoiseFloor = VFO_SWEEP_RSSI_NOISE_FLOOR_DEFAULT;
 				vfoSweepGain = VFO_SWEEP_GAIN_DEFAULT;
-				settingsSet(nonVolatileSettings.vfoSweepSettings, ((uiDataGlobal.Scan.sweepStepSizeIndex << 12) | (vfoSweepRssiNoiseFloor << 7) | vfoSweepGain));
+				settingsSet(nonVolatileSettings.vfoSweepSettings, ((nonVolatileSettings.vfoSweepSettings & VFO_SWEEP_FAST_BIT) | (uiDataGlobal.Scan.sweepStepSizeIndex << 12) | (vfoSweepRssiNoiseFloor << 7) | vfoSweepGain));
 				vfoSweepUpdateSamples(0, true, 0);
 			}
 			else if (
@@ -1776,6 +2117,8 @@ static void handleEvent(uiEvent_t *ev)
 									dwellTime = ((currentRadioDevice->trxDMRModeRx == DMR_MODE_DMO) ? SCAN_DMR_SIMPLEX_FAST_MIN_DWELL_TIME : SCAN_DMR_DUPLEX_FAST_MIN_DWELL_TIME);
 								}
 
+								if (!p25ModeIsOn() && ((nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN) == 0))
+									dwellTime = SAFE_MAX(dwellTime, (TIMESLOT_DURATION * 4));
 								uiDataGlobal.Scan.dwellTime = ((uiDataGlobal.Scan.stepTimeMilliseconds < dwellTime) ? dwellTime : uiDataGlobal.Scan.stepTimeMilliseconds);
 							}
 							else
@@ -1816,6 +2159,19 @@ static void handleEvent(uiEvent_t *ev)
 					return;
 				}
 				else
+				{
+					keyboardReset();
+					if ((BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0) && vfoShortcut(digModesKeyAction(KEYS_SLOT_RED_LONG)))
+					{
+						return;
+					}
+					// Standard - TA8BMO: a long Red is always the channel screen, a short one A/B
+					// (or VFO A <-> B): it used to swap over when the A/B screen was
+					// not up (a scan, dual watch, a digital mode)
+					uiAbGoSelected();
+					leaveForChannelScreen();
+					return;
+				}
 #endif
 				{
 					settingsSet(nonVolatileSettings.currentVFONumber, (1 - nonVolatileSettings.currentVFONumber));// Switch to other VFO
@@ -1847,7 +2203,7 @@ static void handleEvent(uiEvent_t *ev)
 					uiChannelModeOrVFOModeThemeDaytimeChange(true, false);
 					return;
 				}
-				if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) && (uiDataGlobal.tgBeforePcMode != 0))
+				if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) && (uiDataGlobal.tgBeforePcMode != 0) && (p25ModeIsOn() == false))
 				{
 					settingsSet(nonVolatileSettings.overrideTG, uiDataGlobal.tgBeforePcMode);
 					updateTrxID();
@@ -1857,15 +2213,17 @@ static void handleEvent(uiEvent_t *ev)
 					return;// The event has been handled
 				}
 
-#if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S) || defined(PLATFORM_DM1801A) || defined(PLATFORM_MD9600) || defined(PLATFORM_MDUV380) || defined(PLATFORM_MD380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
-				if ((trxGetMode() == RADIO_MODE_DIGITAL) && (getAudioAmpStatus() & AUDIO_AMP_MODE_RF))
+				if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0)
 				{
-					HRC6000ClearActiveDMRID();
+					if (vfoShortcut(digModesKeyAction(KEYS_SLOT_RED_SHORT)) == false)
+					{
+						vfoOtherSide(); // Standard: the other A/B side, or the other VFO
+					}
 				}
-				menuVFOExitStatus |= MENU_STATUS_FORCE_FIRST;// Audible signal that the Channel screen has been selected
-				menuSystemSetCurrentMenu(UI_CHANNEL_MODE);
-				aprsBeaconingResetTimers();
-#endif
+				else if (uiAbKeysActive())
+				{
+					uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // as before: SK2 held, the A/B screen stays as it is
+				}
 				return;
 			}
 #if defined(PLATFORM_DM1801) || defined(PLATFORM_RD5R)
@@ -1954,7 +2312,15 @@ static void handleEvent(uiEvent_t *ev)
 						if (uiDataGlobal.Scan.active == false)
 						{
 #endif
-							if (trxGetMode() == RADIO_MODE_DIGITAL)
+							if (p25ModeIsOn())
+							{
+								// All Mode: M17's next destination, or a hint: DMR's talk group is not changed here
+								digModeStepTarget(true);
+								uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+								uiVFOModeUpdateScreen(0);
+								announceItem(PROMPT_SEQUENCE_CONTACT_TG_OR_PC,PROMPT_THRESHOLD_3);
+							}
+							else if (trxGetMode() == RADIO_MODE_DIGITAL)
 							{
 								if (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup != 0)
 								{
@@ -2058,7 +2424,15 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					else
 					{
-						if (trxGetMode() == RADIO_MODE_DIGITAL)
+						if (p25ModeIsOn())
+						{
+							// All Mode: M17's next destination, or a hint: DMR's talk group is not changed here
+							digModeStepTarget(false);
+							uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+							uiVFOModeUpdateScreen(0);
+							announceItem(PROMPT_SEQUENCE_CONTACT_TG_OR_PC,PROMPT_THRESHOLD_3);
+						}
+						else if (trxGetMode() == RADIO_MODE_DIGITAL)
 						{
 							if (currentRxGroupData.NOT_IN_CODEPLUG_numTGsInGroup != 0)
 							{
@@ -2203,14 +2577,11 @@ static void handleEvent(uiEvent_t *ev)
 				{
 					if (keyval == 1)
 					{
-						aprsBeaconingToggles();
+						aprsKeyToggle();
 					}
 					else if (keyval == 2)
 					{
-						if (aprsBeaconingGetMode() == APRS_BEACONING_MODE_MANUAL)
-						{
-							aprsBeaconingSendBeacon(false);
-						}
+						aprsKeySend();
 					}
 
 					return;
@@ -2274,7 +2645,7 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					else if (uiDataGlobal.FreqEnter.index == FREQ_ENTER_DIGITS_MAX)
 					{
-						int fStep = VFO_FREQ_STEP_TABLE[(currentChannelData->VFOflag5 >> 4)];
+						int fStep = VFO_FREQ_STEP_TABLE[((currentChannelData->VFOflag5 >> 4) & 0x07)];
 						int fLower = freqEnterRead(0, 6, false) * 100;
 						int fUpper = freqEnterRead(6, 12, false) * 100;
 
@@ -2344,7 +2715,7 @@ static void handleUpKey(uiEvent_t *ev)
 			}
 			else
 			{
-				stepFrequency(VFO_FREQ_STEP_TABLE[(currentChannelData->VFOflag5 >> 4)] * uiDataGlobal.Scan.direction);
+				stepFrequency(VFO_FREQ_STEP_TABLE[((currentChannelData->VFOflag5 >> 4) & 0x07)] * uiDataGlobal.Scan.direction);
 				uiDataGlobal.Scan.timer.timeout = 500;
 				uiDataGlobal.Scan.state = SCAN_STATE_SCANNING;
 				uiVFOModeUpdateScreen(0);
@@ -2352,7 +2723,7 @@ static void handleUpKey(uiEvent_t *ev)
 		}
 		else
 		{
-			stepFrequency(VFO_FREQ_STEP_TABLE[(currentChannelData->VFOflag5 >> 4)]);
+			stepFrequency(VFO_FREQ_STEP_TABLE[((currentChannelData->VFOflag5 >> 4) & 0x07)]);
 			uiVFOModeUpdateScreen(0);
 		}
 
@@ -2381,7 +2752,7 @@ static void handleDownKey(uiEvent_t *ev)
 		}
 		else
 		{
-			stepFrequency(VFO_FREQ_STEP_TABLE[(currentChannelData->VFOflag5 >> 4)] * -1);
+			stepFrequency(VFO_FREQ_STEP_TABLE[((currentChannelData->VFOflag5 >> 4) & 0x07)] * -1);
 		}
 
 		uiVFOModeUpdateScreen(0);
@@ -2396,6 +2767,12 @@ static void handleDownKey(uiEvent_t *ev)
 
 static void vfoSweepDrawSample(int offset)
 {
+	if (uiUtilityNewScreen())
+	{
+		sweepNsColumn(offset);
+		return;
+	}
+
 	int16_t graphHeight = MAX(vfoSweepSamples[offset] - vfoSweepRssiNoiseFloor, 0);
 	graphHeight = (graphHeight * VFO_SWEEP_GRAPH_HEIGHT_Y) / vfoSweepGain;
 	graphHeight = MIN(VFO_SWEEP_GRAPH_HEIGHT_Y, graphHeight);
@@ -2427,7 +2804,7 @@ static void vfoSweepDrawSample(int offset)
 
 static void vfoSweepUpdateSamples(int offset, bool forceRedraw, int bandwidthRescale)
 {
-	const int SHIFT_DISTANCE[7] = {6,6,6,6,8,8,8};
+	const int SHIFT_DISTANCE[8] = {6,6,6,6,8,8,8,8};
 	offset *= SHIFT_DISTANCE[uiDataGlobal.Scan.sweepStepSizeIndex];// real offset in samples;
 
 	if (offset != 0)
@@ -2483,6 +2860,12 @@ static void vfoSweepUpdateSamples(int offset, bool forceRedraw, int bandwidthRes
 		memcpy(vfoSweepSamples, tmp, VFO_SWEEP_NUM_SAMPLES * sizeof(uint8_t));
 	}
 
+	if ((offset != 0) || (bandwidthRescale != 0))
+	{
+		memset(vfoSweepPeaks, 0x00, sizeof(vfoSweepPeaks)); // the peaks were for other frequencies
+		memset(vfoSweepBestSub, (SWEEP_WIDE_SUBS / 2), sizeof(vfoSweepBestSub));
+	}
+
 	if (forceRedraw || (offset != 0))
 	{
 		for(int i = 0; i < VFO_SWEEP_NUM_SAMPLES; i++)
@@ -2490,14 +2873,24 @@ static void vfoSweepUpdateSamples(int offset, bool forceRedraw, int bandwidthRes
 			vfoSweepDrawSample(i);
 		}
 
-		displayRenderRows(1, ((8 + VFO_SWEEP_GRAPH_HEIGHT_Y) / 8) + 1);
+		if (uiUtilityNewScreen())
+		{
+			sweepNsLower();
+			displayThemeResetToDefault();
+			displayRenderRows(1, (DISPLAY_SIZE_Y / 8));
+		}
+		else
+		{
+			displayRenderRows(1, ((8 + VFO_SWEEP_GRAPH_HEIGHT_Y) / 8) + 1);
+		}
 	}
 
 	if (uiDataGlobal.Scan.state == SCAN_STATE_SCANNING)
 	{
-		uiDataGlobal.Scan.scanSweepCurrentFreq = currentChannelData->rxFreq + (VFO_SWEEP_SCAN_RANGE_SAMPLE_STEP_TABLE[uiDataGlobal.Scan.sweepStepSizeIndex] * (uiDataGlobal.Scan.sweepSampleIndex - (VFO_SWEEP_NUM_SAMPLES / 2))) / VFO_SWEEP_PIXELS_PER_STEP;
-		trxSetFrequency(uiDataGlobal.Scan.scanSweepCurrentFreq, currentChannelData->txFreq, (((currentChannelData->chMode == RADIO_MODE_DIGITAL) && codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_FORCE_DMO)) ? DMR_MODE_DMO : DMR_MODE_AUTO));
-		ticksTimerStart(&uiDataGlobal.Scan.timer, VFO_SWEEP_STEP_TIME);
+		sweepSub = 0;
+		sweepSubMax = 0;
+		sweepTune();
+		ticksTimerStart(&uiDataGlobal.Scan.timer, vfoSweepStepTime());
 	}
 }
 
@@ -2522,10 +2915,20 @@ static void setSweepIncDecSetting(sweepSetting_t type, bool increment)
 					bandwidthRescaleDirection = -1;
 				}
 
+				if ((oldStepIndex != uiDataGlobal.Scan.sweepStepSizeIndex) && ((oldStepIndex == SWEEP_WIDE_INDEX) || sweepIsWide()))
+				{
+					// Five times, not twice: what was measured does not fit the new columns, so it starts afresh
+					bandwidthRescaleDirection = 0;
+					memset(vfoSweepSamples, 0x00, sizeof(vfoSweepSamples));
+					memset(vfoSweepPeaks, 0x00, sizeof(vfoSweepPeaks));
+					memset(vfoSweepBestSub, (SWEEP_WIDE_SUBS / 2), sizeof(vfoSweepBestSub));
+					uiDataGlobal.Scan.sweepSampleIndex = 0;
+				}
+
 				if (oldStepIndex != uiDataGlobal.Scan.sweepStepSizeIndex)
 				{
 					apply = true;
-					setting = (uiDataGlobal.Scan.sweepStepSizeIndex << 12) | (nonVolatileSettings.vfoSweepSettings & 0xFFF);
+					setting = (uiDataGlobal.Scan.sweepStepSizeIndex << 12) | (nonVolatileSettings.vfoSweepSettings & (0x0FFF | VFO_SWEEP_FAST_BIT));
 				}
 			}
 			break;
@@ -2736,8 +3139,22 @@ static bool validateNewChannel(void)
 			memset(&tempChannel.name, 0xFF, sizeof(tempChannel.name));
 			memcpy(&tempChannel.name, nameBuf, strlen(nameBuf));
 
+			digModeVfoToChannel(&tempChannel);
+
 			// change the TS on the new channel to whatever the radio is currently set to.
 			codeplugChannelSetFlag(&tempChannel, CHANNEL_FLAG_TIMESLOT_TWO, ((currentTS != 0) ? 1 : 0));
+
+			// The TG in use goes with it: it was the VFO's contact's, or TG 9
+			if ((tempChannel.chMode == RADIO_MODE_DIGITAL) && (codeplugChannelDigitalMode(&tempChannel) == 0) &&
+					((trxTalkGroupOrPcId >> 24) != PC_CALL_FLAG) && ((trxTalkGroupOrPcId & 0xFFFFFFU) != 0U) && (uiChannelModeTgIsCommand(trxTalkGroupOrPcId & 0xFFFFFFU) == false))
+			{
+				int contact = uiChannelModeContactForTalkgroup((trxTalkGroupOrPcId & 0xFFFFFFU), tempChannel.contact);
+
+				if (contact > 0)
+				{
+					tempChannel.contact = contact;
+				}
+			}
 
 			if (codeplugChannelSaveDataForIndex(newChannelIndex, &tempChannel))
 			{
@@ -2784,6 +3201,7 @@ static bool validateNewChannel(void)
 			channelScreenChannelData.rxFreq = 0; // NOT SURE IF THIS IS NECESSARY... Flag to the Channel screen that the channel data is now invalid and needs to be reloaded
 			uiDataGlobal.VoicePrompts.inhibitInitial = true;
 			tsSetManualOverride(((Channel_t) CHANNEL_CHANNEL), (currentTS + 1)); //copy current TS
+			uiChannelModeSetTsOwner(newChannelIndex); // it belongs to the channel just saved
 
 			// Just override TG/PC blindly, if not already set
 			if (nonVolatileSettings.overrideTG == 0)
@@ -2806,7 +3224,7 @@ static bool validateNewChannel(void)
 static void updateQuickMenuScreen(bool isFirstRun)
 {
 	int mNum = 0;
-	char buf[SCREEN_LINE_BUFFER_SIZE];
+	char buf[SCREEN_LINE_BUFFER_SIZE * 2]; // label and value
 	const char *leftSide;// initialise to please the compiler
 	const char *rightSideConst;// initialise to please the compiler
 	char rightSideVar[SCREEN_LINE_BUFFER_SIZE];
@@ -2876,6 +3294,11 @@ static void updateQuickMenuScreen(bool isFirstRun)
 						snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s", DMR_DESTINATION_FILTER_LEVELS[uiDataGlobal.QuickMenu.tmpDmrDestinationFilterLevel - 1]);
 					}
 					break;
+				case VFO_SCREEN_QUICK_MENU_DIGITAL_MONITOR:
+					leftSide = LANG7("DMR Monitor", "DMR Monitor", "Monitor DMR", "DMR Monitor", "DMR Monitor", "Moniteur DMR", "Monitor DMR", "Monitor DMR", "Monitor DMR");
+					rightSideConst = ((uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel == DMR_CCTS_FILTER_NONE) &&
+						(uiDataGlobal.QuickMenu.tmpDmrDestinationFilterLevel == DMR_DESTINATION_FILTER_NONE)) ? currentLanguage->on : currentLanguage->off;
+					break;
 				case VFO_SCREEN_QUICK_MENU_DMR_CC_SCAN:
 					leftSide = currentLanguage->dmr_cc_scan;
 					rightSideConst = (uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel & DMR_CC_FILTER_PATTERN) ? currentLanguage->off : currentLanguage->on;
@@ -2930,6 +3353,9 @@ static void updateQuickMenuScreen(bool isFirstRun)
 					leftSide = currentLanguage->vfo_freq_bind_mode;
 					rightSideConst = (!uiDataGlobal.QuickMenu.tmpTxRxLockMode) ? currentLanguage->on : currentLanguage->off;
 					break;
+				case VFO_SCREEN_QUICK_MENU_CLOSE_CALL:
+					strcpy(rightSideVar, LANG7("Yak\223n sinyal bul", "Near signal find", "Se\361al cercana", "\xCF\xEE\xE8\xF1\xEA \xF1\xE8\xE3\xED\xE0\xEB\xE0", "Nahsignal suchen", "Signal proche", "Buscar sinal", "Bliski sygna\210", "Segnale vicino"));
+					break;
 				default:
 					strcpy(buf, "");
 					break;
@@ -2937,7 +3363,7 @@ static void updateQuickMenuScreen(bool isFirstRun)
 
 			if (leftSide != NULL)
 			{
-				snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : rightSideConst));
+				snprintf(buf, sizeof(buf), "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : rightSideConst));
 			}
 			else
 			{
@@ -2959,7 +3385,10 @@ static void updateQuickMenuScreen(bool isFirstRun)
 				{
 					if ((leftSide != NULL) || menuDataGlobal.newOptionSelected)
 					{
-						voicePromptsAppendLanguageString(leftSide);
+						if (mNum == VFO_SCREEN_QUICK_MENU_DIGITAL_MONITOR)
+							voicePromptsAppendString(leftSide);
+						else
+							voicePromptsAppendLanguageString(leftSide);
 					}
 
 					if ((rightSideVar[0] != 0) && (rightSideConst == NULL))
@@ -2993,6 +3422,7 @@ static void updateQuickMenuScreen(bool isFirstRun)
 				{
 					case VFO_SCREEN_QUICK_MENU_FILTER_FM:
 					case VFO_SCREEN_QUICK_MENU_FILTER_DMR:
+					case VFO_SCREEN_QUICK_MENU_DIGITAL_MONITOR:
 					case VFO_SCREEN_QUICK_MENU_DMR_CC_SCAN:
 					case VFO_SCREEN_QUICK_MENU_FILTER_DMR_TS:
 					case VFO_SCREEN_QUICK_MENU_TONE_SCAN:
@@ -3182,7 +3612,26 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 					}
 					break;
 
+				case VFO_SCREEN_QUICK_MENU_CLOSE_CALL:
+					// The near signal finder takes the receiver over: no scan underneath it.
+					if (uiDataGlobal.Scan.active || uiDataGlobal.Scan.toneActive)
+					{
+						uiVFOModeStopScanning();
+					}
+					menuDataGlobal.menuOptionsTimeout = 0;
+					menuSystemPopPreviousMenu();
+					menuSystemPushNewMenu(UI_CLOSE_CALL);
+					return;
+
 				case VFO_SCREEN_QUICK_MENU_DUAL_SCAN:
+					// P25 ... D-STAR keep the receiver to themselves, as on the A/B screen: nothing can take turns with them
+					if ((digModeVfoMode(&settingsVFOChannel[CHANNEL_VFO_A]) != 0) || (digModeVfoMode(&settingsVFOChannel[CHANNEL_VFO_B]) != 0))
+					{
+						uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000,
+								LANG7("Bu modda olmaz", "Not in this mode", "No en este modo", "\xCD\xE5 \xE2 \xFD\xF2\xEE\xEC \xF0\xE5\xE6\xE8\xEC\xE5", "Nicht in dem Modus", "Pas dans ce mode", "N\xE3o neste modo", "Nie w tym trybie", "Non in questo modo"), true);
+						menuQuickVFOExitStatus |= MENU_STATUS_ERROR;
+						return;
+					}
 					uiDataGlobal.Scan.active = true;
 					uiDataGlobal.Scan.stepTimeMilliseconds = settingsGetScanStepTimeMilliseconds();
 					uiDataGlobal.Scan.dwellTime = 135;// for Dual Watch, use a larger step time than normally scanning, and which does not synchronise with the DMR 30ms timeslots
@@ -3224,6 +3673,8 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 						settingsSet(nonVolatileSettings.dmrCcTsFilter, uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel);
 						if (trxGetMode() == RADIO_MODE_DIGITAL)
 						{
+							if (nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN)
+								trxSetDMRColourCode(currentChannelData->txColor);
 							HRC6000InitDigitalDmrRx();
 							HRC6000ResyncTimeSlot();
 							disableAudioAmp(AUDIO_AMP_MODE_RF);
@@ -3321,6 +3772,10 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 						uiDataGlobal.QuickMenu.tmpDmrDestinationFilterLevel++;
 					}
 					break;
+				case VFO_SCREEN_QUICK_MENU_DIGITAL_MONITOR:
+					uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel = DMR_CCTS_FILTER_NONE;
+					uiDataGlobal.QuickMenu.tmpDmrDestinationFilterLevel = DMR_DESTINATION_FILTER_NONE;
+					break;
 				case VFO_SCREEN_QUICK_MENU_DMR_CC_SCAN:
 					if (uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel & DMR_CC_FILTER_PATTERN)
 					{
@@ -3396,6 +3851,9 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 						uiDataGlobal.QuickMenu.tmpDmrDestinationFilterLevel--;
 					}
 					break;
+				case VFO_SCREEN_QUICK_MENU_DIGITAL_MONITOR:
+					uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel = DMR_CCTS_FILTER_CC_TS;
+					break;
 				case VFO_SCREEN_QUICK_MENU_DMR_CC_SCAN:
 					if (!(uiDataGlobal.QuickMenu.tmpDmrCcTsFilterLevel & DMR_CC_FILTER_PATTERN))
 					{
@@ -3454,6 +3912,27 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 		updateQuickMenuScreen(false);
 	}
 }
+
+#if defined(LINK_EDITION)
+// A frequency typed on the USB link's page: always the receive frequency,
+// keeping the offset, as if it had been typed here.
+bool uiVFOModeLinkSetFrequency(int frequency)
+{
+	vfoSelectedFrequencyInput_t saved = selectedFreq;
+
+	if (uiVFOModeIsScanning())
+	{
+		uiVFOModeStopScanning();
+	}
+
+	selectedFreq = VFO_SELECTED_FREQUENCY_INPUT_RX;
+	updateFrequency(frequency, false);
+	selectedFreq = saved;
+	uiVFOModeUpdateScreen(0);
+
+	return (currentChannelData->rxFreq == (uint32_t) frequency);
+}
+#endif
 
 bool uiVFOModeIsScanning(void)
 {
@@ -3624,6 +4103,9 @@ static void sweepScanInit(void)
 	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 
 	memset(vfoSweepSamples, 0x00, VFO_SWEEP_NUM_SAMPLES * sizeof(uint8_t));
+	memset(vfoSweepPeaks, 0x00, sizeof(vfoSweepPeaks));
+	memset(vfoSweepBestSub, (SWEEP_WIDE_SUBS / 2), sizeof(vfoSweepBestSub));
+	sweepListenX = -1;
 
 	menuSystemPopAllAndDisplaySpecificRootMenu(UI_VFO_MODE, true);
 
@@ -3641,7 +4123,7 @@ static void sweepScanInit(void)
 // pressed STAR on it, so the sweep should not stop there again (e.g. a repeater output).
 static bool sweepFreqIsNuisance(uint32_t freq)
 {
-	int tol = (VFO_SWEEP_SCAN_RANGE_SAMPLE_STEP_TABLE[uiDataGlobal.Scan.sweepStepSizeIndex] / VFO_SWEEP_PIXELS_PER_STEP) + 1;
+	int tol = (sweepIsWide() ? SWEEP_WIDE_SUB_HZ10 : (VFO_SWEEP_SCAN_RANGE_SAMPLE_STEP_TABLE[uiDataGlobal.Scan.sweepStepSizeIndex] / VFO_SWEEP_PIXELS_PER_STEP)) + 1;
 
 	for (int i = 0; i < MAX_ZONE_SCAN_NUISANCE_CHANNELS; i++)
 	{
@@ -3669,6 +4151,14 @@ static void sweepListenDrawInfo(void)
 	char buf[SCREEN_LINE_BUFFER_SIZE];
 	uint32_t f = uiDataGlobal.Scan.scanSweepCurrentFreq;
 
+	if (uiUtilityNewScreen())
+	{
+		sweepNsLower();
+		displayThemeResetToDefault();
+		displayRenderRows((SWEEP_NS_LOW_Y / 8), (DISPLAY_SIZE_Y / 8));
+		return;
+	}
+
 	displayThemeResetToDefault();
 	displayFillRect(0, VFO_SWEEP_GRAPH_START_Y, DISPLAY_SIZE_X, 34, true); // clear a panel over the graph
 
@@ -3681,11 +4171,11 @@ static void sweepListenDrawInfo(void)
 	}
 	else if (sweepListenToneDone)
 	{
-		snprintf(buf, SCREEN_LINE_BUFFER_SIZE, LANG5("Ton yok", "No tone", "Sin tono", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Ton"));
+		snprintf(buf, SCREEN_LINE_BUFFER_SIZE, LANG7("Ton yok", "No tone", "Sin tono", "\xCD\xE5\xF2 \xF2\xEE\xED\xE0", "Kein Ton", "Sans ton", "Sem tom", "Brak tonu", "No tono"));
 	}
 	else
 	{
-		snprintf(buf, SCREEN_LINE_BUFFER_SIZE, LANG5("Ton araniyor", "Finding tone", "Buscando tono", "\xCF\xEE\xE8\xF1\xEA \xF2\xEE\xED\xE0", "Tonsuche"));
+		snprintf(buf, SCREEN_LINE_BUFFER_SIZE, LANG7("Ton aran\223yor", "Finding tone", "Buscando tono", "\xCF\xEE\xE8\xF1\xEA \xF2\xEE\xED\xE0", "Tonsuche", "Recherche ton", "Buscando tom", "Szukam tonu", "Cerco il tono"));
 	}
 	displayPrintCentered((VFO_SWEEP_GRAPH_START_Y + 19), buf, FONT_SIZE_3);
 
@@ -3695,6 +4185,8 @@ static void sweepListenDrawInfo(void)
 // Pause the sweep on the given frequency and start listening to it.
 static void sweepListenStart(uint32_t freq)
 {
+	sweepListenX = uiDataGlobal.Scan.sweepSampleIndex; // the column just measured
+	sweepListenStartTime = ticksGetMillis();
 	uiVFOSweepScanModePause(true, false); // stop sweeping, restore normal FM bandwidth
 	trxSetFrequency(freq, currentChannelData->txFreq, DMR_MODE_AUTO); // tune to the found signal
 	trxSetRxCSS(RADIO_DEVICE_PRIMARY, CODEPLUG_CSS_TONE_NONE); // hear any signal, ignore the channel's RX CTCSS/DCS
@@ -3722,6 +4214,7 @@ static void sweepListenStart(uint32_t freq)
 static void sweepListenStop(void)
 {
 	sweepListenActive = false;
+	sweepListenX = -1;
 	trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone); // restore the channel's RX CSS
 
 	// Step past the bin we just listened to so the sweep always moves forward and
@@ -3827,65 +4320,291 @@ static void sweepScanStep(void)
 
 	if (ticksTimerHasExpired(&uiDataGlobal.Scan.timer))
 	{
-		ticksTimerStart(&uiDataGlobal.Scan.timer, VFO_SWEEP_STEP_TIME);
+		ticksTimerStart(&uiDataGlobal.Scan.timer, vfoSweepStepTime());
 
 		if (uiDataGlobal.Scan.sweepSampleIndex < VFO_SWEEP_NUM_SAMPLES)
 		{
-#if defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
-			radioReadRSSIAndNoiseForBand(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]);
-#else
-			radioReadRSSIAndNoise();
-#endif
+			uint8_t signal = 0;
 
-			vfoSweepSamples[uiDataGlobal.Scan.sweepSampleIndex] = radioDevices[RADIO_DEVICE_PRIMARY].trxRxSignal;// Need to save the samples so for when the freq is changed and we need to scroll the display
+			if (sweepTuned)
+			{
+#if defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
+				radioReadRSSIAndNoiseForBand(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]);
+#else
+				radioReadRSSIAndNoise();
+#endif
+				signal = radioDevices[RADIO_DEVICE_PRIMARY].trxRxSignal;
+			}
+
+			if ((sweepSub == 0) || (signal > sweepSubMax))
+			{
+				sweepSubMax = signal;
+				vfoSweepBestSub[uiDataGlobal.Scan.sweepSampleIndex] = sweepSub;
+			}
+			// Need to save the samples so for when the freq is changed and we need to scroll the display. The column is complete with its last place
+			if ((sweepIsWide() == false) || (sweepSub == (SWEEP_WIDE_SUBS - 1)))
+			{
+				uint8_t *peak = &vfoSweepPeaks[uiDataGlobal.Scan.sweepSampleIndex];
+
+				vfoSweepSamples[uiDataGlobal.Scan.sweepSampleIndex] = sweepSubMax;
+				*peak = ((sweepSubMax >= *peak) ? sweepSubMax : (*peak - 1));
+			}
 
 			// Stop & listen: analog FM only. Use the radio's own carrier detect
 			// (noise below the squelch level) so we only stop on a REAL signal and
 			// the sweep keeps flowing over the noise. scanSweepCurrentFreq still holds
 			// the frequency that was just measured (it is tuned one step ahead).
-			if ((currentChannelData->chMode == RADIO_MODE_ANALOG) && trxCarrierDetected(RADIO_DEVICE_PRIMARY)
+			if (sweepTuned && (currentChannelData->chMode == RADIO_MODE_ANALOG) && trxCarrierDetected(RADIO_DEVICE_PRIMARY)
 					&& (sweepFreqIsNuisance(uiDataGlobal.Scan.scanSweepCurrentFreq) == false))
 			{
 				sweepListenStart(uiDataGlobal.Scan.scanSweepCurrentFreq);
 				return;
 			}
 
+			if (sweepIsWide() && (++sweepSub < SWEEP_WIDE_SUBS))
+			{
+				sweepTune();
+				return;
+			}
+			sweepSub = 0;
+
 			vfoSweepDrawSample(uiDataGlobal.Scan.sweepSampleIndex);
 
 			uiDataGlobal.Scan.sweepSampleIndex += uiDataGlobal.Scan.sweepSampleIndexIncrement;
 
+			if (uiUtilityNewScreen())
+			{
+				umFill((uiDataGlobal.Scan.sweepSampleIndex % VFO_SWEEP_NUM_SAMPLES), SWEEP_NS_TOP, 1, SWEEP_NS_H, UM_CYAN); // the cursor
+			}
+			else
+			{
 			displayThemeApply(THEME_ITEM_FG_RX_FREQ, THEME_ITEM_BG);
 			displayDrawFastVLine((uiDataGlobal.Scan.sweepSampleIndex) % VFO_SWEEP_NUM_SAMPLES, VFO_SWEEP_GRAPH_START_Y, VFO_SWEEP_GRAPH_HEIGHT_Y, true);// draw solid line in the next location
 			displayDrawFastVLine((uiDataGlobal.Scan.sweepSampleIndex + uiDataGlobal.Scan.sweepSampleIndexIncrement) % VFO_SWEEP_NUM_SAMPLES, VFO_SWEEP_GRAPH_START_Y, VFO_SWEEP_GRAPH_HEIGHT_Y, true);// draw solid line in the next location
+			}
 			displayThemeResetToDefault();
 
 			if (uiNotificationIsVisible())
 			{
 				displayRender();
 			}
-			else
+			else if ((vfoSweepIsFast() == false) || sweepIsWide() || ((uiDataGlobal.Scan.sweepSampleIndex % VFO_SWEEP_FAST_RENDER_EVERY) == 0) ||
+					(uiDataGlobal.Scan.sweepSampleIndex >= VFO_SWEEP_NUM_SAMPLES))
 			{
-				displayRenderRows(1, ((8 + VFO_SWEEP_GRAPH_HEIGHT_Y) / 8) + 1);
+				// Fast: the graph goes to the screen every 4th sample, so the samples are not held up by it
+				displayRenderRows(1, ((8 + (uiUtilityNewScreen() ? (SWEEP_NS_TOP + SWEEP_NS_H - 8) : VFO_SWEEP_GRAPH_HEIGHT_Y)) / 8) + 1);
 			}
 		}
 		else
 		{
 			uiDataGlobal.Scan.sweepSampleIndex = 0;
 			uiDataGlobal.Scan.sweepSampleIndexIncrement = 1;// go back to normal increment at the end of the special sweep step used just after the graph is zoomed in
+
+			if (uiUtilityNewScreen() && (uiNotificationIsVisible() == false))
+			{
+				// A pass is done: the strongest signal of it, in the card
+				sweepNsLower();
+				displayThemeResetToDefault();
+				displayRenderRows((SWEEP_NS_LOW_Y / 8), (DISPLAY_SIZE_Y / 8));
+			}
 		}
 
-		uiDataGlobal.Scan.scanSweepCurrentFreq = currentChannelData->rxFreq +
-				(VFO_SWEEP_SCAN_RANGE_SAMPLE_STEP_TABLE[uiDataGlobal.Scan.sweepStepSizeIndex] *
-						(uiDataGlobal.Scan.sweepSampleIndex -
-#if defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
-								(VFO_SWEEP_NUM_SAMPLES / 2)
-#else
-								64
-#endif
-						)) / VFO_SWEEP_PIXELS_PER_STEP;
-
-		trxSetFrequency(uiDataGlobal.Scan.scanSweepCurrentFreq, currentChannelData->txFreq, (((currentChannelData->chMode == RADIO_MODE_DIGITAL) && codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_FORCE_DMO)) ? DMR_MODE_DMO : DMR_MODE_AUTO));
+		sweepTune();
 	}
+}
+
+// Raw RSSI (as the sweep samples it) to dBm, as trxGetRSSIdBm() does
+UM_CODE __attribute__((noinline)) static int sweepRawToDbm(int raw)
+{
+	if (currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND] == RADIO_BAND_UHF)
+	{
+		return (-151 + raw);
+	}
+	return (-164 + ((raw * 32) / 27));
+}
+
+// "S7" or "S9+20", and its colour
+UM_CODE __attribute__((noinline)) static void sweepSText(char *buf, size_t len, int dBm, uint32_t *c)
+{
+	int s = 0;
+
+	for (int i = 15; i > 0; i--)
+	{
+		if (dBm >= DBM_LEVELS[i])
+		{
+			s = i;
+			break;
+		}
+	}
+	if (s <= 9)
+	{
+		snprintf(buf, len, "S%d", s);
+	}
+	else
+	{
+		snprintf(buf, len, "S9+%d", ((s - 9) * 10));
+	}
+	*c = ((s <= 5) ? UM_GREEN : ((s <= 9) ? 0xFF9F40U : UM_RED));
+}
+
+UM_CODE __attribute__((noinline)) static int sweepNsLevel(uint8_t v)
+{
+	int h = MAX((int) v - (int) vfoSweepRssiNoiseFloor, 0);
+
+	h = ((h * SWEEP_NS_H) / ((vfoSweepGain > 0) ? vfoSweepGain : 1));
+	return MIN(SWEEP_NS_H, h);
+}
+
+// One column of the graph: the panel, the grid, the bar (green, orange, red as
+// it rises), the peak held over it and the centre frequency's dotted line
+UM_CODE __attribute__((noinline)) static void sweepNsColumn(int x)
+{
+	const int base = (SWEEP_NS_TOP + SWEEP_NS_H);
+	int h = sweepNsLevel(vfoSweepSamples[x]);
+	int p = sweepNsLevel(vfoSweepPeaks[x]);
+	bool listened = ((sweepListenX >= 0) && (x >= (sweepListenX - 2)) && (x <= (sweepListenX + 2)));
+	uint32_t bg = (listened ? 0x12304AU : UM_PANEL);
+
+	umFill(x, SWEEP_NS_TOP, 1, (SWEEP_NS_H - h), bg);
+	for (int g = (SWEEP_NS_TOP + 14); g < (base - h); g += 14)
+	{
+		umFill(x, g, 1, 1, UM_LINE);
+	}
+	if ((x == (VFO_SWEEP_NUM_SAMPLES / 2)) || ((x % 20) == 0))
+	{
+		for (int y = SWEEP_NS_TOP; y < (base - h); y += 3)
+		{
+			umFill(x, y, 1, 1, ((x == (VFO_SWEEP_NUM_SAMPLES / 2)) ? UM_RED : UM_LINE));
+		}
+	}
+	if (h > 0)
+	{
+		umFill(x, (base - h), 1, h, ((h > ((SWEEP_NS_H * 2) / 3)) ? UM_RED : ((h > (SWEEP_NS_H / 3)) ? 0xFF9F40U : UM_GREEN)));
+	}
+	if (p > (h + 1))
+	{
+		umFill(x, (base - p), 1, 1, UM_WHITE);
+	}
+}
+
+// Under the graph: the frequency scale, the card, the keys
+UM_CODE __attribute__((noinline)) static void sweepNsLower(void)
+{
+	char buf[24];
+	char sText[8];
+	uint32_t c;
+	int span = ((VFO_SWEEP_SCAN_RANGE_SAMPLE_STEP_TABLE[uiDataGlobal.Scan.sweepStepSizeIndex] * VFO_SWEEP_NUM_SAMPLES) / VFO_SWEEP_PIXELS_PER_STEP);
+	uint32_t centre = currentChannelData->rxFreq;
+
+	umFill(0, SWEEP_NS_LOW_Y, DISPLAY_SIZE_X, (DISPLAY_SIZE_Y - SWEEP_NS_LOW_Y), UM_BG);
+
+	vfoKHzText(buf, sizeof(buf), (centre - (span / 2)));
+	umText(0, SCR_SEL(86, 78), buf, FONT_SIZE_1, UM_DIM);
+	vfoKHzText(buf, sizeof(buf), centre);
+	umCentre(80, SCR_SEL(86, 78), buf, FONT_SIZE_1, UM_TEXT);
+	vfoKHzText(buf, sizeof(buf), (centre + (span / 2)));
+	umRight(DISPLAY_SIZE_X, SCR_SEL(86, 78), buf, FONT_SIZE_1, UM_DIM);
+
+	if (sweepListenActive)
+	{
+		uint32_t f = uiDataGlobal.Scan.scanSweepCurrentFreq;
+
+		umRound(2, SCR_SEL(96, 88), 156, 17, UM_GREEN);
+		umRound(3, SCR_SEL(97, 89), 154, 15, 0x0F2A1CU);
+		snprintf(buf, sizeof(buf), "%u.%04u", (unsigned) (f / 100000U), (unsigned) ((f % 100000U) / 10U));
+		umText(6, SCR_SEL(98, 90), buf, FONT_SIZE_2, UM_GREEN);
+		if (sweepListenTone != 0)
+		{
+			snprintf(buf, sizeof(buf), "%u.%uHz", (sweepListenTone / 10), (sweepListenTone % 10));
+			umText(78, SCR_SEL(99, 91), buf, FONT_SIZE_1, UM_AMBER);
+		}
+		else
+		{
+			umText(78, SCR_SEL(99, 91), (sweepListenToneDone ? UM_T("Ton yok", "No tone", "Sin tono", "\xcd""\xe5""\xf2"" \xf2""\xee""\xed""\xe0""", "Kein Ton", "Pas de ton", "Sem tom", "Brak tonu", "No tono") : UM_T("Ton...", "Tone...", "Tono...", "\xd2""\xee""\xed""...", "Ton...", "Tonalit\xe9""...", "Tom...", "Ton...", "Tono...")), FONT_SIZE_1, UM_DIM);
+		}
+		snprintf(buf, sizeof(buf), "%s %us", UM_T("Dinleniyor", "Listening", "Escuchando", "\xcf""\xf0""\xee""\xf1""\xeb""\xf3""\xf8""\xe8""\xe2""\xe0""\xed""\xe8""\xe5""", "Empfang", "\xc9""coute", "Escutando", "Nas\210uch", "Ascolto"), (unsigned) ((ticksGetMillis() - sweepListenStartTime) / 1000U));
+		umText(6, SCR_SEL(106, 98), buf, FONT_SIZE_1, UM_DIM);
+		sweepSText(sText, sizeof(sText), trxGetRSSIdBm(RADIO_DEVICE_PRIMARY), &c);
+		umRound(119, SCR_SEL(104, 96), 36, 9, c);
+		umCentre(137, SCR_SEL(105, 97), sText, FONT_SIZE_1, UM_INK);
+	}
+	else
+	{
+		int best = -1;
+		int bestV = 0;
+
+		for (int i = 0; i < VFO_SWEEP_NUM_SAMPLES; i++)
+		{
+			if (vfoSweepSamples[i] > bestV)
+			{
+				bestV = vfoSweepSamples[i];
+				best = i;
+			}
+		}
+
+		umRound(2, SCR_SEL(96, 88), 156, 17, UM_LINE);
+		umRound(3, SCR_SEL(97, 89), 154, 15, UM_PANEL);
+		if ((best < 0) || (sweepNsLevel((uint8_t) bestV) < 3))
+		{
+			umText(6, SCR_SEL(98, 90), UM_T("Sinyal yok", "No signal", "Sin se\xf1""al", "\xcd""\xe5""\xf2"" \xf1""\xe8""\xe3""\xed""\xe0""\xeb""\xe0""", "Kein Signal", "Pas de signal", "Sem sinal", "Brak sygna\210u", "Nessun segnale"), FONT_SIZE_1, UM_DIM);
+		}
+		else
+		{
+			uint32_t f = sweepFreqAt(best, vfoSweepBestSub[best]);
+
+			umText(6, SCR_SEL(99, 91), UM_T("Tepe", "Peak", "Pico", "\xcf""\xe8""\xea""", "Spitze", "Pic", "Pico", "Szczyt", "Picco"), FONT_SIZE_1, UM_DIM);
+			vfoKHzText(buf, sizeof(buf), f);
+			umText(34, SCR_SEL(98, 90), buf, FONT_SIZE_2, UM_TEXT);
+			sweepSText(sText, sizeof(sText), sweepRawToDbm(bestV), &c);
+			umRight(154, SCR_SEL(99, 91), sText, FONT_SIZE_1, c);
+		}
+		umText(6, SCR_SEL(106, 98), (vfoSweepIsFast() ? UM_T("H\223zl\223", "Fast", "R\xe1""pido", "\xc1""\xfb""\xf1""\xf2""\xf0""\xee""", "Schnell", "Rapide", "R\xe1""pido", "Szybko", "Veloce") : "Normal"), FONT_SIZE_1, (vfoSweepIsFast() ? UM_CYAN : UM_DIM));
+		snprintf(buf, sizeof(buf), "%s %dk", UM_T("Geni\226lik", "Span", "Ancho", "\xcf""\xee""\xeb""\xee""\xf1""\xe0""", "Spanne", "\xc9""tendue", "Faixa", "Zakres", "Ampiezza"), (span / 100));
+		umRight(154, SCR_SEL(106, 98), buf, FONT_SIZE_1, UM_DIM);
+	}
+
+	umFill(0, SCR_SEL(115, 107), DISPLAY_SIZE_X, 13, UM_PANEL);
+	umText(2, SCR_SEL(118, 110), (sweepListenActive ? UM_T("*:atla  Ye\226il:buraya ge\347", "*:skip  Green:go there", "*:saltar Verde:ir", "*:\xef""\xf0""\xee""\xef"". \xc7""\xe5""\xeb"":\xef""\xe5""\xf0""\xe5""\xe9""\xf2""\xe8""", "*:weiter Gr\xfc""n:hin", "*:passer Vert:aller", "*:pular Verde:ir", "*:pomi\213 Ziel.:id\220 tam", "*:salta  Verde:vai l\354") :
+			UM_T("SK2+d\374\230me geni\226lik  #:h\223z", "SK2+knob span  #:speed", "SK2+dial ancho #:vel.", "SK2+\xf0""\xf3""\xf7""\xea""\xe0"" \xef""\xee""\xeb""\xee""\xf1""\xe0"" #:\xf1""\xea""\xee""\xf0"".", "SK2+Knopf Spanne #:Tempo", "SK2+molette plage #:vit.", "SK2+seletor faixa #:vel.", "SK2+pokr. zakres #:szybk.", "SK2+manop. ampiezza #:vel.")), FONT_SIZE_1, UM_DIM);
+}
+
+// # in the band scope: normal or fast sweep, kept in the settings
+UM_CODE __attribute__((noinline)) static void sweepToggleSpeed(void)
+{
+	settingsSet(nonVolatileSettings.vfoSweepSettings, (nonVolatileSettings.vfoSweepSettings ^ VFO_SWEEP_FAST_BIT));
+	settingsSaveIfNeeded(true);
+	soundSetMelody(MELODY_ACK_BEEP);
+	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1000,
+			(vfoSweepIsFast() ? UM_T("H\223zl\223 tarama", "Fast sweep", "Barrido r\xe1""pido", "\xc1""\xfb""\xf1""\xf2""\xf0""\xfb""\xe9"" \xef""\xee""\xe8""\xf1""\xea""", "Schneller Scan", "Balayage rapide", "Varredura r\xe1""pida", "Szybkie skanowanie", "Scansione veloce") : UM_T("Normal tarama", "Normal sweep", "Barrido normal", "\xce""\xe1""\xfb""\xf7""\xed""\xfb""\xe9"" \xef""\xee""\xe8""\xf1""\xea""", "Normaler Scan", "Balayage normal", "Varredura normal", "Normalny skan", "Scansione normale")), true);
+	if (uiUtilityNewScreen())
+	{
+		sweepNsLower();
+		displayThemeResetToDefault();
+	}
+}
+
+// Green while listening: the VFO to the frequency heard (on the VFO's step),
+// the band scope closed - as if the frequency had been typed in
+UM_CODE __attribute__((noinline)) static void sweepListenJumpHere(void)
+{
+	int f = (int) uiDataGlobal.Scan.scanSweepCurrentFreq;
+	int step = VFO_FREQ_STEP_TABLE[(currentChannelData->VFOflag5 >> 4) & 0x07];
+
+	if (step > 0)
+	{
+		f = (((f + (step / 2)) / step) * step);
+	}
+
+	sweepListenActive = false;
+	sweepListenX = -1;
+	trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone); // the VFO's own tone again
+	trxSetModeAndBandwidth(currentChannelData->chMode, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+	uiVFOModeStopScanning();
+	selectedFreq = VFO_SELECTED_FREQUENCY_INPUT_RX;
+	updateFrequency(f, true);
+	keyboardReset();
+	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
+	uiVFOModeUpdateScreen(0);
 }
 
 static void scanInit(void)
@@ -3910,6 +4629,8 @@ static void scanInit(void)
 			dwellTime = ((currentRadioDevice->trxDMRModeRx == DMR_MODE_DMO) ? SCAN_DMR_SIMPLEX_FAST_MIN_DWELL_TIME : SCAN_DMR_DUPLEX_FAST_MIN_DWELL_TIME);
 		}
 
+		if (!p25ModeIsOn() && ((nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN) == 0))
+			dwellTime = SAFE_MAX(dwellTime, (TIMESLOT_DURATION * 4));
 		uiDataGlobal.Scan.dwellTime = ((uiDataGlobal.Scan.stepTimeMilliseconds < dwellTime) ? dwellTime : uiDataGlobal.Scan.stepTimeMilliseconds);
 	}
 	else
@@ -3943,7 +4664,7 @@ static void scanInit(void)
 	}
 
 	// Refresh on every step if scan boundaries is equal to one frequency step.
-	uiDataGlobal.Scan.refreshOnEveryStep = ((nonVolatileSettings.vfoScanHigh[nonVolatileSettings.currentVFONumber] - nonVolatileSettings.vfoScanLow[nonVolatileSettings.currentVFONumber]) <= VFO_FREQ_STEP_TABLE[(currentChannelData->VFOflag5 >> 4)]);
+	uiDataGlobal.Scan.refreshOnEveryStep = ((nonVolatileSettings.vfoScanHigh[nonVolatileSettings.currentVFONumber] - nonVolatileSettings.vfoScanLow[nonVolatileSettings.currentVFONumber]) <= VFO_FREQ_STEP_TABLE[((currentChannelData->VFOflag5 >> 4) & 0x07)]);
 
 	clearNuisance();
 
@@ -3976,7 +4697,8 @@ static void scanning(void)
 
 		if (trxGetMode() == RADIO_MODE_DIGITAL)
 		{
-			if(uiDataGlobal.Scan.stepTimeMilliseconds > 150)				// if >150ms use DMR Slow mode
+			if((uiDataGlobal.Scan.stepTimeMilliseconds > 150) && (p25ModeIsOn() == false) &&
+					(nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN))	// if >150ms use DMR Slow mode (P25 ... D-STAR: by the carrier, the DMR engine sees nothing)
 			{
 				//DMR Slow MOde
 				if (((nonVolatileSettings.dmrCcTsFilter & DMR_TS_FILTER_PATTERN)
@@ -4009,7 +4731,12 @@ static void scanning(void)
 					announceItem(PROMPT_SEQUENCE_CHANNEL_NAME_OR_VFO_FREQ,
 							((nonVolatileSettings.scanModePause == SCAN_MODE_STOP) ? AUDIO_PROMPT_MODE_VOICE_LEVEL_3 : PROMPT_THRESHOLD_NEVER_PLAY_IMMEDIATELY));
 
-					if ((nonVolatileSettings.dmrCcTsFilter & DMR_TS_FILTER_PATTERN) == 0)
+					if (!p25ModeIsOn() && ((nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN) == 0))
+					{
+						// Allow CC acquisition and TS/LC synchronisation before testing audio.
+						uiDataGlobal.Scan.timer.timeout = 1600;
+					}
+					else if ((nonVolatileSettings.dmrCcTsFilter & DMR_TS_FILTER_PATTERN) == 0)
 					{
 						uiDataGlobal.Scan.timer.timeout = SCAN_SHORT_PAUSE_TIME * 2;	//needs longer delay if in DMR mode and TS Filter is off to allow full detection of signal
 					}
@@ -4112,6 +4839,13 @@ static void scanning(void)
 #endif
 	}
 
+	// Nothing of an encrypted DMR call can be understood: the scan goes on (#40)
+	if (((uiDataGlobal.Scan.state == SCAN_STATE_PAUSED) || (uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED)) &&
+			(trxGetMode() == RADIO_MODE_DIGITAL) && HRC6000RxIsEncrypted())
+	{
+		uiDataGlobal.Scan.timer.timeout = 0;
+	}
+
 	if(uiDataGlobal.Scan.timer.timeout > 0)
 	{
 		uiDataGlobal.Scan.timer.timeout--;
@@ -4167,6 +4901,8 @@ static void scanning(void)
 				{
 					dwellTime = ((currentRadioDevice->trxDMRModeRx == DMR_MODE_DMO) ? SCAN_DMR_SIMPLEX_FAST_MIN_DWELL_TIME : SCAN_DMR_DUPLEX_FAST_MIN_DWELL_TIME);
 				}
+				if (!p25ModeIsOn() && ((nonVolatileSettings.dmrCcTsFilter & DMR_CC_FILTER_PATTERN) == 0))
+					dwellTime = SAFE_MAX(dwellTime, (TIMESLOT_DURATION * 4));
 				uiDataGlobal.Scan.dwellTime = ((uiDataGlobal.Scan.stepTimeMilliseconds < dwellTime) ? dwellTime : uiDataGlobal.Scan.stepTimeMilliseconds);
 			}
 			else
@@ -4183,7 +4919,7 @@ static void scanning(void)
 		else // Frequency scanning mode
 		{
 			uiEvent_t tmpEvent = { .buttons = 0, .keys = NO_KEYCODE, .rotary = 0, .function = 0, .events = NO_EVENT, .hasEvent = 0, .time = 0 };
-			int fStep = VFO_FREQ_STEP_TABLE[(currentChannelData->VFOflag5 >> 4)];
+			int fStep = VFO_FREQ_STEP_TABLE[((currentChannelData->VFOflag5 >> 4) & 0x07)];
 
 			if (uiDataGlobal.Scan.direction == 1)
 			{
@@ -4256,4 +4992,586 @@ static void clearNuisance(void)
 		uiDataGlobal.Scan.nuisanceDelete[i] = -1;
 	}
 	uiDataGlobal.Scan.nuisanceDeleteIndex = 0;
+}
+
+// ---------------------------------------------------------------------------
+// Near signal finder ("Yakin sinyal bul", much like a scanner's Close Call)
+// (TA8BMO).
+//
+// What a frequency counter does - show where a nearby radio is transmitting -
+// with a 12.5 kHz receiver: step quickly across a band with a coarse step and
+// only stop where the RSSI is above a high threshold, i.e. on a strong signal
+// from a transmitter close by. A strong signal also shows a coarse step or two
+// away from its own frequency, so the peak is then searched with a 12.5 kHz
+// and a 6.25 kHz pass around the hit. On the peak it looks for DMR sync first
+// (with the DMR filters off, as in the DMR finder), and if there is none it
+// listens in FM and walks the AT1846S tone detector across the CTCSS and DCS
+// codes, like the tone finder, without muting the audio. Green puts what was
+// found into the VFO; * skips that frequency; the scan carries on by itself a
+// few seconds after the signal has gone.
+//
+// Coarse steps use trxSetRxFrequencyFast() (PLL only, see trx.c). The time
+// spent on each step before the RSSI is read is selectable; 25 ms (as the
+// spectrum sweep) is the default: how fast the AT1846S RSSI settles after a
+// retune is not documented, shorter times are to be tried on the radio.
+//
+// This screen sits after MENU_GAMES, so PTT does nothing here, and APRS
+// beaconing and eco sleep stand down while it is open: it never transmits.
+// ---------------------------------------------------------------------------
+#define NS(tr, en, es, ru, de, fr, pt, pl, it) LANG7(tr, en, es, ru, de, fr, pt, pl, it)
+#define NS_FINE_MS        25    // per point while looking for the peak
+#define NS_DMR_WAIT_MS    900   // DMR sync must show up by then, else it is FM
+#define NS_HANG_MS        3000  // signal gone this long: back to scanning
+#define NS_DRAW_MS        300
+#define NS_SKIP_MAX       4
+#define NS_NUM_BANDS      5     // the last one is both bands
+#define NS_NUM_STEPS      4
+#define NS_NUM_DWELLS     4
+
+enum
+{
+	NS_SCAN = 0,
+	NS_FINE,
+	NS_DMR,    // on the peak, waiting for (or showing) DMR sync
+	NS_FM      // on the peak, FM, finding the tone
+};
+
+static const uint32_t NS_BAND_LIMITS[NS_NUM_BANDS - 1][2] = { { 13600000, 17400000 }, { 40000000, 48000000 }, { 14400000, 14600000 }, { 43000000, 44000000 } };
+static const uint16_t NS_STEPS[NS_NUM_STEPS] = { 10000, 25000, 50000, 5000 };  // 100, 250, 500, 50 kHz (10 Hz units)
+static const uint8_t  NS_DWELLS[NS_NUM_DWELLS] = { 25, 15, 10, 5 };            // ms per coarse step
+
+// Kept for the session (zeroed at boot: index 0 is each default).
+static struct
+{
+	uint8_t band;
+	uint8_t step;
+	uint8_t dwell;
+	int8_t  thr;           // threshold = -70 dBm + 5 dB * thr
+	uint8_t filtersOff;
+	uint8_t savedDestination;
+	uint8_t savedCcTs;
+} nsCfg;
+
+// Working state: reset on entry, so it can live in CCM RAM that is not cleared.
+static struct
+{
+	uint32_t freq;         // being measured, or the peak once found
+	uint32_t resume;       // coarse frequency that triggered: scanning goes on after it
+	uint32_t fineEnd;
+	uint32_t peakFreq;
+	uint32_t markMs;
+	uint32_t seenMs;       // signal last present
+	uint32_t drawMs;
+	uint32_t hitFreq;      // last hit, for the "Last" line and Green while scanning
+	uint32_t skip[NS_SKIP_MAX];
+	uint16_t tone;         // found CSS (codeplug form), 0 = none yet
+	uint16_t hitTone;
+	int16_t  dbm;
+	int16_t  peakDbm;
+	uint8_t  state;
+	uint16_t fineStep;     // 1250 or 625 (12.5 / 6.25 kHz, 10 Hz units)
+	uint8_t  toneIdx;
+	uint8_t  toneConfirm;
+	uint8_t  toneDone;
+	uint8_t  isDmr;
+	uint8_t  hitDmr;
+	uint8_t  cc;
+	uint8_t  skipNext;
+} ns __attribute__((section(".ccmnoload")));
+
+bool uiCloseCallIsSweeping(void)
+{
+	return ((menuSystemGetCurrentMenuNumber() == UI_CLOSE_CALL) && (ns.state <= NS_FINE));
+}
+
+static int nsThreshold(void)
+{
+	return (-70 + (5 * nsCfg.thr));
+}
+
+static void nsBandLimits(uint32_t f, uint32_t *lo, uint32_t *hi)
+{
+	int b = nsCfg.band;
+
+	if (b == (NS_NUM_BANDS - 1)) // both: the one f is in
+	{
+		b = ((f >= NS_BAND_LIMITS[1][0]) ? 1 : 0);
+	}
+	*lo = NS_BAND_LIMITS[b][0];
+	*hi = NS_BAND_LIMITS[b][1];
+}
+
+static uint32_t nsBandStart(void)
+{
+	return NS_BAND_LIMITS[((nsCfg.band == (NS_NUM_BANDS - 1)) ? 0 : nsCfg.band)][0];
+}
+
+static bool nsIsSkipped(uint32_t f)
+{
+	for (int i = 0; i < NS_SKIP_MAX; i++)
+	{
+		int d = (int)(f - ns.skip[i]);
+
+		if ((ns.skip[i] != 0) && (((d < 0) ? -d : d) <= ((NS_STEPS[nsCfg.step] / 2) + 1250)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+static void nsTune(uint32_t f, uint32_t now)
+{
+	ns.freq = f;
+	trxSetRxFrequencyFast(f);
+	ns.markMs = now;
+}
+
+static void nsFreqText(char *buf, size_t len, uint32_t f)
+{
+	snprintf(buf, len, "%u.%05u", (unsigned)(f / 100000), (unsigned)(f % 100000));
+}
+
+static void nsDraw(void)
+{
+	char buf[32];
+	char tbuf[12];
+	bool found = (ns.state >= NS_DMR);
+
+	displayThemeResetToDefault();
+	displayClearBuf();
+	menuDisplayTitle(NS("YAKIN S\224NYAL", "NEAR SIGNAL", "SE\xd1""AL CERCANA", "\xc1""\xcb""\xc8""\xc7""\xca""\xc8""\xc9"" \xd1""\xc8""\xc3""\xcd""\xc0""\xcb""", "NAHSIGNAL", "SIGNAL PROCHE", "SINAL PR\xd3""XIMO", "BLISKI SYGNA\207", "SEGNALE VICINO"));
+
+	if (nsCfg.band == (NS_NUM_BANDS - 1))
+	{
+		snprintf(tbuf, sizeof(tbuf), "%s", NS("T\374m\374", "All", "Todos", "\xc2""\xf1""\xe5""", "Alle", "Tous", "Todos", "Wszystko", "Tutti"));
+	}
+	else
+	{
+		snprintf(tbuf, sizeof(tbuf), "%u-%u", (unsigned)(NS_BAND_LIMITS[nsCfg.band][0] / 100000), (unsigned)(NS_BAND_LIMITS[nsCfg.band][1] / 100000));
+	}
+	snprintf(buf, sizeof(buf), "%s %s  %ukHz", NS("Bant", "Band", "Banda", "\xc4""\xe8""\xe0""\xef"".", "Band", "Bande", "Banda", "Pasmo", "Banda"), tbuf, (unsigned)(NS_STEPS[nsCfg.step] / 100));
+	displayPrintCentered(18, buf, FONT_SIZE_1);
+	snprintf(buf, sizeof(buf), "%s %ddBm  %ums", NS("E\226ik", "Thr", "Umbral", "\xcf""\xee""\xf0""\xee""\xe3""", "Schw.", "Seuil", "Limiar", "Pr\363g", "Sogl"), nsThreshold(), (unsigned)NS_DWELLS[nsCfg.dwell]);
+	displayPrintCentered(28, buf, FONT_SIZE_1);
+
+	nsFreqText(buf, sizeof(buf), ns.freq);
+	displayPrintCentered(42, buf, (found ? FONT_SIZE_4 : FONT_SIZE_3));
+
+	switch (ns.state)
+	{
+		case NS_SCAN:
+			snprintf(buf, sizeof(buf), "%s", NS("Taran\223yor", "Scanning", "Buscando", "\xcf""\xee""\xe8""\xf1""\xea""", "Suche", "Recherche", "Buscando", "Skanowanie", "Scansione"));
+			break;
+		case NS_FINE:
+			snprintf(buf, sizeof(buf), "%s", NS("\224nce ayar", "Fine tuning", "Ajuste fino", "\xcf""\xee""\xe4""\xf1""\xf2""\xf0""\xee""\xe9""\xea""\xe0""", "Feinabstimmung", "R\xe9""glage fin", "Ajuste fino", "Dostrajanie", "Sintonia fine"));
+			break;
+		case NS_DMR:
+			if (ns.isDmr)
+			{
+				snprintf(buf, sizeof(buf), "DMR  CC%u", (unsigned)ns.cc);
+			}
+			else
+			{
+				snprintf(buf, sizeof(buf), "%s", NS("DMR mi?", "DMR?", "DMR?", "DMR?", "DMR?", "DMR?", "DMR?", "DMR?", "DMR?"));
+			}
+			break;
+		default:
+			if (ns.tone != 0)
+			{
+				tfFormatTone(tbuf, sizeof(tbuf), ns.tone);
+				snprintf(buf, sizeof(buf), "FM  %s", tbuf);
+			}
+			else if (ns.toneDone)
+			{
+				snprintf(buf, sizeof(buf), "%s", NS("FM  ton yok", "FM  no tone", "FM sin tono", "FM \xe1""\xe5""\xe7"" \xf2""\xee""\xed""\xe0""", "FM ohne Ton", "FM sans tonalit\xe9""", "FM sem tom", "FM bez tonu", "FM senza tono"));
+			}
+			else
+			{
+				snprintf(buf, sizeof(buf), "%s %d%%", NS("FM ton", "FM tone", "Tono FM", "\xd2""\xee""\xed"" FM", "FM-Ton", "Tonalit\xe9"" FM", "Tom FM", "Ton FM", "Tono FM"), ((ns.toneIdx * 100) / tfCandidateCount()));
+			}
+			break;
+	}
+	displayPrintCentered(SCR_SEL(78, 76), buf, FONT_SIZE_3);
+
+	snprintf(buf, sizeof(buf), (found ? "RSSI %ddBm  %s %ddBm" : "RSSI %ddBm"), ns.dbm, NS("tepe", "peak", "pico", "\xef""\xe8""\xea""", "Spitze", "pic", "pico", "szczyt", "picco"), ns.peakDbm);
+	displayPrintCentered(SCR_SEL(96, 93), buf, FONT_SIZE_1);
+
+	if ((found == false) && (ns.hitFreq != 0))
+	{
+		nsFreqText(tbuf, sizeof(tbuf), ns.hitFreq);
+		snprintf(buf, sizeof(buf), "%s %s %s", NS("Son", "Last", "\xda""ltimo", "\xcf""\xee""\xf1""\xeb""\xe5""\xe4"".", "Letzter", "Dernier", "\xda""ltimo", "Ostatni", "Ultimo"), tbuf, (ns.hitDmr ? "DMR" : ""));
+		if ((ns.hitDmr == 0) && (ns.hitTone != 0))
+		{
+			size_t l = strlen(buf);
+			tfFormatTone(&buf[l], (sizeof(buf) - l), ns.hitTone);
+		}
+		displayPrintCentered(SCR_SEL(106, 102), buf, FONT_SIZE_1);
+	}
+
+	displayPrintCentered(SCR_SEL(118, 111), (found ? NS("Ye\226il:VFO  *:Atla", "Green:VFO  *:Skip", "Verde:VFO *:Saltar", "\xc7""\xe5""\xeb"":VFO *:\xcf""\xf0""\xee""\xef"".", "Gr\xfc""n:VFO *:Weiter", "Vert:VFO *:Passer", "Verde:VFO *:Pular", "Ziel.:VFO *:Pomi\213", "Verde:VFO  *:Salta") : NS("1Bant 2Ad\223m 3S\374re ^vE\226ik", "1Band 2Step 3Time ^vThr", "1Banda 2Paso 3T ^vUmb", "1\xc4""\xe8""\xe0""\xef"" 2\xd8""\xe0""\xe3"" 3\xc2""\xf0"" ^v\xcf""\xee""\xf0""", "1Band 2Schr 3Zeit ^vSchw", "1Bande 2Pas 3T ^vSeuil", "1Banda 2Passo 3T ^vLim", "1Pasmo 2Krok 3Czas ^vPr\363g", "1Banda 2Passo 3T ^vSogl")), FONT_SIZE_1);
+	displayRender();
+	ns.drawMs = ticksGetMillis();
+}
+
+// Back to stepping, muted, from f. The coarse steps use the 25 kHz filter: a
+// signal between two steps shows better through it than through the 12.5 kHz one.
+static void nsScanFrom(uint32_t f, uint32_t now)
+{
+	ns.state = NS_SCAN;
+	ns.peakDbm = -200;
+	trxSetModeAndBandwidth(RADIO_MODE_ANALOG, true);
+	trxSetRxCSS(RADIO_DEVICE_PRIMARY, CODEPLUG_CSS_TONE_NONE);
+	trxTerminateCheckAnalogSquelch(RADIO_DEVICE_PRIMARY);
+	LedWrite(LED_GREEN, 0);
+	nsTune(f, now);
+	nsDraw();
+}
+
+static uint32_t nsNextCoarse(uint32_t f)
+{
+	uint32_t lo, hi;
+
+	nsBandLimits(f, &lo, &hi);
+	f += NS_STEPS[nsCfg.step];
+	if (f > hi)
+	{
+		// both bands: VHF runs on into UHF, UHF wraps to VHF
+		f = (((nsCfg.band == (NS_NUM_BANDS - 1)) && (lo == NS_BAND_LIMITS[0][0])) ? NS_BAND_LIMITS[1][0] : nsBandStart());
+	}
+	return f;
+}
+
+static void nsFound(uint32_t now)
+{
+	ns.freq = ns.peakFreq;
+	ns.state = NS_DMR;
+	ns.isDmr = 0;
+	ns.tone = 0;
+	ns.toneIdx = 0;
+	ns.toneConfirm = 0;
+	ns.toneDone = 0;
+	ns.markMs = now;
+	ns.seenMs = now;
+	ns.hitFreq = ns.freq;
+	ns.hitTone = 0;
+	ns.hitDmr = 0;
+
+	// DMR first: entering digital re-inits the C6000, which clears its sync.
+	trxSetModeAndBandwidth(RADIO_MODE_DIGITAL, false);
+	trxSetFrequency(ns.freq, ns.freq, DMR_MODE_DMO);
+	soundSetMelody(MELODY_ACK_BEEP);
+	nsDraw();
+}
+
+static void nsTick(uint32_t now)
+{
+	int thr = nsThreshold();
+
+	switch (ns.state)
+	{
+		case NS_SCAN:
+			if ((now - ns.markMs) < NS_DWELLS[nsCfg.dwell])
+			{
+				return;
+			}
+			trxReadRSSIAndNoise(true);
+			ns.dbm = trxGetRSSIdBm(RADIO_DEVICE_PRIMARY);
+
+			if ((ns.dbm >= thr) && (nsIsSkipped(ns.freq) == false))
+			{
+				uint32_t lo, hi;
+				uint32_t half = ((NS_STEPS[nsCfg.step] / 2) + 1250);
+
+				nsBandLimits(ns.freq, &lo, &hi);
+				ns.resume = ns.freq;
+				ns.peakDbm = -200;
+				ns.peakFreq = ns.freq;
+				ns.fineStep = 1250;
+				ns.fineEnd = (((ns.freq + half) > hi) ? hi : (ns.freq + half));
+				ns.state = NS_FINE;
+				trxSetModeAndBandwidth(RADIO_MODE_ANALOG, false); // the narrow filter for the peak
+				nsTune((((ns.freq - half) < lo) ? lo : (ns.freq - half)), now);
+				nsDraw();
+				return;
+			}
+			nsTune(nsNextCoarse(ns.freq), now);
+			break;
+
+		case NS_FINE:
+			if ((now - ns.markMs) < NS_FINE_MS)
+			{
+				return;
+			}
+			trxReadRSSIAndNoise(true);
+			ns.dbm = trxGetRSSIdBm(RADIO_DEVICE_PRIMARY);
+			if (ns.dbm > ns.peakDbm)
+			{
+				ns.peakDbm = ns.dbm;
+				ns.peakFreq = ns.freq;
+			}
+
+			if ((ns.freq + ns.fineStep) <= ns.fineEnd)
+			{
+				nsTune((ns.freq + ns.fineStep), now);
+				return;
+			}
+
+			if (ns.fineStep == 1250)
+			{
+				// second pass: 6.25 kHz around the best 12.5 kHz point
+				uint32_t lo, hi;
+
+				nsBandLimits(ns.peakFreq, &lo, &hi);
+				ns.fineStep = 625;
+				ns.fineEnd = (((ns.peakFreq + 1250) > hi) ? hi : (ns.peakFreq + 1250));
+				nsTune((((ns.peakFreq - 1250) < lo) ? lo : (ns.peakFreq - 1250)), now);
+				return;
+			}
+
+			if (ns.peakDbm < (thr - 10))
+			{
+				// gone already (or a spike): carry on
+				nsScanFrom(nsNextCoarse(ns.resume), now);
+				return;
+			}
+			nsFound(now);
+			break;
+
+		default:
+		{
+			// On the peak: is it still there? The main loop keeps reading the RSSI.
+			bool signal = (trxGetRSSIdBm(RADIO_DEVICE_PRIMARY) >= (thr - 10));
+
+			if (ns.state == NS_DMR)
+			{
+				// Sync only says it is DMR; whether it is still there comes from the
+				// slot state and the digital squelch (the sync is not always cleared).
+				if ((slotState != DMR_STATE_IDLE) || radioDevices[RADIO_DEVICE_PRIMARY].digitalSignalReceived)
+				{
+					signal = true;
+				}
+				if ((ns.isDmr == 0) && (HRC6000HasGotSync() || (slotState != DMR_STATE_IDLE)))
+				{
+					ns.isDmr = 1;
+					ns.hitDmr = 1;
+					nsDraw();
+				}
+
+				if (ns.isDmr)
+				{
+					ns.cc = trxGetDMRColourCode(); // the C6000's CC probe follows the station's
+				}
+				else if ((now - ns.markMs) >= NS_DMR_WAIT_MS)
+				{
+					// no sync: FM. Hear it (no squelch tone) and walk the tone detector.
+					ns.state = NS_FM;
+					trxSetModeAndBandwidth(RADIO_MODE_ANALOG, (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_BW_25K) != 0));
+					trxSetRxCSS(RADIO_DEVICE_PRIMARY, CODEPLUG_CSS_TONE_NONE);
+					trxArmRxCSSDetector(tfCandidate(0));
+					ns.markMs = now;
+					nsDraw();
+				}
+			}
+			else
+			{
+				if (getAudioAmpStatus() & AUDIO_AMP_MODE_RF)
+				{
+					signal = true;
+				}
+
+				if (signal == false)
+				{
+					ns.markMs = now; // the tone is only there with the carrier
+				}
+				else if ((ns.tone == 0) && (ns.toneDone == 0) &&
+						((now - ns.markMs) >= ((ns.toneIdx < TRX_NUM_CTCSS) ? 200 : 300)))
+				{
+					uint16_t candidate = tfCandidate(ns.toneIdx);
+
+					ns.markMs = now;
+					if (trxCheckCSSFlag(candidate))
+					{
+						if (ns.toneConfirm)
+						{
+							ns.tone = candidate;
+							ns.hitTone = candidate;
+							soundSetMelody(MELODY_ACK_BEEP);
+							nsDraw();
+						}
+						ns.toneConfirm = 1; // once more on the same one before believing it
+					}
+					else
+					{
+						ns.toneConfirm = 0;
+						if (++ns.toneIdx >= tfCandidateCount())
+						{
+							ns.toneIdx = 0;
+							ns.toneDone = 1;
+							nsDraw();
+						}
+						else
+						{
+							trxArmRxCSSDetector(tfCandidate(ns.toneIdx));
+						}
+					}
+				}
+			}
+
+			if (signal)
+			{
+				ns.seenMs = now;
+			}
+			else if ((now - ns.seenMs) >= NS_HANG_MS)
+			{
+				nsScanFrom(nsNextCoarse(ns.resume), now);
+				return;
+			}
+		}
+			break;
+	}
+
+	if ((now - ns.drawMs) >= NS_DRAW_MS)
+	{
+		if (ns.state >= NS_DMR)
+		{
+			ns.dbm = trxGetRSSIdBm(RADIO_DEVICE_PRIMARY);
+		}
+		nsDraw();
+	}
+}
+
+void uiCloseCallRestoreFilters(void)
+{
+	if (nsCfg.filtersOff)
+	{
+		nonVolatileSettings.dmrDestinationFilter = nsCfg.savedDestination;
+		nonVolatileSettings.dmrCcTsFilter = nsCfg.savedCcTs;
+		trxSetDMRColourCode(currentChannelData->txColor); // the CC probe may have moved it
+		nsCfg.filtersOff = 0;
+	}
+}
+
+static void nsExitCallback(void *data)
+{
+	(void) data;
+
+	uiCloseCallRestoreFilters();
+	trxSetRxCSS(RADIO_DEVICE_PRIMARY, currentChannelData->rxTone);
+	trxTerminateCheckAnalogSquelch(RADIO_DEVICE_PRIMARY);
+	LedWrite(LED_GREEN, 0);
+	// The VFO screen puts its own frequency, mode and bandwidth back on its first run.
+}
+
+menuStatus_t menuCloseCall(uiEvent_t *ev, bool isFirstRun)
+{
+	uint32_t now = ticksGetMillis();
+
+	if (isFirstRun)
+	{
+		if (nsCfg.filtersOff == 0)
+		{
+			nsCfg.savedDestination = nonVolatileSettings.dmrDestinationFilter;
+			nsCfg.savedCcTs = nonVolatileSettings.dmrCcTsFilter;
+			nonVolatileSettings.dmrDestinationFilter = DMR_DESTINATION_FILTER_NONE;
+			nonVolatileSettings.dmrCcTsFilter = DMR_CCTS_FILTER_NONE;
+			nsCfg.filtersOff = 1;
+		}
+		menuSystemRegisterExitCallback(nsExitCallback, NULL);
+		p25ModeStop();    // a digital mode (P25 ... D-STAR) hands the C6000 back first; the VFO comes back on DMR
+		toneFinderStop(); // it would put the VFO's squelch tone back under us
+
+		memset(&ns, 0, sizeof(ns));
+		ns.dbm = -200;
+		nsScanFrom(nsBandStart(), now);
+		return MENU_STATUS_SUCCESS;
+	}
+
+	if (ev->hasEvent && (ev->events & KEY_EVENT))
+	{
+		bool found = (ns.state >= NS_DMR);
+
+		if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
+		{
+			menuSystemPopPreviousMenu();
+			return MENU_STATUS_SUCCESS;
+		}
+		else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN) && (ns.hitFreq != 0))
+		{
+			// The hit into the VFO: frequency (simplex), mode, and the tone or CC found.
+			bool dmr = (found ? (ns.isDmr != 0) : (ns.hitDmr != 0));
+			uint16_t tone = (found ? ns.tone : ns.hitTone);
+
+			currentChannelData->rxFreq = ns.hitFreq;
+			currentChannelData->txFreq = ns.hitFreq;
+			digModeVfoSetMode(currentChannelData, 0); // FM or DMR was found
+			if (dmr && (uiDataGlobal.dmrDisabled == false))
+			{
+				currentChannelData->chMode = RADIO_MODE_DIGITAL;
+				currentChannelData->txColor = ns.cc;
+			}
+			else
+			{
+				currentChannelData->chMode = RADIO_MODE_ANALOG;
+				currentChannelData->rxTone = ((tone != 0) ? tone : CODEPLUG_CSS_TONE_NONE);
+				currentChannelData->txTone = currentChannelData->rxTone;
+			}
+			settingsSetVFODirty();
+			soundSetMelody(MELODY_ACK_BEEP);
+			menuSystemPopPreviousMenu();
+			return MENU_STATUS_SUCCESS;
+		}
+		else if (found && KEYCHECK_SHORTUP(ev->keys, KEY_STAR))
+		{
+			ns.skip[ns.skipNext] = ns.freq;
+			ns.skipNext = ((ns.skipNext + 1) % NS_SKIP_MAX);
+			nsScanFrom(nsNextCoarse(ns.resume), now);
+			return MENU_STATUS_SUCCESS;
+		}
+		else if (found == false)
+		{
+			bool restart = false;
+
+			if (KEYCHECK_SHORTUP(ev->keys, KEY_1))
+			{
+				nsCfg.band = ((nsCfg.band + 1) % NS_NUM_BANDS);
+				restart = true;
+			}
+			else if (KEYCHECK_SHORTUP(ev->keys, KEY_2))
+			{
+				nsCfg.step = ((nsCfg.step + 1) % NS_NUM_STEPS);
+				restart = true;
+			}
+			else if (KEYCHECK_SHORTUP(ev->keys, KEY_3))
+			{
+				nsCfg.dwell = ((nsCfg.dwell + 1) % NS_NUM_DWELLS);
+			}
+			else if ((KEYCHECK_SHORTUP(ev->keys, KEY_FRONT_UP) || KEYCHECK_SHORTUP(ev->keys, KEY_UP)) && (nsCfg.thr < 10))
+			{
+				nsCfg.thr++;  // up to -20 dBm
+			}
+			else if ((KEYCHECK_SHORTUP(ev->keys, KEY_FRONT_DOWN) || KEYCHECK_SHORTUP(ev->keys, KEY_DOWN)) && (nsCfg.thr > -10))
+			{
+				nsCfg.thr--;  // down to -120 dBm
+			}
+			else
+			{
+				return MENU_STATUS_SUCCESS;
+			}
+
+			if (restart)
+			{
+				memset(ns.skip, 0, sizeof(ns.skip));
+				nsScanFrom(nsBandStart(), now);
+			}
+			else
+			{
+				nsDraw();
+			}
+			return MENU_STATUS_SUCCESS;
+		}
+	}
+
+	nsTick(now);
+	return MENU_STATUS_SUCCESS;
 }

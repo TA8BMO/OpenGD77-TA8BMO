@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *
  *
@@ -118,6 +119,9 @@ void soundStartDMA(void);
 
 
 uint8_t getAudioAmpStatus(void);
+void soundSetAprsTxMute(bool muted);
+void soundSetAprsRxMute(bool muted);
+bool soundAprsRxMuted(void);
 void enableAudioAmp(uint8_t mode);
 void disableAudioAmp(uint8_t mode);
 

@@ -2,6 +2,7 @@
  * Copyright (C) 2021-2024 Roger Clark, VK3KYY / G4KYF
  *                         Colin Durbridge, G4EML
  *                         Daniel Caujolle-Bert, F1RMB
+ * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -33,6 +34,8 @@
 #include <malloc.h>
 #include <stdio.h>
 
+#include "user_interface/uiAbMode.h"
+#include "user_interface/uiDaily.h"
 #include "interfaces/adc.h"
 #include "interfaces/batteryRAM.h"
 #include "hardware/SPI_Flash.h"
@@ -44,8 +47,10 @@
 #include "usb/usb_com.h"
 #include "usb_device.h"
 #include "user_interface/menuSystem.h"
+#include "user_interface/uiHelp.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
+#include "functions/dmrSms.h"
 #include "functions/ticks.h"
 #include "interfaces/batteryAndPowerManagement.h"
 #include "interfaces/gps.h"
@@ -57,6 +62,13 @@
 #include "functions/voiceRecorder.h"
 #include "functions/morseDecode.h"
 #include "functions/aprsDecode.h"
+#include "functions/aprsAuto.h"
+#include "functions/aprsDigi.h"
+#include "user_interface/uiAprsDigi.h"
+#include "functions/sound.h"
+#include "functions/p25RxTest.h"
+#include "functions/allMode.h"
+#include "functions/link.h"
 
 #if defined(USING_EXTERNAL_DEBUGGER)
 #include "SeggerRTT/RTT/SEGGER_RTT.h"
@@ -72,6 +84,9 @@ static bool updateMessageOnScreen = false;
 int8_t lastVolume = 0;
 static bool volumeIsStillChanging = false;
 static int8_t lastDisplayedVolume = 62;
+static bool volumeHasSettled = false; // where the knob was at power on is not a turn
+static int8_t volumeApplied = 0; // what updateVolumeGain() set last
+static bool volumeIsHeld = false; // SK1 used the knob for the brightness: the volume stays until the knob is really turned
 bool isSuspended = false;
 char globalFailureMessage[SCREEN_LINE_BUFFER_SIZE] = { 0 };
 bool spiFlashInitHasFailed = false;
@@ -198,7 +213,7 @@ static void keyBeepHandler(uiEvent_t *ev, bool ptttoggleddown)
 static bool rxBeepsMustPlayMelody(uint8_t rxBitOption)
 {
 	return ((nonVolatileSettings.beepOptions & rxBitOption) && (settingsUsbMode != USB_MODE_HOTSPOT) &&
-			((uiDataGlobal.Scan.active == false) || (uiDataGlobal.Scan.active && (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED))) &&
+			((uiDataGlobal.Scan.active == false) || (uiDataGlobal.Scan.active && (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED))) && (uiAbIsSearching() == false) && (uiChannelModeScanIsLooking() == false) &&
 			(nonVolatileSettings.audioPromptMode != AUDIO_PROMPT_MODE_SILENT) && (voicePromptsIsPlaying() == false));
 }
 
@@ -212,8 +227,8 @@ static bool rxBeepsHandler(void)
 	if (uiDataGlobal.rxBeepState & RX_BEEP_CARRIER_HAS_STARTED_EXEC)
 	{
 		// Don't clear the RF start beep when scanning, it has to be played, so wait the scan has paused.
-		if ((uiDataGlobal.Scan.active &&
-				((uiDataGlobal.Scan.state == SCAN_STATE_SCANNING) || (uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED))) == false)
+		if (((uiDataGlobal.Scan.active &&
+				((uiDataGlobal.Scan.state == SCAN_STATE_SCANNING) || (uiDataGlobal.Scan.state == SCAN_STATE_SHORT_PAUSED))) || uiAbIsSearching()) == false)
 		{
 			uiDataGlobal.rxBeepState &= ~RX_BEEP_CARRIER_HAS_STARTED_EXEC;
 		}
@@ -303,9 +318,25 @@ static void settingsUpdateAudioAlert(void)
 	}
 }
 
+// The knob rests between two steps now and then and the reading goes to and fro: that was enough to bring the volume bar
+// up, and the light with it, without anybody touching it (GitHub #47). The volume itself follows every step.
+static bool volumeKnobWasTurned(int8_t from, int8_t to)
+{
+	return (abs(to - from) >= 2);
+}
+
+// The volume to set again after the receiver was off or in another mode: the knob's, but after SK1 and the knob set the light
+// the one from before (the knob has moved, the volume has not). It jumped at the first wake-up of the power saving
+int8_t volumeInUse(void)
+{
+	return (volumeIsHeld ? volumeApplied : getVolumeControl());
+}
+
 static void updateVolumeGain(int menuScreen)
 {
+	volumeApplied = lastVolume;
 	HRC6000SetDmrRxGain(lastVolume);
+	digModeSetVolume(lastVolume); // P25 ... D-STAR: as below, their own
 
 	// In FM, stack the AT1846S's own attenuation under the line-out gain so the
 	// quietest setting is genuinely low - low enough to listen to at night without
@@ -317,11 +348,15 @@ static void updateVolumeGain(int menuScreen)
 	}
 
 #if defined(HAS_SOFT_VOLUME)
-	if (settingsIsOptionBitSet(BIT_VISUAL_VOLUME) &&
-			(menuScreen != UI_SPLASH_SCREEN) && (menuScreen != UI_MESSAGE_BOX))
+	bool turned = (settingsIsOptionBitSet(BIT_VISUAL_VOLUME) && volumeKnobWasTurned(lastDisplayedVolume, lastVolume));
+
+	if (turned)
 	{
 		lastDisplayedVolume = lastVolume;
+	}
 
+	if (turned && volumeHasSettled && (menuScreen != UI_SPLASH_SCREEN) && (menuScreen != UI_MESSAGE_BOX))
+	{
 		// Wake the backlight as well. The notification was being rendered onto a
 		// dark panel: with the display asleep the volume knob appeared to do
 		// nothing, and there was no way to wake the screen from it.
@@ -442,6 +477,7 @@ void applicationMainTask(void)
 	buttonsCheckButtonsEvent(&buttons, &button_event, false);
 
 	wasRestoringDefaultsettings = settingsLoadSettings(((buttons & BUTTON_SK2) != 0));
+	daytimeThemeBoot();
 
 	displayInit(settingsIsOptionBitSet(BIT_INVERSE_VIDEO), true);
 	gpioInitDisplay();
@@ -518,6 +554,19 @@ void applicationMainTask(void)
 #if !defined(PLATFORM_MD9600)
 	if (settingsIsOptionBitSet(BIT_SAFE_POWER_ON) && ((buttons & BUTTON_SK1) != BUTTON_SK1))
 	{
+		// Say why the radio does not start: a black screen looked like a dead radio (GitHub issue #9)
+		uint32_t shownAt = ticksGetMillis();
+
+		displayClearBuf();
+		displayPrintCentered(((DISPLAY_SIZE_Y / 2) - FONT_SIZE_3_HEIGHT), currentLanguage->safe_power_on, FONT_SIZE_3);
+		displayPrintCentered((DISPLAY_SIZE_Y / 2), LANG7("SK1 bas\x93l\x93 a\xE7\x93n", "Hold SK1 at start", "SK1 al encender",
+				"\xC2\xEA\xEB\xFE\xF7\xE0\xF2\xFC \xF1 SK1", "Mit SK1 starten", "SK1 au d\xE9marrage", "SK1 ao ligar", "SK1 przy starcie", "Tieni SK1 all'avvio"), FONT_SIZE_3);
+		displayRender();
+		displayEnableBacklight(true, -1);
+		while ((ticksGetMillis() - shownAt) < 2000U)
+		{
+			osDelay(10);
+		}
 		powerOffFinalStage(true, true);
 	}
 #endif
@@ -564,6 +613,7 @@ void applicationMainTask(void)
 	{
 		uint32_t startTime = ticksGetMillis();
 		bool syntheticEvent = false; // used to not trigger the backlight on faked key/button events
+		static bool p25RedrawAfterTx = false; // All Mode: the P25 call drew over the screen
 
 		mainIsRunning = true;
 		keyOrButtonChanged = false;
@@ -573,8 +623,8 @@ void applicationMainTask(void)
 		batteryUpdate();
 
 		// Ignore any input when APRS is TXing (avoiding changing the channel in the middle of a packet).
-		if ((currentChannelData->aprsConfigIndex == 0) ||
-				((currentChannelData->aprsConfigIndex != 0) && (aprsTxProgress == APRS_TX_IDLE)))
+		// Whatever the channel: a digipeated packet and a message's repeat go out on channels without an APRS config as well.
+		if (aprsTxProgress == APRS_TX_IDLE)
 		{
 			keyboardCheckKeyEvent(&keys, &key_event); // Read keyboard state and event
 
@@ -595,6 +645,14 @@ void applicationMainTask(void)
 				button_event = EVENT_BUTTON_NONE;
 				key_event = EVENT_KEY_NONE;
 				keyboardReset();
+			}
+
+			if (aprsTxProgress != APRS_TX_IN_PROGRESS)
+			{
+				// Nothing was read while the packet went out: a PTT held down when it began may be let go by now, and as it was
+				// kept here it would key the transmitter once more, on the packet's frequency. Read again once the channel is back.
+				buttons &= ~BUTTON_PTT;
+				PTTToggledDown = false;
 			}
 		}
 
@@ -677,7 +735,8 @@ void applicationMainTask(void)
 
 			menuSystemPushNewMenu(MENU_LANGUAGE);// As language menu is now in Options, present the operator with the Language menu after the "Settings updated" message has been displayed.
 
-			snprintf(uiDataGlobal.MessageBox.message, MESSAGEBOX_MESSAGE_LEN_MAX, "%s", "Settings\nUpdated");
+			snprintf(uiDataGlobal.MessageBox.message, MESSAGEBOX_MESSAGE_LEN_MAX, "%s", LANG7("Ayarlar\nyenilendi", "Settings\nUpdated", "Ajustes\nrenovados", "\315\340\361\362\360\356\351\352\350\n\356\341\355\356\342\353\345\355\373",
+					"Einstellungen\nerneuert", "R\351glages\nrenouvel\351s", "Ajustes\nrenovados", "Ustawienia\nodnowione", "Impostazioni\nrinnovate"));
 			uiDataGlobal.MessageBox.type = MESSAGEBOX_TYPE_INFO;
 			uiDataGlobal.MessageBox.decoration = MESSAGEBOX_DECORATION_FRAME;
 			uiDataGlobal.MessageBox.buttons =
@@ -692,6 +751,8 @@ void applicationMainTask(void)
 			(void)addTimerCallback(settingsUpdateAudioAlert, 100, UI_MESSAGE_BOX, false);// Need to delay playing this for a while, because otherwise it may get played before the volume is turned up enough to hear it.
 		}
 
+		uiHelpTick(); // the introduction, once; after the block above, or it would open under its message
+
 		// VOX Checking
 		if (voxIsEnabled())
 		{
@@ -702,7 +763,11 @@ void applicationMainTask(void)
 			}
 			else
 			{
-				if (!trxTransmissionEnabled && voxIsTriggered() && ((buttons & BUTTON_PTT) == 0))
+				if (digModeEngineIsOn())
+				{
+					// P25 ... D-STAR and ALL: their transmission goes by the PTT itself, VOX gave headers with no speech behind them
+				}
+				else if (!trxTransmissionEnabled && voxIsTriggered() && ((buttons & BUTTON_PTT) == 0))
 				{
 					button_event = EVENT_BUTTON_CHANGE;
 					buttons |= BUTTON_PTT;
@@ -734,6 +799,13 @@ void applicationMainTask(void)
 		{
 			button_event = EVENT_BUTTON_CHANGE;
 			buttons &= ~BUTTON_PTT;
+		}
+
+		// A/B listening: the receiver goes back to the selected side before any key,
+		// button or PTT is acted upon.
+		if (keyOrButtonChanged || (button_event == EVENT_BUTTON_CHANGE))
+		{
+			uiAbKeyEvent(&keys, buttons, ((button_event == EVENT_BUTTON_CHANGE) && ((buttons & BUTTON_PTT) != 0)));
 		}
 
 		if (headerRowIsDirty == true)
@@ -855,15 +927,20 @@ void applicationMainTask(void)
 			if (((currentMenu != UI_CHANNEL_MODE) && (currentMenu != UI_VFO_MODE) && (currentMenu != UI_CPS) && (currentMenu != UI_MESSAGE_BOX)) &&
 					KEYCHECK_LONGDOWN(keys, KEY_RED) && (uiVFOModeIsScanning() == false) && (uiChannelModeIsScanning() == false))
 			{
-				if (currentMenu != MENU_SATELLITE)
-				{
-					// If an option menu is currently running, ensure the
-					// settings copy is reset.
-					resetOriginalSettingsData();
-				}
+				bool dropped = menuPageIsChanged();
 
 				uiDataGlobal.currentSelectedContactIndex = 0;
+				// TA8BMO: a long Red leaves without saving, as a short one: the page's exit callback
+				// puts its settings back, so the copy it does that from is reset after it, not before.
 				menuSystemPopAllAndDisplayRootMenu();
+				if (currentMenu != MENU_SATELLITE)
+				{
+					resetOriginalSettingsData();
+				}
+				if (dropped)
+				{
+					menuPageTellDropped(currentMenu);
+				}
 				soundSetMelody(MELODY_KEY_BEEP);
 
 				// Clear button/key event/state.
@@ -897,6 +974,20 @@ void applicationMainTask(void)
 			key_event = EVENT_KEY_NONE;
 			keys.key = 0;
 		}
+
+#if defined(LINK_EDITION)
+		// The latch is for the radio's own PTT. The remote's is let go when the remote lets it go, or is lost: latched, the radio
+		// went on transmitting until the channel's time limit
+		{
+			static bool linkPttWasDown = false;
+
+			if ((linkPttWasDown && (linkPttIsDown() == false)) || dmrSmsTxIsOn())
+			{
+				PTTToggledDown = false;
+			}
+			linkPttWasDown = linkPttIsDown();
+		}
+#endif
 
 		// PTT toggle action
 		if (settingsIsOptionBitSet(BIT_PTT_LATCH))
@@ -935,6 +1026,9 @@ void applicationMainTask(void)
 
 		hasSignal = false;
 
+		// Decide before opening squelch, including the currently monitored A/B side.
+		soundSetAprsRxMute((trxGetMode() == RADIO_MODE_ANALOG) &&
+				(aprsDigiIsOn() ? (uiAprsDigiIsHeard() == false) : (aprsSilentRxEnabled() && aprsChannelIsPacketsOnly() && (aprsToolIsAway() == false))));
 		if(trxGetMode() == RADIO_MODE_ANALOG)
 		{
 			hasSignal = trxCheckAnalogSquelch();
@@ -965,12 +1059,23 @@ void applicationMainTask(void)
 		toneFinderTick(); // 0 on the channel or VFO screen: the station's CTCSS/DCS
 		morseDecodeTick(hasSignal);
 		aprsDecodeTick(hasSignal);
+#if defined(LINK_EDITION)
+		linkTick(hasSignal); // the USB remote link
+#endif
+
+		if ((keyOrButtonChanged == false) && (button_event != EVENT_BUTTON_CHANGE))
+		{
+			allModeTick();       // ALL: which mode is on the frequency
+			uiAbTick(hasSignal); // A/B listening: which side to listen to next
+		}
 
 		if (!trxTransmissionEnabled && (updateLastHeard == true))
 		{
 			lastHeardListUpdate((uint8_t *)DMR_frame_buffer, false);
 			updateLastHeard = false;
 		}
+		dmrSmsTick();
+		p25ModeUiTick(); // All Mode: a P25 caller into the Last Heard list, as DMR's above
 
 		if ((nonVolatileSettings.hotspotType == HOTSPOT_TYPE_OFF) ||
 				((nonVolatileSettings.hotspotType != HOTSPOT_TYPE_OFF) && (settingsUsbMode != USB_MODE_HOTSPOT))) // Do not filter anything in HS mode.
@@ -994,6 +1099,7 @@ void applicationMainTask(void)
 					{
 						if ((receivedSrcId & 0xFFFFFF) >= 1000000)
 						{
+							uiAbSelectCurrent(); // the call is answered on the side it came in on
 							menuSystemPushNewMenu(UI_PRIVATE_CALL);
 						}
 					}
@@ -1028,11 +1134,17 @@ void applicationMainTask(void)
 						(currentMenu != UI_POWER_OFF) &&
 						(currentMenu != UI_SPLASH_SCREEN) &&
 						(currentMenu != UI_TX_SCREEN)&&
-						(currentMenu < MENU_GAMES) && // no TX from the screens after MENU_GAMES (see menuSystem.h)
+						// no TX from the screens after MENU_GAMES (see menuSystem.h), and none from the keypad lock over one of them
+						((MENU_TX_BLOCKED((currentMenu == UI_LOCK_SCREEN) ? menuSystemGetPreviousMenuNumber() : currentMenu) == false) || dmrSmsTxIsOn()) &&
 						(currentMenu != UI_MORSE) && // PTT is the straight key there, not TX
 						(currentMenu != MENU_CALIBRATION))
 				{
 					bool wasScanning = false;
+
+					if (monitorModeData.isEnabled)
+					{
+						monitorModeRestore(); // SK2 is still held: the channel's own mode, code and width, not the monitor's
+					}
 
 					if (uiDataGlobal.Scan.active || uiDataGlobal.Scan.toneActive)
 					{
@@ -1078,11 +1190,31 @@ void applicationMainTask(void)
 						// changed since last above calls
 						if (menuSystemGetCurrentMenuNumber() != UI_MESSAGE_BOX)
 						{
-							if (currentChannelData->txFreq != 0)
+							bool numberPage = ((menuSystemGetCurrentMenuNumber() == MENU_NUMERICAL_ENTRY) && (dmrSmsTxIsOn() == false));
+
+							if (numberPage && (menuNumericalEntryPtt() == false))
+							{
+								soundSetMelody(MELODY_NACK_BEEP); // a private call to nobody
+							}
+							else if (currentChannelData->txFreq != 0)
 							{
 								rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
 
-								menuSystemPushNewMenu(UI_TX_SCREEN);
+								allModePtt(); // ALL: out of the search, into the mode heard last
+								if (p25ModeIsOn())
+								{
+									// All Mode: a P25 call (p25RxTest.c), drawn on this screen, until the PTT is let go
+									p25ModeTransmit();
+									allModeSent();
+									PTTToggledDown = false; // no latch in these modes: it sent once more, with nothing to say
+									button_event = EVENT_BUTTON_NONE;
+									buttons &= ~BUTTON_PTT;
+									p25RedrawAfterTx = true;
+								}
+								else
+								{
+									menuSystemPushNewMenu(UI_TX_SCREEN);
+								}
 							}
 							else
 							{
@@ -1102,6 +1234,12 @@ void applicationMainTask(void)
 		ev.function = 0;
 		function_event = NO_EVENT;
 		keyFunction = NO_EVENT;
+		if (p25RedrawAfterTx)
+		{
+			p25RedrawAfterTx = false;
+			ev.function = FUNC_REDRAW;
+			function_event = FUNCTION_EVENT;
+		}
 		int currentMenu = menuSystemGetCurrentMenuNumber();
 		if (KEYCHECK_SHORTUP_NUMBER(keys) && (buttons & BUTTON_SK2) && ((currentMenu == UI_VFO_MODE) || (currentMenu == UI_CHANNEL_MODE)))
 		{
@@ -1222,7 +1360,19 @@ void applicationMainTask(void)
 					{
 						int contactIndex = QUICKKEY_CONTACTVALUE(keyFunction);
 
-						if ((contactIndex >= CODEPLUG_CONTACTS_MIN) && (contactIndex <= CODEPLUG_CONTACTS_MAX))
+						if ((contactIndex >= CODEPLUG_CONTACTS_MIN) && (contactIndex <= CODEPLUG_CONTACTS_MAX) && p25ModeIsOn())
+						{
+							// All Mode: into the mode's own target; DMR's contact, talk group and timeslot stay
+							struct_codeplugContact_t quickContact;
+
+							if (codeplugContactGetDataForIndex(contactIndex, &quickContact))
+							{
+								(void) digModeSetTarget(quickContact.tgNumber, (quickContact.callType == CONTACT_CALLTYPE_PC));
+								ev.function = FUNC_REDRAW;
+								function_event = FUNCTION_EVENT;
+							}
+						}
+						else if ((contactIndex >= CODEPLUG_CONTACTS_MIN) && (contactIndex <= CODEPLUG_CONTACTS_MAX))
 						{
 							if (codeplugContactGetDataForIndex(contactIndex, &currentContactData))
 							{
@@ -1398,6 +1548,7 @@ void applicationMainTask(void)
 			}
 #endif
 
+			uiUtilityTellEncryptedCall();
 			rxPowerSavingTick(&ev, hasSignal);
 		}
 
@@ -1412,18 +1563,21 @@ void applicationMainTask(void)
 		{
 			if (latestVolume != lastVolume)
 			{
-				int b = ((int) nonVolatileSettings.displayBacklightPercentage[DAY]) + ((latestVolume - lastVolume) * 3);
+				int b = ((int) nonVolatileSettings.displayBacklightPercentage[DAYTIME_CURRENT]) + ((latestVolume - lastVolume) * 3);
 
-				b = CLAMP(b, 0, 100);
-				settingsSet(nonVolatileSettings.displayBacklightPercentage[DAY], (int8_t) b);
+				b = CLAMP(b, BACKLIGHT_MIN_KNOB_VALUE, 100);
+				settingsSet(nonVolatileSettings.displayBacklightPercentage[DAYTIME_CURRENT], (int8_t) b);
 				gpioSetDisplayBacklightIntensityPercentage((uint8_t) b);
 				displayLightTrigger(false); // keep the panel awake while adjusting
 
 				lastVolume = latestVolume; // consume the move without touching the audio gain
+				volumeIsHeld = true;
+				volumeIsStillChanging = false;
 			}
 		}
-		else if (latestVolume != lastVolume)
+		else if ((latestVolume != lastVolume) && ((volumeIsHeld == false) || volumeKnobWasTurned(lastVolume, latestVolume)))
 		{
+			volumeIsHeld = false;
 			volumeIsStillChanging = true;
 
 			lastVolume = latestVolume;
@@ -1439,6 +1593,7 @@ void applicationMainTask(void)
 		{
 			volumeIsStillChanging = false;
 			updateVolumeGain(currentMenu);
+			volumeHasSettled = true;
 		}
 
 		// Keep the clock moving. dateTimeSecs was loaded from the RTC only once, at
@@ -1458,6 +1613,8 @@ void applicationMainTask(void)
 				uiDataGlobal.dateTimeSecs = getRtcTime_custom();
 			}
 		}
+
+		uiDailyTick(); // the low battery message, the net reminder
 
 		// Repaint the channel/VFO screen when the minute rolls over, so the
 		// on-screen clock stays right - these screens otherwise only redraw on
@@ -1484,9 +1641,6 @@ void applicationMainTask(void)
 			}
 		}
 
-		while(ticksGetMillis() < startTime + 1)				// ensure this Task runs at 1ms intervals. Regardless of clock speed.
-		{
-			vTaskDelay(0);
-		}
+		rxPowerSavingWait(startTime, hasSignal);				// ensure this Task runs at 1ms intervals. Regardless of clock speed.
 	}
 }
