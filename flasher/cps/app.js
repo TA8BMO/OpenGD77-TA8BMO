@@ -44,7 +44,7 @@ const CPS_TEXT = {
     err_readRefused: 'Telsiz okuma isteğini reddetti.',
     err_readEmpty: 'Telsiz boş cevap verdi.',
     err_badRadioInfo: 'Telsiz bilgisi okunamadı; telsizde OpenGD77 firmware\'i olmayabilir.',
-    err_wrongRadio: 'Desteklenen MD-UV380/390 veya DM-1701 modeli bulunamadı ({name}). Uyumlu TA8BMO firmware kullandığınızdan emin olun.',
+    err_wrongRadio: 'Desteklenen MD-UV380/390, DM-1701 veya MD-2017 modeli bulunamadı ({name}). Uyumlu TA8BMO firmware kullandığınızdan emin olun.',
     err_unknown: 'Beklenmeyen hata: {msg}',
     err_writeRefused: 'Telsiz yazma isteğini reddetti.',
     err_calibrationGuard: 'Kalibrasyon alanına yazma engellendi.',
@@ -112,7 +112,7 @@ const CPS_TEXT = {
     err_readRefused: 'The radio refused the read.',
     err_readEmpty: 'The radio sent an empty answer.',
     err_badRadioInfo: 'Could not read the radio info; the radio may not run OpenGD77.',
-    err_wrongRadio: 'Unsupported radio ({name}). Use an MD-UV380/390 or DM-1701 running compatible TA8BMO firmware.',
+    err_wrongRadio: 'Unsupported radio ({name}). Use an MD-UV380/390, DM-1701 or MD-2017 running compatible TA8BMO firmware.',
     err_unknown: 'Unexpected error: {msg}',
     err_writeRefused: 'The radio refused the write.',
     err_calibrationGuard: 'Writing to the calibration area was blocked.',
@@ -226,7 +226,7 @@ async function connect() {
     await link.open();
     await link.command(254); // ping; also stops the GPS NMEA stream, which would mix with the replies
     const info = await link.radioInfo();
-    if (![6, 8, 10].includes(info.radioType)) {
+    if (![6, 8, 9, 10].includes(info.radioType)) {
       const e = new LinkError('wrongRadio'); e.vars = { name: info.radioName }; throw e;
     }
     cps.link = link;
