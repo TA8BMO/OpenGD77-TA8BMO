@@ -3,6 +3,7 @@
  *                         Colin Durbridge, G4EML
  *                         Daniel Caujolle-Bert, F1RMB
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -56,7 +57,7 @@ typedef enum
 extern bool headerRowIsDirty;
 extern char globalFailureMessage[];
 extern bool spiFlashInitHasFailed;
-#if ! defined(PLATFORM_MD9600) && ! defined(PLATFORM_MD2017)
+#if ! defined(PLATFORM_MD9600)
 extern int8_t lastVolume;
 int8_t volumeInUse(void); // -31 .. 31, -99 off
 #endif

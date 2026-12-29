@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2020-2024 Roger Clark, VK3KYY / G4KYF
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -524,5 +525,10 @@ void gpioInitRotarySwitch(void);
 //void gpioInitC6000Interface(void);
 #endif
 
+
+#if defined(PLATFORM_MD2017)
+#include <stdbool.h>
+extern volatile bool muxPinOverrideLocked; // SPI_Flash.c
+#endif
 
 #endif

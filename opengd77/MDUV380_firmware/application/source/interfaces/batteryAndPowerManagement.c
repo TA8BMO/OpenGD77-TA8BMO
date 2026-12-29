@@ -2,6 +2,7 @@
  * Copyright (C) 2021-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -484,10 +485,10 @@ void die(bool usbMonitoring, bool maintainRTC, bool forceSuspend, bool safeBoot)
 					}
 					sprintf(buf, "Rot :[%c], Bcl :%d%%", rotDir, nonVolatileSettings.displayBacklightPercentage[DAY]);
 #elif defined(PLATFORM_MD2017)
-					if (trackballData.Count > (2 + 1)) // TRACKBALL_FAST_MOTION + 1
+					if (trackballData.Count > (TRACKBALL_FAST_MOTION + 1))
 					{
 						trackDir = trackballData.Direction;
-						trackballData.Count -= 2; // TRACKBALL_FAST_MOTION
+						trackballData.Count -= TRACKBALL_FAST_MOTION;
 					}
 					sprintf(buf, "TBall :[%c], Cnt :%d", trackDir, trackballData.Count);
 #endif

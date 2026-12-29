@@ -2,6 +2,7 @@
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -299,17 +300,6 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 		digModeChannelPrepare(NULL, 0); // Leaving a programmed channel restores the global All Mode settings.
 		radioSetTRxDevice(RADIO_DEVICE_PRIMARY);
 		trxSetFrequency(currentChannelData->rxFreq, currentChannelData->txFreq, (((currentChannelData->chMode == RADIO_MODE_DIGITAL) && codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_FORCE_DMO)) ? DMR_MODE_DMO : DMR_MODE_AUTO));
-
-#if defined(PLATFORM_MD2017)
-		if (true)
-		{
-			radioSetTRxDevice(RADIO_DEVICE_SECONDARY);
-			struct_codeplugChannel_t *secondaryChannel = &settingsVFOChannel[1 - nonVolatileSettings.currentVFONumber];
-			radioSetFrequency(secondaryChannel->rxFreq, false);
-			trxSetModeAndBandwidth(secondaryChannel->chMode, (codeplugChannelGetFlag(secondaryChannel, CHANNEL_FLAG_BW_25K) != 0));
-			radioSetTRxDevice(RADIO_DEVICE_PRIMARY);
-		}
-#endif
 
 		//Need to load the Rx group if specified even if TG is currently overridden as we may need it later when the left or right button is pressed
 		if (currentChannelData->rxGroupList != 0)

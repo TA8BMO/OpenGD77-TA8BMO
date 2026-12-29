@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  *
@@ -141,6 +142,7 @@ typedef enum
 #if defined(PLATFORM_MD2017)
 	BIT_TRACKBALL_ENABLED           = (1 << 22),
 	BIT_TRACKBALL_FAST_MOTION       = (1 << 23),
+	BIT_DMR_SMS_NO_ANSWER           = (1 << 24), // bit 23 on the others: here that one is the trackball's
 #else
 	BIT_VOLUME_LOOKED_AT            = (1 << 22), // settingsVolumeOnce() was here. Never set before
 	BIT_DMR_SMS_NO_ANSWER           = (1 << 23), // a DMR text message is not acknowledged (dmrSms.c). Never set before

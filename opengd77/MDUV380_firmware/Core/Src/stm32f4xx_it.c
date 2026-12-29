@@ -1,3 +1,4 @@
+/* Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build */
 /* USER CODE BEGIN Header */
 /**
   ******************************************************************************
@@ -281,7 +282,14 @@ void EXTI15_10_IRQHandler(void)
   /* USER CODE BEGIN EXTI15_10_IRQn 0 */
 
   /* USER CODE END EXTI15_10_IRQn 0 */
+#if defined(PLATFORM_MD2017)
+  HAL_GPIO_EXTI_IRQHandler(TRACKBALL_UP_Pin);
+  HAL_GPIO_EXTI_IRQHandler(TRACKBALL_DOWN_Pin);
+  HAL_GPIO_EXTI_IRQHandler(TRACKBALL_LEFT_Pin);
+  HAL_GPIO_EXTI_IRQHandler(TRACKBALL_RIGHT_Pin);
+#else
   HAL_GPIO_EXTI_IRQHandler(ROTARY_SW_B_Pin);
+#endif
   /* USER CODE BEGIN EXTI15_10_IRQn 1 */
 
   /* USER CODE END EXTI15_10_IRQn 1 */
@@ -399,10 +407,18 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 		}
 	}
 
+#if defined(PLATFORM_MD2017)
+	if ((GPIO_Pin == TRACKBALL_LEFT_Pin) || (GPIO_Pin == TRACKBALL_RIGHT_Pin) ||
+			(GPIO_Pin == TRACKBALL_UP_Pin) || (GPIO_Pin == TRACKBALL_DOWN_Pin))
+	{
+		trackballISR(GPIO_Pin);
+	}
+#else
 	if ((GPIO_Pin == GPIO_PIN_14) || (GPIO_Pin == GPIO_PIN_11))
 	{
 		rotaryEncoderISR(); // Handles rotary encoder pin_A or pin_B IRQ
 	}
+#endif
 }
 
 void HAL_IncTick(void)

@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2021-2024 Roger Clark, VK3KYY / G4KYF
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -33,9 +34,6 @@
 typedef enum
 {
 	RADIO_DEVICE_PRIMARY   = 0U,
-#if defined(PLATFORM_MD2017)
-	RADIO_DEVICE_SECONDARY = 1U,
-#endif
 	RADIO_DEVICE_MAX
 } RadioDevice_t;
 
@@ -72,6 +70,8 @@ void radioSetMicGainFM(uint8_t gain);
 void radioAudioAmp(bool on);
 void radioSetAudioPath(bool fromFM);
 void radioFastTx(bool tx);
+void radioRxSupplyOff(void);         // both receiver supplies off, before transmitting
+void radioSelectPABand(uint8_t band); // the PA band switch. Its polarity depends on the radio
 void radioSetRxLNAForDevice(RadioDevice_t deviceId);
 void radioSelectVoiceChannel(uint8_t channel, uint8_t *voiceGainTx, uint16_t *deviation);
 

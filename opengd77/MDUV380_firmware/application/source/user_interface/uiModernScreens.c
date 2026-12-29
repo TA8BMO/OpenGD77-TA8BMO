@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2026 TA8BMO
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  * The new look of the menus and of the older screens (TA8BMO).
  *
@@ -853,6 +854,8 @@ UM_CODE void umFirmwareBuild(const char *built, const char *version, bool genuin
 	umText(44, 34, "MD-UV390 Plus 10W", FONT_SIZE_1, UM_CYAN);
 #elif defined(PLATFORM_VARIANT_DM1701)
 	umText(44, 34, "DM-1701", FONT_SIZE_1, UM_CYAN);
+#elif defined(PLATFORM_MD2017)
+	umText(44, 34, "MD-2017", FONT_SIZE_1, UM_CYAN);
 #else
 	umText(44, 34, "MD-UV390", FONT_SIZE_1, UM_CYAN);
 #endif

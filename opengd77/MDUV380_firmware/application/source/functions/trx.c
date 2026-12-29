@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Colin, G4EML
  *                         Daniel Caujolle-Bert, F1RMB
@@ -43,6 +44,13 @@
 #include <string.h>
 
 
+// Where the power calibration's VHF points begin (calibration.c has their distance)
+#if defined(PLATFORM_MD2017)
+#define CAL_POWER_VHF_MIN_FREQ 13600000
+#else
+#define CAL_POWER_VHF_MIN_FREQ 13500000
+#endif
+
 #if USE_DATASHEET_RANGES
 const frequencyHardwareBand_t RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BANDS_TOTAL_NUM] =  {
 													{
@@ -64,14 +72,14 @@ const frequencyHardwareBand_t RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BANDS_TOTAL_N
 const frequencyHardwareBand_t RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BANDS_TOTAL_NUM] =  {
 													{
 														.calIQTableMinFreq = 13600000,
-														.calPowerTableMinFreq = 13500000,
+														.calPowerTableMinFreq = CAL_POWER_VHF_MIN_FREQ,
 														.minFreq=12700000,
 														.maxFreq=17800000
 													},// VHF
 #if !(defined(PLATFORM_MD9600) || defined(PLATFORM_MD380))
 													{
 														.calIQTableMinFreq = 13600000,
-														.calPowerTableMinFreq = 13500000,
+														.calPowerTableMinFreq = CAL_POWER_VHF_MIN_FREQ,
 														.minFreq=19000000,
 														.maxFreq=28200000
 													},// 220Mhz
@@ -894,6 +902,60 @@ void trxSetPowerFromLevel(uint8_t powerLevel)
 	currentRadioDevice->txPowerLevel = powerLevel;
 }
 
+#if defined(PLATFORM_MD2017)
+// The levels of OpenGD77 for the MD-2017: its PA and its calibration are not those of the MD-UV380
+void trxUpdate_PA_DAC_Drive(void)
+{
+	switch(currentRadioDevice->txPowerLevel)
+	{
+		case 0:// 50mW
+			if(trxPowerSettings.veryLowPower > 160)
+			{
+				txDACDrivePower = trxPowerSettings.veryLowPower - 160 ;		           //50mW power setting using a typical value for low gain radios
+			}
+			else
+			{
+				txDACDrivePower = 0 ;		           //min power setting for high gain radios (may still be more than 50mW)
+			}
+			break;
+		case 1:// 250mW
+			txDACDrivePower = trxPowerSettings.veryLowPower;
+			break;
+		case 2:// 500mW
+			txDACDrivePower = trxPowerSettings.veryLowPower + ((trxPowerSettings.lowPower - trxPowerSettings.veryLowPower)*0.33);
+			break;
+		case 3:// 750mW
+			txDACDrivePower = trxPowerSettings.veryLowPower + ((trxPowerSettings.lowPower - trxPowerSettings.veryLowPower)*0.66);
+			break;
+		case 4:// 1W
+			txDACDrivePower = trxPowerSettings.lowPower;
+			break;
+		case 5:// 2W
+			txDACDrivePower = trxPowerSettings.midPower;
+			break;
+		case 6:// 3W
+			txDACDrivePower = trxPowerSettings.midPower + ((trxPowerSettings.highPower - trxPowerSettings.midPower)*0.5);
+			break;
+		case 7:// 4W
+			txDACDrivePower = trxPowerSettings.highPower;
+			break;
+		case 8:// 5W
+			txDACDrivePower = trxPowerSettings.highPower + ((trxPowerSettings.highPower - trxPowerSettings.midPower)*0.5);
+			break;
+		case 9:// +W-
+			txDACDrivePower = nonVolatileSettings.userPower;
+			break;
+		default:
+			txDACDrivePower = trxPowerSettings.lowPower;
+			break;
+	}
+
+	if (txDACDrivePower > MAX_PA_DAC_VALUE)
+	{
+		txDACDrivePower = MAX_PA_DAC_VALUE;
+	}
+}
+#else
 void trxUpdate_PA_DAC_Drive(void)
 {
 	static const float fractionalPowers[3][4] = {
@@ -1014,6 +1076,7 @@ void trxUpdate_PA_DAC_Drive(void)
 		txDACDrivePower = MAX_PA_DAC_VALUE;
 	}
 }
+#endif
 
 uint16_t trxGetPA_DAC_Drive(void)
 {
@@ -1392,6 +1455,26 @@ void trxRxOn(bool critical)
 #define UHF_RSSI_DIVISOR 1.95
 #endif
 
+#if defined(PLATFORM_MD2017)
+int trxGetRSSIdBm(RadioDevice_t deviceId)
+{
+	int dBm = 0;
+
+	if (radioDevices[deviceId].trxCurrentBand[TRX_RX_FREQ_BAND] == RADIO_BAND_UHF)
+	{
+		// Use fixed point maths to scale the RSSI value to dBm, based on data OH2FHJ
+		dBm = -154 + radioDevices[deviceId].trxRxSignal;// Note no the RSSI value on UHF does not need to be scaled like it does on VHF
+	}
+	else
+	{
+		// VHF
+		// Use fixed point maths to scale the RSSI value to dBm, based on data OH2FHJ
+		dBm = -148 + ((((int)radioDevices[deviceId].trxRxSignal) * 85) / 74);
+	}
+
+	return dBm;
+}
+#else
 int trxGetRSSIdBm(RadioDevice_t deviceId)
 {
 	int dBm = 0;
@@ -1410,7 +1493,26 @@ int trxGetRSSIdBm(RadioDevice_t deviceId)
 
 	return dBm;
 }
+#endif
 
+#if defined(PLATFORM_MD2017)
+int trxGetNoisedBm(RadioDevice_t deviceId)
+{
+	int dBm = 0;
+
+	if (radioDevices[deviceId].trxCurrentBand[TRX_RX_FREQ_BAND] == RADIO_BAND_UHF)
+	{
+		dBm = -154 + radioDevices[deviceId].trxRxNoise;// Note no the RSSI value on UHF does not need to be scaled like it does on VHF
+	}
+	else
+	{
+		// VHF
+		dBm = -148 + ((radioDevices[deviceId].trxRxNoise * 85) / 74);
+	}
+
+	return dBm;
+}
+#else
 int trxGetNoisedBm(RadioDevice_t deviceId)
 {
 	int dBm = 0;
@@ -1427,6 +1529,7 @@ int trxGetNoisedBm(RadioDevice_t deviceId)
 
 	return dBm;
 }
+#endif
 
 int trxGetSNRMargindBm(RadioDevice_t deviceId)
 {

@@ -1,7 +1,7 @@
 # TA8BMO All Mode: firmware source, v2.1
 
 The source of the [TA8BMO All Mode](https://github.com/TA8BMO/OpenGD77-TA8BMO) firmware for the TYT MD-UV380 / MD-UV390
-(5W and 10W Plus), Retevis RT3S and Baofeng DM-1701 / Retevis RT84. It is based on
+(5W and 10W Plus), Retevis RT3S, Baofeng DM-1701 / Retevis RT84 and TYT MD-2017 / Retevis RT-82 (source only). It is based on
 [OpenGD77](https://www.opengd77.com); OpenGD77's own readme is [README-OpenGD77.md](README-OpenGD77.md).
 
 **You only want to use the firmware? Do not build it.** Take the ready files with the
@@ -28,11 +28,12 @@ in the PATH, and bash (on Windows: Git Bash).
 
 ```
 ./prepare
-cd MDUV380_firmware/MDUV380_10W_PLUS_FW     # or MDUV380_FW (5W, RT3S), DM1701_FW (DM-1701, RT84)
+cd MDUV380_firmware/MDUV380_10W_PLUS_FW     # or MDUV380_FW (5W, RT3S), DM1701_FW (DM-1701, RT84),
+                                            # MD2017_FW (MD-2017, RT-82)
 make all
 ```
 
-`make` without `all` builds nothing. The result is `OpenMDUV380.bin` (`OpenDM1701.bin`). The menus are Turkish unless
+`make` without `all` builds nothing. The result is `OpenMDUV380.bin` (`OpenDM1701.bin`, `OpenMD2017.bin`). The menus are Turkish unless
 `application/include/user_interface/languageBuild.h` says otherwise, for example English:
 
 ```
@@ -43,6 +44,21 @@ make all
 
 A firmware you build yourself is your own responsibility: back up the radio first, and use a dummy load for the first
 transmission.
+
+## TYT MD-2017 / Retevis RT-82
+
+`MDUV380_firmware/MD2017_FW` builds `OpenMD2017.bin`; in STM32CubeIDE it is the build configuration **MD2017_FW**. What
+differs from the MD-UV380 is behind `PLATFORM_MD2017`. The hardware details come from OpenGD77 for the MD-2017 (2024-09-08):
+
+- pins, I2C1 for the AT1846S, battery measurement, internal/external speaker switch, speaker switch during flash writes
+- the PA's band switch works the other way round: `radioSelectPABand()` is the only place that sets it, for all modes
+- power levels, the use of the factory calibration, S-meter and squelch values
+- the second AT1846S is set up and turned off: there is one receiver, as on the other radios
+- the volume knob is in the audio path: no volume display, no brightness with SK1 and the knob
+- trackball (off by default: Options > General), its button is SK1; the lower side button is SK2, the top one Orange
+- a keypad scan that checks each key in both directions, as the lines shared with the display can read as pressed
+
+While the receive recorder writes to the flash, the internal speaker is switched away for a moment.
 
 ## License: you may use it, but the credit stays
 

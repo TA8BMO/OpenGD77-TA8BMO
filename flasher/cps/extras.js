@@ -167,8 +167,8 @@ async function writeExtraDmrDb(link, bytes, status) {
   }
 }
 
-// Radio types the clock and screen buttons serve: 6 = MD-UV380/390, 8 and 10 = Baofeng DM-1701 / RT84.
-const EXTRA_RADIO_TYPES = [6, 8, 10];
+// Radio types the clock and screen buttons serve: 6 = MD-UV380/390, 8 and 10 = Baofeng DM-1701 / RT84, 9 = MD-2017.
+const EXTRA_RADIO_TYPES = [6, 8, 9, 10];
 const isDm1701 = (radioType) => radioType === 8 || radioType === 10;
 
 async function captureExtraScreen(link) {
@@ -199,7 +199,7 @@ async function captureExtraScreen(link) {
 
 function refreshExtras() {
   for (const id of ['extraClock', 'extraCapture', 'extraDbWrite']) {
-    // The DMR ID database is at the same address in all three models' firmware (uiUtilities.c)
+    // The DMR ID database is at the same address in all these models' firmware (uiUtilities.c)
     $(id).disabled = !cps.link || !EXTRA_RADIO_TYPES.includes(cps.info?.radioType) || cps.busy ||
       (id === 'extraDbWrite' && (!extras.database || extras.databaseLoading));
   }

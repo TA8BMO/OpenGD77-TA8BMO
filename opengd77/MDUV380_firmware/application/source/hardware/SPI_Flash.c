@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -226,12 +227,41 @@ uint32_t SPI_Flash_readPartID(void)
 	return (recBuf[2] << 8) | recBuf[3];
 }
 
+#if defined(PLATFORM_MD2017)
+volatile bool muxPinOverrideLocked = false; // applicationMain.c leaves the speaker switch alone meanwhile
+
+// From OpenGD77 for the MD-2017: "Not sure why. But if the audio amp is set to the internal speaker it affects the saving to Flash"
+static bool spi_flash_speakerAside(void)
+{
+	bool restoreMuxPin = (HAL_GPIO_ReadPin(SPK_MUX_GPIO_Port, SPK_MUX_Pin) == GPIO_PIN_RESET);
+
+	muxPinOverrideLocked = true;
+	if (restoreMuxPin)
+	{
+		HAL_GPIO_WritePin(SPK_MUX_GPIO_Port, SPK_MUX_Pin, GPIO_PIN_SET);
+	}
+	return restoreMuxPin;
+}
+
+static void spi_flash_speakerBack(bool restoreMuxPin)
+{
+	if (restoreMuxPin)
+	{
+		HAL_GPIO_WritePin(SPK_MUX_GPIO_Port, SPK_MUX_Pin, GPIO_PIN_RESET);
+	}
+	muxPinOverrideLocked = false;
+}
+#endif
+
 bool SPI_Flash_writePage(uint32_t addr_start,uint8_t *dataBuf)
 {
 	bool isBusy;
 	int waitCounter = 5;// Worst case is something like 3mS
 	uint8_t commandBuf[4]= { PAGE_PGM, addr_start >> 16, addr_start >> 8, 0x00 } ;
 
+#if defined(PLATFORM_MD2017)
+	bool restoreMuxPin = spi_flash_speakerAside();
+#endif
 	spi_flash_setWriteEnable(true);
 
 	spi_flash_enable();
@@ -247,6 +277,10 @@ bool SPI_Flash_writePage(uint32_t addr_start,uint8_t *dataBuf)
 		isBusy = spi_flash_busy();
 	} while ((waitCounter-- > 0) && isBusy);
 
+#if defined(PLATFORM_MD2017)
+	spi_flash_speakerBack(restoreMuxPin);
+#endif
+
 	return !isBusy;
 }
 
@@ -257,6 +291,9 @@ bool SPI_Flash_eraseSector(uint32_t addr_start)
 	bool isBusy;
 	uint8_t commandBuf[4] = { SECTOR_E, addr_start >> 16, addr_start >> 8, 0x00 };
 
+#if defined(PLATFORM_MD2017)
+	bool restoreMuxPin = spi_flash_speakerAside();
+#endif
 	spi_flash_setWriteEnable(true); // it calls spi_flash_{enable/disable}() by itself
 
 	spi_flash_enable();
@@ -268,6 +305,10 @@ bool SPI_Flash_eraseSector(uint32_t addr_start)
 		osDelay(1);
 		isBusy = spi_flash_busy();
 	} while ((waitCounter-- > 0) && isBusy);
+
+#if defined(PLATFORM_MD2017)
+	spi_flash_speakerBack(restoreMuxPin);
+#endif
 
 	return !isBusy;// If still busy after
 }

@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  * Copyright (C) 2020-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  *
@@ -52,6 +53,9 @@ void I2C_AT1846_set_register_with_mask(uint8_t reg, uint16_t mask, uint16_t valu
 
 void AT1846sInit(void);
 void AT1846sPostInit(void);
+#if defined(PLATFORM_MD2017)
+void AT1846sInitSecondaryAndTurnOff(void);
+#endif
 void AT1846sSetBandWidth(bool Is25K);
 void AT1846sSetMode(int mode);
 void AT1846sSetRxCSSOff(RadioDevice_t deviceId);

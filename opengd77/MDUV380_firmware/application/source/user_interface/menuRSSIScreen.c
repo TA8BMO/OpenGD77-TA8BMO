@@ -2,6 +2,7 @@
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -36,15 +37,12 @@
 #include <math.h>
 #include <string.h>
 
-#if defined(HAS_COLOURS) && !defined(PLATFORM_MD2017)
+#if defined(HAS_COLOURS)
 #define RSSI_COLOUR_SCREEN // see rsDraw()
 static void rsReset(void);
 #endif
 
 
-#if defined(PLATFORM_MD2017)
-#define SECONDARY_DISPLAY_OFFSET  50
-#endif
 
 
 static menuStatus_t menuRSSIExitCode = MENU_STATUS_SUCCESS;
@@ -56,25 +54,16 @@ static void updateVoicePrompts(bool flushIt, bool spellIt);
 static int dBm[RADIO_DEVICE_MAX] =
 {
 		0
-#if defined(PLATFORM_MD2017)
-		, 0
-#endif
 };
 
 static uint8_t rawSignal[RADIO_DEVICE_MAX] =
 {
 		0
-#if defined(PLATFORM_MD2017)
-		, 0
-#endif
 };
 
 static uint8_t rawNoise[RADIO_DEVICE_MAX] =
 {
 		0
-#if defined(PLATFORM_MD2017)
-		, 0
-#endif
 };
 
 static bool displayRawValues = false;
@@ -472,9 +461,6 @@ static void updateScreen(bool forceRedraw, bool isFirstRun)
 		for(RadioDevice_t device = RADIO_DEVICE_PRIMARY; device < RADIO_DEVICE_MAX; device++)
 		{
 			drawMeterGraticule(yBarPos);
-#if defined(PLATFORM_MD2017)
-			yBarPos += SECONDARY_DISPLAY_OFFSET;
-#endif
 		}
 
 		displayThemeResetToDefault();
@@ -487,9 +473,6 @@ static void updateScreen(bool forceRedraw, bool isFirstRun)
 		{
 			// Clear dBm region value
 			displayFillRect((displayRawValues ? 0 : ((DISPLAY_SIZE_X - (7 * 8)) >> 1)), yValuePos, (displayRawValues ? DISPLAY_SIZE_X : (7 * 8)), FONT_SIZE_3_HEIGHT, true);
-#if defined(PLATFORM_MD2017)
-			yValuePos += SECONDARY_DISPLAY_OFFSET;
-#endif
 		}
 	}
 
@@ -558,10 +541,6 @@ static void updateScreen(bool forceRedraw, bool isFirstRun)
 		}
 #endif
 
-#if defined(PLATFORM_MD2017)
-		yValuePos += SECONDARY_DISPLAY_OFFSET;
-		yBarPos += SECONDARY_DISPLAY_OFFSET;
-#endif
 	}
 
 	if (forceRedraw || uiNotificationIsVisible())
@@ -587,12 +566,6 @@ static void updateScreen(bool forceRedraw, bool isFirstRun)
 			displayRenderRows((yStartValuePos / 8), (yValuePos / 8) + 1);
 			displayRenderRows((yStartBarPos / 8), (yBarPos / 8) + 1);
 
-#if defined(PLATFORM_MD2017)
-			yStartValuePos += SECONDARY_DISPLAY_OFFSET;
-			yStartBarPos += SECONDARY_DISPLAY_OFFSET;
-			yValuePos += SECONDARY_DISPLAY_OFFSET;
-			yBarPos += SECONDARY_DISPLAY_OFFSET;
-#endif
 		}
 #endif
 	}

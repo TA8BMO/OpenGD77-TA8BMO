@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2026 TA8BMO
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): PA band switch
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -5047,12 +5048,10 @@ static bool p25TxRun(void)
 		ptx.n.sweep = true;
 	}
 	radioSetFrequency(ptxTxFreq(p25mNxdn ? (ptx.n.sweep ? nswUnits(0) : nxdnTxFreqUnits()) : (p25mM17 ? nxdnTxFreqUnits() : 0)), true);
-	HAL_GPIO_WritePin(R5_V_SW_GPIO_Port, R5_V_SW_Pin, GPIO_PIN_RESET);
-	HAL_GPIO_WritePin(R5_U_SW_GPIO_Port, R5_U_SW_Pin, GPIO_PIN_RESET);
+	radioRxSupplyOff();
 	HRC6000SetDMR();                                   // also the codec: mic on (0xE0 = 0xC9), the DMR mic gain
 	HRC6000SetMicGainDMR(digModesMicGain((uint32_t) digModeKind())); // then this mode's own; HRC6000InitDigital() below puts DMR's back
-	HAL_GPIO_WritePin(PA_SEL_SW_GPIO_Port, PA_SEL_SW_Pin,
-			((currentRadioDevice->trxCurrentBand[TRX_TX_FREQ_BAND] == RADIO_BAND_VHF) ? GPIO_PIN_RESET : GPIO_PIN_SET));
+	radioSelectPABand(currentRadioDevice->trxCurrentBand[TRX_TX_FREQ_BAND]);
 	SPI0WritePageRegByte(0x04, 0x45, ptxScale(digitalIGain, ((p25mNxdn && ptx.n.sweep) ? nswDevHz(0) : ptxDevHz()))); // MOD2
 	SPI0WritePageRegByte(0x04, 0x46, ptxScale(digitalQGain, ((p25mNxdn && ptx.n.sweep) ? nswDevHz(0) : ptxDevHz()))); // MOD1
 
