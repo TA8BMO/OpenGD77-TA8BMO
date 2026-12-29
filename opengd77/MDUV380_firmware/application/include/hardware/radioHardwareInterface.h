@@ -72,6 +72,8 @@ void radioSetMicGainFM(uint8_t gain);
 void radioAudioAmp(bool on);
 void radioSetAudioPath(bool fromFM);
 void radioFastTx(bool tx);
+void radioRxSupplyOff(void);          // both receiver supplies off, before transmitting
+void radioSelectPABand(uint8_t band); // the PA band switch
 void radioSetRxLNAForDevice(RadioDevice_t deviceId);
 void radioSelectVoiceChannel(uint8_t channel, uint8_t *voiceGainTx, uint16_t *deviation);
 

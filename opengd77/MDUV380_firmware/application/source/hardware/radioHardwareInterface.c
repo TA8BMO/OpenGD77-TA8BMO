@@ -96,6 +96,17 @@ void radioPowerOn(void)
 	HAL_GPIO_WritePin(MICPWR_SW_GPIO_Port, MICPWR_SW_Pin, GPIO_PIN_SET);
 }
 
+void radioRxSupplyOff(void)
+{
+	HAL_GPIO_WritePin(R5_V_SW_GPIO_Port, R5_V_SW_Pin, GPIO_PIN_RESET);
+	HAL_GPIO_WritePin(R5_U_SW_GPIO_Port, R5_U_SW_Pin, GPIO_PIN_RESET);
+}
+
+void radioSelectPABand(uint8_t band)
+{
+	HAL_GPIO_WritePin(PA_SEL_SW_GPIO_Port, PA_SEL_SW_Pin, ((band == RADIO_BAND_VHF) ? GPIO_PIN_RESET : GPIO_PIN_SET));
+}
+
 void radioSetRxLNAForDevice(RadioDevice_t deviceId)
 {
 	if (radioDevices[deviceId].trxCurrentBand[TRX_RX_FREQ_BAND] == RADIO_BAND_VHF)
@@ -116,8 +127,7 @@ void radioPowerOff(bool invalidateFrequency, bool includeMic)
 	HAL_GPIO_WritePin(PA_EN_1_GPIO_Port, PA_EN_1_Pin, GPIO_PIN_RESET);
 	HAL_GPIO_WritePin(PA_EN_2_GPIO_Port, PA_EN_2_Pin, GPIO_PIN_RESET);
 
-	HAL_GPIO_WritePin(R5_V_SW_GPIO_Port, R5_V_SW_Pin, GPIO_PIN_RESET);
-	HAL_GPIO_WritePin(R5_U_SW_GPIO_Port, R5_U_SW_Pin, GPIO_PIN_RESET);
+	radioRxSupplyOff();
 
 	// Some external speaker mic are problematic when the
 	// Mic pin is powered down, triggering some cycling PTT down events.
@@ -303,8 +313,7 @@ void radioSetTx(uint8_t band)
 	}
 
 	//Turn off receiver voltages. (thats what the TYT firmware does, both receivers are on or off together)
-	HAL_GPIO_WritePin(R5_V_SW_GPIO_Port, R5_V_SW_Pin, GPIO_PIN_RESET);
-	HAL_GPIO_WritePin(R5_U_SW_GPIO_Port, R5_U_SW_Pin, GPIO_PIN_RESET);
+	radioRxSupplyOff();
 
 	//Configure HRC-6000 for transmit
 	if (trxGetMode() == RADIO_MODE_ANALOG)
@@ -334,14 +343,7 @@ void radioSetTx(uint8_t band)
 	//Turn on Tx Voltage for the current band.
 	HAL_GPIO_WritePin(PA_EN_1_GPIO_Port, PA_EN_1_Pin, GPIO_PIN_SET);
 
-	if (band == RADIO_BAND_VHF)
-	{
-		HAL_GPIO_WritePin(PA_SEL_SW_GPIO_Port, PA_SEL_SW_Pin, GPIO_PIN_RESET);
-	}
-	else
-	{
-		HAL_GPIO_WritePin(PA_SEL_SW_GPIO_Port, PA_SEL_SW_Pin, GPIO_PIN_SET);
-	}
+	radioSelectPABand(band);
 
 	//Turn on the power control circuit
 

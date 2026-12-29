@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2026 TA8BMO
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): PA band switch
  *
  * The physical layer TX sequence follows RadioFoundry's HR_C6000 bench notes
  * (docs/spec/modem-hrc6000.md section 10.3, drivers/modem/hrc_common/hrc6000_air.c),
@@ -202,12 +203,11 @@ static uint8_t amtScale(uint8_t cal, uint32_t targetHz)
 // The AT1846S goes to transmit and the PA up only with radioFastTx(true).
 static void amtPrepareTx(uint8_t band)
 {
-	HAL_GPIO_WritePin(R5_V_SW_GPIO_Port, R5_V_SW_Pin, GPIO_PIN_RESET);
-	HAL_GPIO_WritePin(R5_U_SW_GPIO_Port, R5_U_SW_Pin, GPIO_PIN_RESET);
+	radioRxSupplyOff();
 
 	HRC6000SetDMR();
 
-	HAL_GPIO_WritePin(PA_SEL_SW_GPIO_Port, PA_SEL_SW_Pin, ((band == RADIO_BAND_VHF) ? GPIO_PIN_RESET : GPIO_PIN_SET));
+	radioSelectPABand(band);
 }
 
 bool allModeTestSend(allModeTest_t which)
