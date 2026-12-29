@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  * Copyright (C) 2019-2020 Alex, DL4LEX
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
@@ -63,6 +64,21 @@ static const uint32_t keyMap[] = {
 		KEY_STAR, KEY_0, KEY_HASH, KEY_RED,
 };
  */
+#if defined(PLATFORM_MD2017)
+// 360 turn is 8/9 pulses, but handling one pulse as an key event is
+// a bit too reactive. Hence, increasing the pulse per event is a bit better.
+// Since touching the trackball generate an unwanted event, 99% of the time is the non
+// desired direction, at least (1 + trackballMotion) is considered as an event, and any
+// pulse from other direction resets the pulse count.
+static int32_t trackballPulsesPerEvent = TRACKBALL_FAST_MOTION;
+
+volatile trackballData_t trackballData =
+{
+		.Direction = '?',
+		.Count = 0
+};
+#endif
+
 volatile rotaryData_t rotaryData =
 {
 		.lastB = (GPIO_PinState)(GPIO_PIN_SET + 1), // To be sure it will be different on the first run (Hackish ? Yeah !)
@@ -96,6 +112,9 @@ static const char keypadAlphaMap[11][31] = {
 };
 
 #define KEYBOARD_KEYS_PER_ROW  8U
+#if defined(PLATFORM_MD2017)
+#define KEYBOARD_STABLE_READS  5U // consecutive identical readings, 2ms apart
+#endif
 
 static const struct
 {
@@ -253,6 +272,9 @@ void keyboardInit(void)
 	keypadAlphaKey = 0;
 	keyState = KEY_IDLE;
 	keypadLocked = false;
+#if defined(PLATFORM_MD2017)
+	trackballReset();
+#endif
 }
 
 void keyboardReset(void)
@@ -262,8 +284,160 @@ void keyboardReset(void)
 	keypadAlphaIndex = 0;
 	keypadAlphaKey = 0;
 	keyState = KEY_WAIT_RELEASED;
+#if defined(PLATFORM_MD2017)
+	trackballReset();
+#endif
 }
 
+#if defined(PLATFORM_MD2017)
+static void keypadConfigurePin(GPIO_TypeDef *port, uint32_t pins, uint32_t mode, uint32_t pull)
+{
+	GPIO_InitTypeDef GPIO_InitStruct = { 0 };
+
+	GPIO_InitStruct.Pin = pins;
+	GPIO_InitStruct.Mode = mode;
+	GPIO_InitStruct.Pull = pull;
+	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+	HAL_GPIO_Init(port, &GPIO_InitStruct);
+}
+
+void keypadSettlingDelay(void)
+{
+	for (volatile int xx = 0; xx < 100; xx++)
+	{
+		// about 15 - 20us at 72MHz
+	}
+}
+
+// The columns are shared with the LCD data bus. On some radios a column can read HIGH
+// although no key is pressed (residual charge, leakage), which blocks the whole keypad.
+//
+// So a column which reads HIGH is cross checked in the opposite direction: the row becomes an input
+// with pullup, and the column is actively driven LOW. Only a really closed contact pulls the row LOW.
+//
+// On entry : row is OUTPUT HIGH, column is INPUT PULLDOWN. The same state is restored on exit.
+// The row is never an output while the column is driven, hence there is no short circuit via the key.
+bool keypadIsContactClosed(GPIO_TypeDef *rowPort, uint16_t rowPin, GPIO_TypeDef *colPort, uint16_t colPin)
+{
+	bool closed;
+
+	if (HAL_GPIO_ReadPin(colPort, colPin) != GPIO_PIN_SET)
+	{
+		return false;
+	}
+
+	keypadConfigurePin(rowPort, rowPin, GPIO_MODE_INPUT, GPIO_PULLUP);
+
+	HAL_GPIO_WritePin(colPort, colPin, GPIO_PIN_RESET);
+	keypadConfigurePin(colPort, colPin, GPIO_MODE_OUTPUT_PP, GPIO_NOPULL);
+	keypadSettlingDelay();
+
+	closed = (HAL_GPIO_ReadPin(rowPort, rowPin) == GPIO_PIN_RESET);
+
+	keypadConfigurePin(colPort, colPin, GPIO_MODE_INPUT, GPIO_PULLDOWN);
+
+	HAL_GPIO_WritePin(rowPort, rowPin, GPIO_PIN_SET);
+	keypadConfigurePin(rowPort, rowPin, GPIO_MODE_OUTPUT_PP, GPIO_NOPULL);
+	keypadSettlingDelay();
+
+	return closed;
+}
+
+uint32_t keyboardRead(void)
+{
+	const uint32_t colPinsD = (LCD_D0_Pin | LCD_D1_Pin | LCD_D2_Pin | LCD_D3_Pin);
+	const uint32_t colPinsE = (LCD_D4_Pin | LCD_D5_Pin | LCD_D6_Pin | LCD_D7_Pin);
+	uint32_t result = KEY_NONE;
+
+#if defined(LINK_EDITION)
+	if (linkVirtualKey != KEY_NONE)
+	{
+		return linkVirtualKey; // a key held down from the USB link's page
+	}
+#endif
+
+	// Discharge the columns: set the output level first, then enable the outputs, and give them some time.
+	HAL_GPIO_WritePin(GPIOD, colPinsD, GPIO_PIN_RESET);
+	HAL_GPIO_WritePin(GPIOE, colPinsE, GPIO_PIN_RESET);
+	keypadConfigurePin(GPIOD, colPinsD, GPIO_MODE_OUTPUT_PP, GPIO_PULLDOWN);
+	keypadConfigurePin(GPIOE, colPinsE, GPIO_MODE_OUTPUT_PP, GPIO_PULLDOWN);
+	keypadSettlingDelay();
+
+	keypadConfigurePin(GPIOD, colPinsD, GPIO_MODE_INPUT, GPIO_PULLDOWN);
+	keypadConfigurePin(GPIOE, colPinsE, GPIO_MODE_INPUT, GPIO_PULLDOWN);
+
+	for (size_t i = 0; i < (sizeof(KeyboardMatrix) / sizeof(KeyboardMatrix[0])); i++)
+	{
+		GPIO_TypeDef *rowPort = KeyboardMatrix[i].GPIOCtrlPort;
+		uint16_t rowPin = KeyboardMatrix[i].GPIOCtrlPin;
+
+		// Set the row pin high to select that row of keys
+		HAL_GPIO_WritePin(rowPort, rowPin, GPIO_PIN_SET);
+		keypadConfigurePin(rowPort, rowPin, GPIO_MODE_OUTPUT_PP, GPIO_NOPULL);
+		keypadSettlingDelay();
+
+		for (size_t k = 0; k < KEYBOARD_KEYS_PER_ROW; k++)
+		{
+			if ((KeyboardMatrix[i].Rows[k].Key != KEY_NONE) &&
+					keypadIsContactClosed(rowPort, rowPin, KeyboardMatrix[i].Rows[k].GPIOPort, KeyboardMatrix[i].Rows[k].GPIOPin))
+			{
+				result = KeyboardMatrix[i].Rows[k].Key;
+				break;
+			}
+		}
+
+		// Discharge the row, then set it back to floating. This prevents conflicts between multiple key presses.
+		HAL_GPIO_WritePin(rowPort, rowPin, GPIO_PIN_RESET);
+		keypadSettlingDelay();
+		keypadConfigurePin(rowPort, rowPin, GPIO_MODE_INPUT, GPIO_NOPULL);
+
+		// Stop on first down key (we don't support multiple key presses).
+		if (result != KEY_NONE)
+		{
+			break;
+		}
+	}
+
+	return result;
+}
+
+// A new key code (or a release) is only accepted once it has been read several times in a row.
+// Otherwise a single bad reading ends a key press, or makes the debouncing ignore it.
+static uint32_t keyboardReadFiltered(void)
+{
+	static uint32_t acceptedCode = KEY_NONE;
+	static uint32_t candidateCode = KEY_NONE;
+	static uint32_t candidateCount = 0;
+	static uint32_t lastReadTime = 0;
+	uint32_t now = ticksGetMillis();
+
+	// Every other millisecond: the digital modes' decoders need the processor
+	if ((now - lastReadTime) < 2U)
+	{
+		return acceptedCode;
+	}
+	lastReadTime = now;
+
+	uint32_t code = keyboardRead();
+
+	if (code == acceptedCode)
+	{
+		candidateCount = 0;
+	}
+	else if ((candidateCount == 0) || (code != candidateCode))
+	{
+		candidateCode = code;
+		candidateCount = 1;
+	}
+	else if (++candidateCount >= KEYBOARD_STABLE_READS)
+	{
+		acceptedCode = code;
+		candidateCount = 0;
+	}
+
+	return acceptedCode;
+}
+#else
 uint32_t keyboardRead(void)
 {
 	uint32_t result = KEY_NONE;
@@ -326,6 +500,7 @@ uint32_t keyboardRead(void)
 
 	return result;
 }
+#endif
 
 bool keyboardKeyIsDTMFKey(char key)
 {
@@ -343,6 +518,61 @@ bool keyboardKeyIsDTMFKey(char key)
 	return false;
 }
 
+#if defined(PLATFORM_MD2017)
+void trackballReset(void)
+{
+	trackballData.Direction = '?';
+	trackballData.Count = 0;
+}
+
+void trackballSetMotion(bool fast)
+{
+	trackballPulsesPerEvent = (fast ? TRACKBALL_FAST_MOTION : TRACKBALL_SLOW_MOTION);
+	trackballReset();
+}
+
+void trackballISR(uint16_t pin)
+{
+	uint8_t x = '?';
+
+	switch (pin)
+	{
+		case TRACKBALL_UP_Pin:
+			x = 'U';
+			break;
+
+		case TRACKBALL_DOWN_Pin:
+			x = 'D';
+			break;
+
+		case TRACKBALL_LEFT_Pin:
+			x = 'L';
+			break;
+
+		case TRACKBALL_RIGHT_Pin:
+			x = 'R';
+			break;
+
+		default:
+			trackballData.Direction = '?';
+			trackballData.Count = 0;
+			break;
+	}
+
+	if (x != '?')
+	{
+		if (trackballData.Direction == x)
+		{
+			trackballData.Count++;
+		}
+		else
+		{
+			trackballData.Direction = x;
+			trackballData.Count = 1;
+		}
+	}
+}
+#else
 void rotaryEncoderISR(void)
 {
 	GPIO_PinState pinA = HAL_GPIO_ReadPin(ROTARY_SW_A_GPIO_Port, ROTARY_SW_A_Pin);
@@ -363,6 +593,7 @@ void rotaryEncoderISR(void)
 		}
 	}
 }
+#endif
 
 void keyboardCheckKeyEvent(keyboardCode_t *keys, int *event)
 {
@@ -383,6 +614,43 @@ void keyboardCheckKeyEvent(keyboardCode_t *keys, int *event)
 	rotaryData.Direction = 0;
 	taskEXIT_CRITICAL();
 
+#if defined(PLATFORM_MD2017)
+	bool trackballEnabled = settingsIsOptionBitSet(BIT_TRACKBALL_ENABLED);
+
+	if (trackballEnabled &&
+			(trackballData.Count > (trackballPulsesPerEvent + 1))) // Valid trackball event are started after two consecutive pulses in the same direction
+	{
+		switch (trackballData.Direction)
+		{
+			case 'U':
+				keys->key = KEY_UP;
+				break;
+
+			case 'D':
+				keys->key = KEY_DOWN;
+				break;
+
+			case 'L':
+				keys->key = KEY_LEFT;
+				break;
+
+			case 'R':
+				keys->key = KEY_RIGHT;
+				break;
+		}
+
+		keys->event = KEY_MOD_UP | KEY_MOD_PRESS;
+		*event = EVENT_KEY_CHANGE;
+		trackballData.Count -= trackballPulsesPerEvent; // Only decrease one event at a time.
+
+		return;
+	}
+	else if (trackballEnabled == false)
+	{
+		trackballReset();
+	}
+#endif
+
 	if (turned != 0)
 	{
 		keys->key = (turned > 0) ? KEY_ROTARY_INCREMENT : KEY_ROTARY_DECREMENT;
@@ -392,7 +660,11 @@ void keyboardCheckKeyEvent(keyboardCode_t *keys, int *event)
 	}
 	else
 	{
+#if defined(PLATFORM_MD2017)
+		keycode = (char) keyboardReadFiltered();
+#else
 		keycode = (char) keyboardRead();
+#endif
 		scancode = keycode;
 	}
 

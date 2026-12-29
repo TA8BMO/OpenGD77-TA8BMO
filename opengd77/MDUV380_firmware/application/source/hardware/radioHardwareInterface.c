@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2021-2024 Roger Clark, VK3KYY / G4KYF
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -96,29 +97,44 @@ void radioPowerOn(void)
 	HAL_GPIO_WritePin(MICPWR_SW_GPIO_Port, MICPWR_SW_Pin, GPIO_PIN_SET);
 }
 
+// The receiver supplies. The MD-2017 has two AT1846S, each with its own pair. Only the first receiver is used by this
+// firmware (all the digital modes run in interrupts that expect a single one), so the second pair stays off.
+#if defined(PLATFORM_MD2017)
+static void radioRxSupply(GPIO_PinState vhf, GPIO_PinState uhf)
+{
+	HAL_GPIO_WritePin(R5_V_SW_1_GPIO_Port, R5_V_SW_1_Pin, vhf);
+	HAL_GPIO_WritePin(R5_U_SW_1_GPIO_Port, R5_U_SW_1_Pin, uhf);
+	HAL_GPIO_WritePin(R5_V_SW_2_GPIO_Port, R5_V_SW_2_Pin, GPIO_PIN_RESET);
+	HAL_GPIO_WritePin(R5_U_SW_2_GPIO_Port, R5_U_SW_2_Pin, GPIO_PIN_RESET);
+}
+#else
+static void radioRxSupply(GPIO_PinState vhf, GPIO_PinState uhf)
+{
+	HAL_GPIO_WritePin(R5_V_SW_GPIO_Port, R5_V_SW_Pin, vhf);
+	HAL_GPIO_WritePin(R5_U_SW_GPIO_Port, R5_U_SW_Pin, uhf);
+}
+#endif
+
 void radioRxSupplyOff(void)
 {
-	HAL_GPIO_WritePin(R5_V_SW_GPIO_Port, R5_V_SW_Pin, GPIO_PIN_RESET);
-	HAL_GPIO_WritePin(R5_U_SW_GPIO_Port, R5_U_SW_Pin, GPIO_PIN_RESET);
+	radioRxSupply(GPIO_PIN_RESET, GPIO_PIN_RESET);
 }
 
+// The MD-2017 switches its PA the other way round than the MD-UV380 and the DM-1701
 void radioSelectPABand(uint8_t band)
 {
+#if defined(PLATFORM_MD2017)
+	HAL_GPIO_WritePin(PA_SEL_SW_GPIO_Port, PA_SEL_SW_Pin, ((band == RADIO_BAND_VHF) ? GPIO_PIN_SET : GPIO_PIN_RESET));
+#else
 	HAL_GPIO_WritePin(PA_SEL_SW_GPIO_Port, PA_SEL_SW_Pin, ((band == RADIO_BAND_VHF) ? GPIO_PIN_RESET : GPIO_PIN_SET));
+#endif
 }
 
 void radioSetRxLNAForDevice(RadioDevice_t deviceId)
 {
-	if (radioDevices[deviceId].trxCurrentBand[TRX_RX_FREQ_BAND] == RADIO_BAND_VHF)
-	{
-		HAL_GPIO_WritePin(R5_V_SW_GPIO_Port, R5_V_SW_Pin, GPIO_PIN_SET);
-		HAL_GPIO_WritePin(R5_U_SW_GPIO_Port, R5_U_SW_Pin, GPIO_PIN_RESET);
-	}
-	else
-	{
-		HAL_GPIO_WritePin(R5_V_SW_GPIO_Port, R5_V_SW_Pin, GPIO_PIN_RESET);
-		HAL_GPIO_WritePin(R5_U_SW_GPIO_Port, R5_U_SW_Pin, GPIO_PIN_SET);
-	}
+	bool vhf = (radioDevices[deviceId].trxCurrentBand[TRX_RX_FREQ_BAND] == RADIO_BAND_VHF);
+
+	radioRxSupply((vhf ? GPIO_PIN_SET : GPIO_PIN_RESET), (vhf ? GPIO_PIN_RESET : GPIO_PIN_SET));
 }
 
 void radioPowerOff(bool invalidateFrequency, bool includeMic)
@@ -132,10 +148,14 @@ void radioPowerOff(bool invalidateFrequency, bool includeMic)
 	// Some external speaker mic are problematic when the
 	// Mic pin is powered down, triggering some cycling PTT down events.
 	// So, we're keeping that pin high all the time when Rx Power Saving is running
+#if defined(PLATFORM_MD2017)
+	UNUSED_PARAMETER(includeMic); // the microphone's supply stays on, as in OpenGD77 for the MD-2017
+#else
 	if (includeMic)
 	{
 		HAL_GPIO_WritePin(MICPWR_SW_GPIO_Port, MICPWR_SW_Pin, GPIO_PIN_RESET);
 	}
+#endif
 
 	HAL_GPIO_WritePin(C6000_PWD_GPIO_Port, C6000_PWD_Pin, GPIO_PIN_SET);// Power Down the C6000
 
@@ -161,6 +181,9 @@ void radioInit(void)
 {
 	radioSetTRxDevice(RADIO_DEVICE_PRIMARY);
 	AT1846sInit();
+#if defined(PLATFORM_MD2017)
+	AT1846sInitSecondaryAndTurnOff();
+#endif
 }
 
 void radioPostinit(void)
@@ -271,7 +294,9 @@ void radioSetFrequency(uint32_t f_in, bool Tx)
 
 	radioWriteReg2byte(0x29, fh_h, fh_l);
 	radioWriteReg2byte(0x2a, fl_h, fl_l);
+#if ! defined(PLATFORM_MD2017) // AT1846S.c looks after these there
 	radioWriteReg2byte(0x49, 0x0C, 0x15); // setting SQ open and shut threshold
+#endif
 
 	if (currentRadioDevice->currentBandWidthIs25kHz)
 	{
@@ -521,7 +546,9 @@ void radioSetMicGainFM(uint8_t gain)
 void radioAudioAmp(bool on)
 {
 	HAL_GPIO_WritePin(AUDIO_AMP_EN_GPIO_Port, AUDIO_AMP_EN_Pin, (on ? GPIO_PIN_SET : GPIO_PIN_RESET));				//Turn on the audio amp.
+#if ! defined(PLATFORM_MD2017) // no mute pin: the pin there chooses the internal or the external speaker (applicationMain.c)
 	HAL_GPIO_WritePin(SPK_MUTE_GPIO_Port, SPK_MUTE_Pin, (on ? GPIO_PIN_RESET : GPIO_PIN_SET));						//Unmute the speaker
+#endif
 }
 
 void radioSetAudioPath(bool fromFM)

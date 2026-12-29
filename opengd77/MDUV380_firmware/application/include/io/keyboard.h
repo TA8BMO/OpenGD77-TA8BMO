@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  * Copyright (C) 2019-2020 Alex, DL4LEX
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
@@ -141,7 +142,20 @@ typedef struct
 	int32_t       Count;
 	int8_t        Direction;   // the steps since they were last taken: + clockwise, - the other way
 } rotaryData_t;
-extern volatile rotaryData_t rotaryData;
+extern volatile rotaryData_t rotaryData; // on the MD-2017, which has no knob, only the USB link turns it
+
+#if defined(PLATFORM_MD2017)
+#define TRACKBALL_SLOW_MOTION         5
+#define TRACKBALL_FAST_MOTION         2
+
+typedef struct
+{
+	uint8_t  Direction;
+	int32_t  Count;
+} trackballData_t;
+
+extern volatile trackballData_t trackballData;
+#endif
 
 
 void keyboardInit(void);
@@ -151,7 +165,15 @@ bool keyboardKeyIsDTMFKey(char key);
 void keyboardCheckKeyEvent(keyboardCode_t *keys, int *event);
 bool keyboardScanKey(uint32_t scancode, char *keycode);
 
+#if defined(PLATFORM_MD2017)
+void keypadSettlingDelay(void);
+bool keypadIsContactClosed(GPIO_TypeDef *rowPort, uint16_t rowPin, GPIO_TypeDef *colPort, uint16_t colPin);
+void trackballReset(void);
+void trackballSetMotion(bool fast);
+void trackballISR(uint16_t pin);
+#else
 void rotaryEncoderISR(void);
+#endif
 
 
 

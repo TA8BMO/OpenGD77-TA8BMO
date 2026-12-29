@@ -2,6 +2,7 @@
  * Copyright (C) 2020-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -33,6 +34,7 @@
 #include <stdlib.h>
 #include "interfaces/adc.h"
 #include "io/buttons.h"
+#include "io/keyboard.h"
 #include "main.h"
 #include "functions/link.h"
 
@@ -110,6 +112,77 @@ static void checkMButtonState(uint32_t *buttons, MBUTTON_t mbutton, uint32_t but
 	}
 }
 
+#if defined(PLATFORM_MD2017)
+// The MD-2017: the trackball's button is SK1, the lower side button SK2, the top one ORANGE. The first two are in the
+// keypad's matrix, see keypadIsContactClosed()
+uint32_t buttonsRead(void)
+{
+	const uint32_t columns = (LCD_D5_Pin | LCD_D7_Pin);
+	GPIO_InitTypeDef GPIO_InitStruct = {0};
+	uint32_t result = BUTTON_NONE;
+
+	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+
+	// Discharge the shared LCD/keypad lines: level first, then enable the outputs, and give them some time.
+	HAL_GPIO_WritePin(GPIOE, columns, GPIO_PIN_RESET);
+	GPIO_InitStruct.Pin = columns;
+	GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+	GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+	HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
+	keypadSettlingDelay();
+
+	GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+	HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
+
+	// Row 2 HIGH. The keyboard code leaves it floating
+	HAL_GPIO_WritePin(KEYPAD_ROW2_GPIO_Port, KEYPAD_ROW2_Pin, GPIO_PIN_SET);
+	GPIO_InitStruct.Pin = KEYPAD_ROW2_Pin;
+	GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+	GPIO_InitStruct.Pull = GPIO_NOPULL;
+	HAL_GPIO_Init(KEYPAD_ROW2_GPIO_Port, &GPIO_InitStruct);
+	keypadSettlingDelay();
+
+	if (keypadIsContactClosed(KEYPAD_ROW2_GPIO_Port, KEYPAD_ROW2_Pin, LCD_D5_GPIO_Port, LCD_D5_Pin))
+	{
+		result |= BUTTON_SK1;
+		checkMButtonState(&result, MBUTTON_SK1, BUTTON_SK1);
+	}
+
+	if (keypadIsContactClosed(KEYPAD_ROW2_GPIO_Port, KEYPAD_ROW2_Pin, LCD_D7_GPIO_Port, LCD_D7_Pin))
+	{
+		result |= BUTTON_SK2;
+		checkMButtonState(&result, MBUTTON_SK2, BUTTON_SK2);
+	}
+
+	// Discharge row 2, or the floating line stays HIGH, then let it float again
+	HAL_GPIO_WritePin(KEYPAD_ROW2_GPIO_Port, KEYPAD_ROW2_Pin, GPIO_PIN_RESET);
+	keypadSettlingDelay();
+	GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+	HAL_GPIO_Init(KEYPAD_ROW2_GPIO_Port, &GPIO_InitStruct);
+
+	if (HAL_GPIO_ReadPin(BTN_ORANGE_GPIO_Port, BTN_ORANGE_Pin) == GPIO_PIN_RESET)
+	{
+		result |= BUTTON_ORANGE;
+		checkMButtonState(&result, MBUTTON_ORANGE, BUTTON_ORANGE);
+	}
+
+	if ((HAL_GPIO_ReadPin(PTT_GPIO_Port, PTT_Pin) == GPIO_PIN_RESET) ||
+			(HAL_GPIO_ReadPin(PTT_EXTERNAL_GPIO_Port, PTT_EXTERNAL_Pin) == GPIO_PIN_RESET))
+	{
+		result |= BUTTON_PTT;
+	}
+
+#if defined(LINK_EDITION)
+	result |= linkVirtualButtons; // SK1/SK2/Orange held from the USB link's page
+	if (linkPttIsDown())
+	{
+		result |= BUTTON_PTT;
+	}
+#endif
+
+	return dmrSmsButtons(result); // a text message is sent as by the PTT
+}
+#else
 uint32_t buttonsRead(void)
 {
 	GPIO_InitTypeDef GPIO_InitStruct = {0};
@@ -206,6 +279,7 @@ uint32_t buttonsRead(void)
 
 	return dmrSmsButtons(result); // a text message is sent as by the PTT
 }
+#endif
 
 static void checkMButtons(uint32_t *buttons, MBUTTON_t mbutton, uint32_t buttonID, uint32_t buttonShortUp, uint32_t buttonLong, uint32_t buttonExtraLong)
 {

@@ -3,6 +3,7 @@
  *                         Colin Durbridge, G4EML
  *                         Daniel Caujolle-Bert, F1RMB
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -82,6 +83,10 @@ void aprsBeaconingTick(uiEvent_t *ev);
 volatile bool mainIsRunning = true;
 static bool updateMessageOnScreen = false;
 int8_t lastVolume = 0;
+#if defined(PLATFORM_MD2017)
+#define EXTERNAL_MIC_CHECK_INTERVAL   1000U // 1 second
+static ticksTimer_t externalMicTimer;
+#endif
 static bool volumeIsStillChanging = false;
 static int8_t lastDisplayedVolume = 62;
 static bool volumeHasSettled = false; // where the knob was at power on is not a turn
@@ -607,6 +612,10 @@ void applicationMainTask(void)
 
 	aprsBeaconingInit();
 	aprsBeaconingStart();
+#if defined(PLATFORM_MD2017)
+	ticksTimerStart(&externalMicTimer, EXTERNAL_MIC_CHECK_INTERVAL);
+	trackballSetMotion(settingsIsOptionBitSet(BIT_TRACKBALL_FAST_MOTION));
+#endif
 
 	/* Infinite loop */
 	for(;;)
@@ -1545,6 +1554,31 @@ void applicationMainTask(void)
 
 					ticksTimerStart(&daytimeThemeTimer, DAYTIME_THEME_TIMER_INTERVAL);
 				}
+			}
+#endif
+
+#if defined(PLATFORM_MD2017)
+			// Handles external mic connection/disconnection
+			if (ticksTimerHasExpired(&externalMicTimer))
+			{
+				uint32_t nextInterval = EXTERNAL_MIC_CHECK_INTERVAL;
+
+				if (muxPinOverrideLocked) // we're not allowed to set the Pin state right now, wait the next 200 ms
+				{
+					nextInterval = 200U;
+				}
+				else
+				{
+					GPIO_PinState muxState = HAL_GPIO_ReadPin(SPK_MUX_GPIO_Port, SPK_MUX_Pin);
+					GPIO_PinState micState = HAL_GPIO_ReadPin(EXTERNAL_MIC_AUDIO_MUX_GPIO_Port, EXTERNAL_MIC_AUDIO_MUX_Pin);
+
+					if (muxState == micState)
+					{
+						HAL_GPIO_WritePin(SPK_MUX_GPIO_Port, SPK_MUX_Pin, ((muxState == GPIO_PIN_SET) ? GPIO_PIN_RESET : GPIO_PIN_SET));
+					}
+				}
+
+				ticksTimerStart(&externalMicTimer, nextInterval);
 			}
 #endif
 

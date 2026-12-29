@@ -2,6 +2,7 @@
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Daniel Caujolle-Bert, F1RMB
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -190,6 +191,26 @@ void calibrationSaveLocal(void)
 	(void)SPI_Flash_write(CALIBRATION_TABLE_LOCAL_COPY_ADDRESS , (uint8_t *)&calibrationData, CALIBRATION_TABLE_LENGTH);
 }
 
+#if defined(PLATFORM_MD2017)
+void calibrationReadFactory(bool applyConversion)
+{
+	(void) applyConversion; // the values are used as the factory wrote them
+
+	(void)SPI_Flash_readSecurityRegisters(0, (uint8_t *)&calibrationData, CALIBRATION_TABLE_LENGTH);
+
+    memcpy(calibrationData.UHFCalFreqs[0] , MARKER_BYTES , MARKER_BYTES_LENGTH);			//add the marker bytes just in case they are different in this radio.
+    //Generate very low power calibration points by applying arbitrary reduction to the low power value
+    for(uint8_t i = 0; i < 9; i++)
+    {
+    	calibrationData.UHFVeryLowPowerCal[i] = calibrationData.UHFLowPowerCal[i] - 20;
+    }
+
+    for(uint8_t i = 0; i < 5 ; i++)
+    {
+    	calibrationData.VHFVeryLowPowerCal[i] = calibrationData.VHFLowPowerCal[i] - 20;
+    }
+}
+#else
 void calibrationReadFactory(bool applyConversion)
 {
 	static const float fractionalPowers[2][4] = {
@@ -238,6 +259,7 @@ void calibrationReadFactory(bool applyConversion)
     	}
     }
 }
+#endif
 
 //look up the tuning voltage and interpolate between points (not used on MDuV380 but retained for MD-9600)
 uint16_t calibrationGetRxTuneForFrequency(int freq)
@@ -475,6 +497,13 @@ int interpolate(int lowerpoint, int upperpoint, int numerator, int denominator)
 	return lowerpoint + (((upperpoint - lowerpoint) * numerator) / denominator);
 }
 
+// The distance of the power calibration's VHF points
+#if defined(PLATFORM_MD2017)
+#define CAL_POWER_VHF_STEP 950000
+#else
+#define CAL_POWER_VHF_STEP 1000000
+#endif
+
 void calibrationGetPowerForFrequency(int freq, calibrationPowerValues_t *powerSettings)
 {
 	int index;
@@ -541,8 +570,8 @@ void calibrationGetPowerForFrequency(int freq, calibrationPowerValues_t *powerSe
 		return;
 	}
 
-	index = (freq - RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BAND_VHF].calPowerTableMinFreq) / 1000000;
-	offset = (freq - RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BAND_VHF].calPowerTableMinFreq) % 1000000;
+	index = (freq - RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BAND_VHF].calPowerTableMinFreq) / CAL_POWER_VHF_STEP;
+	offset = (freq - RADIO_HARDWARE_FREQUENCY_BANDS[RADIO_BAND_VHF].calPowerTableMinFreq) % CAL_POWER_VHF_STEP;
 	limit = 4;
 	index = CLAMP(index, 0, limit);
 	lower = calibrationData.VHFLowPowerCal[index] << 4;				// get the Lower lookup point and scale it to 12 bits
@@ -556,7 +585,7 @@ void calibrationGetPowerForFrequency(int freq, calibrationPowerValues_t *powerSe
 		upper = lower + (lower - (calibrationData.VHFLowPowerCal[index - 1] << 4));       //extrapolate outside top point using the same slope
 	}
 
-	powerSettings->lowPower = CLAMP(interpolate(lower, upper, offset, 1000000), 0, 4096);
+	powerSettings->lowPower = CLAMP(interpolate(lower, upper, offset, CAL_POWER_VHF_STEP), 0, 4096);
 	lower = calibrationData.VHFVeryLowPowerCal[index] << 4;				// get the Lower lookup point and scale it to 12 bits
 
 	if (index < limit)
@@ -568,7 +597,7 @@ void calibrationGetPowerForFrequency(int freq, calibrationPowerValues_t *powerSe
 		upper = lower + (lower - (calibrationData.VHFVeryLowPowerCal[index - 1] << 4));       //extrapolate outside top point using the same slope
 	}
 
-	powerSettings->veryLowPower = CLAMP(interpolate(lower, upper, offset, 1000000), 0, 4096);
+	powerSettings->veryLowPower = CLAMP(interpolate(lower, upper, offset, CAL_POWER_VHF_STEP), 0, 4096);
 	lower = calibrationData.VHFMidPowerCal[index] << 4;				// get the Lower lookup point and scale it to 12 bits
 
 	if (index < limit)
@@ -580,7 +609,7 @@ void calibrationGetPowerForFrequency(int freq, calibrationPowerValues_t *powerSe
 		upper = lower + (lower - (calibrationData.VHFMidPowerCal[index - 1] << 4));       //extrapolate outside top point using the same slope
 	}
 
-	powerSettings->midPower = CLAMP(interpolate(lower, upper, offset, 1000000), 0, 4096);
+	powerSettings->midPower = CLAMP(interpolate(lower, upper, offset, CAL_POWER_VHF_STEP), 0, 4096);
 	lower = calibrationData.VHFHighPowerCal[index] << 4;				// get the Lower lookup point and scale it to 12 bits
 
 	if (index < limit)
@@ -592,7 +621,7 @@ void calibrationGetPowerForFrequency(int freq, calibrationPowerValues_t *powerSe
 		upper = lower + (lower - (calibrationData.VHFHighPowerCal[index - 1] << 4));       //extrapolate outside top point using the same slope
 	}
 
-	powerSettings->highPower = CLAMP(interpolate(lower, upper, offset, 1000000), 0, 4096);
+	powerSettings->highPower = CLAMP(interpolate(lower, upper, offset, CAL_POWER_VHF_STEP), 0, 4096);
 }
 
 int8_t calibrationGetMod2Offset(int band)

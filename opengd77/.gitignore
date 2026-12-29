@@ -10,6 +10,7 @@
 # ... except the list of files to link, which the makefiles need
 !objects.list
 MDUV380_firmware/MDUV380_*FW/*.bin
+MDUV380_firmware/MD2017_FW/*.bin
 
 # Made by ./prepare (an empty, 0xFF filled codec section). The real AMBE codec
 # is never part of this source: the firmware loader adds it from the official

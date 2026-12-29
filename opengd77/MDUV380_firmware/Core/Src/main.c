@@ -1,3 +1,4 @@
+/* Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build */
 /* USER CODE BEGIN Header */
 /**
   ******************************************************************************
@@ -48,7 +49,11 @@ DMA_HandleTypeDef hdma_adc1;
 
 DAC_HandleTypeDef hdac;
 
+#if defined(PLATFORM_MD2017)
+I2C_HandleTypeDef hi2c1;
+#else
 I2C_HandleTypeDef hi2c3;
+#endif
 
 I2S_HandleTypeDef hi2s3;
 DMA_HandleTypeDef hdma_i2s3_ext_tx;
@@ -91,7 +96,11 @@ static void MX_SPI1_Init(void);
 static void MX_RTC_Init(void);
 static void MX_USART1_UART_Init(void);
 static void MX_DAC_Init(void);
+#if defined(PLATFORM_MD2017)
+static void MX_I2C1_Init(void);
+#else
 static void MX_I2C3_Init(void);
+#endif
 static void MX_TIM1_Init(void);
 static void MX_TIM2_Init(void);
 static void MX_TIM4_Init(void);
@@ -192,7 +201,11 @@ int main(void)
   MX_RTC_Init();
   MX_USART1_UART_Init();
   MX_DAC_Init();
+#if defined(PLATFORM_MD2017)
+  MX_I2C1_Init();
+#else
   MX_I2C3_Init();
+#endif
   MX_TIM1_Init();
   MX_TIM2_Init();
   MX_TIM4_Init();
@@ -418,6 +431,36 @@ static void MX_DAC_Init(void)
   * @param None
   * @retval None
   */
+#if defined(PLATFORM_MD2017)
+static void MX_I2C1_Init(void)
+{
+
+  /* USER CODE BEGIN I2C1_Init 0 */
+
+  /* USER CODE END I2C1_Init 0 */
+
+  /* USER CODE BEGIN I2C1_Init 1 */
+
+  /* USER CODE END I2C1_Init 1 */
+  hi2c1.Instance = I2C1;
+  hi2c1.Init.ClockSpeed = 400000;
+  hi2c1.Init.DutyCycle = I2C_DUTYCYCLE_2;
+  hi2c1.Init.OwnAddress1 = 0;
+  hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
+  hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
+  hi2c1.Init.OwnAddress2 = 0;
+  hi2c1.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
+  hi2c1.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
+  if (HAL_I2C_Init(&hi2c1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN I2C1_Init 2 */
+
+  /* USER CODE END I2C1_Init 2 */
+
+}
+#else
 static void MX_I2C3_Init(void)
 {
 
@@ -446,6 +489,7 @@ static void MX_I2C3_Init(void)
   /* USER CODE END I2C3_Init 2 */
 
 }
+#endif
 
 /**
   * @brief I2S3 Initialization Function
@@ -946,6 +990,181 @@ static void MX_DMA_Init(void)
   * @param None
   * @retval None
   */
+#if defined(PLATFORM_MD2017)
+static void MX_GPIO_Init(void)
+{
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
+/* USER CODE BEGIN MX_GPIO_Init_1 */
+/* USER CODE END MX_GPIO_Init_1 */
+
+  /* GPIO Ports Clock Enable */
+  __HAL_RCC_GPIOE_CLK_ENABLE();
+  __HAL_RCC_GPIOC_CLK_ENABLE();
+  __HAL_RCC_GPIOH_CLK_ENABLE();
+  __HAL_RCC_GPIOA_CLK_ENABLE();
+  __HAL_RCC_GPIOB_CLK_ENABLE();
+  __HAL_RCC_GPIOD_CLK_ENABLE();
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOE, DMR_SPI_CS_Pin|C6000_PWD_Pin, GPIO_PIN_SET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOE, LCD_BKLIGHT_Pin|DMR_SPI_MOSI_Pin|LED_GREEN_Pin|LED_RED_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOC, DMR_SPI_CLK_Pin|PA_EN_2_Pin|PA_EN_1_Pin|PA_SEL_SW_Pin
+                          |BEEP_PWM_Pin|R5_U_SW_1_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOA, R5_V_SW_2_Pin|R5_V_SW_1_Pin|KEYPAD_ROW0_Pin|PWR_SW_Pin
+                          |R5_U_SW_2_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOB, MICPWR_SW_Pin|SPK_MUX_Pin|AUDIO_AMP_EN_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(V_SPI_CS_GPIO_Port, V_SPI_CS_Pin, GPIO_PIN_SET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOD, RX_AUDIO_2_MUX_Pin|RX_AUDIO_1_MUX_Pin|SPI_Flash_CS_Pin, GPIO_PIN_SET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOD, KEYPAD_ROW1_Pin|KEYPAD_ROW2_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pins : DMR_SPI_CS_Pin LCD_BKLIGHT_Pin DMR_SPI_MOSI_Pin C6000_PWD_Pin
+                           LED_GREEN_Pin LED_RED_Pin */
+  GPIO_InitStruct.Pin = DMR_SPI_CS_Pin|LCD_BKLIGHT_Pin|DMR_SPI_MOSI_Pin|C6000_PWD_Pin
+                          |LED_GREEN_Pin|LED_RED_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : DMR_SPI_MISO_Pin */
+  GPIO_InitStruct.Pin = DMR_SPI_MISO_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(DMR_SPI_MISO_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : DMR_SPI_CLK_Pin PA_EN_2_Pin PA_EN_1_Pin PA_SEL_SW_Pin
+                           BEEP_PWM_Pin R5_U_SW_1_Pin */
+  GPIO_InitStruct.Pin = DMR_SPI_CLK_Pin|PA_EN_2_Pin|PA_EN_1_Pin|PA_SEL_SW_Pin
+                          |BEEP_PWM_Pin|R5_U_SW_1_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : TIME_SLOT_INTER_Pin SYS_INTER_Pin RF_TX_INTER_Pin */
+  GPIO_InitStruct.Pin = TIME_SLOT_INTER_Pin|SYS_INTER_Pin|RF_TX_INTER_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : UNKNOWN_INPUT_1_Pin NOT_CONNECTED_2_Pin */
+  GPIO_InitStruct.Pin = UNKNOWN_INPUT_1_Pin|NOT_CONNECTED_2_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : R5_V_SW_2_Pin R5_V_SW_1_Pin KEYPAD_ROW0_Pin PWR_SW_Pin
+                           R5_U_SW_2_Pin */
+  GPIO_InitStruct.Pin = R5_V_SW_2_Pin|R5_V_SW_1_Pin|KEYPAD_ROW0_Pin|PWR_SW_Pin
+                          |R5_U_SW_2_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : AT1846S_2_SIG_DETECT_Pin AT1846S_1_SIG_DETECT_Pin */
+  GPIO_InitStruct.Pin = AT1846S_2_SIG_DETECT_Pin|AT1846S_1_SIG_DETECT_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : MICPWR_SW_Pin V_SPI_CS_Pin SPK_MUX_Pin AUDIO_AMP_EN_Pin */
+  GPIO_InitStruct.Pin = MICPWR_SW_Pin|V_SPI_CS_Pin|SPK_MUX_Pin|AUDIO_AMP_EN_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : LCD_D4_Pin LCD_D5_Pin LCD_D6_Pin LCD_D7_Pin */
+  GPIO_InitStruct.Pin = LCD_D4_Pin|LCD_D5_Pin|LCD_D6_Pin|LCD_D7_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+  HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PTT_Pin PTT_EXTERNAL_Pin BTN_ORANGE_Pin */
+  GPIO_InitStruct.Pin = PTT_Pin|PTT_EXTERNAL_Pin|BTN_ORANGE_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : TRACKBALL_LEFT_Pin TRACKBALL_RIGHT_Pin */
+  GPIO_InitStruct.Pin = TRACKBALL_LEFT_Pin|TRACKBALL_RIGHT_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : TRACKBALL_UP_Pin TRACKBALL_DOWN_Pin */
+  GPIO_InitStruct.Pin = TRACKBALL_UP_Pin|TRACKBALL_DOWN_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : RX_AUDIO_2_MUX_Pin RX_AUDIO_1_MUX_Pin KEYPAD_ROW1_Pin KEYPAD_ROW2_Pin
+                           SPI_Flash_CS_Pin */
+  GPIO_InitStruct.Pin = RX_AUDIO_2_MUX_Pin|RX_AUDIO_1_MUX_Pin|KEYPAD_ROW1_Pin|KEYPAD_ROW2_Pin
+                          |SPI_Flash_CS_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : AT1846S_1_G0_Pin AT1846S_2_G0_Pin LCD_D0_Pin LCD_D1_Pin
+                           LCD_D2_Pin LCD_D3_Pin */
+  GPIO_InitStruct.Pin = AT1846S_1_G0_Pin|AT1846S_2_G0_Pin|LCD_D0_Pin|LCD_D1_Pin
+                          |LCD_D2_Pin|LCD_D3_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+  HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : LCD_RS_Pin LCD_RST_Pin LCD_RD_Pin LCD_WR_Pin
+                           LCD_CS_Pin */
+  GPIO_InitStruct.Pin = LCD_RS_Pin|LCD_RST_Pin|LCD_RD_Pin|LCD_WR_Pin
+                          |LCD_CS_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : EXTERNAL_MIC_AUDIO_MUX_Pin */
+  GPIO_InitStruct.Pin = EXTERNAL_MIC_AUDIO_MUX_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(EXTERNAL_MIC_AUDIO_MUX_GPIO_Port, &GPIO_InitStruct);
+
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI0_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+
+  HAL_NVIC_SetPriority(EXTI1_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(EXTI1_IRQn);
+
+  HAL_NVIC_SetPriority(EXTI2_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(EXTI2_IRQn);
+
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 6, 0);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
+
+/* USER CODE BEGIN MX_GPIO_Init_2 */
+
+  // Can't set the pin state in the IOC, hence doing that by hand here.
+  HAL_GPIO_WritePin(EXTERNAL_MIC_AUDIO_MUX_GPIO_Port, EXTERNAL_MIC_AUDIO_MUX_Pin, GPIO_PIN_SET);
+
+/* USER CODE END MX_GPIO_Init_2 */
+}
+#else
 static void MX_GPIO_Init(void)
 {
   GPIO_InitTypeDef GPIO_InitStruct = {0};
@@ -1107,6 +1326,7 @@ static void MX_GPIO_Init(void)
 /* USER CODE BEGIN MX_GPIO_Init_2 */
 /* USER CODE END MX_GPIO_Init_2 */
 }
+#endif
 
 /* USER CODE BEGIN 4 */
 

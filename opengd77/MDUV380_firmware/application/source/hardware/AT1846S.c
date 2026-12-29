@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
  * Modifications Copyright (C) 2026 TA8BMO (see LICENSE-TA8BMO.txt)
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
  *                         Colin, G4EML
  *                         Daniel Caujolle-Bert, F1RMB
@@ -63,8 +64,18 @@ typedef struct
 	uint8_t highByte[2];
 } RegCache_t;
 
-static RegCache_t registerCache[RADIO_DEVICE_MAX][127];// all values will be initialised to false,0,0 because its a global
-static uint8_t currentRegisterBank[RADIO_DEVICE_MAX] = { 0 }; // offset in cached page array
+#if defined(PLATFORM_MD2017)
+#define AT1846S_NUM_CHIPS 2U // the second one is set up and turned off once (AT1846sInitSecondaryAndTurnOff), then left alone
+static const uint16_t AT1846S_I2C_ADDRESSES[AT1846S_NUM_CHIPS] = { 0x5CU, 0xE2U };
+static uint8_t squelchOpenAndCloseThresholds[2] = { 0, 0 };
+#else
+#define AT1846S_NUM_CHIPS 1U
+static const uint16_t AT1846S_I2C_ADDRESSES[AT1846S_NUM_CHIPS] = { 0x5CU };
+#endif
+static uint8_t currentChip = 0; // which AT1846S the register functions talk to. Never changed after the start-up
+
+static RegCache_t registerCache[AT1846S_NUM_CHIPS][127];// all values will be initialised to false,0,0 because its a global
+static uint8_t currentRegisterBank[AT1846S_NUM_CHIPS] = { 0 }; // offset in cached page array
 
 //
 // NOTE: register 0xFF is used for osDelay, values are concatenated for the delay value (in ms).
@@ -130,7 +141,10 @@ static const uint8_t AT1846InitSettings[][AT1846_BYTES_PER_COMMAND] = {
 };
 
 static const uint8_t AT1846PostinitSettings[][AT1846_BYTES_PER_COMMAND] = {
-		{0x15, 0x11, 0x00} // IF tuning bits (12:9)
+		{0x15, 0x11, 0x00}, // IF tuning bits (12:9)
+#if defined(PLATFORM_MD2017)
+		{0x49, 0x3F, 0xFF}, // squelch at the maximum. The receive CTCSS/DCS functions put the chip's own values back while they need them
+#endif
 };
 
 const uint8_t AT1846FM12P5kHzSettings[][AT1846_BYTES_PER_COMMAND] = {
@@ -195,9 +209,17 @@ const uint8_t AT1846FMSettings[][AT1846_BYTES_PER_COMMAND] = {
 		{0x42, 0x10, 0xF0}, // RDA1846 lists this as Vox Shut threshold
 		{0x43, 0x00, 0xA9}, // FM deviation
 		{0x58, 0xBC, 0x85}, // Enable some filters for FM e.g. High and Low Pass Filters. G4EML...De-emphasis turned off as this is done by the HRC6000 on the MDUV380.
+#if defined(PLATFORM_MD2017)
+		{0x44, 0x06, 0x88}, // set internal volume
+#else
 		{0x44, 0x06, 0xCC}, // set internal volume to 80% .
+#endif
 		{0x3A, 0x00, 0xC3}, // modu_det_sel (SQ setting)
+#if defined(PLATFORM_MD2017)
+		{0x40, 0x00, 0x31}  // the value OpenGD77 uses on the MD-2017
+#else
 		{0x40, 0x00, 0x30}  // UNDOCUMENTED. THIS IS THE MAGIC REGISTER WHICH ALLOWS LOW FREQ AUDIO BY SETTING THE LS BIT. So it should be cleared to receive FM
+#endif
 };
 
 //Modified to reflect the values used by the UV380 G4EML
@@ -217,11 +239,9 @@ const uint8_t AT1846DMRSettings[][AT1846_BYTES_PER_COMMAND] = {
 		{0x44, 0x07, 0xFF}, // set internal volume to 100% (doesn't seem to decode correctly at lower levels on this radio)
 };
 
-#define AT1846S_I2C_MASTER_SLAVE_ADDR_7BIT (0x5CU)
-
 void AT1846sInit(void)
 {
-	memset(&registerCache[currentRadioDeviceId], 0, sizeof(registerCache[currentRadioDeviceId]));
+	memset(&registerCache[currentChip], 0, sizeof(registerCache[currentChip]));
 
 	I2C_AT1846S_send_Settings(AT1846InitSettings, sizeof(AT1846InitSettings) / AT1846_BYTES_PER_COMMAND);
 
@@ -232,8 +252,27 @@ void AT1846sInit(void)
 
 void AT1846sPostInit(void)
 {
+#if defined(PLATFORM_MD2017)
+	taskENTER_CRITICAL();
+	radioReadReg2byte(0x49, &squelchOpenAndCloseThresholds[0], &squelchOpenAndCloseThresholds[1]);
+	taskEXIT_CRITICAL();
+#endif
 	I2C_AT1846S_send_Settings(AT1846PostinitSettings, sizeof(AT1846PostinitSettings) / AT1846_BYTES_PER_COMMAND);
 }
+
+#if defined(PLATFORM_MD2017)
+// The second receiver: set up like the first one, then its receiver and transmitter off. At start-up only, before the
+// HR-C6000's interrupts run: everything after it talks to the first one.
+void AT1846sInitSecondaryAndTurnOff(void)
+{
+	currentChip = 1;
+	AT1846sInit();
+	taskENTER_CRITICAL();
+	radioWriteReg2byte(0x30, 0x60, 0x06); // RX & TX off
+	taskEXIT_CRITICAL();
+	currentChip = 0;
+}
+#endif
 
 void AT1846sSetMode(int mode)
 {
@@ -279,13 +318,13 @@ bool radioWriteReg2byte(uint8_t reg, uint8_t val1, uint8_t val2)
 	}
 	else if (reg == 0x7f)
 	{
-		currentRegisterBank[currentRadioDeviceId] = val2;
+		currentRegisterBank[currentChip] = val2;
 	}
 	else
 	{
-		if ((registerCache[currentRadioDeviceId][reg].cached[currentRegisterBank[currentRadioDeviceId]]) &&
-				(registerCache[currentRadioDeviceId][reg].highByte[currentRegisterBank[currentRadioDeviceId]] == val1) &&
-				(registerCache[currentRadioDeviceId][reg].lowByte[currentRegisterBank[currentRadioDeviceId]] == val2))
+		if ((registerCache[currentChip][reg].cached[currentRegisterBank[currentChip]]) &&
+				(registerCache[currentChip][reg].highByte[currentRegisterBank[currentChip]] == val1) &&
+				(registerCache[currentChip][reg].lowByte[currentRegisterBank[currentChip]] == val2))
 		{
 			return true;
 		}
@@ -297,7 +336,7 @@ bool radioWriteReg2byte(uint8_t reg, uint8_t val1, uint8_t val2)
 
 	do
 	{
-		ret = (HAL_I2C_Master_Transmit(&hi2c3, AT1846S_I2C_MASTER_SLAVE_ADDR_7BIT, data, 3, HAL_MAX_DELAY) == HAL_OK);
+		ret = (HAL_I2C_Master_Transmit(I2C_DEVICE_HANDLE_POINTER, AT1846S_I2C_ADDRESSES[currentChip], data, 3, HAL_MAX_DELAY) == HAL_OK);
 
 		if (!ret)
 		{
@@ -309,9 +348,9 @@ bool radioWriteReg2byte(uint8_t reg, uint8_t val1, uint8_t val2)
 	{
 		if (reg != 0x7F)
 		{
-			registerCache[currentRadioDeviceId][reg].cached[currentRegisterBank[currentRadioDeviceId]] = true;
-			registerCache[currentRadioDeviceId][reg].highByte[currentRegisterBank[currentRadioDeviceId]] = val1;
-			registerCache[currentRadioDeviceId][reg].lowByte[currentRegisterBank[currentRadioDeviceId]] = val2;
+			registerCache[currentChip][reg].cached[currentRegisterBank[currentChip]] = true;
+			registerCache[currentChip][reg].highByte[currentRegisterBank[currentChip]] = val1;
+			registerCache[currentChip][reg].lowByte[currentRegisterBank[currentChip]] = val2;
 		}
 	}
 
@@ -337,7 +376,11 @@ void radioSetFMRxAudioGain(int8_t volume)
 
 	if (volume >= 0)
 	{
+#if defined(PLATFORM_MD2017)
+		nib = 0x08; // stock on this radio, and its volume knob is a real one: it never gets lower than this
+#else
 		nib = 0x0C; // stock: low byte 0xCC
+#endif
 	}
 	else
 	{
@@ -360,7 +403,7 @@ bool radioReadReg2byte(uint8_t reg, uint8_t *val1, uint8_t *val2)
 
 	do
 	{
-		ret = (HAL_I2C_Master_Transmit(&hi2c3, AT1846S_I2C_MASTER_SLAVE_ADDR_7BIT, data, 1, HAL_MAX_DELAY) == HAL_OK);
+		ret = (HAL_I2C_Master_Transmit(I2C_DEVICE_HANDLE_POINTER, AT1846S_I2C_ADDRESSES[currentChip], data, 1, HAL_MAX_DELAY) == HAL_OK);
 
 		if (!ret)
 		{
@@ -373,7 +416,7 @@ bool radioReadReg2byte(uint8_t reg, uint8_t *val1, uint8_t *val2)
 		retries = 3;
 		do
 		{
-			ret = (HAL_I2C_Master_Receive(&hi2c3, AT1846S_I2C_MASTER_SLAVE_ADDR_7BIT, data, 2, HAL_MAX_DELAY) == HAL_OK);
+			ret = (HAL_I2C_Master_Receive(I2C_DEVICE_HANDLE_POINTER, AT1846S_I2C_ADDRESSES[currentChip], data, 2, HAL_MAX_DELAY) == HAL_OK);
 
 			if (!ret)
 			{
@@ -395,10 +438,10 @@ bool radioSetClearReg2byteWithMask(uint8_t reg, uint8_t mask1, uint8_t mask2, ui
 	bool status;
 	uint8_t tmp_val1, tmp_val2;
 
-	if ((registerCache[currentRadioDeviceId][reg].cached[currentRegisterBank[currentRadioDeviceId]]))
+	if ((registerCache[currentChip][reg].cached[currentRegisterBank[currentChip]]))
 	{
-		tmp_val1 = registerCache[currentRadioDeviceId][reg].highByte[currentRegisterBank[currentRadioDeviceId]];
-		tmp_val2 = registerCache[currentRadioDeviceId][reg].lowByte[currentRegisterBank[currentRadioDeviceId]];
+		tmp_val1 = registerCache[currentChip][reg].highByte[currentRegisterBank[currentChip]];
+		tmp_val2 = registerCache[currentChip][reg].lowByte[currentRegisterBank[currentChip]];
 	}
 	else
 	{
@@ -477,6 +520,9 @@ void AT1846sSetRxCSSOff(RadioDevice_t deviceId)
 	radioWriteReg2byte(0x4d, 0x00, 0x00);
 	// disable the transmit CTCSS/DCS
 	radioSetClearReg2byteWithMask(0x4e, 0xF9, 0xFF, 0x00, 0x00);
+#if defined(PLATFORM_MD2017)
+	radioWriteReg2byte(0x49, 0x3F, 0xFF);
+#endif
 	taskEXIT_CRITICAL();
 }
 
@@ -505,6 +551,9 @@ void AT1846sSetRxCTCSS(RadioDevice_t deviceId, uint16_t tone)
 	radioWriteReg2byte(0x5b, (threshold & 0xFF), (threshold & 0xFF));
 	//set detection to CTCSS2
 	radioSetClearReg2byteWithMask(0x3a, 0xFF, 0xE0, 0x00, 0x08);
+#if defined(PLATFORM_MD2017)
+	radioWriteReg2byte(0x49, squelchOpenAndCloseThresholds[0], squelchOpenAndCloseThresholds[1]);
+#endif
 	taskEXIT_CRITICAL();
 }
 
@@ -530,6 +579,9 @@ void AT1846sSetRxDCS(RadioDevice_t deviceId, uint16_t code, bool inverted)
 	// The cdcss_sel bits have to be set for DCS receive to work
 	radioSetClearReg2byteWithMask(0x4e, 0x38, 0x3F, reg4e_high, 0x00); // enable transmit DCS
 	radioSetClearReg2byteWithMask(0x3a, 0xFF, 0xE0, 0x00, reg3a_low); // enable receive DCS
+#if defined(PLATFORM_MD2017)
+	radioWriteReg2byte(0x49, squelchOpenAndCloseThresholds[0], squelchOpenAndCloseThresholds[1]);
+#endif
 	taskEXIT_CRITICAL();
 }
 
@@ -605,7 +657,7 @@ bool AT1846sWriteTone1Reg(uint16_t toneFreqVal)
 
 	do
 	{
-		ret = (HAL_I2C_Master_Transmit(&hi2c3, AT1846S_I2C_MASTER_SLAVE_ADDR_7BIT, data, 3, HAL_MAX_DELAY) == HAL_OK);
+		ret = (HAL_I2C_Master_Transmit(I2C_DEVICE_HANDLE_POINTER, AT1846S_I2C_ADDRESSES[currentChip], data, 3, HAL_MAX_DELAY) == HAL_OK);
 
 		if (!ret)
 		{

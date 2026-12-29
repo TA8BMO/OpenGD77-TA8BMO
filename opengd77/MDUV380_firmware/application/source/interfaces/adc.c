@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2019      Kai Ludwig, DG4KLU
  * Copyright (C) 2019-2024 Roger Clark, VK3KYY / G4KYF
+ * Changed 2026-12-28 by Thomas Baehler (github.com/tbaehler): TYT MD-2017 build
  *
  *
  * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions
@@ -38,7 +39,7 @@ const int CUTOFF_VOLTAGE_LOWER_HYST = 62;
 const int BATTERY_MAX_VOLTAGE = 82;
 const int POWEROFF_VOLTAGE_THRESHOLD = 55;
 
-#if defined(PLATFORM_MDUV380)
+#if defined(PLATFORM_MDUV380) || defined(PLATFORM_MD2017)
 #define BATTERY_ADC_COEFF 40.3f
 #else
 #define BATTERY_ADC_COEFF 37.5f
@@ -69,7 +70,9 @@ const uint8_t PointTwodBs[] =
 
 volatile uint16_t adcVal[NUM_ADC_CHANNELS];
 static const int AVERAGE_BATTERY_VOLTAGE_SAMPLE_WINDOW = 1000.0f;
+#if ! defined(PLATFORM_MD2017)
 static int16_t averagedVolume = 0; // value is (* 16) the real value.
+#endif
 
 void adcStartDMA(void)
 {
@@ -119,6 +122,15 @@ int getTemperature(void)
 
     return (((temperatureLevel - tV25) * 100) / tslope) + 250 + (nonVolatileSettings.temperatureCalibration * 5);
 }
+
+#if defined(PLATFORM_MD2017)
+// The volume knob of the MD-2017 is in the audio path itself, the firmware does not see it
+int8_t getVolumeControl(void)
+{
+	return 25; // Max
+}
+
+#else
 
 #if defined(PLATFORM_RT84_DM1701)
 #define MIN_VOL_ADC_LOW 34 // 29 + 5
@@ -199,3 +211,4 @@ int8_t getVolumeControl(void)
 
 	return (int8_t)CLAMP((averagedVolume >> 4), -31, 31);
 }
+#endif
